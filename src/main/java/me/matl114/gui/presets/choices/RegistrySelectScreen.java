@@ -8,8 +8,8 @@ import me.matl114.gui.interfaces.DefaultElementFactory;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.gui.presets.lists.ListRegistryMultiSelectWidget;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.registry.Registry;
-import net.minecraft.text.Text;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 
 public class RegistrySelectScreen<T> extends ConfirmingBigScreen {
     Registry<T> registry;
@@ -24,11 +24,11 @@ public class RegistrySelectScreen<T> extends ConfirmingBigScreen {
 
     public RegistrySelectScreen(
             Registry<T> registry, Set<T> currentSelection, Consumer<Set<T>> callback, ElementFactory elementFactory) {
-        super(Text.empty());
+        super(Component.empty());
         this.registry = registry;
         this.callback = callback;
         this.elementFactory = elementFactory;
-        setTitleLabel(Text.translatable("widget.gui.registry-select-screen.title"));
+        setTitleLabel(Component.translatable("widget.gui.registry-select-screen.title"));
         this.filterInput = ValueAccessor.holder("");
         this.selectSubScreen = ListRegistryMultiSelectWidget.registry(
                 this.registry,
@@ -57,7 +57,7 @@ public class RegistrySelectScreen<T> extends ConfirmingBigScreen {
             callback.accept(val);
         }
         // move to here
-        this.close();
+        this.onClose();
     }
 
     @Override

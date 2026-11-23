@@ -2,10 +2,10 @@ package me.matl114.gui.presets.single;
 
 import java.util.function.Function;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public interface IIcon<T> {
     public static ItemStack DEFAULT_NULL_ICON = new ItemStack(Items.BARRIER);
@@ -34,7 +34,7 @@ public interface IIcon<T> {
             var re = function.apply(registerValue);
             if (re instanceof Identifier identifier) {
                 context.drawGuiTexture(identifier, startIndexX, startIndexY, 16, 16);
-            } else if (re instanceof Sprite sprite) {
+            } else if (re instanceof TextureAtlasSprite sprite) {
                 context.drawSprite(sprite, startIndexX, startIndexY, 0, 16, 16);
             }
         });

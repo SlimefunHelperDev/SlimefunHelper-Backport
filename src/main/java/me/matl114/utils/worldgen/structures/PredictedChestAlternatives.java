@@ -5,10 +5,10 @@ import java.util.Objects;
 import java.util.Optional;
 import me.matl114.utils.worldgen.loot.LootVersion;
 import me.matl114.utils.worldgen.loot.VanillaGoldenAppleLootPredictor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 
 /** A known chest loot invocation whose world position has multiple possible Y values. */
 public record PredictedChestAlternatives(
@@ -16,7 +16,7 @@ public record PredictedChestAlternatives(
     public PredictedChestAlternatives {
         Objects.requireNonNull(lootVersion);
         possiblePositions =
-                possiblePositions.stream().map(BlockPos::toImmutable).distinct().toList();
+                possiblePositions.stream().map(BlockPos::immutable).distinct().toList();
         if (possiblePositions.isEmpty()) {
             throw new IllegalArgumentException("At least one possible chest position is required");
         }
@@ -26,7 +26,7 @@ public record PredictedChestAlternatives(
         return VanillaGoldenAppleLootPredictor.generateContents(lootTable, lootSeed, lootVersion);
     }
 
-    public Optional<List<ItemStack>> generateContents(Random randomSequence) {
+    public Optional<List<ItemStack>> generateContents(RandomSource randomSequence) {
         return VanillaGoldenAppleLootPredictor.generateContents(lootTable, randomSequence, lootVersion);
     }
 
@@ -34,7 +34,7 @@ public record PredictedChestAlternatives(
         return VanillaGoldenAppleLootPredictor.generateInventoryContents(lootTable, lootSeed, lootVersion);
     }
 
-    public Optional<List<ItemStack>> generateInventoryContents(Random randomSequence) {
+    public Optional<List<ItemStack>> generateInventoryContents(RandomSource randomSequence) {
         return VanillaGoldenAppleLootPredictor.generateInventoryContents(lootTable, randomSequence, lootVersion);
     }
 

@@ -27,11 +27,11 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class QueueMine extends BaseModule {
     public static QueueMine INSTANCE;
@@ -87,7 +87,7 @@ public class QueueMine extends BaseModule {
     }
 
     int lastSumitTick = 0;
-    final RenderCollector<Box> outline = RenderCollectors.createBoxCollector(true, false, false);
+    final RenderCollector<AABB> outline = RenderCollectors.createBoxCollector(true, false, false);
     boolean lastRequestContainsDoubleBreak = false;
 
     public void onPostInputEvent() {
@@ -97,7 +97,7 @@ public class QueueMine extends BaseModule {
             if (lastSumitTick != Tasks.getTick()) {
                 tickQueue();
             }
-            if (PlayerInteractionAccess.of(mc.interactionManager).getCurrentFailBreakPos() != null) {
+            if (PlayerInteractionAccess.of(mc.gameMode).getCurrentFailBreakPos() != null) {
                 if (useDoubleBreak.get() && supportDoubleBreakGhostHand.get()) {
                     MineExtra.INSTANCE.tickGhostHandDoubleBreak(
                             null, MineExtra.INSTANCE.ghostHandFailBreakMode.get(), false);
@@ -108,17 +108,17 @@ public class QueueMine extends BaseModule {
         }
         outline.clear();
         for (var re : breakRequest) {
-            outline.submit(new Box(re).expand(-0.2), color.get().withAlpha(255));
+            outline.submit(new AABB(re).inflate(-0.2), color.get().withAlpha(255));
         }
     }
 
     public void tickQueue() {
 
-        var access = PlayerInteractionAccess.of(mc.interactionManager);
+        var access = PlayerInteractionAccess.of(mc.gameMode);
         if (access == null) return;
         // do not try mine which is far away from us, it may stuck here
         while (!breakRequest.isEmpty()
-                && !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), breakRequest.peek())) {
+                && !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), breakRequest.peek())) {
             breakRequest.poll();
         }
 
@@ -141,12 +141,12 @@ public class QueueMine extends BaseModule {
                     break;
                 }
 
-                if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), posLatest)) {
+                if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), posLatest)) {
                     breakRequest.poll();
                     continue;
                 }
-                BlockState state = mc.world.getBlockState(posLatest);
-                if (state.getBlock().getHardness() < 0.0F || state.isLiquid() || state.isAir()) {
+                BlockState state = mc.level.getBlockState(posLatest);
+                if (state.getBlock().defaultDestroyTime() < 0.0F || state.liquid() || state.isAir()) {
                     breakRequest.poll();
                     continue;
                 }
@@ -171,7 +171,7 @@ public class QueueMine extends BaseModule {
         if (!breakRequest.isEmpty()) {
             BlockPos posLatest = breakRequest.peek();
             if (Objects.equals(posLatest, access.getCurrentMiningPos())
-                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), posLatest)
+                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), posLatest)
                     && MineExtra.INSTANCE.handleMineMode(posLatest, legalMiningMode.get())) {
                 if (access.breakIfComplete()) {
                     breakRequest.poll();
@@ -185,7 +185,7 @@ public class QueueMine extends BaseModule {
             HitResult hitResult = event.context;
             if (hitResult.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult blockHitResult = (BlockHitResult) hitResult;
-                BlockPos pos = blockHitResult.getBlockPos().toImmutable();
+                BlockPos pos = blockHitResult.getBlockPos().immutable();
                 event.cancel();
                 if (sumitMine(pos)) {
                     if (!(mc.player.isUsingItem() && eatingAbort.get())) {
@@ -204,7 +204,7 @@ public class QueueMine extends BaseModule {
         if (!breakRequest.isEmpty() && breakRequest.stream().anyMatch(pos::equals)) {
             return false;
         }
-        if (Objects.equals(PlayerInteractionAccess.of(mc.interactionManager).getCurrentFailBreakPos(), pos)) {
+        if (Objects.equals(PlayerInteractionAccess.of(mc.gameMode).getCurrentFailBreakPos(), pos)) {
             return false;
         }
         breakRequest.add(pos);

@@ -1,5 +1,7 @@
 package me.matl114.hacks.modules.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import java.awt.Color;
 import me.matl114.events.Event;
 import me.matl114.events.RenderListener;
@@ -14,9 +16,7 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.versioned.api.ModelFaceFactory;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.world.InteractionHand;
 
 public class HandView extends BaseModule {
     public static HandView INSTANCE;
@@ -109,24 +109,24 @@ public class HandView extends BaseModule {
             .defaultValue(new Vec3(0, 0, 0))
             .build();
 
-    public void applyHandTransform(MatrixStack matrices, Hand hand, boolean handEmpty) {
-        Vec3 rotation = hand == Hand.MAIN_HAND
+    public void applyHandTransform(PoseStack matrices, InteractionHand hand, boolean handEmpty) {
+        Vec3 rotation = hand == InteractionHand.MAIN_HAND
                 ? (handEmpty ? mainHandEmptyRotation.get() : mainHandRotation.get())
                 : offHandRotation.get();
-        Vec3 scale = hand == Hand.MAIN_HAND
+        Vec3 scale = hand == InteractionHand.MAIN_HAND
                 ? (handEmpty ? mainHandEmptyScale.get() : mainHandScale.get())
                 : offHandScale.get();
-        Vec3 position = hand == Hand.MAIN_HAND
+        Vec3 position = hand == InteractionHand.MAIN_HAND
                 ? (handEmpty ? mainHandEmptyPosition.get() : mainHandPosition.get())
                 : offHandPosition.get();
         applyTransform(matrices, scale, position, rotation);
     }
 
-    private static void applyTransform(MatrixStack matrices, Vec3 scale, Vec3 position, Vec3 rotation) {
+    private static void applyTransform(PoseStack matrices, Vec3 scale, Vec3 position, Vec3 rotation) {
         matrices.scale((float) scale.x(), (float) scale.y(), (float) scale.z());
         matrices.translate((float) position.x(), (float) position.y(), (float) position.z());
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float) rotation.x()));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) rotation.y()));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) rotation.z()));
+        matrices.mulPose(Axis.XP.rotationDegrees((float) rotation.x()));
+        matrices.mulPose(Axis.YP.rotationDegrees((float) rotation.y()));
+        matrices.mulPose(Axis.ZP.rotationDegrees((float) rotation.z()));
     }
 }

@@ -3,13 +3,13 @@ package me.matl114.utils.worldgen.terrain;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.ProtoChunk;
-import net.minecraft.world.gen.chunk.AquiferSampler;
-import net.minecraft.world.gen.densityfunction.DensityFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.DensityFunction;
 
 /**
  * Lazily generated pre-feature terrain, bounded by a least-recently-used chunk cache. Nothing is
@@ -24,8 +24,8 @@ import net.minecraft.world.gen.densityfunction.DensityFunction;
  * Not thread-safe: use one per worker thread.
  */
 public final class TerrainChunkCache {
-    private static final BlockState VOID_AIR = Blocks.VOID_AIR.getDefaultState();
-    private static final BlockState STONE = Blocks.STONE.getDefaultState();
+    private static final BlockState VOID_AIR = Blocks.VOID_AIR.defaultBlockState();
+    private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final int WORLD_MIN_Y = OverworldTerrainContext.BOTTOM_Y;
     private static final int WORLD_MAX_Y = OverworldTerrainContext.BOTTOM_Y + OverworldTerrainContext.HEIGHT;
 
@@ -62,7 +62,7 @@ public final class TerrainChunkCache {
 
     /** The block after the {@code NOISE} and {@code CARVERS} statuses. */
     public BlockState getBlockState(BlockPos pos) {
-        if (!context.heightLimitView().isInHeightLimit(pos.getY())) {
+        if (!context.heightLimitView().isInsideBuildHeight(pos.getY())) {
             return VOID_AIR;
         }
         LazyChunk chunk = chunk(pos.getX() >> 4, pos.getZ() >> 4);
@@ -83,7 +83,7 @@ public final class TerrainChunkCache {
             // rooms in solid rock usually never read a carved point. A null answer means vanilla
             // leaves the block untouched.
             carved = chunk.aquifer(pos.getY())
-                    .apply(new DensityFunction.UnblendedNoisePos(pos.getX(), pos.getY(), pos.getZ()), 0.0);
+                    .computeSubstance(new DensityFunction.SinglePointContext(pos.getX(), pos.getY(), pos.getZ()), 0.0);
             return carved == null ? noise : carved;
         }
         return carved;
@@ -94,7 +94,7 @@ public final class TerrainChunkCache {
      * with air or fluid, so a block that is not solid in the noise is not solid afterwards either.
      */
     public boolean mayBeSolid(BlockPos pos) {
-        if (!context.heightLimitView().isInHeightLimit(pos.getY())) {
+        if (!context.heightLimitView().isInsideBuildHeight(pos.getY())) {
             return false;
         }
         LazyChunk chunk = chunk(pos.getX() >> 4, pos.getZ() >> 4);
@@ -113,13 +113,13 @@ public final class TerrainChunkCache {
      * the union. A band that turns out too small therefore costs time but never changes a block.
      */
     public void setPrimaryChunk(int chunkX, int chunkZ, int minY, int maxY) {
-        primaryChunk = ChunkPos.toLong(chunkX, chunkZ);
+        primaryChunk = ChunkPos.asLong(chunkX, chunkZ);
         bandMinY = Math.max(WORLD_MIN_Y, minY);
         bandMaxY = Math.min(WORLD_MAX_Y, Math.max(maxY, bandMinY + 1));
     }
 
     private LazyChunk chunk(int chunkX, int chunkZ) {
-        return chunks.computeIfAbsent(ChunkPos.toLong(chunkX, chunkZ), key -> new LazyChunk(chunkX, chunkZ));
+        return chunks.computeIfAbsent(ChunkPos.asLong(chunkX, chunkZ), key -> new LazyChunk(chunkX, chunkZ));
     }
 
     /**
@@ -167,7 +167,7 @@ public final class TerrainChunkCache {
         maxY = Math.min(maxY, WORLD_MAX_Y - 1);
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
-                if (ChunkPos.toLong(chunkX, chunkZ) == primaryChunk) {
+                if (ChunkPos.asLong(chunkX, chunkZ) == primaryChunk) {
                     continue;
                 }
                 chunk(chunkX, chunkZ)
@@ -201,7 +201,7 @@ public final class TerrainChunkCache {
         private CellRegion[] cells;
 
         private ProtoChunk carveLayer;
-        private AquiferSampler aquifer;
+        private Aquifer aquifer;
         /** Heights {@link #aquifer} was built for, {@code [aquiferMinY, aquiferMaxY)}. */
         private int aquiferMinY;
 
@@ -220,7 +220,7 @@ public final class TerrainChunkCache {
                 sample(
                         Math.min(noise.minY(), Math.min(bandMinY, y)),
                         Math.max(noise.maxY(), Math.max(bandMaxY, y + 1)));
-            } else if (noise == null && ChunkPos.toLong(chunkX, chunkZ) == primaryChunk) {
+            } else if (noise == null && ChunkPos.asLong(chunkX, chunkZ) == primaryChunk) {
                 sample(Math.min(bandMinY, y), Math.max(bandMaxY, y + 1));
             }
             if (noise != null) {
@@ -348,7 +348,7 @@ public final class TerrainChunkCache {
          * when it covers {@code y}, otherwise a full-height one built on the first such read
          * (neighbour chunks only have single-cell samplers, which cannot answer for the chunk).
          */
-        private AquiferSampler aquifer(int y) {
+        private Aquifer aquifer(int y) {
             if (aquifer == null || y < aquiferMinY || y >= aquiferMaxY) {
                 aquifer = context.aquifer(chunkX, chunkZ);
                 aquiferMinY = WORLD_MIN_Y;

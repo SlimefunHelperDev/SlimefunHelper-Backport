@@ -25,14 +25,13 @@ import me.matl114.gui.interfaces.ElementStyle;
 import me.matl114.gui.interfaces.ElementType;
 import me.matl114.gui.presets.single.CenterScreen;
 import me.matl114.hacks.utils.widgets.*;
-import me.matl114.hacks.utils.widgets.CustomGuiConfig;
 import me.matl114.managers.config.NBTParsable;
 import me.matl114.managers.config.NBTType;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 @With
 public record GuiSetting(
@@ -314,7 +313,7 @@ public record GuiSetting(
         ButtonAction openEditor = ButtonAction.run(() -> openEditorScreen(factory, source));
         SubScreenWidget widget = new SubScreenWidget(x, y, dx, dy);
         widget.addDrawableChild(factory.createExecuteButton(
-                () -> Text.translatable("widget.nbt-parsable.gui-config.open-edit-screen"),
+                () -> Component.translatable("widget.nbt-parsable.gui-config.open-edit-screen"),
                 () -> ChatUtils.parseTooltipsTranslation(
                         "widget.nbt-parsable.gui-config.open-edit-screen.tooltips", ""),
                 openEditor,
@@ -390,7 +389,7 @@ public record GuiSetting(
                 source, () -> source.get().enableSlider(), value -> source.get().withEnableSlider(value));
 
         list.addDrawableChild(factory.createTitle(
-                () -> Text.translatable("widget.nbt-parsable.gui-config.edit-screen.title"),
+                () -> Component.translatable("widget.nbt-parsable.gui-config.edit-screen.title"),
                 List::of,
                 0,
                 0,
@@ -684,7 +683,7 @@ public record GuiSetting(
             ElementFactory factory) {
         int height = 12;
         DrawableWidget header = factory.createLabel(
-                () -> Text.translatable("widget.gui-settings.group." + name),
+                () -> Component.translatable("widget.gui-settings.group." + name),
                 List::of,
                 0,
                 2,

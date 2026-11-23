@@ -40,34 +40,34 @@ import me.matl114.utils.commands.params.ArgumentInputStream;
 import me.matl114.utils.commands.params.SimpleCommandArgs;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VRecord;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.PositionInterpolator;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.mob.Angerable;
-import net.minecraft.entity.mob.EndermanEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.ShulkerEntity;
-import net.minecraft.entity.mob.ZombifiedPiglinEntity;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.entity.passive.PolarBearEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.polarbear.PolarBear;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,9 +78,9 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     private final Map<UUID, Integer> detectedFakePlayers = new HashMap<>();
     private final Deque<PlayerListJoin> lastJoinedPlayerListEntries = new ArrayDeque<>();
     private final Map<UUID, SuspectedFakePlayer> suspectedFakePlayers = new HashMap<>();
-    private final RenderCollector<List<Vec3d>> fakePlayerLineCollector = RenderCollectors.createLinesCollector();
+    private final RenderCollector<List<Vec3>> fakePlayerLineCollector = RenderCollectors.createLinesCollector();
 
-    private record PlayerListJoin(PlayerListEntry entry, int joinedAtAge) {}
+    private record PlayerListJoin(PlayerInfo entry, int joinedAtAge) {}
 
     private record SuspectedFakePlayer(int spawnedAtAge) {}
 
@@ -91,21 +91,21 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         INSTANCE = this;
     }
 
-    private void onLocalPlayerSpawn(Event<ClientPlayerEntity> event) {
+    private void onLocalPlayerSpawn(Event<LocalPlayer> event) {
         clearFakePlayerTracking();
     }
 
-    private void onPlayerListJoin(Event<PlayerListEntry> event) {
+    private void onPlayerListJoin(Event<PlayerInfo> event) {
         if (!fakePlayerDetect.get()) return;
 
-        PlayerListEntry entry = event.context;
+        PlayerInfo entry = event.context;
         UUID playerId = VRecord.getId(entry.getProfile());
-        if (mc.player != null && playerId.equals(mc.player.getUuid())) return;
+        if (mc.player != null && playerId.equals(mc.player.getUUID())) return;
 
         int currentAge = getLocalPlayerAge();
         evictExpiredPlayerListJoins(currentAge);
         lastJoinedPlayerListEntries.removeIf(join -> playerId.equals(getPlayerId(join.entry())));
-        if (mc.world != null && mc.world.getEntityLookup().get(playerId) instanceof PlayerEntity) {
+        if (mc.level != null && mc.level.getEntities().get(playerId) instanceof Player) {
             suspectedFakePlayers.remove(playerId);
             detectedFakePlayers.remove(playerId);
             return;
@@ -114,18 +114,18 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         lastJoinedPlayerListEntries.addLast(new PlayerListJoin(entry, currentAge));
     }
 
-    private void onPlayerListExit(Event<PlayerListEntry> event) {
+    private void onPlayerListExit(Event<PlayerInfo> event) {
         UUID playerId = VRecord.getId(event.context.getProfile());
         detectedFakePlayers.remove(playerId);
         suspectedFakePlayers.remove(playerId);
         lastJoinedPlayerListEntries.removeIf(join -> playerId.equals(getPlayerId(join.entry())));
     }
 
-    private void onPlayerSpawn(Event<EntitySpawnS2CPacket> event) {
-        EntitySpawnS2CPacket packet = event.context;
-        if (packet.getEntityType() != EntityType.PLAYER || !fakePlayerDetect.get()) return;
+    private void onPlayerSpawn(Event<ClientboundAddEntityPacket> event) {
+        ClientboundAddEntityPacket packet = event.context;
+        if (packet.getType() != EntityType.PLAYER || !fakePlayerDetect.get()) return;
 
-        UUID playerId = packet.getUuid();
+        UUID playerId = packet.getUUID();
         int currentAge = getLocalPlayerAge();
         evictExpiredPlayerListJoins(currentAge);
         PlayerListJoin matchingJoin = null;
@@ -142,12 +142,12 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         detectedFakePlayers.remove(playerId);
         suspectedFakePlayers.remove(playerId);
 
-        Vec3d spawnPosition = new Vec3d(packet.getX(), packet.getY(), packet.getZ());
+        Vec3 spawnPosition = new Vec3(packet.getX(), packet.getY(), packet.getZ());
         double maxDistance = fakePlayerDetectDistance.get();
-        if (spawnPosition.squaredDistanceTo(mc.player.getPos()) > maxDistance * maxDistance) return;
+        if (spawnPosition.distanceToSqr(mc.player.position()) > maxDistance * maxDistance) return;
 
-        Vec3d offsetFromPlayer = spawnPosition.subtract(mc.player.getPos());
-        Vec3d viewDirection = mc.player.getRotationVector();
+        Vec3 offsetFromPlayer = spawnPosition.subtract(mc.player.position());
+        Vec3 viewDirection = mc.player.getLookAngle();
         double horizontalViewDot = offsetFromPlayer.x * viewDirection.x + offsetFromPlayer.z * viewDirection.z;
         if (horizontalViewDot < 0) {
             markDetectedFakePlayer(playerId, currentAge);
@@ -156,7 +156,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         }
     }
 
-    private UUID getPlayerId(PlayerListEntry entry) {
+    private UUID getPlayerId(PlayerInfo entry) {
         return VRecord.getId(entry.getProfile());
     }
 
@@ -183,8 +183,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     private boolean isDetectedFakePlayer(Entity entity) {
-        if (!fakePlayerDetect.get() || !(entity instanceof PlayerEntity player)) return false;
-        UUID playerId = player.getUuid();
+        if (!fakePlayerDetect.get() || !(entity instanceof Player player)) return false;
+        UUID playerId = player.getUUID();
         Integer detectedAtAge = detectedFakePlayers.get(playerId);
         if (detectedAtAge == null) return false;
         if (getLocalPlayerAge() - detectedAtAge > fakePlayerMaxLiveTicks.get()) {
@@ -221,12 +221,12 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
                 continue;
             }
 
-            Entity entity = mc.world.getEntityLookup().get(playerId);
-            if (entity instanceof PlayerEntity player
+            Entity entity = mc.level.getEntities().get(playerId);
+            if (entity instanceof Player player
                     && PositionPredict.INSTANCE
                                     .getPredictor(player)
                                     .getKnownDeltaMovement()
-                                    .lengthSquared()
+                                    .lengthSqr()
                             > 0.0D) {
                 markDetectedFakePlayer(playerId, suspected.spawnedAtAge());
                 iterator.remove();
@@ -237,9 +237,9 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
         if (checkNull()) return;
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (!detectedFakePlayers.containsKey(player.getUuid())) continue;
-            Vec3d head = player.getPos().add(0, player.getHeight(), 0);
+        for (Player player : mc.level.players()) {
+            if (!detectedFakePlayers.containsKey(player.getUUID())) continue;
+            Vec3 head = player.position().add(0, player.getBbHeight(), 0);
             fakePlayerLineCollector.submit(List.of(head, head.add(0, 1, 0)), Color.RED.getRGB());
         }
     }
@@ -338,7 +338,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         registerListener(Listener.getOtherPlayerJoinPoint(), this::onPlayerListJoin);
         registerListener(Listener.getOtherPlayerExitPoint(), this::onPlayerListExit);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(EntitySpawnS2CPacket.class), this::onPlayerSpawn);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundAddEntityPacket.class), this::onPlayerSpawn);
         registerListener(Listener.getPostTick(), this::updateRenderCollector);
         registerListener(RenderListener.getRender3DEvent(), this::onRenderFakePlayers);
     }
@@ -376,7 +376,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     public DoubleStream getPotentialEyeHeights() {
         if (grimExpandEyeHeight.get()) {
             double scale = mc.player.getScale();
-            if (mc.player.isFallFlying() || mc.player.isUsingRiptide() || mc.player.isSwimming()) {
+            if (mc.player.isFallFlying() || mc.player.isAutoSpinAttack() || mc.player.isSwimming()) {
                 return DoubleStream.concat(
                         Arrays.stream(FALL_FLYING_EYE_HEIGHTS).map(s -> s * scale),
                         DoubleStream.of(mc.player.dimensions.eyeHeight()));
@@ -389,8 +389,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     @Override
-    public Box getEffectiveBox(Entity entity) {
-        if (entity instanceof PlayerEntity && !(entity instanceof OtherClientPlayerEntity)) {
+    public AABB getEffectiveBox(Entity entity) {
+        if (entity instanceof Player && !(entity instanceof RemotePlayer)) {
             return entity.getBoundingBox();
         }
         if (grimInterpolateBox.get() && entity instanceof LivingEntity) {
@@ -399,8 +399,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return entity.getBoundingBox();
     }
 
-    public Box getEffectiveBox(Entity entity, int ticksLater) {
-        if (ticksLater <= 0 || entity instanceof PlayerEntity && !(entity instanceof OtherClientPlayerEntity)) {
+    public AABB getEffectiveBox(Entity entity, int ticksLater) {
+        if (ticksLater <= 0 || entity instanceof Player && !(entity instanceof RemotePlayer)) {
             return getEffectiveBox(entity);
         }
         if (grimInterpolateBox.get() && entity instanceof LivingEntity) {
@@ -411,52 +411,52 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return grimInterpolateBox.get() ? entity.getBoundingBox() : getVanillaInterpolatedBox(entity, ticksLater);
     }
 
-    private Box getVanillaInterpolatedBox(Entity entity, int ticksLater) {
-        PositionInterpolator interpolator = entity.getInterpolator();
-        if (interpolator == null || !interpolator.isInterpolating()) return entity.getBoundingBox();
+    private AABB getVanillaInterpolatedBox(Entity entity, int ticksLater) {
+        InterpolationHandler interpolator = entity.getInterpolation();
+        if (interpolator == null || !interpolator.hasActiveInterpolation()) return entity.getBoundingBox();
 
-        int remaining = interpolator.data.step;
-        Vec3d pos = entity.getPos();
-        Vec3d target = interpolator.getLerpedPos();
-        Vec3d lastPos = interpolator.lastPos;
+        int remaining = interpolator.interpolationData.steps;
+        Vec3 pos = entity.position();
+        Vec3 target = interpolator.position();
+        Vec3 lastPos = interpolator.previousTickPosition;
         if (lastPos != null) {
-            Vec3d delta = pos.subtract(lastPos);
-            if (entity.getEntityWorld().isSpaceEmpty(entity, entity.dimensions.getBoxAt(target.add(delta)))) {
+            Vec3 delta = pos.subtract(lastPos);
+            if (entity.level().noCollision(entity, entity.dimensions.makeBoundingBox(target.add(delta)))) {
                 target = target.add(delta);
             }
         }
         for (int i = 0; i < ticksLater && remaining > 0; i++, remaining--) {
-            pos = pos.add(target.subtract(pos).multiply(1.0 / remaining));
+            pos = pos.add(target.subtract(pos).scale(1.0 / remaining));
         }
-        return entity.getBoundingBox().offset(pos.subtract(entity.getPos()));
+        return entity.getBoundingBox().move(pos.subtract(entity.position()));
     }
 
-    public Stream<Vec3d> getPotentialEyeHeights(Vec3d pos) {
+    public Stream<Vec3> getPotentialEyeHeights(Vec3 pos) {
         return getPotentialEyeHeights().mapToObj(i -> pos.add(0, i, 0));
     }
 
-    public boolean isWithinAttackRange(Vec3d pos, Entity entity) {
+    public boolean isWithinAttackRange(Vec3 pos, Entity entity) {
         // add real place check if more than 3
-        Vec3d syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
-        Box syncBox = entity.dimensions.getBoxAt(syncPos);
-        if (syncBox.squaredMagnitude(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
+        Vec3 syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
+        AABB syncBox = entity.dimensions.makeBoundingBox(syncPos);
+        if (syncBox.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
                 >= MathUtils.s2(CombatExtra.INSTANCE.getAttackRangeAttribute() + realMaxExtraDistance.get())) {
             return false;
         }
         return isWithinAttackRange(pos, getEffectiveBox(entity), CombatExtra.INSTANCE.getAttackAtTargetRange(entity));
     }
 
-    public boolean isWithinAttackRange(Vec3d pos, Entity entity, double range) {
-        if (pos.squaredDistanceTo(entity.getPos())
+    public boolean isWithinAttackRange(Vec3 pos, Entity entity, double range) {
+        if (pos.distanceToSqr(entity.position())
                 > MathUtils.s2(range
                         + realMaxExtraDistance.get()
                         + Math.max(entity.dimensions.height(), entity.dimensions.width()))) {
             return false;
         }
-        if (!entity.getTrackedPosition().getPos().equals(Vec3d.ZERO)) {
-            Vec3d syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
-            Box syncBox = entity.dimensions.getBoxAt(syncPos);
-            if (syncBox.squaredMagnitude(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
+        if (!entity.getPositionCodec().getBase().equals(Vec3.ZERO)) {
+            Vec3 syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
+            AABB syncBox = entity.dimensions.makeBoundingBox(syncPos);
+            if (syncBox.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
                     >= MathUtils.s2(range + realMaxExtraDistance.get())) {
                 return false;
             }
@@ -464,12 +464,12 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return isWithinAttackRange(pos, getEffectiveBox(entity), range);
     }
 
-    public boolean isWithinAttackRange(Vec3d pos, Box box) {
+    public boolean isWithinAttackRange(Vec3 pos, AABB box) {
         return isWithinAttackRange(pos, box, CombatExtra.INSTANCE.getAttackRange());
     }
 
-    public boolean isWithinAttackRange(Vec3d pos, Box box, double range) {
-        if (box.squaredMagnitude(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
+    public boolean isWithinAttackRange(Vec3 pos, AABB box, double range) {
+        if (box.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
                 >= MathUtils.s2(range + realMaxExtraDistance.get())) {
             // filter all outofrange
             // optimize calculation
@@ -477,7 +477,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         }
         return getPotentialEyeHeights()
                 .mapToObj(s -> pos.add(0, s, 0))
-                .anyMatch(ps -> box.squaredMagnitude(ps) < MathUtils.s2(range));
+                .anyMatch(ps -> box.distanceToSqr(ps) < MathUtils.s2(range));
     }
 
     @Override
@@ -485,13 +485,13 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return CombatExtra.INSTANCE.getAttackAtTargetRange(val);
     }
 
-    public Vec3d getBestAttackEyePos(Vec3d pos, Entity entity) {
-        Box box = getEffectiveBox(entity);
+    public Vec3 getBestAttackEyePos(Vec3 pos, Entity entity) {
+        AABB box = getEffectiveBox(entity);
         var poses = getPotentialEyeHeights().mapToObj(s -> pos.add(0, s, 0)).toList();
-        Vec3d playerPos = pos.add(mc.player.getEyePos().subtract(mc.player.getPos()));
-        double s2 = box.squaredMagnitude(playerPos);
+        Vec3 playerPos = pos.add(mc.player.getEyePosition().subtract(mc.player.position()));
+        double s2 = box.distanceToSqr(playerPos);
         for (var pp : poses) {
-            double s3 = box.squaredMagnitude(pp);
+            double s3 = box.distanceToSqr(pp);
             if (s3 < s2) {
                 s2 = s3;
                 playerPos = pp;
@@ -500,12 +500,12 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return playerPos;
     }
 
-    public Vec3d getBestAttackEyePos(Vec3d pos, Box box) {
+    public Vec3 getBestAttackEyePos(Vec3 pos, AABB box) {
         var poses = getPotentialEyeHeights().mapToObj(s -> pos.add(0, s, 0)).toList();
-        Vec3d playerPos = pos.add(mc.player.getEyePos().subtract(mc.player.getPos()));
-        double s2 = box.squaredMagnitude(playerPos);
+        Vec3 playerPos = pos.add(mc.player.getEyePosition().subtract(mc.player.position()));
+        double s2 = box.distanceToSqr(playerPos);
         for (var pp : poses) {
-            double s3 = box.squaredMagnitude(pp);
+            double s3 = box.distanceToSqr(pp);
             if (s3 < s2) {
                 s2 = s3;
                 playerPos = pp;
@@ -514,21 +514,21 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return playerPos;
     }
 
-    public Vec3d getEntityRayCast(Vec3d pos, Entity entity) {
+    public Vec3 getEntityRayCast(Vec3 pos, Entity entity) {
         return getRaycast(pos, entity);
     }
 
-    public Optional<Vec3d> getBestAttackEyePos(Vec3d pos, Box box, double range) {
-        if (box.squaredMagnitude(pos) > MathUtils.s2(range + 3 + mc.player.dimensions.eyeHeight())) {
+    public Optional<Vec3> getBestAttackEyePos(Vec3 pos, AABB box, double range) {
+        if (box.distanceToSqr(pos) > MathUtils.s2(range + 3 + mc.player.dimensions.eyeHeight())) {
             // filter all outofrange
             // optimize calculation
             return Optional.empty();
         }
         var poses = getPotentialEyeHeights().mapToObj(s -> pos.add(0, s, 0)).toList();
-        Vec3d playerPos = pos.add(mc.player.getEyePos().subtract(mc.player.getPos()));
-        double s2 = box.squaredMagnitude(playerPos);
+        Vec3 playerPos = pos.add(mc.player.getEyePosition().subtract(mc.player.position()));
+        double s2 = box.distanceToSqr(playerPos);
         for (var pp : poses) {
-            double s3 = box.squaredMagnitude(pp);
+            double s3 = box.distanceToSqr(pp);
             if (s3 < s2) {
                 s2 = s3;
                 playerPos = pp;
@@ -542,10 +542,10 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     public boolean onAddFriend() {
-        if (mc.crosshairTarget.getType() == HitResult.Type.ENTITY
-                && ((EntityHitResult) mc.crosshairTarget).getEntity() instanceof PlayerEntity player
+        if (mc.hitResult.getType() == HitResult.Type.ENTITY
+                && ((EntityHitResult) mc.hitResult).getEntity() instanceof Player player
                 && player != mc.player) {
-            addFriend(player.getNameForScoreboard(), "");
+            addFriend(player.getScoreboardName(), "");
             return true;
         }
         return false;
@@ -602,7 +602,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         // filter not vanilla targets
         if (target == null
                 || target == mc.player
-                || (target instanceof AbstractClientPlayerEntity && !(target instanceof OtherClientPlayerEntity))) {
+                || (target instanceof AbstractClientPlayer && !(target instanceof RemotePlayer))) {
             return false;
         }
         if (isDetectedFakePlayer(target)) return false;
@@ -647,13 +647,13 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         return false;
     }
 
-    public boolean isInFriendList(PlayerEntity e) {
-        return isFriend(e.getNameForScoreboard());
+    public boolean isInFriendList(Player e) {
+        return isFriend(e.getScoreboardName());
     }
 
     public boolean isNotFriendly(Entity e) {
-        if (e instanceof PlayerEntity pl) {
-            String name = pl.getNameForScoreboard();
+        if (e instanceof Player pl) {
+            String name = pl.getScoreboardName();
             Regex regex = friendNameRegex.get();
             if (regex != null && regex.test(name)) {
                 // friend
@@ -682,13 +682,13 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         }
     }
 
-    private boolean isSameTeam(PlayerEntity pl, EquipmentSlot slot) {
-        ItemStack chestPlate = pl.getEquippedStack(slot);
-        if (chestPlate.contains(DataComponentTypes.DYED_COLOR)) {
-            ItemStack ourPlate = mc.player.getEquippedStack(slot);
-            if (ourPlate.contains(DataComponentTypes.DYED_COLOR)) {
+    private boolean isSameTeam(Player pl, EquipmentSlot slot) {
+        ItemStack chestPlate = pl.getItemBySlot(slot);
+        if (chestPlate.has(DataComponents.DYED_COLOR)) {
+            ItemStack ourPlate = mc.player.getItemBySlot(slot);
+            if (ourPlate.has(DataComponents.DYED_COLOR)) {
                 if (Objects.equals(
-                        chestPlate.get(DataComponentTypes.DYED_COLOR), ourPlate.get(DataComponentTypes.DYED_COLOR))) {
+                        chestPlate.get(DataComponents.DYED_COLOR), ourPlate.get(DataComponents.DYED_COLOR))) {
                     return true;
                 }
             }
@@ -698,12 +698,12 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     public boolean isNotTeamMate(Entity e) {
         if (teamMate.get()) {
-            if (e instanceof PlayerEntity pl) {
+            if (e instanceof Player pl) {
 
-                if (pl.getScoreboardTeam() != null && pl.getScoreboardTeam() == mc.player.getScoreboardTeam()) {
-                    Team team = pl.getScoreboardTeam();
+                if (pl.getTeam() != null && pl.getTeam() == mc.player.getTeam()) {
+                    PlayerTeam team = pl.getTeam();
                     // 过滤队友。
-                    if (!team.isFriendlyFireAllowed()) {
+                    if (!team.isAllowFriendlyFire()) {
                         return false;
                     }
                 }
@@ -722,9 +722,9 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     public boolean isNotInvulnerable(Entity e) {
         if (!invulnerable.get()) {
-            if (e instanceof PlayerEntity pl) {
+            if (e instanceof Player pl) {
                 // login players are invulnerable
-                if (pl.getAttributeValue(EntityAttributes.MOVEMENT_SPEED) < 1e-6) {
+                if (pl.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6) {
                     return false;
                 }
                 // creative players are invulnerable
@@ -742,14 +742,14 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     private boolean passHostileCheck(Entity e) {
         if (hostile.get()) {
-            if (e instanceof Angerable anger) {
-                if (e instanceof EndermanEntity enderman) return enderman.isAngry();
-                if (e instanceof PolarBearEntity bear) return bear.isWarning() || bear.isAttacking();
-                if (e instanceof IronGolemEntity || e instanceof ZombifiedPiglinEntity) {
-                    return ((MobEntity) e).isAttacking();
+            if (e instanceof NeutralMob anger) {
+                if (e instanceof EnderMan enderman) return enderman.isCreepy();
+                if (e instanceof PolarBear bear) return bear.isStanding() || bear.isAggressive();
+                if (e instanceof IronGolem || e instanceof ZombifiedPiglin) {
+                    return ((Mob) e).isAggressive();
                 }
-                long time = anger.getAngerEndTime();
-                long currentTime = e.getEntityWorld().getTime();
+                long time = anger.getPersistentAngerEndTime();
+                long currentTime = e.level().getGameTime();
                 return currentTime < time;
             }
             return false;
@@ -763,13 +763,14 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     public List<Entity> getAttackableEntities(double nearbyOverride, int ticksLater, Predicate<Entity> predicate) {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             return List.of();
         }
         List<Entity> entities = new ArrayList<>();
-        for (var re : mc.world.getEntities()) {
+        for (var re : mc.level.entitiesForRendering()) {
             double range = Math.max(nearbyOverride, CombatExtra.INSTANCE.getAttackAtTargetRange(re));
-            if (isWithinAttackRange(mc.player.getPos(), getEffectiveBox(re, ticksLater), range) && predicate.test(re)) {
+            if (isWithinAttackRange(mc.player.position(), getEffectiveBox(re, ticksLater), range)
+                    && predicate.test(re)) {
                 entities.add(re);
             }
         }
@@ -777,7 +778,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     public boolean checkWeapon(Entity e, boolean commonBow) {
-        return (!commonBow || (!(e instanceof EndermanEntity) && !(e instanceof ShulkerEntity)));
+        return (!commonBow || (!(e instanceof EnderMan) && !(e instanceof Shulker)));
     }
 
     public List<Entity> getAimableEntities(boolean commonBow) {
@@ -786,7 +787,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     public List<Entity> getAimableEntities(Predicate<Entity> predicate) {
         List<Entity> entities = new ArrayList<>();
-        List<Entity> et = ImmutableList.copyOf(mc.world.getEntities());
+        List<Entity> et = ImmutableList.copyOf(mc.level.entitiesForRendering());
         for (var e : et) {
             // 普通弓箭无法命中末影人和潜影盒，过滤这两类目标。
             if (predicate.test(e) && canPlayerDirectlySee(e)) {
@@ -799,7 +800,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     public boolean isTargetInRange(Entity e, double nearby) {
         if (mc.player == null) return false;
         nearby = Math.max(nearby, CombatExtra.INSTANCE.getAttackAtTargetRange(e));
-        return isWithinAttackRange(mc.player.getPos(), e, nearby);
+        return isWithinAttackRange(mc.player.position(), e, nearby);
     }
 
     public Entity searchAttackEntity(double nearby, boolean autoSelect) {
@@ -825,8 +826,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         if (mc.player == null) return null;
         // when tp reach, also attack the targeted entity first
 
-        if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == HitResult.Type.ENTITY) {
-            Entity entityCheck = ((EntityHitResult) mc.crosshairTarget).getEntity();
+        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.ENTITY) {
+            Entity entityCheck = ((EntityHitResult) mc.hitResult).getEntity();
             // fix: check attackable when not auto
             if (!isDetectedFakePlayer(entityCheck) && (!autoSelect || combinedPredicate.test(entityCheck))) {
                 return entityCheck;
@@ -837,7 +838,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
             // 优先处理准星命中的实体。
             // should respect whitelist
             if (combinedPredicate.test(((EntityHitResult) result).getEntity())) {
-                //                    mc.interactionManager.attackEntity(mc.player,
+                //                    mc.gameMode.attackEntity(mc.player,
                 // ((EntityHitResult)result).getEntity());
                 //                    mc.player.swingHand(Hand.MAIN_HAND);
                 //                    handleShieldPredict(mc.player.getPitch(), mc.player.getYaw());
@@ -846,8 +847,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         }
         // this use mc.crosshairTarget; if hand ...
         if (!autoSelect
-                && mc.crosshairTarget.getType() == HitResult.Type.BLOCK
-                && CombatTasks.notSuitableForAttack(mc.player.getMainHandStack())) {
+                && mc.hitResult.getType() == HitResult.Type.BLOCK
+                && CombatTasks.notSuitableForAttack(mc.player.getMainHandItem())) {
             // stop if player only want to mine a block
             return null;
         }
@@ -880,8 +881,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         if (mc.player == null) return null;
         // when tp reach, also attack the targeted entity first
 
-        if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == HitResult.Type.ENTITY) {
-            Entity entity = ((EntityHitResult) mc.crosshairTarget).getEntity();
+        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.ENTITY) {
+            Entity entity = ((EntityHitResult) mc.hitResult).getEntity();
             if (combinedPredicate.test(entity)) {
                 return entity;
             }
@@ -897,45 +898,45 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         List<Entity> targets = getAimableEntities(combinedPredicate);
         // filter raycast
         // 考虑夹角。
-        Vec3d vec3d = mc.player.getEyePos();
-        Vec3d playerRotation = mc.player.getRotationVector().normalize();
+        Vec3 vec3d = mc.player.getEyePosition();
+        Vec3 playerRotation = mc.player.getLookAngle().normalize();
         // 检查视线是否可命中目标。
         if (targets.isEmpty()) return null;
         // 根据视角偏差筛选目标。
         targets.sort(Comparator.comparingDouble(
-                e -> -e.getEyePos().subtract(vec3d).normalize().dotProduct(playerRotation)));
+                e -> -e.getEyePosition().subtract(vec3d).normalize().dot(playerRotation)));
         // Debug.info(pos);
         return targets.get(0);
     }
 
-    private double getEntityWeight(Entity e, PlayerEntity player) {
-        Vec3d vec3d = player.getEyePos();
-        Vec3d eye = player.getRotationVector().normalize();
-        var pos = e.getPos().subtract(vec3d).normalize(); // .dotProduct(eye))
+    private double getEntityWeight(Entity e, Player player) {
+        Vec3 vec3d = player.getEyePosition();
+        Vec3 eye = player.getLookAngle().normalize();
+        var pos = e.position().subtract(vec3d).normalize(); // .dotProduct(eye))
         double horizontalMultiply = (pos.x * eye.x + pos.z * eye.z);
         if (multiplyBackward.get()) {
             if (horizontalMultiply >= 0) {
-                return -((horizontalMultiply / ((e.getPos().subtract(vec3d).horizontalLength() + 1E-10)))
-                        + (e instanceof PlayerEntity ? multiplyPlayer.get() : 0.0D));
+                return -((horizontalMultiply / ((e.position().subtract(vec3d).horizontalDistance() + 1E-10)))
+                        + (e instanceof Player ? multiplyPlayer.get() : 0.0D));
             } else {
                 // rotate
                 double horizontalNormalize = horizontalMultiply / (pos.length() * eye.length() + 1E-10);
-                return -(horizontalNormalize + (e instanceof PlayerEntity ? multiplyPlayer.get() : 0.0D));
+                return -(horizontalNormalize + (e instanceof Player ? multiplyPlayer.get() : 0.0D));
             }
         } else {
-            return -(Math.abs(
-                            (horizontalMultiply) / ((e.getPos().subtract(vec3d).horizontalLength() + 1E-10)))
-                    + (e instanceof PlayerEntity ? multiplyPlayer.get() : 0.0D));
+            return -(Math.abs((horizontalMultiply)
+                            / ((e.position().subtract(vec3d).horizontalDistance() + 1E-10)))
+                    + (e instanceof Player ? multiplyPlayer.get() : 0.0D));
         }
     }
 
     public boolean isInFront(Entity entity) {
         Entity camera = mc.getCameraEntity();
         if (camera == null) return false;
-        Vec3d cameraEyePos = camera.getCameraPosVec(1.0F);
-        Vec3d viewDirection = camera.getRotationVec(1.0F);
-        Vec3d cameraToTarget = entity.getBoundingBox().getCenter().subtract(cameraEyePos);
-        return viewDirection.dotProduct(cameraToTarget) >= 0.0D;
+        Vec3 cameraEyePos = camera.getEyePosition(1.0F);
+        Vec3 viewDirection = camera.getViewVector(1.0F);
+        Vec3 cameraToTarget = entity.getBoundingBox().getCenter().subtract(cameraEyePos);
+        return viewDirection.dot(cameraToTarget) >= 0.0D;
     }
 
     //    private double withMultiply(Entity e, double v) {
@@ -946,8 +947,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     public static boolean canPlayerDirectlySee(Entity entity) {
         // 横向距离小于 300 格。
-        return entity.getPos().subtract(mc.player.getPos()).horizontalLengthSquared() < 90000
-                && !RaycastUtils.raycastAnySolidBlock(mc.player, mc.player.getEyePos(), entity.getEyePos());
+        return entity.position().subtract(mc.player.position()).horizontalDistanceSqr() < 90000
+                && !RaycastUtils.raycastAnySolidBlock(mc.player, mc.player.getEyePosition(), entity.getEyePosition());
     }
 
     private void onFriendCommandBootstrap(MainCommand mainCommand) {
@@ -959,8 +960,8 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
                             .name("list")
                             .helper("message.command.friends_command.friends.list.help")
                             .post(e -> e.executor(CommandContext.run(() -> {
-                                Debug.chat(Text.translatable("message.command.friends_command.friends.list.title")
-                                        .formatted(Formatting.GREEN));
+                                Debug.chat(Component.translatable("message.command.friends_command.friends.list.title")
+                                        .withStyle(ChatFormatting.GREEN));
                                 for (var re : playerList.friends()) {
                                     Debug.chat(re);
                                 }

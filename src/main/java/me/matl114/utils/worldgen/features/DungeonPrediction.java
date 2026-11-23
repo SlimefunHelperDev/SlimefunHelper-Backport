@@ -2,7 +2,7 @@ package me.matl114.utils.worldgen.features;
 
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * One {@code monster_room} placement attempt with its simulated room and chests.
@@ -23,7 +23,7 @@ public record DungeonPrediction(
         Confidence confidence) {
     public DungeonPrediction {
         Objects.requireNonNull(feature);
-        origin = Objects.requireNonNull(origin).toImmutable();
+        origin = Objects.requireNonNull(origin).immutable();
         chests = List.copyOf(chests);
         Objects.requireNonNull(confidence);
     }

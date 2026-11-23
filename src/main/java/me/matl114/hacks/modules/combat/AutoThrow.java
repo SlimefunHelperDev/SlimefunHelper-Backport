@@ -25,19 +25,19 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.CollisionUtil;
 import me.matl114.utils.InventoryUtils;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoThrow extends BaseModule {
     public AutoThrow() {
@@ -119,9 +119,9 @@ public class AutoThrow extends BaseModule {
 
     private final TimerExecutor effectCheck = new TimerExecutor();
 
-    public final NBTRef<EntrySet<StatusEffect>> keepPotions = builder(
-                    potions.add("keep-potion"), EntrySet.<StatusEffect>parameter())
-            .defaultValue(new EntrySet<>(Registries.STATUS_EFFECT, List.of()))
+    public final NBTRef<EntrySet<MobEffect>> keepPotions = builder(
+                    potions.add("keep-potion"), EntrySet.<MobEffect>parameter())
+            .defaultValue(new EntrySet<>(BuiltInRegistries.MOB_EFFECT, List.of()))
             .build();
 
     public final KeyBindRef manualPotion = hotkey(potions.add("manually-throw"), new MultiKeyBind())
@@ -152,34 +152,34 @@ public class AutoThrow extends BaseModule {
     boolean startMending = false;
 
     private boolean canThrow() {
-        Box box = mc.player.getBoundingBox();
+        AABB box = mc.player.getBoundingBox();
         if (avoidEnemies.get()) {
-            Box box2 = box.expand(avoidEnemyDistance.get(), avoidEnemyDistance.get(), avoidEnemyDistance.get());
+            AABB box2 = box.inflate(avoidEnemyDistance.get(), avoidEnemyDistance.get(), avoidEnemyDistance.get());
             if (TargetSelector.INSTANCE.getAttackableEntities(3).stream()
-                    .filter(s -> s instanceof PlayerEntity)
+                    .filter(s -> s instanceof Player)
                     .anyMatch(s -> s.getBoundingBox().intersects(box2))) {
                 return false;
             }
         }
         if (ground.get()) {
-            box = box.stretch(0, -acceptHeight.get(), 0);
+            box = box.expandTowards(0, -acceptHeight.get(), 0);
         }
         if (ceiling.get()) {
-            box = box.stretch(0, ceilingHeight.get(), 0);
+            box = box.expandTowards(0, ceilingHeight.get(), 0);
         }
-        if (CollisionUtil.isBoxCollided(mc.world, mc.player, box)) {
+        if (CollisionUtil.isBoxCollided(mc.level, mc.player, box)) {
             return true;
         }
 
         if (upFly.get()) {
-            Vec3d vec3d = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.normalize();
+            Vec3 vec3d = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.normalize();
             if (EntityUtils.rotationToPitch(vec3d) < -80 && PlayerStateManager.INSTANCE.lastPitch < -80) {
                 return true;
             }
         }
         if (flyAlways.get()) {
             if (mc.player.isFallFlying()
-                    && PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.horizontalLengthSquared() < 1E-2) {
+                    && PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.horizontalDistanceSqr() < 1E-2) {
                 return true;
             }
         }
@@ -188,12 +188,12 @@ public class AutoThrow extends BaseModule {
 
     private boolean canMend() {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            var stack = mc.player.getEquippedStack(slot);
-            if (stack.isEmpty() || !stack.isDamageable()) {
+            var stack = mc.player.getItemBySlot(slot);
+            if (stack.isEmpty() || !stack.isDamageableItem()) {
                 continue;
             }
 
-            if (stack.getDamage() > stopFixArmorDur.get()) {
+            if (stack.getDamageValue() > stopFixArmorDur.get()) {
                 return true;
             }
         }
@@ -205,11 +205,11 @@ public class AutoThrow extends BaseModule {
         int startFix = startFixArmorDur.get();
 
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            var stack = mc.player.getEquippedStack(slot);
-            if (stack.isEmpty() || !stack.isDamageable()) {
+            var stack = mc.player.getItemBySlot(slot);
+            if (stack.isEmpty() || !stack.isDamageableItem()) {
                 continue;
             }
-            if (stack.getDamage() > startFix) {
+            if (stack.getDamageValue() > startFix) {
                 return true;
             }
         }
@@ -230,7 +230,7 @@ public class AutoThrow extends BaseModule {
                         if (startMending) {
                             if (canMend()) {
                                 throwItem(
-                                        (item) -> item.isOf(Items.EXPERIENCE_BOTTLE) ? 1.0D : null,
+                                        (item) -> item.is(Items.EXPERIENCE_BOTTLE) ? 1.0D : null,
                                         mul.get(),
                                         xpGhostHand.get(),
                                         xpOffhand.get());
@@ -249,7 +249,7 @@ public class AutoThrow extends BaseModule {
                     } else {
                         startMending = false;
                         throwItem(
-                                (item) -> item.isOf(Items.EXPERIENCE_BOTTLE) ? 1.0D : null,
+                                (item) -> item.is(Items.EXPERIENCE_BOTTLE) ? 1.0D : null,
                                 mul.get(),
                                 xpGhostHand.get(),
                                 xpOffhand.get());
@@ -266,37 +266,37 @@ public class AutoThrow extends BaseModule {
     }
 
     public void throwPotion() {
-        if (SequencedActionManager.INSTANCE.isWaitingItemResponse(s -> s.isOf(Items.SPLASH_POTION))) {
+        if (SequencedActionManager.INSTANCE.isWaitingItemResponse(s -> s.is(Items.SPLASH_POTION))) {
             return;
         }
-        Set<RegistryEntry<StatusEffect>> onePotion = new HashSet<>();
+        Set<Holder<MobEffect>> onePotion = new HashSet<>();
         for (var re : keepPotions.get().set()) {
-            var entry = Registries.STATUS_EFFECT.getEntry(re);
-            var statusInstance = mc.player.getStatusEffect(entry);
-            if (statusInstance == null || statusInstance.isDurationBelow(20)) {
+            var entry = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(re);
+            var statusInstance = mc.player.getEffect(entry);
+            if (statusInstance == null || !statusInstance.isInfiniteDuration() && statusInstance.getDuration() <= 20) {
                 onePotion.add(entry);
             }
         }
-        Box checkUpperBox = mc.player.getBoundingBox().expand(4.0, 8.0, 4.0).stretch(0, 40, 0);
-        mc.world
-                .getEntitiesByType(EntityType.SPLASH_POTION, checkUpperBox, Predicates.alwaysTrue())
+        AABB checkUpperBox = mc.player.getBoundingBox().inflate(4.0, 8.0, 4.0).expandTowards(0, 40, 0);
+        mc.level
+                .getEntities(EntityType.SPLASH_POTION, checkUpperBox, Predicates.alwaysTrue())
                 .forEach(potion -> {
-                    var po = potion.getStack().get(DataComponentTypes.POTION_CONTENTS);
+                    var po = potion.getItem().get(DataComponents.POTION_CONTENTS);
                     if (po != null) {
-                        po.getEffects().forEach(effect -> {
-                            onePotion.remove(effect.getEffectType());
+                        po.getAllEffects().forEach(effect -> {
+                            onePotion.remove(effect.getEffect());
                         });
                     }
                 });
         if (!onePotion.isEmpty()) {
             throwItem(
                     s -> {
-                        if (s.isOf(Items.SPLASH_POTION) && s.contains(DataComponentTypes.POTION_CONTENTS)) {
-                            var con = s.get(DataComponentTypes.POTION_CONTENTS);
+                        if (s.is(Items.SPLASH_POTION) && s.has(DataComponents.POTION_CONTENTS)) {
+                            var con = s.get(DataComponents.POTION_CONTENTS);
                             if (con == null) return null;
                             int totalLevel = 0;
-                            for (var re : con.getEffects()) {
-                                if (onePotion.contains(re.getEffectType())) {
+                            for (var re : con.getAllEffects()) {
+                                if (onePotion.contains(re.getEffect())) {
                                     totalLevel += re.getAmplifier();
                                 }
                             }
@@ -311,14 +311,14 @@ public class AutoThrow extends BaseModule {
     }
 
     public void throwItem(Function<ItemStack, Double> stackPredicate, int multiply, GhostHandMode mode, boolean off) {
-        Box box = mc.player.getBoundingBox();
-        Box groundCheck = box.stretch(0, -acceptHeight.get(), 0);
-        Box ceilingCheck = box.stretch(0, ceilingHeight.get(), 0);
+        AABB box = mc.player.getBoundingBox();
+        AABB groundCheck = box.expandTowards(0, -acceptHeight.get(), 0);
+        AABB ceilingCheck = box.expandTowards(0, ceilingHeight.get(), 0);
         float pitch;
         boolean needSpeed = false;
-        if (CollisionUtil.isBoxCollided(mc.world, mc.player, groundCheck)) {
+        if (CollisionUtil.isBoxCollided(mc.level, mc.player, groundCheck)) {
             pitch = 90.0F;
-        } else if (CollisionUtil.isBoxCollided(mc.world, mc.player, ceilingCheck)) {
+        } else if (CollisionUtil.isBoxCollided(mc.level, mc.player, ceilingCheck)) {
             pitch = -90.0F;
         } else {
             needSpeed = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.y > 0.1;
@@ -331,19 +331,19 @@ public class AutoThrow extends BaseModule {
         if (cb != null) {
             for (var re = 0; re < mul; ++re) {
                 if (needSpeed) {
-                    mc.interactionManager.sendSequencedPacket(
-                            mc.world,
-                            (seq) -> new PlayerInteractItemC2SPacket(
-                                    off ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                    mc.gameMode.startPrediction(
+                            mc.level,
+                            (seq) -> new ServerboundUseItemPacket(
+                                    off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
                                     seq,
                                     PlayerStateManager.INSTANCE.lastYaw,
                                     pitch));
                     if (swingHand.get()) {
-                        mc.player.swingHand(off ? Hand.OFF_HAND : Hand.MAIN_HAND);
+                        mc.player.swing(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
                     }
                 } else {
                     InteractionTasks.interactItem(
-                            off ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                            off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
                             pitch,
                             PlayerStateManager.INSTANCE.lastYaw,
                             true,

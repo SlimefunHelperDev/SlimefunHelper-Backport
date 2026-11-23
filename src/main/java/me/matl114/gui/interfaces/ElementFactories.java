@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import me.matl114.hacks.utils.widgets.CustomGuiConfig;
 import me.matl114.hacks.utils.widgets.GuiStyle;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /** Registry of GUI element styles. */
 public final class ElementFactories {

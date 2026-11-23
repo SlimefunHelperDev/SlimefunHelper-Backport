@@ -1,7 +1,7 @@
 package me.matl114.registry;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 public class ItemRegistry {
     public static void init() {}
@@ -9,6 +9,6 @@ public class ItemRegistry {
     public static Item TESTITEM;
 
     static {
-        TESTITEM = Items.register("myitem", Item::new);
+        TESTITEM = Items.registerItem("myitem", Item::new);
     }
 }

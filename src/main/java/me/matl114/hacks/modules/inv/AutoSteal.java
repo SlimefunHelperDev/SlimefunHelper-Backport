@@ -16,17 +16,17 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class AutoSteal extends BaseModule {
     public final ModulePath autoInv = makePath(Configs.INV_CONFIG, "auto-inv");
@@ -40,18 +40,18 @@ public class AutoSteal extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> blacklistItems = builder(
                     steal.add("blacklist-items"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, Set.of()))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, Set.of()))
             .build();
 
     public final NBTRef<EntryPrimitiveMap<Item, Double>> itemPriorities = builder(
                     steal.add("item-priorities"), EntryPrimitiveMap.<Item, Double>parameter())
-            .defaultValue(new EntryPrimitiveMap<>(Registries.ITEM, NBTTypes.DOUBLE_TYPE, Map.of(), 0.0D))
+            .defaultValue(new EntryPrimitiveMap<>(BuiltInRegistries.ITEM, NBTTypes.DOUBLE_TYPE, Map.of(), 0.0D))
             .build();
 
     public final FlagRef supplyAsKit = flagBuilder(steal.add("supply-as-kit")).build();
     public final FlagRef openOnceOnly = flagBuilder(steal.add("open-once-only")).build();
 
-    private ScreenHandler activeHandler;
+    private AbstractContainerMenu activeHandler;
     private boolean cycleFinished;
     /** Replaced on every inventory refresh so queued tasks from the old refresh become stale. */
     private AtomicInteger executingTask = new AtomicInteger();
@@ -66,10 +66,11 @@ public class AutoSteal extends BaseModule {
         super.registerAll();
         registerListener(Listener.getPreGameTick(), this::onInventoryTick);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(InventoryS2CPacket.class), this::onInventoryReset);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundContainerSetContentPacket.class),
+                this::onInventoryReset);
     }
 
-    public void onInventoryTick(Event<ClientPlayerEntity> event) {
+    public void onInventoryTick(Event<LocalPlayer> event) {
         if (enable.get()) {
             stealCurrentScreen();
         } else {
@@ -77,7 +78,7 @@ public class AutoSteal extends BaseModule {
         }
     }
 
-    public void onInventoryReset(Event<InventoryS2CPacket> event) {
+    public void onInventoryReset(Event<ClientboundContainerSetContentPacket> event) {
         // Invalidate queued slot actions without ending the current screen's one-time cycle.
         executingTask = new AtomicInteger();
     }
@@ -86,13 +87,13 @@ public class AutoSteal extends BaseModule {
         if (mc.player == null) {
             return false;
         }
-        if (!(InvTasks.getCurrentServerScreen(mc.player) instanceof HandledScreen<?> screen)
-                || screen instanceof CreativeInventoryScreen) {
+        if (!(InvTasks.getCurrentServerScreen(mc.player) instanceof AbstractContainerScreen<?> screen)
+                || screen instanceof CreativeModeInventoryScreen) {
             resetIfClosed();
             return false;
         }
 
-        ScreenHandler handler = screen.getScreenHandler();
+        AbstractContainerMenu handler = screen.getMenu();
         if (handler != activeHandler) {
             reset();
             activeHandler = handler;
@@ -110,17 +111,17 @@ public class AutoSteal extends BaseModule {
                 supplyAsKit.get() ? getPlayerItemCounts() : Map.of();
         boolean supply = supplyAsKit.get();
         List<Slot> candidates = handler.slots.stream()
-                .filter(slot -> !(slot.inventory instanceof PlayerInventory))
-                .filter(slot -> !slot.getStack().isEmpty())
-                .filter(slot -> !blacklistItems.get().test(slot.getStack().getItem()))
-                .filter(slot -> shouldTake(slot.getStack(), targetCounts, inventoryCounts))
+                .filter(slot -> !(slot.container instanceof Inventory))
+                .filter(slot -> !slot.getItem().isEmpty())
+                .filter(slot -> !blacklistItems.get().test(slot.getItem().getItem()))
+                .filter(slot -> shouldTake(slot.getItem(), targetCounts, inventoryCounts))
                 .sorted(Comparator.comparingDouble(
-                                (Slot slot) -> priorityOf(slot.getStack().getItem()))
+                                (Slot slot) -> priorityOf(slot.getItem().getItem()))
                         .reversed())
                 .toList();
 
         for (Slot slot : candidates) {
-            ItemStack template = slot.getStack().copy();
+            ItemStack template = slot.getItem().copy();
             int amount = supply
                     ? Math.min(
                             template.getCount(),
@@ -146,7 +147,7 @@ public class AutoSteal extends BaseModule {
     }
 
     private int executeStealTask(
-            ScreenHandler handler,
+            AbstractContainerMenu handler,
             AtomicInteger taskCounter,
             int slotIndex,
             ItemStack template,
@@ -157,20 +158,20 @@ public class AutoSteal extends BaseModule {
             if (taskCounter != executingTask
                     || activeHandler != handler
                     || mc.player == null
-                    || mc.interactionManager == null
+                    || mc.gameMode == null
                     || InvTasks.getCurrentServerScreenHandler(mc.player) != handler
                     || slotIndex < 0
                     || slotIndex >= handler.slots.size()) {
                 return 0;
             }
-            ItemStack current = handler.getSlot(slotIndex).getStack();
+            ItemStack current = handler.getSlot(slotIndex).getItem();
             if (current.isEmpty()
-                    || !ItemStack.areItemsAndComponentsEqual(current, template)
+                    || !ItemStack.isSameItemSameComponents(current, template)
                     || blacklistItems.get().test(current.getItem())) {
                 return 0;
             }
             if (!supply) {
-                InvTasks.clickSlotAsync(slotIndex, 0, SlotActionType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slotIndex, 0, ClickType.QUICK_MOVE);
                 return current.getCount();
             }
 
@@ -182,7 +183,7 @@ public class AutoSteal extends BaseModule {
                 return 0;
             }
             if (amount >= current.getCount()) {
-                InvTasks.clickSlotAsync(slotIndex, 0, SlotActionType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slotIndex, 0, ClickType.QUICK_MOVE);
                 return current.getCount();
             }
 
@@ -195,18 +196,16 @@ public class AutoSteal extends BaseModule {
             int transferAmount = Math.min(amount, destinationCapacity(destination, current));
             InvTasks.moveStackFromToAmount(handler, slotIndex, destinationIndex, transferAmount);
             return Math.max(
-                    0, sourceCount - handler.getSlot(slotIndex).getStack().getCount());
+                    0, sourceCount - handler.getSlot(slotIndex).getItem().getCount());
         } finally {
             // Always release the count held by this task, including stale and failed tasks.
             taskCounter.decrementAndGet();
         }
     }
 
-    private Slot findPlayerDestination(ScreenHandler handler, ItemStack source) {
+    private Slot findPlayerDestination(AbstractContainerMenu handler, ItemStack source) {
         for (Slot slot : handler.slots) {
-            if (slot.inventory instanceof PlayerInventory
-                    && slot.canInsert(source)
-                    && destinationCapacity(slot, source) > 0) {
+            if (slot.container instanceof Inventory && slot.mayPlace(source) && destinationCapacity(slot, source) > 0) {
                 return slot;
             }
         }
@@ -214,14 +213,14 @@ public class AutoSteal extends BaseModule {
     }
 
     private int destinationCapacity(Slot destination, ItemStack source) {
-        ItemStack current = destination.getStack();
+        ItemStack current = destination.getItem();
         if (current.isEmpty()) {
-            return source.getMaxCount();
+            return source.getMaxStackSize();
         }
-        if (!ItemStack.areItemsAndComponentsEqual(current, source)) {
+        if (!ItemStack.isSameItemSameComponents(current, source)) {
             return 0;
         }
-        return current.getMaxCount() - current.getCount();
+        return current.getMaxStackSize() - current.getCount();
     }
 
     private boolean shouldTake(
@@ -262,9 +261,9 @@ public class AutoSteal extends BaseModule {
     private Map<KitReplenish.ReplenishTemplate, Integer> getPlayerItemCounts() {
         Map<KitReplenish.ReplenishTemplate, Integer> counts = new HashMap<>();
         if (mc.player != null) {
-            PlayerInventory inventory = mc.player.getInventory();
-            for (int i = 0; i < inventory.size(); i++) {
-                ItemStack stack = inventory.getStack(i);
+            Inventory inventory = mc.player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                ItemStack stack = inventory.getItem(i);
                 if (!stack.isEmpty()) {
                     counts.merge(KitReplenish.ReplenishTemplate.of(stack), stack.getCount(), Integer::sum);
                 }

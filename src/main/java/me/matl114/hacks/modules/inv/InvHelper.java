@@ -19,13 +19,13 @@ import me.matl114.managers.Tasks;
 import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class InvHelper extends BaseModule {
     public InvHelper() {
@@ -110,10 +110,10 @@ public class InvHelper extends BaseModule {
             .build();
 
     public final NBTRef<EntrySet<Item>> dropList = builder(drop.add("drop-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of()))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of()))
             .build();
 
-    Map<Hand, ItemStack> preTickItems = new EnumMap<>(Hand.class);
+    Map<InteractionHand, ItemStack> preTickItems = new EnumMap<>(InteractionHand.class);
     int preTickSelected;
 
     @Override
@@ -130,8 +130,11 @@ public class InvHelper extends BaseModule {
     public void onInventoryTick() {
         if (checkNull()) return;
         preTickItems.put(
-                Hand.MAIN_HAND, mc.player.getStackInHand(Hand.MAIN_HAND).copy());
-        preTickItems.put(Hand.OFF_HAND, mc.player.getStackInHand(Hand.OFF_HAND).copy());
+                InteractionHand.MAIN_HAND,
+                mc.player.getItemInHand(InteractionHand.MAIN_HAND).copy());
+        preTickItems.put(
+                InteractionHand.OFF_HAND,
+                mc.player.getItemInHand(InteractionHand.OFF_HAND).copy());
         preTickSelected = InventoryUtils.getSelectedSlot();
         if (++timer >= checkDelay.get()) {
             timer = 0;
@@ -139,21 +142,21 @@ public class InvHelper extends BaseModule {
             return;
         }
         int total = totalOp.get();
-        PlayerInventory inventory = mc.player.getInventory();
+        Inventory inventory = mc.player.getInventory();
         if (autoDrop.get()) {
             Set<Item> dropSet = dropList.get().set();
             if (!dropSet.isEmpty()) {
                 for (var re = 0; re < InventoryUtils.getPlayerBackpackSize(); ++re) {
-                    ItemStack stack = inventory.getStack(re);
+                    ItemStack stack = inventory.getItem(re);
                     if (!stack.isEmpty() && dropSet.contains(stack.getItem())) {
                         int idx = re;
                         InvTasks.getClickExecutor().execute(() -> {
-                            ItemStack stack2 = inventory.getStack(idx);
+                            ItemStack stack2 = inventory.getItem(idx);
                             if (!stack2.isEmpty() && dropSet.contains(stack2.getItem())) {
                                 var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                                var slotIndex = handler.getSlotIndex(inventory, idx);
+                                var slotIndex = handler.findSlot(inventory, idx);
                                 if (slotIndex.isPresent()) {
-                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 1, SlotActionType.THROW);
+                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 1, ClickType.THROW);
                                     return true;
                                 }
                             }
@@ -169,36 +172,37 @@ public class InvHelper extends BaseModule {
 
         if (autoMerge.get()) {
             for (var re = 0; re < InventoryUtils.getPlayerBackpackSize(); ++re) {
-                ItemStack stack = inventory.getStack(re);
-                if (!stack.isEmpty() && (double) stack.getCount() < (autoMergePercentage.get() * stack.getMaxCount())) {
+                ItemStack stack = inventory.getItem(re);
+                if (!stack.isEmpty()
+                        && (double) stack.getCount() < (autoMergePercentage.get() * stack.getMaxStackSize())) {
                     int idx = re;
                     for (var find = re + 1; find < InventoryUtils.getPlayerBackpackSize(); ++find) {
                         if (find == re) continue;
-                        ItemStack stack2 = inventory.getStack(find);
+                        ItemStack stack2 = inventory.getItem(find);
                         if (!stack2.isEmpty()
-                                && stack2.getCount() < stack2.getMaxCount()
-                                && ItemStack.areItemsAndComponentsEqual(stack, stack2)) {
+                                && stack2.getCount() < stack2.getMaxStackSize()
+                                && ItemStack.isSameItemSameComponents(stack, stack2)) {
                             int findIdx = find;
                             InvTasks.getClickExecutor().execute(() -> {
-                                ItemStack stack3 = inventory.getStack(idx);
-                                ItemStack stack4 = inventory.getStack(findIdx);
+                                ItemStack stack3 = inventory.getItem(idx);
+                                ItemStack stack4 = inventory.getItem(findIdx);
                                 if (!stack3.isEmpty()
                                         && (double) stack3.getCount()
-                                                < (autoMergePercentage.get() * stack3.getMaxCount())
+                                                < (autoMergePercentage.get() * stack3.getMaxStackSize())
                                         && !stack4.isEmpty()
-                                        && stack4.getCount() < stack4.getMaxCount()
-                                        && ItemStack.areItemsAndComponentsEqual(stack3, stack4)) {
+                                        && stack4.getCount() < stack4.getMaxStackSize()
+                                        && ItemStack.isSameItemSameComponents(stack3, stack4)) {
                                     var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                                    var slotIndex = handler.getSlotIndex(inventory, idx);
-                                    var targetIndex = handler.getSlotIndex(inventory, findIdx);
+                                    var slotIndex = handler.findSlot(inventory, idx);
+                                    var targetIndex = handler.findSlot(inventory, findIdx);
                                     if (slotIndex.isPresent() && targetIndex.isPresent()) {
                                         boolean needPickUp =
-                                                !handler.getCursorStack().isEmpty();
-                                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                        needPickUp |= !handler.getCursorStack().isEmpty();
+                                                !handler.getCarried().isEmpty();
+                                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                        needPickUp |= !handler.getCarried().isEmpty();
                                         if (needPickUp) {
-                                            InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, SlotActionType.PICKUP);
+                                            InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
                                         }
                                         return true;
                                     }
@@ -216,8 +220,8 @@ public class InvHelper extends BaseModule {
         }
         if (autoStack.get()) {
             for (var i = 0; i < 9; ++i) {
-                ItemStack stack = inventory.getStack(i);
-                if (!stack.isEmpty() && (double) stack.getCount() < (stackPercentage.get() * stack.getMaxCount())) {
+                ItemStack stack = inventory.getItem(i);
+                if (!stack.isEmpty() && (double) stack.getCount() < (stackPercentage.get() * stack.getMaxStackSize())) {
                     if (resupply(inventory, i, stack, false)) {
                         if (--total <= 0) {
                             return;
@@ -228,8 +232,8 @@ public class InvHelper extends BaseModule {
             }
             if (offHandStack.get()) {
                 int i = 40;
-                ItemStack stack = inventory.getStack(i);
-                if (!stack.isEmpty() && (double) stack.getCount() < (stackPercentage.get() * stack.getMaxCount())) {
+                ItemStack stack = inventory.getItem(i);
+                if (!stack.isEmpty() && (double) stack.getCount() < (stackPercentage.get() * stack.getMaxStackSize())) {
                     resupply(inventory, i, stack, false);
                 }
             }
@@ -243,30 +247,30 @@ public class InvHelper extends BaseModule {
         if (resupplyUsing.get() && InteractManager.INSTANCE.duringInputEvent) {
             ItemStack stack = event.context.handItem();
             if (stack.isEmpty()) return;
-            Hand hand = event.context.hand();
+            InteractionHand hand = event.context.hand();
             // ghost hand items
-            if (!ItemStack.areItemsAndComponentsEqual(preTickItems.get(hand), stack)
-                    || (hand == Hand.MAIN_HAND && preTickSelected != InventoryUtils.getSelectedSlot())) {
+            if (!ItemStack.isSameItemSameComponents(preTickItems.get(hand), stack)
+                    || (hand == InteractionHand.MAIN_HAND && preTickSelected != InventoryUtils.getSelectedSlot())) {
                 return;
             }
-            ItemStack currentHandItem = mc.player.getStackInHand(hand);
+            ItemStack currentHandItem = mc.player.getItemInHand(hand);
             if (currentHandItem.getCount() != stack.getCount()
-                    || !ItemStack.areItemsAndComponentsEqual(stack, currentHandItem)) {
-                int slot = hand == Hand.MAIN_HAND ? InventoryUtils.getSelectedSlot() : 40;
+                    || !ItemStack.isSameItemSameComponents(stack, currentHandItem)) {
+                int slot = hand == InteractionHand.MAIN_HAND ? InventoryUtils.getSelectedSlot() : 40;
                 if (currentHandItem.isEmpty()
-                        || !currentHandItem.isOf(stack.getItem())
-                        || (currentHandItem.getCount() < (resupplyPercentage.get() * stack.getMaxCount()))) {
+                        || !currentHandItem.is(stack.getItem())
+                        || (currentHandItem.getCount() < (resupplyPercentage.get() * stack.getMaxStackSize()))) {
                     hasAnyUse = true;
                     Tasks.scheduleDelayedPre(
                             () -> {
                                 if (!hasAnyUse) return;
                                 hasAnyUse = false;
-                                ItemStack handItem2 = mc.player.getStackInHand(hand);
+                                ItemStack handItem2 = mc.player.getItemInHand(hand);
                                 if (!handItem2.isEmpty()
-                                        && !ItemStack.areItemsAndComponentsEqual(handItem2, currentHandItem)) {
+                                        && !ItemStack.isSameItemSameComponents(handItem2, currentHandItem)) {
                                     return;
                                 }
-                                PlayerInventory inventory2 = mc.player.getInventory();
+                                Inventory inventory2 = mc.player.getInventory();
                                 resupply(inventory2, slot, stack, true);
                             },
                             0);
@@ -279,29 +283,29 @@ public class InvHelper extends BaseModule {
         if (resupplyUsingOn.get() && InteractManager.INSTANCE.duringInputEvent) {
             ItemStack stack = event.context.handItem();
             if (stack.isEmpty()) return;
-            Hand hand = event.context.hand();
+            InteractionHand hand = event.context.hand();
             // ghost hand items
-            if (!ItemStack.areItemsAndComponentsEqual(preTickItems.get(hand), stack)
-                    || (hand == Hand.MAIN_HAND && preTickSelected != InventoryUtils.getSelectedSlot())) {
+            if (!ItemStack.isSameItemSameComponents(preTickItems.get(hand), stack)
+                    || (hand == InteractionHand.MAIN_HAND && preTickSelected != InventoryUtils.getSelectedSlot())) {
                 return;
             }
-            ItemStack currentHandItem = mc.player.getStackInHand(hand);
+            ItemStack currentHandItem = mc.player.getItemInHand(hand);
             if (currentHandItem.getCount() != stack.getCount()
-                    || !ItemStack.areItemsAndComponentsEqual(stack, currentHandItem)) {
-                int slot = hand == Hand.MAIN_HAND ? InventoryUtils.getSelectedSlot() : 40;
+                    || !ItemStack.isSameItemSameComponents(stack, currentHandItem)) {
+                int slot = hand == InteractionHand.MAIN_HAND ? InventoryUtils.getSelectedSlot() : 40;
                 if (currentHandItem.isEmpty()
-                        || !currentHandItem.isOf(stack.getItem())
-                        || (currentHandItem.getCount() < (resupplyPercentage.get() * stack.getMaxCount()))) {
+                        || !currentHandItem.is(stack.getItem())
+                        || (currentHandItem.getCount() < (resupplyPercentage.get() * stack.getMaxStackSize()))) {
                     hasAnyUseOn = true;
                     Tasks.scheduleDelayedPre(
                             () -> {
                                 if (!hasAnyUseOn) return;
                                 hasAnyUseOn = false;
-                                ItemStack handItem2 = mc.player.getStackInHand(hand);
-                                if (!ItemStack.areItemsAndComponentsEqual(handItem2, currentHandItem)) {
+                                ItemStack handItem2 = mc.player.getItemInHand(hand);
+                                if (!ItemStack.isSameItemSameComponents(handItem2, currentHandItem)) {
                                     return;
                                 }
-                                PlayerInventory inventory2 = mc.player.getInventory();
+                                Inventory inventory2 = mc.player.getInventory();
                                 resupply(inventory2, slot, stack, true);
                             },
                             0);
@@ -318,51 +322,50 @@ public class InvHelper extends BaseModule {
         }
     }
 
-    private boolean resupply(PlayerInventory inventory, int idx, ItemStack stack, boolean usingHotbar) {
-        ItemStack currentStack = inventory.getStack(idx);
+    private boolean resupply(Inventory inventory, int idx, ItemStack stack, boolean usingHotbar) {
+        ItemStack currentStack = inventory.getItem(idx);
         var handler0 = InvTasks.getCurrentServerScreenHandler(mc.player);
-        ItemStack cursorStack = handler0.getCursorStack();
-        if (ItemStack.areItemsAndComponentsEqual(stack, cursorStack)) {
+        ItemStack cursorStack = handler0.getCarried();
+        if (ItemStack.isSameItemSameComponents(stack, cursorStack)) {
             InvTasks.getClickExecutor().execute(() -> {
                 var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                if (ItemStack.areItemsAndComponentsEqual(stack, handler.getCursorStack())) {
-                    var slotIndex = handler.getSlotIndex(inventory, idx);
+                if (ItemStack.isSameItemSameComponents(stack, handler.getCarried())) {
+                    var slotIndex = handler.findSlot(inventory, idx);
                     if (slotIndex.isPresent()) {
-                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, SlotActionType.PICKUP);
+                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
                         return true;
                     }
                 }
                 return false;
             });
         }
-        if (ItemStack.areItemsAndComponentsEqual(stack, currentStack)) {
+        if (ItemStack.isSameItemSameComponents(stack, currentStack)) {
             for (var find = usingHotbar ? 0 : 9; find < InventoryUtils.getPlayerBackpackSize(); ++find) {
                 if (find == idx) continue;
-                ItemStack stack2 = inventory.getStack(find);
-                if (!stack2.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, stack2)) {
+                ItemStack stack2 = inventory.getItem(find);
+                if (!stack2.isEmpty() && ItemStack.isSameItemSameComponents(stack, stack2)) {
                     int findIndex = find;
                     InvTasks.getClickExecutor().execute(() -> {
-                        ItemStack stack3 = inventory.getStack(idx);
-                        ItemStack stack4 = inventory.getStack(findIndex);
+                        ItemStack stack3 = inventory.getItem(idx);
+                        ItemStack stack4 = inventory.getItem(findIndex);
                         if (!stack3.isEmpty()
-                                && (double) stack3.getCount() < stack3.getMaxCount()
-                                && ItemStack.areItemsAndComponentsEqual(stack, stack3)
+                                && (double) stack3.getCount() < stack3.getMaxStackSize()
+                                && ItemStack.isSameItemSameComponents(stack, stack3)
                                 && !stack4.isEmpty()
-                                && ItemStack.areItemsAndComponentsEqual(stack3, stack4)) {
+                                && ItemStack.isSameItemSameComponents(stack3, stack4)) {
                             var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                            var slotIndex = handler.getSlotIndex(inventory, idx);
-                            var targetIndex = handler.getSlotIndex(inventory, findIndex);
+                            var slotIndex = handler.findSlot(inventory, idx);
+                            var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent()) {
-                                if (stack4.getCount() >= stack4.getMaxCount()) {
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, SlotActionType.SWAP);
+                                if (stack4.getCount() >= stack4.getMaxStackSize()) {
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ClickType.SWAP);
                                 } else if (slotIndex.isPresent()) {
-                                    boolean needPickUp =
-                                            !handler.getCursorStack().isEmpty();
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                    needPickUp |= !handler.getCursorStack().isEmpty();
+                                    boolean needPickUp = !handler.getCarried().isEmpty();
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                    needPickUp |= !handler.getCarried().isEmpty();
                                     if (needPickUp) {
-                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, SlotActionType.PICKUP);
+                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
                                     }
                                 }
                                 return true;
@@ -376,16 +379,16 @@ public class InvHelper extends BaseModule {
         } else {
             for (var find = usingHotbar ? 0 : 9; find < InventoryUtils.getPlayerBackpackSize(); ++find) {
                 if (find == idx) continue;
-                ItemStack stack2 = inventory.getStack(find);
-                if (!stack2.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, stack2)) {
+                ItemStack stack2 = inventory.getItem(find);
+                if (!stack2.isEmpty() && ItemStack.isSameItemSameComponents(stack, stack2)) {
                     int findIndex = find;
                     InvTasks.getClickExecutor().execute(() -> {
-                        ItemStack stack4 = inventory.getStack(findIndex);
-                        if (!stack4.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, stack4)) {
+                        ItemStack stack4 = inventory.getItem(findIndex);
+                        if (!stack4.isEmpty() && ItemStack.isSameItemSameComponents(stack, stack4)) {
                             var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                            var targetIndex = handler.getSlotIndex(inventory, findIndex);
+                            var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent()) {
-                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, SlotActionType.SWAP);
+                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ClickType.SWAP);
                                 return true;
                             }
                         }
@@ -401,19 +404,19 @@ public class InvHelper extends BaseModule {
 
     private boolean onMergeInventory() {
         if (checkNull()) return false;
-        if (!(mc.currentScreen instanceof HandledScreen<?>)) return false;
+        if (!(mc.screen instanceof AbstractContainerScreen<?>)) return false;
         var inventory = mc.player.getInventory();
         boolean[] locked = new boolean[InventoryUtils.getPlayerBackpackSize()];
         for (var i = 0; i < InventoryUtils.getPlayerBackpackSize(); ++i) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isEmpty() || stack.getCount() >= stack.getMaxCount()) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty() || stack.getCount() >= stack.getMaxStackSize()) {
                 locked[i] = true;
                 continue;
             }
         }
         for (var i = 0; i < InventoryUtils.getPlayerBackpackSize(); ++i) {
             if (locked[i]) continue;
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (stack.isEmpty()) continue;
             int idx = i;
             for (var j = 0; j < InventoryUtils.getPlayerBackpackSize(); ++j) {
@@ -423,29 +426,29 @@ public class InvHelper extends BaseModule {
                 if (locked[j]) {
                     continue;
                 }
-                ItemStack stack3 = inventory.getStack(j);
-                if (!stack3.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, stack3)) {
+                ItemStack stack3 = inventory.getItem(j);
+                if (!stack3.isEmpty() && ItemStack.isSameItemSameComponents(stack, stack3)) {
                     int findIndex = j;
                     InvTasks.getClickExecutor().execute(() -> {
-                        ItemStack stack4 = inventory.getStack(idx);
-                        ItemStack stack5 = inventory.getStack(findIndex);
-                        if (stack4.isEmpty() || stack4.getCount() >= stack4.getMaxCount()) {
+                        ItemStack stack4 = inventory.getItem(idx);
+                        ItemStack stack5 = inventory.getItem(findIndex);
+                        if (stack4.isEmpty() || stack4.getCount() >= stack4.getMaxStackSize()) {
                             locked[idx] = true;
                         }
-                        if (stack5.isEmpty() || stack5.getCount() >= stack5.getMaxCount()) {
+                        if (stack5.isEmpty() || stack5.getCount() >= stack5.getMaxStackSize()) {
                             locked[findIndex] = true;
                         }
                         if (!locked[idx] && !locked[findIndex]) {
                             var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                            var slotIndex = handler.getSlotIndex(inventory, idx);
-                            var targetIndex = handler.getSlotIndex(inventory, findIndex);
+                            var slotIndex = handler.findSlot(inventory, idx);
+                            var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent() && slotIndex.isPresent()) {
-                                boolean needPickUp = !handler.getCursorStack().isEmpty();
-                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, SlotActionType.PICKUP);
-                                needPickUp |= !handler.getCursorStack().isEmpty();
+                                boolean needPickUp = !handler.getCarried().isEmpty();
+                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                needPickUp |= !handler.getCarried().isEmpty();
                                 if (needPickUp) {
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, SlotActionType.PICKUP);
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
                                     locked[idx] = true;
                                 } else {
                                     locked[findIndex] = true;

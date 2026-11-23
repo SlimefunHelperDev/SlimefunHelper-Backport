@@ -28,24 +28,24 @@ import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.MathUtils;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.FenceGateBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoTrap extends BaseModule {
     public AutoTrap() {
@@ -89,7 +89,7 @@ public class AutoTrap extends BaseModule {
 
     public final FlagRef useWhiteList = flagBuilder(root.add("use-white-list")).build();
     public final NBTRef<EntrySet<Item>> whiteList = builder(root.add("white-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.OBSIDIAN)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.OBSIDIAN)))
             .build();
     public final FlagRef onlyBlastResistance = builder(root.add("only-blast-resistance"), Boolean.class)
             .defaultValue(true)
@@ -131,12 +131,12 @@ public class AutoTrap extends BaseModule {
             int maxInteractions = multiply.get();
 
             if (autoCrawl.get()) {
-                List<PlayerEntity> targets = getTargets();
+                List<Player> targets = getTargets();
                 if (targets.isEmpty()) {
                     return;
                 }
-                for (PlayerEntity target : targets) {
-                    Vec3d predictedPos =
+                for (Player target : targets) {
+                    Vec3 predictedPos =
                             PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
                     interactions += tryAutoCrawl(predictedPos);
                     if (interactions >= maxInteractions) {
@@ -146,11 +146,11 @@ public class AutoTrap extends BaseModule {
                 }
             }
             if (enable.get()) {
-                List<PlayerEntity> targets = getTargets();
+                List<Player> targets = getTargets();
                 if (targets.isEmpty()) {
                     return;
                 }
-                for (PlayerEntity target : targets) {
+                for (Player target : targets) {
                     interactions += placeTrap(target, maxInteractions - interactions);
                     if (interactions >= maxInteractions) {
                         delayTicks = 0;
@@ -165,35 +165,34 @@ public class AutoTrap extends BaseModule {
         }
     }
 
-    private List<PlayerEntity> getTargets() {
+    private List<Player> getTargets() {
         if (TargetSelector.INSTANCE == null) {
             return List.of();
         }
         return TargetSelector.INSTANCE.getAttackableEntities(targetRange.get()).stream()
-                .filter(PlayerEntity.class::isInstance)
-                .map(PlayerEntity.class::cast)
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
                 .filter(EntityUtils::isEntityValid)
                 .filter(target -> target != mc.player)
-                .sorted(Comparator.comparingDouble(mc.player::squaredDistanceTo))
+                .sorted(Comparator.comparingDouble(mc.player::distanceToSqr))
                 .toList();
     }
 
-    private int placeTrap(PlayerEntity target, int remainingInteractions) {
+    private int placeTrap(Player target, int remainingInteractions) {
         if (remainingInteractions <= 0) {
             return 0;
         }
         Predictor predictor = PositionPredict.INSTANCE.getPredictor(target);
-        Vec3d predictedPos =
-                PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
-        Vec3d knownMovement = predictor.getKnownDeltaMovement();
-        Box predictedBox = target.getBoundingBox().offset(predictedPos.subtract(target.getPos()));
+        Vec3 predictedPos = PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
+        Vec3 knownMovement = predictor.getKnownDeltaMovement();
+        AABB predictedBox = target.getBoundingBox().move(predictedPos.subtract(target.position()));
         boolean collision =
                 mc.player.getBoundingBox().contains(target.getBoundingBox().getCenter());
         int maxY = (int) Math.ceil(predictedBox.maxY);
         int minY = (int) Math.floor(predictedBox.minY);
         Set<BlockPos> candidates = new LinkedHashSet<>();
 
-        boolean crawling = target.getPose() == EntityPose.SWIMMING;
+        boolean crawling = target.getPose() == Pose.SWIMMING;
 
         Set<BlockPos> ceilings = new LinkedHashSet<>();
         if (ceiling.get()) {
@@ -213,16 +212,17 @@ public class AutoTrap extends BaseModule {
         Set<BlockPos> footAroundCandidates = getSurroundCandidates(footOccupied, footDirections);
         if (crawling ? headAroundCrawling.get() : headAroundStanding.get()) {
             Direction[] headDirections = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
-            Arrays.sort(headDirections, Comparator.comparingDouble(direction -> -(Vec3d.of(direction.getVector())
-                    .dotProduct(knownMovement))));
+            Arrays.sort(headDirections, Comparator.comparingDouble(direction -> -(Vec3.atLowerCornerOf(
+                            direction.getUnitVec3i())
+                    .dot(knownMovement))));
             for (int y = (crawling ? minY : minY + 1); y < maxY; y++) {
                 var headOccupied = MathUtils.getOccupiedHorizontalBlockPositions(predictedBox, y);
                 footCandidates.addAll(getSurroundCandidates(headOccupied, headDirections));
             }
         }
         for (var bp : footAroundCandidates) {
-            BlockState stateUp = mc.world.getBlockState(bp.up());
-            if (foot.get() || (footCandidates.contains(bp.up()) && (stateUp.isAir() || stateUp.isLiquid()))) {
+            BlockState stateUp = mc.level.getBlockState(bp.above());
+            if (foot.get() || (footCandidates.contains(bp.above()) && (stateUp.isAir() || stateUp.liquid()))) {
                 footCandidates.add(bp);
             }
         }
@@ -232,18 +232,18 @@ public class AutoTrap extends BaseModule {
         if (scaffold.get()) {
             for (var y : new int[] {minY - 1, maxY}) {
                 for (var bp0 : footAroundCandidates) {
-                    BlockPos scaffold1 = bp0.withY(y);
-                    BlockPos scaffoldAgaint = y == minY - 1 ? scaffold1.up() : scaffold1.down();
-                    BlockState state1 = mc.world.getBlockState(scaffoldAgaint);
-                    if (candidates.contains(scaffoldAgaint) && (state1.isAir() || state1.isLiquid())) {
+                    BlockPos scaffold1 = bp0.atY(y);
+                    BlockPos scaffoldAgaint = y == minY - 1 ? scaffold1.above() : scaffold1.below();
+                    BlockState state1 = mc.level.getBlockState(scaffoldAgaint);
+                    if (candidates.contains(scaffoldAgaint) && (state1.isAir() || state1.liquid())) {
                         scaffoldCandidates.add(scaffold1);
                     } else {
                         for (var dir : footDirections) {
-                            BlockPos bp2 = scaffold1.offset(dir);
+                            BlockPos bp2 = scaffold1.relative(dir);
                             if (ceilings.contains(bp2)) {
-                                BlockState state2 = mc.world.getBlockState(bp2);
-                                if (state2.isAir() || state2.isLiquid()) {
-                                    if (InteractionTasks.checkPositionPlace(scaffold1, dir, mc.player.getPos())) {
+                                BlockState state2 = mc.level.getBlockState(bp2);
+                                if (state2.isAir() || state2.liquid()) {
+                                    if (InteractionTasks.checkPositionPlace(scaffold1, dir, mc.player.position())) {
                                         scaffoldCandidates.add(scaffold1);
                                         break;
                                     }
@@ -269,8 +269,8 @@ public class AutoTrap extends BaseModule {
         int placed = 0;
         Runnable callback = null;
         for (BlockPos pos : ordered) {
-            BlockState state = mc.world.getBlockState(pos);
-            if (!state.isAir() && !state.isLiquid() && !state.isReplaceable()) {
+            BlockState state = mc.level.getBlockState(pos);
+            if (!state.isAir() && !state.liquid() && !state.canBeReplaced()) {
                 continue;
             }
             FlagEntry<BlockHitResult> hitResult = InteractionTasks.getPlaceSupportingResult(
@@ -279,7 +279,7 @@ public class AutoTrap extends BaseModule {
                 continue;
             }
             if (!InteractExtra.INSTANCE.isWithinInteractRange(
-                            mc.player.getPos(), hitResult.val().getBlockPos())
+                            mc.player.position(), hitResult.val().getBlockPos())
                     || !InteractionTasks.canHandleInteract(mode.get(), hitResult.val())) {
                 continue;
             }
@@ -290,7 +290,10 @@ public class AutoTrap extends BaseModule {
                 }
             }
             boolean completed = InteractionTasks.handlePlaceMode(
-                    mode.get(), hitResult.val(), handIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                    mode.get(),
+                    hitResult.val(),
+                    handIsOffhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                    swingHand.get());
             placed++;
             if (!completed || placed >= maxPlaces) {
                 break;
@@ -306,7 +309,7 @@ public class AutoTrap extends BaseModule {
         Set<BlockPos> result = new LinkedHashSet<>();
         for (Direction direction : directions) {
             for (BlockPos occupiedPos : occupied) {
-                BlockPos candidate = occupiedPos.offset(direction);
+                BlockPos candidate = occupiedPos.relative(direction);
                 if (occupied.contains(candidate)) {
                     continue;
                 }
@@ -316,27 +319,27 @@ public class AutoTrap extends BaseModule {
         return result;
     }
 
-    private int tryAutoCrawl(Vec3d predictedPos) {
-        BlockPos feetPos = BlockPos.ofFloored(predictedPos);
-        BlockPos supportPos = feetPos.down();
-        BlockState supportState = mc.world.getBlockState(supportPos);
-        if (supportState.getCollisionShape(mc.world, supportPos).isEmpty()) {
+    private int tryAutoCrawl(Vec3 predictedPos) {
+        BlockPos feetPos = BlockPos.containing(predictedPos);
+        BlockPos supportPos = feetPos.below();
+        BlockState supportState = mc.level.getBlockState(supportPos);
+        if (supportState.getCollisionShape(mc.level, supportPos).isEmpty()) {
             return 0;
         }
 
-        BlockPos headPos = feetPos.up();
-        BlockState headState = mc.world.getBlockState(headPos);
+        BlockPos headPos = feetPos.above();
+        BlockState headState = mc.level.getBlockState(headPos);
         if (headState.getBlock() instanceof FenceGateBlock) {
-            return headState.get(FenceGateBlock.OPEN) ? interactWithCrawlBlock(headPos) : 0;
+            return headState.getValue(FenceGateBlock.OPEN) ? interactWithCrawlBlock(headPos) : 0;
         }
-        if (headState.getBlock() instanceof TrapdoorBlock) {
-            if (headState.get(TrapdoorBlock.OPEN)) {
-                BlockState closedState = headState.with(TrapdoorBlock.OPEN, false);
+        if (headState.getBlock() instanceof TrapDoorBlock) {
+            if (headState.getValue(TrapDoorBlock.OPEN)) {
+                BlockState closedState = headState.setValue(TrapDoorBlock.OPEN, false);
                 return isLowTrapdoor(closedState, headPos) ? interactWithCrawlBlock(headPos) : 0;
             }
             return 0;
         }
-        if (!headState.isAir() && !headState.isLiquid()) {
+        if (!headState.isAir() && !headState.liquid()) {
             return 0;
         }
 
@@ -344,23 +347,23 @@ public class AutoTrap extends BaseModule {
         if (supply == null) {
             return 0;
         }
-        boolean trapdoor = ((BlockItem) supply.val().getItem()).getBlock() instanceof TrapdoorBlock;
-        BlockHalf trapdoorHalf = trapdoor
+        boolean trapdoor = ((BlockItem) supply.val().getItem()).getBlock() instanceof TrapDoorBlock;
+        Half trapdoorHalf = trapdoor
                 ? findLowTrapdoorHalf(
-                        ((BlockItem) supply.val().getItem()).getBlock().getDefaultState(), headPos)
+                        ((BlockItem) supply.val().getItem()).getBlock().defaultBlockState(), headPos)
                 : null;
         if (trapdoor && trapdoorHalf == null) {
             return 0;
         }
-        BlockState crawlState = ((BlockItem) supply.val().getItem()).getBlock().getDefaultState();
+        BlockState crawlState = ((BlockItem) supply.val().getItem()).getBlock().defaultBlockState();
         if (trapdoor) {
-            crawlState = crawlState.with(TrapdoorBlock.HALF, trapdoorHalf).with(TrapdoorBlock.OPEN, false);
+            crawlState = crawlState.setValue(TrapDoorBlock.HALF, trapdoorHalf).setValue(TrapDoorBlock.OPEN, false);
         }
         FlagEntry<BlockHitResult> hitResult = null;
         for (Direction direction :
                 new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST}) {
             BlockState candidateState = trapdoor && direction.getAxis().isHorizontal()
-                    ? crawlState.with(TrapdoorBlock.FACING, direction.getOpposite())
+                    ? crawlState.setValue(TrapDoorBlock.FACING, direction.getOpposite())
                     : crawlState;
             FlagEntry<BlockHitResult> candidate = InteractionTasks.createSpecificStateHitResult(
                     direction,
@@ -372,13 +375,14 @@ public class AutoTrap extends BaseModule {
                 continue;
             }
             Direction expectedSide = direction.getOpposite();
-            if (candidate.val().getSide() == expectedSide && InteractUtils.canInteractAndPlace(mc.player, candidate)) {
+            if (candidate.val().getDirection() == expectedSide
+                    && InteractUtils.canInteractAndPlace(mc.player, candidate)) {
                 hitResult = candidate;
                 break;
             }
         }
         if (!InteractUtils.canInteractAndPlace(mc.player, hitResult)
-                || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), headPos)
+                || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), headPos)
                 || !InteractionTasks.canHandleInteract(mode.get(), hitResult.val())) {
             return 0;
         }
@@ -388,20 +392,23 @@ public class AutoTrap extends BaseModule {
         if (callback == null) {
             return 0;
         }
-        Hand hand = handIsOffhand ? Hand.OFF_HAND : Hand.MAIN_HAND;
+        InteractionHand hand = handIsOffhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         boolean completed = InteractionTasks.handlePlaceMode(mode.get(), hitResult.val(), hand, swingHand.get());
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         return completed || (trapdoor && autoCrawlZeroTickInteract.get()) ? 1 : 0;
     }
 
     private int interactWithCrawlBlock(BlockPos pos) {
-        BlockHitResult hitResult = InteractionTasks.createHitResult(pos, mc.player.getPos());
+        BlockHitResult hitResult = InteractionTasks.createHitResult(pos, mc.player.position());
         if (!InteractionTasks.canHandleInteract(mode.get(), hitResult)
-                || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) {
+                || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) {
             return 0;
         }
         return InteractionTasks.handlePlaceMode(
-                        mode.get(), hitResult, offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get())
+                        mode.get(),
+                        hitResult,
+                        offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                        swingHand.get())
                 ? 1
                 : 0;
     }
@@ -410,7 +417,7 @@ public class AutoTrap extends BaseModule {
         int searchSize = ghostHand.get().getSearchSize(offhand.get());
         IndexEntry<ItemStack> trapdoor = InventoryUtils.findPlayerItem(
                 stack ->
-                        stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof TrapdoorBlock,
+                        stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof TrapDoorBlock,
                 searchSize,
                 false,
                 false);
@@ -424,9 +431,9 @@ public class AutoTrap extends BaseModule {
                         false);
     }
 
-    private BlockHalf findLowTrapdoorHalf(BlockState baseState, BlockPos pos) {
-        for (BlockHalf half : BlockHalf.values()) {
-            BlockState state = baseState.with(TrapdoorBlock.HALF, half).with(TrapdoorBlock.OPEN, false);
+    private Half findLowTrapdoorHalf(BlockState baseState, BlockPos pos) {
+        for (Half half : Half.values()) {
+            BlockState state = baseState.setValue(TrapDoorBlock.HALF, half).setValue(TrapDoorBlock.OPEN, false);
             if (isLowTrapdoor(state, pos)) {
                 return half;
             }
@@ -435,8 +442,8 @@ public class AutoTrap extends BaseModule {
     }
 
     private boolean isLowTrapdoor(BlockState state, BlockPos pos) {
-        return !state.get(TrapdoorBlock.OPEN)
-                && state.getCollisionShape(mc.world, pos).getBoundingBox().maxY <= 0.25D;
+        return !state.getValue(TrapDoorBlock.OPEN)
+                && state.getCollisionShape(mc.level, pos).bounds().maxY <= 0.25D;
     }
 
     private IndexEntry<ItemStack> supplyBlocks() {
@@ -448,12 +455,12 @@ public class AutoTrap extends BaseModule {
                     if (useWhiteList.get() && !whiteList.get().test(blockItem)) {
                         return null;
                     }
-                    if (onlyBlastResistance.get() && blockItem.getBlock().getBlastResistance() < 600) {
+                    if (onlyBlastResistance.get() && blockItem.getBlock().getExplosionResistance() < 600) {
                         return null;
                     }
-                    return (double) blockItem.getBlock().getBlastResistance()
+                    return (double) blockItem.getBlock().getExplosionResistance()
                             + (blockItem == Items.OBSIDIAN ? 1E8 : 0)
-                            + (blockItem.getBlock() instanceof BlockWithEntity ? -1E8 : 0);
+                            + (blockItem.getBlock() instanceof BaseEntityBlock ? -1E8 : 0);
                 },
                 ghostHand.get().getSearchSize(offhand.get()),
                 false,

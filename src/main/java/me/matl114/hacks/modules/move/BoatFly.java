@@ -20,12 +20,12 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.ScreenUtils;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec3;
 
 public class BoatFly extends BaseModule implements LegalMovementManager.MovementModifier {
     public static BoatFly INSTANCE;
@@ -87,7 +87,7 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
             return;
         }
 
-        ClientPlayerEntity player = movementManagerEvent.context().playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context().playerStatus.entity;
         if (!isRideControlReady(player)) return;
 
         Entity vehicle = player.getRootVehicle();
@@ -96,23 +96,23 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
                 Math.hypot(speed.get(), Math.max(upSpeed.get(), downSpeed.get())),
                 FlightVelocity.Mode.MOTION_FLIGHT);
         Listener.getCustomListener().broadcast(new EventContainer<>(FlightVelocity.class, flightVelocity));
-        Vec3d velocity = flightVelocity.toVelocity();
-        double horizontalSpeed = velocity.horizontalLength();
+        Vec3 velocity = flightVelocity.toVelocity();
+        double horizontalSpeed = velocity.horizontalDistance();
         if (horizontalSpeed > speed.get()) {
             double scale = speed.get() / horizontalSpeed;
-            velocity = new Vec3d(velocity.x * scale, velocity.y, velocity.z * scale);
+            velocity = new Vec3(velocity.x * scale, velocity.y, velocity.z * scale);
         }
         double verticalSpeed = Math.max(-downSpeed.get(), Math.min(upSpeed.get(), velocity.y));
-        velocity = new Vec3d(velocity.x, verticalSpeed, velocity.z);
+        velocity = new Vec3(velocity.x, verticalSpeed, velocity.z);
 
         if (noClip.get()) {
-            vehicle.setPosition(vehicle.getPos().add(0.0D, velocity.y, 0.0D));
-            vehicle.move(MovementType.SELF, new Vec3d(velocity.x, 0.0D, velocity.z));
+            vehicle.setPos(vehicle.position().add(0.0D, velocity.y, 0.0D));
+            vehicle.move(MoverType.SELF, new Vec3(velocity.x, 0.0D, velocity.z));
         } else {
-            vehicle.move(MovementType.SELF, velocity);
+            vehicle.move(MoverType.SELF, velocity);
         }
-        vehicle.updatePassengerPosition(player);
-        vehicle.setVelocity(velocity);
+        vehicle.positionRider(player);
+        vehicle.setDeltaMovement(velocity);
         vehicle.fallDistance = 0.0F;
         player.fallDistance = 0.0F;
         var mod = PlayerInputManager.Modifier.empty(0)
@@ -125,7 +125,7 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
         PlayerInputManager.INSTANCE.addInputModifier(mod, 0);
     }
 
-    private Vec3d getMovement(ClientPlayerEntity player) {
+    private Vec3 getMovement(LocalPlayer player) {
         PlayerInputUtils.Input input = PlayerInputUtils.of(mc.options);
         double sideways = input.sidewaysSpeed();
         double forward = input.forwardSpeed();
@@ -135,14 +135,14 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
         if (length > 1.0E-4D) {
             sideways /= length;
             forward /= length;
-            double yaw = Math.toRadians(player.getYaw());
+            double yaw = Math.toRadians(player.getYRot());
             double sin = Math.sin(yaw);
             double cos = Math.cos(yaw);
             x = (sideways * cos - forward * sin) * speed.get();
             z = (forward * cos + sideways * sin) * speed.get();
         }
 
-        return new Vec3d(x, getVerticalSpeed(input), z);
+        return new Vec3(x, getVerticalSpeed(input), z);
     }
 
     private double getVerticalSpeed(PlayerInputUtils.Input input) {
@@ -155,7 +155,7 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
     public void applyBeforeInputPacketModify(Event<LegalMovementManager> movementManagerEvent) {
         if (!enable.get() || bypassMode.get() != BypassMode.BYPASS_GRIM) return;
 
-        ClientPlayerEntity player = movementManagerEvent.context().playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context().playerStatus.entity;
         if (!isRideControlReady(player)) return;
 
         ViaFabricPlusHooks hooks = ViaFabricPlusHooks.getInstance();
@@ -165,7 +165,7 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
 
         PlayerInputUtils.Input input = PlayerInputUtils.of(player);
         ViaFabricPlusHooks.ViaPacketWrapper wrapper = hooks.createViaPacket();
-        wrapper.writePacketType(ViaProtocols.V1_20_3_TO_1_20_5, PlayPackets.PLAYER_INPUT);
+        wrapper.writePacketType(ViaProtocols.V1_20_3_TO_1_20_5, GamePacketTypes.SERVERBOUND_PLAYER_INPUT);
         wrapper.write("FLOAT", Float.NaN);
         wrapper.write("FLOAT", Float.NaN);
         byte flags = 0;
@@ -174,13 +174,13 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
         wrapper.write("BYTE", flags);
         wrapper.scheduleSendToServer(ViaProtocols.V1_21_TO_1_21_2, true);
 
-        if (mc.getNetworkHandler() != null) {
+        if (mc.getConnection() != null) {
             Entity vehicle = player.getRootVehicle();
-            mc.getNetworkHandler().sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+            mc.getConnection().send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
         }
     }
 
-    private boolean isRideControlReady(ClientPlayerEntity player) {
+    private boolean isRideControlReady(LocalPlayer player) {
         if (!isClientControllableVehicle(player)) {
             resetRidingDelay();
             return false;
@@ -196,9 +196,9 @@ public class BoatFly extends BaseModule implements LegalMovementManager.Movement
         return Tasks.getTick() != ridingStartTick;
     }
 
-    private boolean isClientControllableVehicle(ClientPlayerEntity player) {
-        return player.hasVehicle()
-                && (controlAll.get() || player.getRootVehicle().isLogicalSideForUpdatingMovement());
+    private boolean isClientControllableVehicle(LocalPlayer player) {
+        return player.isPassenger()
+                && (controlAll.get() || player.getRootVehicle().isLocalInstanceAuthoritative());
     }
 
     private void resetRidingDelay() {

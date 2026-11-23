@@ -20,17 +20,17 @@ import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.RegistryUtils;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PiercingWeaponComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.PiercingWeapon;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public class SpearSwap extends BaseModule {
     public final ModulePath root =
@@ -70,7 +70,7 @@ public class SpearSwap extends BaseModule {
     }
 
     private boolean submitTask() {
-        if (!enable.get() || checkNull() || mc.interactionManager == null || findBestLungeSpear() == null) {
+        if (!enable.get() || checkNull() || mc.gameMode == null || findBestLungeSpear() == null) {
             return false;
         }
         pendingTask = true;
@@ -78,13 +78,13 @@ public class SpearSwap extends BaseModule {
     }
 
     public void onPreInputEvent() {
-        if (checkNull() || mc.interactionManager == null || !enable.get()) {
+        if (checkNull() || mc.gameMode == null || !enable.get()) {
             clearTask();
             return;
         }
 
         if (!pendingTask) return;
-        if (mc.player.getHungerManager().getSaturationLevel() <= 0.0F) {
+        if (mc.player.getFoodData().getSaturationLevel() <= 0.0F) {
             clearTask();
             return;
         }
@@ -122,17 +122,16 @@ public class SpearSwap extends BaseModule {
     }
 
     private boolean isPiercingWeapon(ItemStack stack) {
-        return stack.contains(DataComponentTypes.PIERCING_WEAPON)
-                || VItem.getInstance().isSpear(stack);
+        return stack.has(DataComponents.PIERCING_WEAPON) || VItem.getInstance().isSpear(stack);
     }
 
     private float getAttackProgress(ItemStack stack) {
         double attackSpeed = AttributeUtils.getAttributeWith(mc.player, Map.of(EquipmentSlot.MAINHAND, stack))
-                .getValue(EntityAttributes.ATTACK_SPEED);
+                .getValue(Attributes.ATTACK_SPEED);
         if (attackSpeed <= 0.0D) return 0.0F;
         float perTick = (float) (1.0D / attackSpeed * 20.0D);
         int strength = Tasks.getTick() - PlayerStateManager.INSTANCE.lastAttackStrengthResetTick;
-        return MathHelper.clamp(((float) strength + 0.5F) / perTick, 0.0F, 1.0F);
+        return Mth.clamp(((float) strength + 0.5F) / perTick, 0.0F, 1.0F);
     }
 
     private IndexEntry<ItemStack> findBestChargingSpear() {
@@ -144,11 +143,10 @@ public class SpearSwap extends BaseModule {
     }
 
     private IndexEntry<ItemStack> findBestLungeSpear() {
-        RegistryEntry<Enchantment> lunge =
-                RegistryUtils.getRegistryEntry(mc.world.getRegistryManager(), Enchantments.LUNGE);
+        Holder<Enchantment> lunge = RegistryUtils.getRegistryEntry(mc.level.registryAccess(), Enchantments.LUNGE);
         return InventoryUtils.findBestPlayerItem(
                 stack -> isPiercingWeapon(stack)
-                        ? 2.0D * (lunge == null ? 0 : EnchantmentHelper.getLevel(lunge, stack))
+                        ? 2.0D * (lunge == null ? 0 : EnchantmentHelper.getItemEnchantmentLevel(lunge, stack))
                                 + getAttackProgress(stack)
                         : null,
                 ghostHandMode.get().getSearchSize(false),
@@ -167,8 +165,8 @@ public class SpearSwap extends BaseModule {
                     chargeRestore.run();
                 };
 
-        ItemStack spear = mc.player.getMainHandStack();
-        if (!isPiercingWeapon(spear) || mc.interactionManager.isFlyingLocked()) {
+        ItemStack spear = mc.player.getMainHandItem();
+        if (!isPiercingWeapon(spear) || mc.gameMode.isSpectator()) {
             return false;
         }
         if (ViaFabricPlusHooks.getInstance().getCurrentVersion().isLowerOrEqualTo(21, 9)) {
@@ -176,12 +174,12 @@ public class SpearSwap extends BaseModule {
             return false;
         }
 
-        PiercingWeaponComponent piercing = spear.get(DataComponentTypes.PIERCING_WEAPON);
+        PiercingWeapon piercing = spear.get(DataComponents.PIERCING_WEAPON);
         if (piercing == null) {
             return false;
         }
-        mc.interactionManager.attackWithPiercingWeapon(piercing);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.piercingAttack(piercing);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         return true;
     }
 

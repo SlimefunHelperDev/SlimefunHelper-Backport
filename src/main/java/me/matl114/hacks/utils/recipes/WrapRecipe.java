@@ -1,12 +1,12 @@
 package me.matl114.hacks.utils.recipes;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 
 public interface WrapRecipe extends RecipeEntry {
     ItemStack workType();
 
-    void place(ScreenHandler screenHandler);
+    void place(AbstractContainerMenu screenHandler);
 
     default RecipeIngredient[] ingredients() {
         return ingredient();

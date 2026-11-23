@@ -22,7 +22,7 @@ import me.matl114.utils.ReflectUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.BaseAttrKeyValue;
 import me.matl114.utils.config.WrapperFactory;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.apache.commons.lang3.function.Consumers;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
@@ -80,15 +80,15 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
     public static <T> CustomWidgetGenerator<T> createFiniteLookupWidgetFactory(Map<String, T> map) {
         Preconditions.checkArgument(!map.isEmpty());
         Class<?> enumClass = map.values().iterator().next().getClass();
-        List<Pair<String, Supplier<Text>>> flattenMap;
+        List<Pair<String, Supplier<Component>>> flattenMap;
         if (Displayable.class.isAssignableFrom(enumClass)) {
             Map<String, Displayable> valueMap = (Map) map;
             flattenMap = valueMap.entrySet().stream()
-                    .map((entry) -> new Pair<>(entry.getKey(), (Supplier<Text>) entry.getValue()::getDisplay))
+                    .map((entry) -> new Pair<>(entry.getKey(), (Supplier<Component>) entry.getValue()::getDisplay))
                     .toList();
         } else {
             flattenMap = map.keySet().stream()
-                    .map(v -> new Pair<>(v, (Supplier<Text>) () -> Text.translatableWithFallback(v, v)))
+                    .map(v -> new Pair<>(v, (Supplier<Component>) () -> Component.translatableWithFallback(v, v)))
                     .toList();
         }
         return (factory, s, x, y, dx, dy) -> {
@@ -103,16 +103,17 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
 
     public DrawableWidget generateSwitchingButton(
             ElementFactory factory, int x, int y, int dx, int dy, Consumer<EnumAttrKeyValue<T>> callback) {
-        List<Pair<String, Supplier<Text>>> flattenMap;
+        List<Pair<String, Supplier<Component>>> flattenMap;
         if (Displayable.class.isAssignableFrom(identifier)) {
             Map<String, Displayable> valueMap = (Map<String, Displayable>) (this).getValueMap();
             flattenMap = valueMap.entrySet().stream()
-                    .map((entry) -> new Pair<>(entry.getKey(), (Supplier<Text>) entry.getValue()::getDisplay))
+                    .map((entry) -> new Pair<>(entry.getKey(), (Supplier<Component>) entry.getValue()::getDisplay))
                     .toList();
         } else {
             flattenMap = ((EnumAttrKeyValue<T>) this)
                     .getValueMap().keySet().stream()
-                            .map(v -> new Pair<>(v, (Supplier<Text>) () -> Text.translatableWithFallback(v, v)))
+                            .map(v ->
+                                    new Pair<>(v, (Supplier<Component>) () -> Component.translatableWithFallback(v, v)))
                             .toList();
         }
         return generateSwitchingButton(factory, flattenMap, this, x, y, dx, dy, () -> {
@@ -121,7 +122,7 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
     }
 
     public static DrawableWidget generateSwitchingButton(
-            List<Pair<String, Supplier<Text>>> flattenMap,
+            List<Pair<String, Supplier<Component>>> flattenMap,
             AttrKeyValue<?> ex,
             int x,
             int y,
@@ -133,7 +134,7 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
 
     public static DrawableWidget generateSwitchingButton(
             ElementFactory factory,
-            List<Pair<String, Supplier<Text>>> flattenMap,
+            List<Pair<String, Supplier<Component>>> flattenMap,
             AttrKeyValue<?> ex,
             int x,
             int y,
@@ -174,7 +175,7 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
                         kvUpdater.run();
                         return flattenMap.get(integer.get()).getSecond().get();
                     },
-                    () -> List.of(Text.translatable(ex.getKeyName())),
+                    () -> List.of(Component.translatable(ex.getKeyName())),
                     ButtonAction.run(() -> {
                         kvUpdater.run();
                         int index0 = integer.get();
@@ -209,7 +210,7 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
                         final int finalI = i;
                         selectors.addDrawableChild(factory.createExecuteButton(
                                 supplier,
-                                () -> List.of(Text.translatable(ex.getKeyName())),
+                                () -> List.of(Component.translatable(ex.getKeyName())),
                                 ButtonAction.run(() -> {
                                     integer.set(finalI);
                                     indexUpdater.run();
@@ -235,8 +236,8 @@ public class EnumAttrKeyValue<T> extends BaseAttrKeyValue<T> {
         } else {
             // no choice
             return factory.createExecuteButton(
-                    () -> Text.empty(),
-                    () -> List.of(Text.translatable(ex.getKeyName())),
+                    () -> Component.empty(),
+                    () -> List.of(Component.translatable(ex.getKeyName())),
                     ButtonAction.empty(),
                     x,
                     y,

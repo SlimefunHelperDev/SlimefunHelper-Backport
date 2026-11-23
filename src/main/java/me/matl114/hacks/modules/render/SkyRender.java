@@ -8,7 +8,7 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.config.StringRef;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 public class SkyRender extends BaseModule {
     public static SkyRender INSTANCE;

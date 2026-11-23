@@ -4,16 +4,16 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 @Getter
 @Setter
 @Accessors(fluent = true)
 @AllArgsConstructor
 public class SlowMovement {
-    Vec3d movementModifier;
+    Vec3 movementModifier;
     final BlockPos pos;
     final BlockState state;
 }

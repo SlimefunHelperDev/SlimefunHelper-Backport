@@ -6,11 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.structure.StructureTemplate;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /** Lootable chest block-entity markers copied from the vanilla 1.21.11 Ancient City templates. */
 public final class AncientCityChestTemplateData {
@@ -48,7 +48,7 @@ public final class AncientCityChestTemplateData {
     }
 
     /** Maps a piece's local chest markers using the same rotation transform as vanilla templates. */
-    public static List<WorldChest> worldChests(Identifier template, BlockPos pieceOrigin, BlockRotation rotation) {
+    public static List<WorldChest> worldChests(Identifier template, BlockPos pieceOrigin, Rotation rotation) {
         return get(template).stream()
                 .flatMap(data -> data.chests().stream()
                         .sorted(Comparator.comparingInt(
@@ -56,9 +56,8 @@ public final class AncientCityChestTemplateData {
                                 .thenComparingInt(chest -> chest.position().getX())
                                 .thenComparingInt(chest -> chest.position().getZ()))
                         .map(chest -> new WorldChest(
-                                StructureTemplate.transformAround(
-                                                chest.position(), BlockMirror.NONE, rotation, BlockPos.ORIGIN)
-                                        .add(pieceOrigin),
+                                StructureTemplate.transform(chest.position(), Mirror.NONE, rotation, BlockPos.ZERO)
+                                        .offset(pieceOrigin),
                                 chest.lootTable(),
                                 chest.contents(),
                                 data.protectedBlocksProcessor())))
@@ -77,19 +76,21 @@ public final class AncientCityChestTemplateData {
 
     private static TemplateChests template(
             String template, String lootTable, boolean protectedBlocksProcessor, BlockPos... positions) {
-        Identifier templateId = Identifier.ofVanilla(template);
+        Identifier templateId = Identifier.withDefaultNamespace(template);
         return new TemplateChests(
                 templateId,
                 Arrays.stream(positions)
                         .map(position -> new Chest(
-                                position, Optional.ofNullable(lootTable).map(Identifier::ofVanilla), List.of()))
+                                position,
+                                Optional.ofNullable(lootTable).map(Identifier::withDefaultNamespace),
+                                List.of()))
                         .toList(),
                 protectedBlocksProcessor);
     }
 
     private static TemplateChests fixedChestTemplate(String template, BlockPos position, StaticStack... contents) {
         return new TemplateChests(
-                Identifier.ofVanilla(template),
+                Identifier.withDefaultNamespace(template),
                 List.of(new Chest(position, Optional.empty(), Arrays.asList(contents))),
                 true);
     }
@@ -122,7 +123,7 @@ public final class AncientCityChestTemplateData {
 
     public record StaticStack(Identifier item, int count) {
         public StaticStack(String item, int count) {
-            this(Identifier.ofVanilla(item), count);
+            this(Identifier.withDefaultNamespace(item), count);
         }
     }
 }

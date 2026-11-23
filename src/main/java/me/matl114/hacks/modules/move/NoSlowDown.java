@@ -26,26 +26,29 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.versioned.api.VDataFlag;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.UseEffectsComponent;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityStatuses;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.UseEffects;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class NoSlowDown extends BaseModule implements LegalMovementManager.MovementModifier {
     public final ModulePath moveSpeed = makePath(Configs.MOV_CONFIG, "move-speed");
@@ -66,12 +69,12 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         super.registerAll();
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
         registerListener(Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::onServerSyncSneak);
-        registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class), this::onInteractSend);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onInteractSend);
         registerListener(Listener.getPlayerSlowedByBlockPoint(), this::onWeb);
         registerListener(Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::onEntityDataUpdate);
-        registerListener(Listener.getPacketPostHandlePoint().getChannel(EntityStatusS2CPacket.class), this::onConsume);
-        registerListener(Listener.getPacketPoint().getChannel(PlayerInteractItemC2SPacket.class), this::onSendStartUse);
+        registerListener(
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundEntityEventPacket.class), this::onConsume);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class), this::onSendStartUse);
         registerListener(Listener.getPreGameTick(), this::onPreGameTick);
     }
 
@@ -186,27 +189,27 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
 
     public void onWeb(Event<SlowMovement> slowMovementEvent) {
         if (blockIn.get()) {
-            Vec3d currentMovementSpeed = mc.player.getVelocity();
+            Vec3 currentMovementSpeed = mc.player.getDeltaMovement();
             SlowMovement slowMovement = slowMovementEvent.context;
-            Vec3d stuckSimulation = currentMovementSpeed.multiply(slowMovement.movementModifier());
-            double delta = stuckSimulation.subtract(currentMovementSpeed).horizontalLengthSquared();
+            Vec3 stuckSimulation = currentMovementSpeed.multiply(slowMovement.movementModifier());
+            double delta = stuckSimulation.subtract(currentMovementSpeed).horizontalDistanceSqr();
             if (delta > 0.0625) {
                 return;
             }
             BlockPos pos = slowMovement.pos();
             switch (blockInBypass.get()) {
                 case GRIM_SPEED -> {
-                    if (slowMovement.state().isOf(Blocks.COBWEB) && blockInKeepYVelocity.get()) {
+                    if (slowMovement.state().is(Blocks.COBWEB) && blockInKeepYVelocity.get()) {
                         slowMovement.movementModifier(
-                                slowMovement.movementModifier().withAxis(Direction.Axis.Y, 1.0F));
+                                slowMovement.movementModifier().with(Direction.Axis.Y, 1.0F));
                     }
                     // todo: why
                     var input = PlayerInputUtils.of(mc.player);
                     if (blockInMineWhenJump.get()
                             && !mc.player.isFallFlying()
-                            && (mc.player.getVelocity().y >= 0 || mc.player.isOnGround())
+                            && (mc.player.getDeltaMovement().y >= 0 || mc.player.onGround())
                             && input.jump()
-                            && slowMovement.state().isOf(Blocks.COBWEB)) {
+                            && slowMovement.state().is(Blocks.COBWEB)) {
                         FakeBlockManager.INSTANCE.addFakeCompensateState(pos);
                         slowMovementEvent.cancel();
                         return;
@@ -218,17 +221,17 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                     // PlayerInputUtils.of(mc.player).hasMovement()
                     ) {
                         //                        Vec3d magicVec = mc.player.getVelocity();
-                        mc.player.setVelocity(EntityUtils.withStrafe(mc.player.getVelocity(), 0.64));
+                        mc.player.setDeltaMovement(EntityUtils.withStrafe(mc.player.getDeltaMovement(), 0.64));
                         //                        Vec3d magicVec2 = mc.player.getVelocity();
                         // Debug.chat("Magic", magicVec.length(), magicVec2.length());
                     }
                     return;
                 }
                 case GRIM_FAKE_MINE -> {
-                    if (slowMovement.state().isOf(Blocks.COBWEB)) {
+                    if (slowMovement.state().is(Blocks.COBWEB)) {
                         var input = PlayerInputUtils.of(mc.player);
                         if (mc.player.isFallFlying() || input.hasWASDMovement() || input.jump()) {
-                            FakeBlockManager.INSTANCE.addFakeCompensateState(pos.toImmutable());
+                            FakeBlockManager.INSTANCE.addFakeCompensateState(pos.immutable());
                             slowMovementEvent.cancel();
                             return;
                         }
@@ -265,43 +268,43 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
             Debug.chat("[NoSlow] 取消当前伪造潜行状态");
         } else {
             PacketSneakMode mode = fakeStatusBypass.get();
-            if (mc.player.isSneaking()) {
+            if (mc.player.isShiftKeyDown()) {
                 var re = PlayerInputUtils.of(mc.player).sneak(false);
                 re.sendPlayerSneakUpdatePacket();
                 re.applyInput(mc.player);
             }
-            mc.options.sneakKey.setPressed(false);
+            mc.options.keyShift.setDown(false);
             switch (mode) {
                 case GRIM_FALLFLYING -> {
                     PlayerInputUtils.Input input = PlayerInputUtils.of(mc.player);
                     // to trigger plugin events
                     input.sneak(true).sendPlayerSneakUpdatePacket();
                     input.sneak(false).sendPlayerSneakUpdatePacket();
-                    if (!mc.player.isOnGround() && ViaFabricPlusHooks.isSupportEndTick()) {
+                    if (!mc.player.onGround() && ViaFabricPlusHooks.isSupportEndTick()) {
                         input.jump(true).sendPlayerInputPacket();
                         input.applyInput(mc.player);
                     }
-                    mc.getNetworkHandler()
-                            .sendPacket(new ClientCommandC2SPacket(
-                                    mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                    mc.getConnection()
+                            .send(new ServerboundPlayerCommandPacket(
+                                    mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
                     sneakStatus = true;
                     Debug.chat("[NoSlow] 成功伪造状态");
                 }
                 case BAD_PACKET, INTERACT -> {
                     Entity entity;
                     boolean canBypass;
-                    if (mc.crosshairTarget instanceof EntityHitResult entityHitResult) {
+                    if (mc.hitResult instanceof EntityHitResult entityHitResult) {
                         entity = entityHitResult.getEntity();
                         canBypass = true;
                     } else {
 
                         List<Entity> entities = new ArrayList<>();
-                        for (var et : mc.world.getEntities()) {
+                        for (var et : mc.level.entitiesForRendering()) {
                             if (et != mc.player) {
                                 entities.add(et);
                             }
                         }
-                        entities.sort(Comparator.comparingDouble(s -> s.squaredDistanceTo(mc.player)));
+                        entities.sort(Comparator.comparingDouble(s -> s.distanceToSqr(mc.player)));
                         if (!entities.isEmpty()) {
                             entity = entities.get(0);
                             canBypass = false;
@@ -316,20 +319,20 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                         // to trigger plugin events
                         input.sneak(true).sendPlayerSneakUpdatePacket();
                         input.sneak(false).sendPlayerSneakUpdatePacket();
-                        mc.interactionManager.sendSequencedPacket(mc.world, (seq) -> {
-                            return new PlayerInteractEntityC2SPacket(
+                        mc.gameMode.startPrediction(mc.level, (seq) -> {
+                            return new ServerboundInteractPacket(
                                     id,
                                     true,
-                                    new PlayerInteractEntityC2SPacket.InteractAtHandler(
-                                            Hand.MAIN_HAND, mc.player.getPos()));
+                                    new ServerboundInteractPacket.InteractionAtLocationAction(
+                                            InteractionHand.MAIN_HAND, mc.player.position()));
                         });
                         sneakStatus = true;
                         Debug.chat("[NoSlow] 成功伪造状态");
                     } else {
                         // out of interact range
                         if (entity == null
-                                || entity.getBoundingBox().squaredMagnitude(mc.player.getEyePos())
-                                        > MathUtils.s2(mc.player.getEntityInteractionRange() + 0.5)) {
+                                || entity.getBoundingBox().distanceToSqr(mc.player.getEyePosition())
+                                        > MathUtils.s2(mc.player.entityInteractionRange() + 0.5)) {
                             Debug.chat("[NoSlow] 当前模式下需要一个实体以交互");
                             return;
                         }
@@ -342,15 +345,17 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                                             // to trigger plugin events
                                             input.sneak(true).sendPlayerSneakUpdatePacket();
                                             input.sneak(false).sendPlayerSneakUpdatePacket();
-                                            mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-                                            mc.interactionManager.sendSequencedPacket(
-                                                    mc.world,
-                                                    (seq) -> new PlayerInteractEntityC2SPacket(
-                                                            target.getId(),
+                                            mc.getConnection()
+                                                    .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                                            mc.gameMode.startPrediction(
+                                                    mc.level,
+                                                    seq -> ServerboundInteractPacket.createInteractionPacket(
+                                                            target,
                                                             true,
-                                                            new PlayerInteractEntityC2SPacket.InteractAtHandler(
-                                                                    Hand.MAIN_HAND, mc.player.getPos())));
-                                            mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                                                            InteractionHand.MAIN_HAND,
+                                                            mc.player.position()));
+                                            mc.getConnection()
+                                                    .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
                                             Debug.chat("[NoSlow] 成功伪造状态");
                                             sneakStatus = true;
                                         },
@@ -366,7 +371,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
     }
 
     public boolean shouldFakeSneakStatus() {
-        return (sneakStatus || isFakeSneakActive() || (isFakeSneakEnabled())) && mc.player.isOnGround();
+        return (sneakStatus || isFakeSneakActive() || (isFakeSneakEnabled())) && mc.player.onGround();
     }
 
     private boolean isFakeSneakEnabled() {
@@ -378,32 +383,31 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
             return false;
         }
         if (onlySneakPress.get()) {
-            return mc.options.sneakKey.isPressed();
+            return mc.options.keyShift.isDown();
         }
         PlayerInputUtils.Input input = PlayerInputUtils.of(mc.options);
         return input.hasWASDMovement() && !input.sneak() && !input.jump();
     }
 
     private boolean checkSneakSpeed() {
-        return mc.player.getAttributeValue(EntityAttributes.SNEAKING_SPEED) < 0.9F;
+        return mc.player.getAttributeValue(Attributes.SNEAKING_SPEED) < 0.9F;
     }
 
     private float getActiveItemSpeedMultiplier() {
-        ItemStack stack = mc.player.getActiveItem();
+        ItemStack stack = mc.player.getUseItem();
         //        if(VItem.getInstance().isSpear(stack))return 1.0F;
-        return ((UseEffectsComponent) stack.getOrDefault(DataComponentTypes.USE_EFFECTS, UseEffectsComponent.DEFAULT))
-                .speedMultiplier();
+        return ((UseEffects) stack.getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT)).speedMultiplier();
     }
 
-    public void onInteractSend(Event<PlayerInteractEntityC2SPacket> interactPacket) {
+    public void onInteractSend(Event<ServerboundInteractPacket> interactPacket) {
         if (sneakStatus) {
-            PlayerInteractEntityC2SPacket packet = interactPacket.context();
-            if (!packet.isPlayerSneaking()) {
+            ServerboundInteractPacket packet = interactPacket.context();
+            if (!packet.isUsingSecondaryAction()) {
                 PlayerInteractEntityC2SPacketAccess.of(packet).setPlayerSneaking(true);
             }
             //            else{
             //                if(packet.isPlayerSneaking()){
-            //                    interactPacket.drawContext(new PlayerInteractEntityC2SPacket(packet.entityId, false,
+            //                    interactPacket.drawContext(new ServerboundInteractPacket(packet.entityId, false,
             // packet.type));
             //                }
             //            }
@@ -414,7 +418,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         if (event.isCancelled()) {
             return;
         }
-        if (sneakStatus && event.context().entity() instanceof ClientPlayerEntity player && player == mc.player) {
+        if (sneakStatus && event.context().entity() instanceof LocalPlayer player && player == mc.player) {
             var val = event.context().metadata();
             if (val.id() == VDataFlag.ID_FLAGS) {
                 byte data = (byte) val.value();
@@ -437,7 +441,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         var re = InventoryUtils.findPlayerHotBarItem(ItemStack::isEmpty, true, true);
         int selectedIdx;
         // todo: optimize these shit
-        if (mc.player.getActiveHand() == Hand.MAIN_HAND) {
+        if (mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) {
             selectedIdx = InventoryUtils.getSelectedSlot();
         } else {
             selectedIdx = 40;
@@ -446,13 +450,13 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         if (re != null) {
             selectedEmpty = re.index();
         } else {
-            if (mc.player.getActiveHand() == Hand.MAIN_HAND) {
+            if (mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) {
                 selectedEmpty = 40;
             } else {
                 selectedEmpty = InventoryUtils.getSelectedSlot();
             }
         }
-        ItemStack stackEmpty = mc.player.getInventory().getStack(selectedEmpty);
+        ItemStack stackEmpty = mc.player.getInventory().getItem(selectedEmpty);
         var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
         // may use MultiActionsC to resync inventory, wierd
         // MovTasks.getMovExtra().sendInputPacketsForInventoryAction();
@@ -469,54 +473,54 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         // try find a empty slot to switch
         if (!stackEmpty.isEmpty()) {
             int postHotbar2 = selectedIdx;
-            ItemStack stackHand = mc.player.getInventory().getStack(selectedIdx);
+            ItemStack stackHand = mc.player.getInventory().getItem(selectedIdx);
             var slot = InventoryUtils.findBestScreenSlot(
                     handler.slots,
                     (sl) -> {
-                        if (sl.getStack().isEmpty() && sl.canInsert(stackHand)) {
+                        if (sl.getItem().isEmpty() && sl.mayPlace(stackHand)) {
                             // prior inv slot
-                            return sl.inventory instanceof PlayerInventory ? 1.0D : null;
+                            return sl.container instanceof Inventory ? 1.0D : null;
                         } else return null;
                     },
                     true); //  mc.player.currentScreenHandler.getSlotIndex(mc.player.getInventory(), selected);
             if (slot != null) {
                 // cancel sprint at this moment
-                mc.interactionManager.clickSlot(
-                        handler.syncId, slot.index(), selectedIdx, SlotActionType.SWAP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(
+                        handler.containerId, slot.index(), selectedIdx, ClickType.SWAP, mc.player);
                 // any flying packet
                 int postSlot2 = slot.index();
                 postCallBack = () -> {
                     // may use MultiActionsC to resync inventory, wierd
                     // MovTasks.getMovExtra().sendInputPacketsForInventoryAction();
-                    mc.interactionManager.clickSlot(
-                            handler.syncId, postSlot2, postHotbar2, SlotActionType.SWAP, mc.player);
+                    mc.gameMode.handleInventoryMouseClick(
+                            handler.containerId, postSlot2, postHotbar2, ClickType.SWAP, mc.player);
                 };
             } else {
-                if (mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+                if (mc.player.containerMenu.getCarried().isEmpty()) {
                     //                    var idx =
                     // mc.player.currentScreenHandler.getSlotIndex(mc.player.getInventory(), selectedIdx);
                     int hotbarShot = selectedIdx == 8 ? 7 : 8;
 
-                    var hbSlot2 = mc.player.currentScreenHandler.getSlotIndex(mc.player.getInventory(), hotbarShot);
+                    var hbSlot2 = mc.player.containerMenu.findSlot(mc.player.getInventory(), hotbarShot);
                     // 何意味...
                     if (hbSlot2.isPresent()) {
                         // NO FUCKING USE
-                        //                        mc.interactionManager.clickSlot(handler.syncId, idx.getAsInt(), 0,
+                        //                        mc.gameMode.clickSlot(handler.syncId, idx.getAsInt(), 0,
                         // SlotActionType.PICKUP, mc.player);
                         //                        postCallBack =
                         //                            ()->{
-                        //                            mc.interactionManager.clickSlot(handler.syncId, idx.getAsInt(), 0,
+                        //                            mc.gameMode.clickSlot(handler.syncId, idx.getAsInt(), 0,
                         // SlotActionType.PICKUP, mc.player);
                         //                        };
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, hbSlot2.getAsInt(), 0, SlotActionType.PICKUP, mc.player);
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, hbSlot2.getAsInt(), selectedIdx, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, hbSlot2.getAsInt(), 0, ClickType.PICKUP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, hbSlot2.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
                         postCallBack = () -> {
-                            mc.interactionManager.clickSlot(
-                                    handler.syncId, hbSlot2.getAsInt(), selectedIdx, SlotActionType.SWAP, mc.player);
-                            mc.interactionManager.clickSlot(
-                                    handler.syncId, hbSlot2.getAsInt(), 0, SlotActionType.PICKUP, mc.player);
+                            mc.gameMode.handleInventoryMouseClick(
+                                    handler.containerId, hbSlot2.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
+                            mc.gameMode.handleInventoryMouseClick(
+                                    handler.containerId, hbSlot2.getAsInt(), 0, ClickType.PICKUP, mc.player);
                         };
                     }
                 } else {
@@ -525,47 +529,43 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                     var slotEmpty = InventoryUtils.findScreenSlot(
                             handler.slots,
                             (sl) -> {
-                                if (sl.getStack().isEmpty()
-                                        && sl.canInsert(stackHand)
-                                        && !(sl.inventory instanceof PlayerInventory)) {
+                                if (sl.getItem().isEmpty()
+                                        && sl.mayPlace(stackHand)
+                                        && !(sl.container instanceof Inventory)) {
                                     // prior inv slot
                                     return true;
                                 } else return false;
                             },
                             true);
-                    var idx = mc.player.currentScreenHandler.getSlotIndex(mc.player.getInventory(), hotbarShot);
+                    var idx = mc.player.containerMenu.findSlot(mc.player.getInventory(), hotbarShot);
                     if (slotEmpty != null && idx.isPresent()) {
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, slotEmpty.index(), hotbarShot, SlotActionType.SWAP, mc.player);
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, idx.getAsInt(), selectedIdx, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, slotEmpty.index(), hotbarShot, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, idx.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
                         postCallBack = () -> {
-                            mc.interactionManager.clickSlot(
-                                    handler.syncId, idx.getAsInt(), selectedIdx, SlotActionType.SWAP, mc.player);
-                            mc.interactionManager.clickSlot(
-                                    handler.syncId, slotEmpty.index(), hotbarShot, SlotActionType.SWAP, mc.player);
+                            mc.gameMode.handleInventoryMouseClick(
+                                    handler.containerId, idx.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
+                            mc.gameMode.handleInventoryMouseClick(
+                                    handler.containerId, slotEmpty.index(), hotbarShot, ClickType.SWAP, mc.player);
                         };
                     }
                 }
             }
         } else {
             int postHotbar2 = selectedEmpty;
-            var result = handler.getSlotIndex(mc.player.getInventory(), selectedIdx);
+            var result = handler.findSlot(mc.player.getInventory(), selectedIdx);
             if (result.isPresent()) {
-                mc.interactionManager.clickSlot(
-                        mc.player.currentScreenHandler.syncId,
-                        result.getAsInt(),
-                        postHotbar2,
-                        SlotActionType.SWAP,
-                        mc.player);
+                mc.gameMode.handleInventoryMouseClick(
+                        mc.player.containerMenu.containerId, result.getAsInt(), postHotbar2, ClickType.SWAP, mc.player);
                 // any flying packet
                 ClientPlayerAccess.of(mc.player).resyncPos();
                 postCallBack = () -> {
-                    mc.interactionManager.clickSlot(
-                            mc.player.currentScreenHandler.syncId,
+                    mc.gameMode.handleInventoryMouseClick(
+                            mc.player.containerMenu.containerId,
                             result.getAsInt(),
                             postHotbar2,
-                            SlotActionType.SWAP,
+                            ClickType.SWAP,
                             mc.player);
                 };
             }
@@ -607,7 +607,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                     }
                     boolean isNotFallFlying;
                     if (mc.player.isFallFlying()) {
-                        if (mc.player.isTouchingWater()) {
+                        if (mc.player.isInWater()) {
                             isNotFallFlying = true;
                         } else {
                             isNotFallFlying = false;
@@ -616,7 +616,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                         isNotFallFlying = true;
                     }
                     if (isNotFallFlying
-                            && !mc.player.hasVehicle()
+                            && !mc.player.isPassenger()
                             && PlayerInputUtils.of(mc.player).hasWASDMovement()
                             && getActiveItemSpeedMultiplier() < 0.99F) {
                         if (lastNoSlowUseTick >= Tasks.getTick() - swapDelay.get()) {
@@ -630,7 +630,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                     }
                 }
                 case BYPASS_GRIM_LAZY_V3 -> {
-                    if (!mc.player.hasVehicle()
+                    if (!mc.player.isPassenger()
                             && PlayerInputUtils.of(mc.player).hasWASDMovement()
                             && getActiveItemSpeedMultiplier() < 0.99F) {
                         if (grimSlowedByItemFlag) {
@@ -677,11 +677,11 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
         }
     }
 
-    public void onConsume(Event<EntityStatusS2CPacket> eventStatus) {
+    public void onConsume(Event<ClientboundEntityEventPacket> eventStatus) {
         if (checkNull()) return;
         if (useItem.get()
-                && eventStatus.context.getStatus() == EntityStatuses.CONSUME_ITEM
-                && eventStatus.context.getEntity(mc.world) == mc.player) {
+                && eventStatus.context.getEventId() == EntityEvent.USE_ITEM_COMPLETE
+                && eventStatus.context.getEntity(mc.level) == mc.player) {
             grimSlowedByItemFlag = false;
             lastNoSlowUseTick = 0;
         }
@@ -707,18 +707,18 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
     public boolean workNoSlowItemThisTick;
     boolean grimFlagNoSlowOnce = false;
 
-    private void onPreGameTick(Event<ClientPlayerEntity> event) {
-        ClientPlayerEntity args = event.context;
+    private void onPreGameTick(Event<LocalPlayer> event) {
+        LocalPlayer args = event.context;
         lastPredictWasSneakEdge = false;
-        supportingPos = args.getVelocityAffectingPos();
-        Box playerBox = args.getBoundingBox();
-        List<Box> nearbyCollisionBoxes = getNearbyCollisionBoxes(playerBox);
+        supportingPos = args.getBlockPosBelowThatAffectsMyMovement();
+        AABB playerBox = args.getBoundingBox();
+        List<AABB> nearbyCollisionBoxes = getNearbyCollisionBoxes(playerBox);
         boolean supportAt05 = hasSupportCollision(playerBox, nearbyCollisionBoxes, 0.05);
         boolean supportAt15 = hasSupportCollision(playerBox, nearbyCollisionBoxes, 0.15);
         boolean shouldSneakFromSupport = isFakeSneakEnabled()
-                && args.isOnGround()
+                && args.onGround()
                 && (!supportAt05 || (!supportAt15 && isMovingOutwardFromEdge(args)));
-        boolean trackSneakEdge = (shouldFakeSneakStatus() || shouldSneakFromSupport) && args.isOnGround();
+        boolean trackSneakEdge = (shouldFakeSneakStatus() || shouldSneakFromSupport) && args.onGround();
         if (trackSneakEdge) {
             cachedPos = supportingPos;
             lastPredictWasSneakEdge = !supportAt05 || isPredictedSneakEdge(args);
@@ -726,7 +726,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
             cachedPos = null;
         }
 
-        if ((isFakeSneakActive() || shouldSneakFromSupport) && args.isOnGround()) {
+        if ((isFakeSneakActive() || shouldSneakFromSupport) && args.onGround()) {
             if (lastPredictWasSneakEdge) {
                 PlayerInputManager.INSTANCE.addSneakModifier(0, true, 1);
             } else if (onlySneakPress.get()) {
@@ -737,16 +737,16 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
 
     @Override
     public void applyPreTickModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity args = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer args = movementManagerEvent.context.playerStatus.entity;
         if (shouldNoSlowSneak()) {
-            PlayerInputUtils.of(args).sneak(mc.options.sneakKey.isPressed()).applyInput(args);
+            PlayerInputUtils.of(args).sneak(mc.options.keyShift.isDown()).applyInput(args);
         }
         workNoSlowItemThisTick = false;
         if (useItem.get() && mc.player.isUsingItem()) {
             if (useItemBypass.get() == UseBypassMode.BYPASS_GRIM_50) {
                 PlayerInputUtils.Input input = PlayerInputUtils.of(args);
                 if (input.hasWASDMovement()) {
-                    if (mc.player.isFallFlying() && !mc.player.isTouchingWater()) {
+                    if (mc.player.isFallFlying() && !mc.player.isInWater()) {
                         grimFlagNoSlowOnce = true;
                     } else {
                         if (grimFlagNoSlowOnce) {
@@ -774,72 +774,72 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
     BlockPos cachedPos;
     BlockPos supportingPos;
 
-    private List<Box> getNearbyCollisionBoxes(Box playerBox) {
-        Box searchBox = playerBox.expand(0.05, 0.5, 0.05);
-        List<Box> collisionBoxes = new ArrayList<>();
-        for (BlockPos pos : CollisionUtil.getIntersectingBlockPositions(mc.world, searchBox, false)) {
-            var shape = mc.world.getBlockState(pos).getCollisionShape(mc.world, pos);
+    private List<AABB> getNearbyCollisionBoxes(AABB playerBox) {
+        AABB searchBox = playerBox.inflate(0.05, 0.5, 0.05);
+        List<AABB> collisionBoxes = new ArrayList<>();
+        for (BlockPos pos : CollisionUtil.getIntersectingBlockPositions(mc.level, searchBox, false)) {
+            var shape = mc.level.getBlockState(pos).getCollisionShape(mc.level, pos);
             if (shape.isEmpty()) continue;
-            for (Box collisionBox : shape.getBoundingBoxes()) {
-                collisionBoxes.add(collisionBox.offset(pos));
+            for (AABB collisionBox : shape.toAabbs()) {
+                collisionBoxes.add(collisionBox.move(pos));
             }
         }
         return collisionBoxes;
     }
 
-    private boolean hasSupportCollision(Box playerBox, List<Box> collisionBoxes, double shrink) {
-        Box supportCheckBox = playerBox.offset(0, -0.5, 0).expand(-shrink);
+    private boolean hasSupportCollision(AABB playerBox, List<AABB> collisionBoxes, double shrink) {
+        AABB supportCheckBox = playerBox.move(0, -0.5, 0).inflate(-shrink);
         return collisionBoxes.stream().anyMatch(supportCheckBox::intersects);
     }
 
-    private boolean isMovingOutwardFromEdge(ClientPlayerEntity args) {
+    private boolean isMovingOutwardFromEdge(LocalPlayer args) {
         PlayerInputUtils.Input input = PlayerInputUtils.of(args);
         if (!input.hasWASDMovement()) return false;
-        Vec3d inputDirection = getInputDirection(args, input);
-        if (inputDirection.equals(Vec3d.ZERO)) return false;
+        Vec3 inputDirection = getInputDirection(args, input);
+        if (inputDirection.equals(Vec3.ZERO)) return false;
 
-        Box playerBox = args.getBoundingBox();
-        Box predictedPlayerBox = playerBox.offset(inputDirection.x * 0.1, 0, inputDirection.z * 0.1);
+        AABB playerBox = args.getBoundingBox();
+        AABB predictedPlayerBox = playerBox.move(inputDirection.x * 0.1, 0, inputDirection.z * 0.1);
         return !hasSupportCollision(predictedPlayerBox, getNearbyCollisionBoxes(predictedPlayerBox), 0.05);
     }
 
-    private Vec3d getInputDirection(ClientPlayerEntity args, PlayerInputUtils.Input input) {
+    private Vec3 getInputDirection(LocalPlayer args, PlayerInputUtils.Input input) {
         double forward = input.forwardSpeed();
         double sideways = input.sidewaysSpeed();
         double inputLength = Math.sqrt(forward * forward + sideways * sideways);
         if (inputLength == 0) {
-            return Vec3d.ZERO;
+            return Vec3.ZERO;
         }
 
-        double yaw = Math.toRadians(args.getYaw());
+        double yaw = Math.toRadians(args.getYRot());
         double sinYaw = Math.sin(yaw);
         double cosYaw = Math.cos(yaw);
-        return new Vec3d(
+        return new Vec3(
                 (-forward * sinYaw + sideways * cosYaw) / inputLength,
                 0,
                 (forward * cosYaw + sideways * sinYaw) / inputLength);
     }
 
-    private boolean isPredictedSneakEdge(ClientPlayerEntity args) {
-        Vec3d position = args.getPos();
-        Vec3d velocity = args.getVelocity();
-        Vec3d inputDirection = getInputDirection(args, PlayerInputUtils.of(args));
+    private boolean isPredictedSneakEdge(LocalPlayer args) {
+        Vec3 position = args.position();
+        Vec3 velocity = args.getDeltaMovement();
+        Vec3 inputDirection = getInputDirection(args, PlayerInputUtils.of(args));
         double lookAhead = 0.1;
-        Vec3d predictedPosition =
+        Vec3 predictedPosition =
                 position.add(velocity.x + inputDirection.x * lookAhead, 0, velocity.z + inputDirection.z * lookAhead);
-        Box predictedPlayerBox =
-                args.getBoundingBox().offset(predictedPosition.x - position.x, 0, predictedPosition.z - position.z);
+        AABB predictedPlayerBox =
+                args.getBoundingBox().move(predictedPosition.x - position.x, 0, predictedPosition.z - position.z);
         return !hasSupportCollision(predictedPlayerBox, getNearbyCollisionBoxes(predictedPlayerBox), 0.066);
     }
 
     @Override
     public void applyAfterInputTick(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity args = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer args = movementManagerEvent.context.playerStatus.entity;
         if (useItem.get()
                 && useItemBypass.get().isIn(UseBypassMode.BYPASS_GRIM_LAZY_V3)
                 && noSprint.get()
                 && grimSlowedByItemFlag) {
-            if (!mc.player.hasVehicle()
+            if (!mc.player.isPassenger()
                     && PlayerInputUtils.of(args).hasWASDMovement()
                     && getActiveItemSpeedMultiplier() < 0.99F) {
                 PlayerInputUtils.of(args).sprint(false).applyInput(args);

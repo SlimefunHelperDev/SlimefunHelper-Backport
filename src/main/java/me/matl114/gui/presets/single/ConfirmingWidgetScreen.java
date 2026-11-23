@@ -5,7 +5,7 @@ import java.util.function.Function;
 import me.matl114.gui.basic.*;
 import me.matl114.gui.presets.choices.ConfirmingBigScreen;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class ConfirmingWidgetScreen extends ConfirmingBigScreen {
     Function<ConfirmingWidgetScreen, DrawableWidget> widget;
@@ -14,7 +14,7 @@ public class ConfirmingWidgetScreen extends ConfirmingBigScreen {
     DrawableWidget currentWidget = null;
 
     public ConfirmingWidgetScreen(
-            Text title,
+            Component title,
             Function<ConfirmingWidgetScreen, DrawableWidget> widget,
             BooleanSupplier confirm,
             Runnable callback) {
@@ -54,6 +54,6 @@ public class ConfirmingWidgetScreen extends ConfirmingBigScreen {
         if (callback != null) {
             callback.run();
         }
-        this.close();
+        this.onClose();
     }
 }

@@ -26,19 +26,19 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.AttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AttackAura extends BaseModule {
     public final ModulePath attBot = makePath(Configs.COMBAT_CONFIG, "att-bot");
@@ -153,13 +153,13 @@ public class AttackAura extends BaseModule {
     public boolean checkEating() {
         return doNotAttackWhenEat.get()
                 && mc.player.isUsingItem()
-                && VItem.getInstance().isEatable(mc.player.getActiveItem());
+                && VItem.getInstance().isEatable(mc.player.getUseItem());
     }
 
     public boolean checkSpear() {
         return doNotAttackWhenSpear.get()
                 && mc.player.isUsingItem()
-                && VItem.getInstance().isSpear(mc.player.getActiveItem());
+                && VItem.getInstance().isSpear(mc.player.getUseItem());
     }
 
     public boolean checkUsing() {
@@ -167,22 +167,22 @@ public class AttackAura extends BaseModule {
     }
 
     public void onJumpEvent() {
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             lastStartGroundJump = Tasks.getTick();
         }
     }
 
     private boolean isCooldown(Attack.AttackSettings settings, Entity entity) {
         IndexEntry<ItemStack> currentWeapon = Attack.selectBestWeapon(settings, entity);
-        AttributeContainer swapContainer = AttributeUtils.getAttributeWith(
+        AttributeMap swapContainer = AttributeUtils.getAttributeWith(
                 mc.player,
                 ServerFeature.INSTANCE.attributeSwap.get()
                         ? Map.of()
                         : Map.of(EquipmentSlot.MAINHAND, currentWeapon.val()));
-        double rawAttackDamage = swapContainer.getValue(EntityAttributes.ATTACK_DAMAGE);
+        double rawAttackDamage = swapContainer.getValue(Attributes.ATTACK_DAMAGE);
         if (entity instanceof LivingEntity livingEntity
                 && livingEntity.isUsingItem()
-                && livingEntity.getActiveItem().getItem() instanceof ShieldItem
+                && livingEntity.getUseItem().getItem() instanceof ShieldItem
                 && settings.fastBreakShieldSwap().isPresent()
                 && !VItem.getInstance().isAxe(currentWeapon.val())
                 && rawAttackDamage > 10.0D
@@ -199,9 +199,9 @@ public class AttackAura extends BaseModule {
         int lastTime = cooldownUsePacketTime.get() ? PlayerStateManager.INSTANCE.lastAttackStrengthResetTick : lastArua;
         int strength = Tasks.getTick() - lastTime;
         if (settings.maceSwap()
-                && currentWeapon.val().isOf(Items.MACE)
+                && currentWeapon.val().is(Items.MACE)
                 && PlayerStateManager.INSTANCE.fallDistance > 1.5) {
-            if (entity instanceof PlayerEntity pl) {
+            if (entity instanceof Player pl) {
                 var re = CombatManager.INSTANCE.getDamageTracker(pl);
                 if (!(re != null && re.getInvulnerabilityTicks() > 0)) {
                     return true;
@@ -238,14 +238,14 @@ public class AttackAura extends BaseModule {
                         > target.getHealth() + target.getAbsorptionAmount()) {
             return true;
         }
-        double attackSpeed = swapContainer.getValue(EntityAttributes.ATTACK_SPEED);
+        double attackSpeed = swapContainer.getValue(Attributes.ATTACK_SPEED);
         float perTick = (float) (1.0 / attackSpeed * 20.0);
-        float progress = (float) MathHelper.clamp(((float) strength + 0.5) / perTick, 0.0F, 1.0F);
+        float progress = (float) Mth.clamp(((float) strength + 0.5) / perTick, 0.0F, 1.0F);
         return progress >= cooldownProgress.get();
     }
 
     private boolean canPredictLethalAttack(LivingEntity target) {
-        if (!(target instanceof PlayerEntity playerTarget)) {
+        if (!(target instanceof Player playerTarget)) {
             return true;
         }
         PlayerStateManager.PlayerStatus status = PlayerStateManager.INSTANCE.getPlayerStatus(playerTarget);
@@ -257,9 +257,9 @@ public class AttackAura extends BaseModule {
         if (!angleRange.isPresent()) return true;
         Entity camera = mc.getCameraEntity();
         if (camera == null) return false;
-        Vec3d cameraToTarget = target.getBoundingBox().getCenter().subtract(camera.getCameraPosVec(1.0F));
-        if (cameraToTarget.lengthSquared() == 0.0D) return true;
-        double dot = camera.getRotationVec(1.0F).dotProduct(cameraToTarget.normalize());
+        Vec3 cameraToTarget = target.getBoundingBox().getCenter().subtract(camera.getEyePosition(1.0F));
+        if (cameraToTarget.lengthSqr() == 0.0D) return true;
+        double dot = camera.getViewVector(1.0F).dot(cameraToTarget.normalize());
         double angle = Math.toDegrees(Math.acos(Math.clamp(dot, -1.0D, 1.0D)));
         return angle <= angleRange.getValue();
     }
@@ -313,7 +313,7 @@ public class AttackAura extends BaseModule {
         }
         if (enable2.get()) {
             Entity camera = mc.getCameraEntity();
-            if (mc.world == null || camera == null) return;
+            if (mc.level == null || camera == null) return;
             double length = Math.min(minRayCastLength.get(), CombatExtra.INSTANCE.getAttackRange());
             HitResult hitResult = raycastIgnoreBlock.get()
                     ? RaycastUtils.createEntityOnlyCrossHairResult(camera, length, 1.0F, null)

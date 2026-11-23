@@ -19,29 +19,29 @@ import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.StringHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.util.StringUtil;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
 @Accessors(chain = true)
 public class TextFieldElement extends AbstractElement implements InputElement, TextFieldAccess {
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     private static final long DOUBLE_CLICK_INTERVAL = 250L;
     private static final int DEFAULT_EDITABLE_COLOR = -2039584;
     private static final String HORIZONTAL_CURSOR = "_";
-    public static final Style PLACEHOLDER_STYLE = Style.EMPTY.withColor(Formatting.DARK_GRAY);
-    public static final Style SEARCH_STYLE = Style.EMPTY.withFormatting(Formatting.GRAY, Formatting.ITALIC);
+    public static final Style PLACEHOLDER_STYLE = Style.EMPTY.withColor(ChatFormatting.DARK_GRAY);
+    public static final Style SEARCH_STYLE = Style.EMPTY.applyFormats(ChatFormatting.GRAY, ChatFormatting.ITALIC);
 
-    private Text message;
+    private Component message;
     private ValueAccessor<String> text = ValueAccessor.holder("");
     private int maxLength = 32;
     private boolean drawsBackground = true;
@@ -54,8 +54,8 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     private ColorSampler backgroundColor = ColorSampler.of(-16777216);
     private ColorSampler textColor = ColorSampler.of(DEFAULT_EDITABLE_COLOR);
     private final List<Formatter> formatters = new ArrayList<>();
-    private Text placeholder;
-    private long lastSwitchFocusTime = Util.getMeasuringTimeMs();
+    private Component placeholder;
+    private long lastSwitchFocusTime = Util.getMillis();
 
     @Getter
     private int textX;
@@ -78,7 +78,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         return new TextFieldElement();
     }
 
-    public static TextFieldElement instance(Text message) {
+    public static TextFieldElement instance(Component message) {
         return new TextFieldElement(message);
     }
 
@@ -97,26 +97,26 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     }
 
     public TextFieldElement() {
-        this(Text.empty());
+        this(Component.empty());
     }
 
-    public TextFieldElement(Text message) {
-        this.message = message == null ? Text.empty() : message;
+    public TextFieldElement(Component message) {
+        this.message = message == null ? Component.empty() : message;
         this.updateTextPosition();
     }
 
     public TextFieldElement(ValueAccessor<String> text) {
         this.text = text == null ? ValueAccessor.holder("") : text;
-        this.message = Text.empty();
+        this.message = Component.empty();
         this.updateTextPosition();
     }
 
-    public Text getMessage() {
+    public Component getMessage() {
         return this.message;
     }
 
-    public TextFieldElement setMessage(Text message) {
-        this.message = message == null ? Text.empty() : message;
+    public TextFieldElement setMessage(Component message) {
+        this.message = message == null ? Component.empty() : message;
         return this;
     }
 
@@ -128,9 +128,9 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     public String getText() {
         String currentText = this.text.getValue();
         currentText = currentText == null ? "" : currentText;
-        this.selectionStart = MathHelper.clamp(this.selectionStart, 0, currentText.length());
-        this.selectionEnd = MathHelper.clamp(this.selectionEnd, 0, currentText.length());
-        this.firstCharacterIndex = MathHelper.clamp(this.firstCharacterIndex, 0, currentText.length());
+        this.selectionStart = Mth.clamp(this.selectionStart, 0, currentText.length());
+        this.selectionEnd = Mth.clamp(this.selectionEnd, 0, currentText.length());
+        this.firstCharacterIndex = Mth.clamp(this.firstCharacterIndex, 0, currentText.length());
         return currentText;
     }
 
@@ -178,12 +178,12 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         return this;
     }
 
-    public TextFieldElement setPlaceholder(Text placeholder) {
+    public TextFieldElement setPlaceholder(Component placeholder) {
         if (placeholder == null) {
             this.placeholder = null;
         } else {
             boolean emptyStyle = placeholder.getStyle().equals(Style.EMPTY);
-            this.placeholder = emptyStyle ? placeholder.copy().fillStyle(PLACEHOLDER_STYLE) : placeholder;
+            this.placeholder = emptyStyle ? placeholder.copy().withStyle(PLACEHOLDER_STYLE) : placeholder;
         }
         return this;
     }
@@ -242,7 +242,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
             if (this.focused != nextFocused) {
                 this.focused = nextFocused;
                 if (nextFocused) {
-                    this.lastSwitchFocusTime = Util.getMeasuringTimeMs();
+                    this.lastSwitchFocusTime = Util.getMillis();
                 } else {
                     this.resetSelection();
                 }
@@ -292,7 +292,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (k <= 0) {
             return;
         }
-        String string = StringHelper.stripInvalidChars(value);
+        String string = StringUtil.filterText(value);
         int l = string.length();
         if (k < l) {
             if (k > 0 && Character.isHighSurrogate(string.charAt(k - 1))) {
@@ -392,7 +392,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     }
 
     protected int getCursorPosWithOffset(int offset) {
-        return Util.moveCursor(this.getText(), this.selectionStart, offset);
+        return Util.offsetByCodepoints(this.getText(), this.selectionStart, offset);
     }
 
     protected void setCursor(int cursor, boolean select) {
@@ -404,12 +404,12 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     }
 
     protected void setSelectionStart(int cursor) {
-        this.selectionStart = MathHelper.clamp(cursor, 0, this.getText().length());
+        this.selectionStart = Mth.clamp(cursor, 0, this.getText().length());
         this.updateFirstCharacterIndex(this.selectionStart);
     }
 
     protected void setSelectionEnd(int index) {
-        this.selectionEnd = MathHelper.clamp(index, 0, this.getText().length());
+        this.selectionEnd = Mth.clamp(index, 0, this.getText().length());
         this.updateFirstCharacterIndex(this.selectionEnd);
     }
 
@@ -434,7 +434,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (!this.focused) {
             return false;
         }
-        if (mc.options.inventoryKey.matchesKey(new KeyInput(keyCode, scanCode, modifiers))) {
+        if (mc.options.keyInventory.matches(new KeyEvent(keyCode, scanCode, modifiers))) {
             return true;
         }
         boolean ctrlOrCmd = hasCtrlOrCmd(modifiers);
@@ -479,15 +479,15 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
                     return true;
                 }
                 if (ctrlOrCmd && keyCode == GLFW.GLFW_KEY_C) {
-                    mc.keyboard.setClipboard(this.getSelectedText());
+                    mc.keyboardHandler.setClipboard(this.getSelectedText());
                     return true;
                 }
                 if (ctrlOrCmd && keyCode == GLFW.GLFW_KEY_V) {
-                    this.write(mc.keyboard.getClipboard());
+                    this.write(mc.keyboardHandler.getClipboard());
                     return true;
                 }
                 if (ctrlOrCmd && keyCode == GLFW.GLFW_KEY_X) {
-                    mc.keyboard.setClipboard(this.getSelectedText());
+                    mc.keyboardHandler.setClipboard(this.getSelectedText());
                     this.write("");
                     return true;
                 }
@@ -500,7 +500,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (!this.isActive()) {
             return false;
         }
-        if (!StringHelper.isValidChar(chr)) {
+        if (!StringUtil.isAllowedChatCharacter(chr)) {
             return false;
         }
         this.write(Character.toString(chr));
@@ -508,7 +508,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
     }
 
     protected int calculateCursorPos(double mouseX, int textureWidth) {
-        int innerX = MathHelper.clamp(MathHelper.floor(mouseX) - this.textX, 0, this.getInnerWidth(textureWidth));
+        int innerX = Mth.clamp(Mth.floor(mouseX) - this.textX, 0, this.getInnerWidth(textureWidth));
         String string = this.getText().substring(this.firstCharacterIndex);
         return this.firstCharacterIndex
                 + TextRenderers.get().trimToWidth(string, innerX).length();
@@ -543,7 +543,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
             return false;
         }
         int cursor = this.calculateCursorPos(translatedMouseX, element.getTextureWidth());
-        long now = Util.getMeasuringTimeMs();
+        long now = Util.getMillis();
         boolean doubled = this.lastClickButton == button
                 && this.lastClickCursor == cursor
                 && now - this.lastClickTime <= DOUBLE_CLICK_INTERVAL;
@@ -574,7 +574,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         resetSelection();
     }
 
-    protected void drawSelection(DrawContext context, int x1, int y1, int x2, int y2, boolean invert) {
+    protected void drawSelection(GuiGraphics context, int x1, int y1, int x2, int y2, boolean invert) {
         if (invert) {
             // RenderPipelines.GUI_INVERT,
             context.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, -1);
@@ -623,14 +623,13 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
                     this.getText().substring(this.firstCharacterIndex), this.getInnerWidth(element.getTextureWidth()));
             boolean cursorInVisibleRange = cursorOffset >= 0 && cursorOffset <= visibleText.length();
             boolean showBlink = this.focused
-                    && (Util.getMeasuringTimeMs() - this.lastSwitchFocusTime) / 300L % 2L == 0L
+                    && (Util.getMillis() - this.lastSwitchFocusTime) / 300L % 2L == 0L
                     && cursorInVisibleRange;
             int drawX = this.textX;
-            int selectionOffset =
-                    MathHelper.clamp(this.selectionEnd - this.firstCharacterIndex, 0, visibleText.length());
+            int selectionOffset = Mth.clamp(this.selectionEnd - this.firstCharacterIndex, 0, visibleText.length());
             if (!visibleText.isEmpty()) {
                 String beforeCursor = cursorInVisibleRange ? visibleText.substring(0, cursorOffset) : visibleText;
-                OrderedText orderedText = this.format(beforeCursor, this.firstCharacterIndex);
+                FormattedCharSequence orderedText = this.format(beforeCursor, this.firstCharacterIndex);
                 context.drawText(textDrawer, orderedText, drawX, this.textY, color, false);
                 drawX += textDrawer.getWidth(orderedText) + 1;
             }
@@ -656,13 +655,13 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
             }
 
             if (this.placeholder != null && visibleText.isEmpty() && !this.focused) {
-                context.drawText(textDrawer, this.placeholder.asOrderedText(), drawX, this.textY, color, false);
+                context.drawText(textDrawer, this.placeholder.getVisualOrderText(), drawX, this.textY, color, false);
             }
 
             if (selectionOffset != cursorOffset) {
                 int cursorSelectionX = this.textX
                         + textDrawer.getWidth(this.format(
-                                visibleText.substring(0, MathHelper.clamp(cursorOffset, 0, visibleText.length())),
+                                visibleText.substring(0, Mth.clamp(cursorOffset, 0, visibleText.length())),
                                 this.firstCharacterIndex));
                 int selectionX = this.textX
                         + textDrawer.getWidth(
@@ -670,8 +669,8 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
                 int padding = this.drawsBackground ? 4 : 0;
                 int textLeft = Math.min(padding, element.getTextureWidth());
                 int textRight = Math.max(textLeft, element.getTextureWidth() - padding);
-                int left = MathHelper.clamp(Math.min(cursorSelectionX, selectionX), textLeft, textRight);
-                int right = MathHelper.clamp(Math.max(cursorSelectionX, selectionX), textLeft, textRight);
+                int left = Mth.clamp(Math.min(cursorSelectionX, selectionX), textLeft, textRight);
+                int right = Mth.clamp(Math.max(cursorSelectionX, selectionX), textLeft, textRight);
                 int top = Math.max(0, this.textY - 1);
                 int bottom = Math.min(element.getTextureHeight(), this.textY + 10);
                 if (right > left && bottom > top) {
@@ -757,14 +756,14 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         return super.onTyped(widget, chr, modifiers);
     }
 
-    protected OrderedText format(String value, int firstCharacterIndex) {
+    protected FormattedCharSequence format(String value, int firstCharacterIndex) {
         for (Formatter formatter : this.formatters) {
-            OrderedText orderedText = formatter.format(value, firstCharacterIndex);
+            FormattedCharSequence orderedText = formatter.format(value, firstCharacterIndex);
             if (orderedText != null) {
                 return orderedText;
             }
         }
-        return OrderedText.styledForwardsVisitedString(value, Style.EMPTY);
+        return FormattedCharSequence.forward(value, Style.EMPTY);
     }
 
     protected void updateTextPosition() {}
@@ -791,7 +790,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
             this.updateFirstCharacterIndex(cursor, this.lastTextureWidth, this.lastTextDrawer);
         } else {
             String currentText = this.getText();
-            this.firstCharacterIndex = MathHelper.clamp(cursor, 0, currentText.length());
+            this.firstCharacterIndex = Mth.clamp(cursor, 0, currentText.length());
         }
     }
 
@@ -814,7 +813,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         } else if (cursor <= this.firstCharacterIndex) {
             this.firstCharacterIndex -= this.firstCharacterIndex - cursor;
         }
-        this.firstCharacterIndex = MathHelper.clamp(this.firstCharacterIndex, 0, currentText.length());
+        this.firstCharacterIndex = Mth.clamp(this.firstCharacterIndex, 0, currentText.length());
     }
 
     protected boolean hasCtrlOrCmd(int modifiers) {
@@ -827,6 +826,6 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
 
     @FunctionalInterface
     public interface Formatter {
-        OrderedText format(String string, int firstCharacterIndex);
+        FormattedCharSequence format(String string, int firstCharacterIndex);
     }
 }

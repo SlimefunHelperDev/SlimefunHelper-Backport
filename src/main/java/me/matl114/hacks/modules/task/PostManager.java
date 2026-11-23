@@ -7,8 +7,8 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.managers.Tasks;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.s2c.common.CommonPingS2CPacket;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
 
 public class PostManager extends BaseModule {
     public static PostManager INSTANCE;
@@ -20,25 +20,25 @@ public class PostManager extends BaseModule {
 
     private int peekPingRequest;
     private int lastPingTick;
-    private final Deque<Consumer<ClientPlayNetworkHandler>> postTickHandlers = new ArrayDeque<>(33);
-    private final Deque<Consumer<ClientPlayNetworkHandler>> queuePackets = new ArrayDeque<>(33);
+    private final Deque<Consumer<ClientPacketListener>> postTickHandlers = new ArrayDeque<>(33);
+    private final Deque<Consumer<ClientPacketListener>> queuePackets = new ArrayDeque<>(33);
 
     @Override
     public void registerAll() {
         super.registerAll();
-        registerListener(Listener.getPacketPoint().getChannel(CommonPingS2CPacket.class), this::peekPingPacketIn);
+        registerListener(Listener.getPacketPoint().getChannel(ClientboundPingPacket.class), this::peekPingPacketIn);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(CommonPingS2CPacket.class), this::postPongPacketOut);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundPingPacket.class), this::postPongPacketOut);
         registerListener(Listener.getServerLeavePoint(), this::onDisconnectReset);
         registerListener(Listener.getPreTick(), this::onPreTick);
     }
 
-    public void addNextTransactionAction(Consumer<ClientPlayNetworkHandler> packet) {
+    public void addNextTransactionAction(Consumer<ClientPacketListener> packet) {
         queuePackets.addLast(packet);
     }
 
     public void onPreTick() {
-        runAllQueuePackets(mc.getNetworkHandler());
+        runAllQueuePackets(mc.getConnection());
     }
 
     public void peekPingPacketIn() {
@@ -64,7 +64,7 @@ public class PostManager extends BaseModule {
         return true;
     }
 
-    public void postPongPacketOut(Event<CommonPingS2CPacket> event) {
+    public void postPongPacketOut(Event<ClientboundPingPacket> event) {
         // we sent the Common Pong in Ping's handle
 
         // end transaction,
@@ -76,7 +76,7 @@ public class PostManager extends BaseModule {
         if (peekPingRequest < 0) peekPingRequest = 0;
         // anyway ,flush
 
-        var id = event.context.getParameter();
+        var id = event.context.getId();
         if (id == 0) {
             transactionIds.clear();
             transactionIds.addLast(id);
@@ -85,15 +85,14 @@ public class PostManager extends BaseModule {
         } else if (!isTransactionId(id)) { // we only use negative ids
             return;
         }
-        runAllQueuePackets(mc.getNetworkHandler());
+        runAllQueuePackets(mc.getConnection());
     }
 
-    private void runAllPostTickPackets(ClientPlayNetworkHandler handler) {
+    private void runAllPostTickPackets(ClientPacketListener handler) {
         runQueue(handler, postTickHandlers);
     }
 
-    private void runQueue(
-            ClientPlayNetworkHandler handler, Deque<Consumer<ClientPlayNetworkHandler>> postTickHandlers) {
+    private void runQueue(ClientPacketListener handler, Deque<Consumer<ClientPacketListener>> postTickHandlers) {
         if (!postTickHandlers.isEmpty()) {
             if (handler != null) {
                 var iter = postTickHandlers.iterator();
@@ -110,7 +109,7 @@ public class PostManager extends BaseModule {
         }
     }
 
-    private void runAllQueuePackets(ClientPlayNetworkHandler handler) {
+    private void runAllQueuePackets(ClientPacketListener handler) {
         runQueue(handler, queuePackets);
     }
 

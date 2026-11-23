@@ -9,11 +9,11 @@ import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.DefaultMa
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.Material;
 import net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.TranslucentGeometryCollector;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -58,7 +58,7 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
             ChunkModelBuilder meshBuilder,
             Material material,
             ColorProvider<FluidState> colorProvider,
-            Sprite[] sprites,
+            TextureAtlasSprite[] sprites,
             CallbackInfo ci) {
         slimefunhelper$xrayAlpha = Xray.getFluidAlpha(fluidState, blockPos);
         slimefunhelper$forceXrayFluidSides = slimefunhelper$xray != null && slimefunhelper$xray.isActive();
@@ -78,12 +78,12 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
             @Local(name = "otherState") BlockState otherState) {
         if (original || !slimefunhelper$forceXrayFluidSides || facing.getAxis().isVertical()) return original;
         if (slimefunhelper$xray == null || !slimefunhelper$xray.isBlocked(otherState.getBlock(), null)) return false;
-        return !otherState.getFluidState().getFluid().matchesType(fluid.getFluid());
+        return !otherState.getFluidState().getType().isSame(fluid.getType());
     }
 
     @ModifyReturnValue(
             method =
-                    "isFluidSideExposed(Lnet/minecraft/block/BlockState;Lnet/minecraft/block/BlockState;Lnet/minecraft/util/math/Direction;F)Z",
+                    "isFluidSideExposed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;F)Z",
             at = @At("RETURN"),
             require = 0,
             expect = 0,
@@ -95,8 +95,8 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
             return false;
         return !neighborBlockState
                 .getFluidState()
-                .getFluid()
-                .matchesType(ownBlockState.getFluidState().getFluid());
+                .getType()
+                .isSame(ownBlockState.getFluidState().getType());
     }
 
     @Inject(method = "getUpFaceExposureByNeighbors", at = @At("HEAD"), cancellable = true, require = 0, expect = 0)
@@ -130,7 +130,7 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/DefaultFluidRenderer;writeQuad(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/buffers/ChunkModelBuilder;Lnet/caffeinemc/mods/sodium/client/render/chunk/translucent_sorting/TranslucentGeometryCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;Lnet/minecraft/util/math/BlockPos;Lnet/caffeinemc/mods/sodium/client/model/quad/ModelQuadView;Lnet/caffeinemc/mods/sodium/client/model/quad/properties/ModelQuadFacing;Z)V",
+                                    "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/DefaultFluidRenderer;writeQuad(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/buffers/ChunkModelBuilder;Lnet/caffeinemc/mods/sodium/client/render/chunk/translucent_sorting/TranslucentGeometryCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;Lnet/minecraft/core/BlockPos;Lnet/caffeinemc/mods/sodium/client/model/quad/ModelQuadView;Lnet/caffeinemc/mods/sodium/client/model/quad/properties/ModelQuadFacing;Z)V",
                             remap = true),
             index = 2,
             require = 0,

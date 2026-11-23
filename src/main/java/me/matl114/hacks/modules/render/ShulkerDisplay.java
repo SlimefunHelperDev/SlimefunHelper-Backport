@@ -2,7 +2,6 @@ package me.matl114.hacks.modules.render;
 
 import com.mojang.datafixers.util.Pair;
 import java.util.*;
-import java.util.List;
 import me.matl114.accessors.access.HandledScreenAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
@@ -25,15 +24,15 @@ import me.matl114.managers.config.*;
 import me.matl114.utils.ColorUtils;
 import me.matl114.utils.inventory.ItemStackSample;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.DyeColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 public class ShulkerDisplay extends BaseModule {
     private static final int COLUMNS = 9;
@@ -55,7 +54,7 @@ public class ShulkerDisplay extends BaseModule {
 
     public final NBTRef<OptionalPrimitive<TextColor>> color = builder(
                     root.add("color"), OptionalPrimitive.type(TextColor.class))
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.COLOR_TYPE, ColorUtils.color(Formatting.WHITE)))
+            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.COLOR_TYPE, ColorUtils.color(ChatFormatting.WHITE)))
             .build();
 
     public final IntRef alpha = builder(root.add("alpha"), IntRef.TYPE)
@@ -89,16 +88,17 @@ public class ShulkerDisplay extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(Listener.getPostTick(), this::prepareCompressedContents);
-        registerListener(RenderListener.getRenderScreen().getChannel(HandledScreen.class), this::onRenderScreen);
+        registerListener(
+                RenderListener.getRenderScreen().getChannel(AbstractContainerScreen.class), this::onRenderScreen);
     }
 
     private void prepareCompressedContents() {
         if (checkNull()) return;
         compressedContents.clear();
         if (enable.get() && showMode.get().isIn(ShowMode.ALL)) {
-            if (!(mc.currentScreen instanceof HandledScreen<?> screen)) return;
-            for (Slot slot : screen.getScreenHandler().slots) {
-                ItemStack shulker = slot.getStack();
+            if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return;
+            for (Slot slot : screen.getMenu().slots) {
+                ItemStack shulker = slot.getItem();
                 if (isShulker(shulker)) compressedContents.put(slot, compressContents(shulker));
             }
         }
@@ -109,8 +109,8 @@ public class ShulkerDisplay extends BaseModule {
         if (!enable.get()) return;
         var renderEvent = event.context;
         if (renderEvent.stage() != RenderScreen.Stage.POST
-                || renderEvent.screen() != mc.currentScreen
-                || !(renderEvent.screen() instanceof HandledScreen<?> handled)) return;
+                || renderEvent.screen() != mc.screen
+                || !(renderEvent.screen() instanceof AbstractContainerScreen<?> handled)) return;
 
         double mouseX = renderEvent.mouseX();
         double mouseY = renderEvent.mouseY();
@@ -123,8 +123,8 @@ public class ShulkerDisplay extends BaseModule {
         }
 
         Slot hovered = screenAccess.reallyGetSlotAt(mouseX, mouseY);
-        if (hovered == null || !isShulker(hovered.getStack())) return;
-        if (filterEmpty.get() && compressContents(hovered.getStack()).isEmpty()) return;
+        if (hovered == null || !isShulker(hovered.getItem())) return;
+        if (filterEmpty.get() && compressContents(hovered.getItem()).isEmpty()) return;
 
         double x;
         double y;
@@ -135,23 +135,23 @@ public class ShulkerDisplay extends BaseModule {
             x = renderPos.get().getWindowX(mc.getWindow());
             y = renderPos.get().getWindowY(mc.getWindow());
         }
-        renderPreview(context, hovered.getStack(), x, y, false);
+        renderPreview(context, hovered.getItem(), x, y, false);
     }
 
-    private void renderAll(VDrawContext context, HandledScreen<?> screen, double mouseX, double mouseY) {
+    private void renderAll(VDrawContext context, AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
         List<Slot> shulkers = new ArrayList<>();
         Slot selected = HandledScreenAccess.of(screen).reallyGetSlotAt(mouseX, mouseY);
-        for (Slot slot : screen.getScreenHandler().slots) {
-            if (isShulker(slot.getStack())) shulkers.add(slot);
+        for (Slot slot : screen.getMenu().slots) {
+            if (isShulker(slot.getItem())) shulkers.add(slot);
         }
 
-        int screenWidth = mc.getWindow().getScaledWidth();
-        int screenHeight = mc.getWindow().getScaledHeight();
+        int screenWidth = mc.getWindow().getGuiScaledWidth();
+        int screenHeight = mc.getWindow().getGuiScaledHeight();
         List<Pair<Slot, List<ItemStack>>> renderData = new ArrayList<>();
         double height = 0;
         for (Slot slot : shulkers) {
             List<ItemStack> contents =
-                    compressedContents.computeIfAbsent(slot, (slot1) -> this.compressContents(slot1.getStack()));
+                    compressedContents.computeIfAbsent(slot, (slot1) -> this.compressContents(slot1.getItem()));
             if (contents.isEmpty() && filterEmpty.get()) continue;
             height += previewHeight(contents.size()) + 1;
             renderData.add(Pair.of(slot, contents));
@@ -190,7 +190,7 @@ public class ShulkerDisplay extends BaseModule {
                 Pair<Slot, List<ItemStack>> pair = iter.next();
                 renderPreview(
                         context,
-                        pair.getFirst().getStack(),
+                        pair.getFirst().getItem(),
                         pair.getSecond(),
                         true,
                         totalColumn * width,
@@ -217,7 +217,7 @@ public class ShulkerDisplay extends BaseModule {
                 Pair<Slot, List<ItemStack>> pair = iter.next();
                 renderPreview(
                         context,
-                        pair.getFirst().getStack(),
+                        pair.getFirst().getItem(),
                         pair.getSecond(),
                         true,
                         -totalColumn * width,
@@ -243,9 +243,9 @@ public class ShulkerDisplay extends BaseModule {
     }
 
     private void renderPreview(VDrawContext context, ItemStack shulker, double x, double y, boolean selected) {
-        var container = shulker.get(DataComponentTypes.CONTAINER);
+        var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return;
-        renderPreview(context, shulker, container.stacks, false, x, y, selected);
+        renderPreview(context, shulker, container.items, false, x, y, selected);
     }
 
     private void renderPreview(
@@ -295,10 +295,10 @@ public class ShulkerDisplay extends BaseModule {
     }
 
     private List<ItemStack> compressContents(ItemStack shulker) {
-        var container = shulker.get(DataComponentTypes.CONTAINER);
+        var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return List.of();
         Map<ItemStackSample, Integer> itemCounts = new LinkedHashMap<>();
-        for (ItemStack item : container.stacks) {
+        for (ItemStack item : container.items) {
             if (!item.isEmpty()) itemCounts.merge(ItemStackSample.of(item), item.getCount(), Integer::sum);
         }
         List<ItemStack> compressed = new ArrayList<>(itemCounts.size());
@@ -324,11 +324,11 @@ public class ShulkerDisplay extends BaseModule {
         OptionalPrimitive<TextColor> override = color.get();
         if (override.isPresent())
             return ColorUtils.withAlphaInt(
-                    override.getValue().getRgb(), alpha.get()); //  override.getValue().withAlpha(alpha.get());
+                    override.getValue().getValue(), alpha.get()); //  override.getValue().withAlpha(alpha.get());
         if (shulker.getItem() instanceof BlockItem blockItem
                 && blockItem.getBlock() instanceof ShulkerBoxBlock shulkerBlock) {
             DyeColor dyeColor = shulkerBlock.getColor();
-            if (dyeColor != null) return ColorUtils.withAlphaInt(dyeColor.getEntityColor(), alpha.get());
+            if (dyeColor != null) return ColorUtils.withAlphaInt(dyeColor.getTextureDiffuseColor(), alpha.get());
         }
         return ColorUtils.withAlphaInt(-1, alpha.get());
     }

@@ -10,10 +10,10 @@ import me.matl114.hacks.utils.enums.LegalInteractMode;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 
 /** Runs placement requests in order and restores item swaps at the end of each tick. */
 public final class InteractionQueue {
@@ -24,7 +24,7 @@ public final class InteractionQueue {
     private final Deque<InteractRequest> requests = new ArrayDeque<>();
     private final Deque<SwapFrame> swaps = new ArrayDeque<>();
     private final int maxPerTick;
-    private final Hand hand;
+    private final InteractionHand hand;
     private final GhostHandMode ghostHandMode;
     private final LegalInteractMode interactMode;
     private final boolean airPlace;
@@ -38,7 +38,7 @@ public final class InteractionQueue {
 
     public InteractionQueue(
             int maxPerTick,
-            Hand hand,
+            InteractionHand hand,
             GhostHandMode ghostHandMode,
             boolean airPlace,
             LegalInteractMode interactMode,
@@ -112,7 +112,7 @@ public final class InteractionQueue {
     }
 
     public void tick() {
-        if (MinecraftClient.getInstance().player == null) {
+        if (Minecraft.getInstance().player == null) {
             requests.clear();
             swaps.clear();
             restorePending = false;
@@ -191,17 +191,19 @@ public final class InteractionQueue {
 
     private IndexEntry<ItemStack> findInventoryItem(
             InteractRequest request, ItemStack preferredStack, int preferredSlot) {
-        var inventory = MinecraftClient.getInstance().player.getInventory();
+        var inventory = Minecraft.getInstance().player.getInventory();
         if (preferredStack != null
                 && preferredSlot >= 0
-                && inventory.getStack(preferredSlot) == preferredStack
-                && InvExtra.INSTANCE.canSwapItemToHand(preferredSlot, hand == Hand.OFF_HAND, ghostHandMode)) {
+                && inventory.getItem(preferredSlot) == preferredStack
+                && InvExtra.INSTANCE.canSwapItemToHand(
+                        preferredSlot, hand == InteractionHand.OFF_HAND, ghostHandMode)) {
             Double score = request.itemScore(this, preferredStack);
             if (score != null) return new IndexEntry<>(preferredSlot, preferredStack);
         }
         IndexEntry<ItemStack> item = InventoryUtils.findBestPlayerInventory(
                 entry -> {
-                    if (!InvExtra.INSTANCE.canSwapItemToHand(entry.index(), hand == Hand.OFF_HAND, ghostHandMode)) {
+                    if (!InvExtra.INSTANCE.canSwapItemToHand(
+                            entry.index(), hand == InteractionHand.OFF_HAND, ghostHandMode)) {
                         return null;
                     }
                     if (preferredStack != null && entry.val() != preferredStack) return null;
@@ -233,22 +235,24 @@ public final class InteractionQueue {
         if (item == null) return false;
         Double expectedScore = request.itemScore(this, item.val());
         if (expectedScore == null) return false;
-        var player = MinecraftClient.getInstance().player;
-        ItemStack held = player.getStackInHand(hand);
-        boolean alreadySelected =
-                hand == Hand.MAIN_HAND ? item.index() == InventoryUtils.getSelectedSlot() : item.index() == 40;
+        var player = Minecraft.getInstance().player;
+        ItemStack held = player.getItemInHand(hand);
+        boolean alreadySelected = hand == InteractionHand.MAIN_HAND
+                ? item.index() == InventoryUtils.getSelectedSlot()
+                : item.index() == 40;
         if (!alreadySelected) {
-            int previousSlot = hand == Hand.OFF_HAND
+            int previousSlot = hand == InteractionHand.OFF_HAND
                     ? item.index()
                     : ghostHandMode == GhostHandMode.HOT_BAR_ONLY ? InventoryUtils.getSelectedSlot() : item.index();
-            Runnable restore = InvExtra.INSTANCE.swapItemToHand(item.index(), hand == Hand.OFF_HAND, ghostHandMode);
+            Runnable restore =
+                    InvExtra.INSTANCE.swapItemToHand(item.index(), hand == InteractionHand.OFF_HAND, ghostHandMode);
             if (restore == null) return false;
-            ItemStack selected = player.getStackInHand(hand);
+            ItemStack selected = player.getItemInHand(hand);
             // Keep the previous stack instance and its inventory slot so later requests can reuse it.
             swaps.push(new SwapFrame(held, previousSlot, restore));
             if (!hasItemScore(request, selected, expectedScore)) return false;
         }
-        return hasItemScore(request, player.getStackInHand(hand), expectedScore);
+        return hasItemScore(request, player.getItemInHand(hand), expectedScore);
     }
 
     private boolean hasItemScore(InteractRequest request, ItemStack stack, double expectedScore) {

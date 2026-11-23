@@ -2,19 +2,19 @@ package me.matl114.renderer.text;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextHandler;
-import net.minecraft.client.font.TextRenderer.GlyphDrawable;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextVisitFactory;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.StringSplitter;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.gui.Font.PreparedText;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.StringDecomposer;
 import org.joml.Matrix4f;
 
 public class ResourceFontTextDrawer extends VanillaTextDrawer {
@@ -22,13 +22,13 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
     private final Style fontStyle;
 
     public ResourceFontTextDrawer(Identifier fontId) {
-        this(MinecraftClient.getInstance().textRenderer, fontId);
+        this(Minecraft.getInstance().font, fontId);
     }
 
-    public ResourceFontTextDrawer(net.minecraft.client.font.TextRenderer delegate, Identifier fontId) {
+    public ResourceFontTextDrawer(net.minecraft.client.gui.Font delegate, Identifier fontId) {
         super(delegate);
         this.fontId = fontId;
-        this.fontStyle = Style.EMPTY.withFont(new StyleSpriteSource.Font(fontId));
+        this.fontStyle = Style.EMPTY.withFont(new FontDescription.Resource(fontId));
     }
 
     public Identifier fontId() {
@@ -46,48 +46,54 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
 
     @Override
     public int getWidth(String text) {
-        return text == null ? 0 : (int) Math.ceil(delegate.getTextHandler().getWidth(formattedString(text, false)));
+        return text == null ? 0 : (int) Math.ceil(delegate.getSplitter().stringWidth(formattedString(text, false)));
     }
 
     @Override
-    public int getWidth(StringVisitable text) {
-        return (int) Math.ceil(delegate.getTextHandler().getWidth(withFont(text)));
+    public int getWidth(FormattedText text) {
+        return (int) Math.ceil(delegate.getSplitter().stringWidth(withFont(text)));
     }
 
     @Override
-    public int getWidth(OrderedText text) {
-        return (int) Math.ceil(delegate.getTextHandler().getWidth(withFont(text)));
+    public int getWidth(FormattedCharSequence text) {
+        return (int) Math.ceil(delegate.getSplitter().stringWidth(withFont(text)));
     }
 
     @Override
     public String trimToWidth(String text, int maxWidth, boolean backwards) {
         return backwards
-                ? delegate.getTextHandler().trimToWidthBackwards(text, maxWidth, fontStyle)
-                : delegate.getTextHandler().trimToWidth(text, maxWidth, fontStyle);
+                ? delegate.getSplitter().plainTailByWidth(text, maxWidth, fontStyle)
+                : delegate.getSplitter().plainHeadByWidth(text, maxWidth, fontStyle);
     }
 
     @Override
     public String trimToWidth(String text, int maxWidth) {
-        return delegate.getTextHandler().trimToWidth(text, maxWidth, fontStyle);
+        return delegate.getSplitter().plainHeadByWidth(text, maxWidth, fontStyle);
     }
 
     @Override
-    public StringVisitable trimToWidth(StringVisitable text, int width) {
-        return delegate.getTextHandler().trimToWidth(withFont(text), width, fontStyle);
+    public FormattedText trimToWidth(FormattedText text, int width) {
+        return delegate.getSplitter().headByWidth(withFont(text), width, fontStyle);
     }
 
     @Override
-    public GlyphDrawable prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor) {
+    public PreparedText prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor) {
         if (text == null) {
             return null;
         }
-        return delegate.prepare(formattedString(text, true), x, y, color, shadow, false, backgroundColor);
+        return delegate.prepareText(formattedString(text, true), x, y, color, shadow, false, backgroundColor);
     }
 
     @Override
-    public GlyphDrawable prepare(
-            OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor) {
-        return delegate.prepare(withFont(text), x, y, color, shadow, trackEmpty, backgroundColor);
+    public PreparedText prepare(
+            FormattedCharSequence text,
+            float x,
+            float y,
+            int color,
+            boolean shadow,
+            boolean trackEmpty,
+            int backgroundColor) {
+        return delegate.prepareText(withFont(text), x, y, color, shadow, trackEmpty, backgroundColor);
     }
 
     @Override
@@ -98,12 +104,12 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
         if (text != null) {
-            delegate.draw(
+            delegate.drawInBatch(
                     formattedString(text, true),
                     x,
                     y,
@@ -119,18 +125,18 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
 
     @Override
     public void draw(
-            Text text,
+            Component text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.draw(
-                withFont(text.copy().setStyle(fontStyle).asOrderedText()),
+        delegate.drawInBatch(
+                withFont(text.copy().setStyle(fontStyle).getVisualOrderText()),
                 x,
                 y,
                 color,
@@ -144,56 +150,58 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
 
     @Override
     public void draw(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.draw(withFont(text), x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        delegate.drawInBatch(
+                withFont(text), x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
     }
 
     @Override
     public void drawWithOutline(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             int outlineColor,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
+            MultiBufferSource vertexConsumers,
             int light) {
-        delegate.drawWithOutline(withFont(text), x, y, color, outlineColor, matrix, vertexConsumers, light);
+        delegate.drawInBatch8xOutline(withFont(text), x, y, color, outlineColor, matrix, vertexConsumers, light);
     }
 
     @Override
-    public float getWrappedLinesHeight(StringVisitable text, int maxWidth) {
+    public float getWrappedLinesHeight(FormattedText text, int maxWidth) {
         return getTextHeight() * wrapLines(text, maxWidth).size();
     }
 
     @Override
-    public List<OrderedText> wrapLines(StringVisitable text, int width) {
-        return Language.getInstance().reorder(delegate.getTextHandler().wrapLines(withFont(text), width, fontStyle));
+    public List<FormattedCharSequence> wrapLines(FormattedText text, int width) {
+        return Language.getInstance()
+                .getVisualOrder(delegate.getSplitter().splitLines(withFont(text), width, fontStyle));
     }
 
     @Override
-    public TextHandler getTextHandler() {
-        return new TextHandler((codePoint, style) ->
-                delegate.getTextHandler().getWidth(OrderedText.styled(codePoint, withFont(style))));
+    public StringSplitter getTextHandler() {
+        return new StringSplitter((codePoint, style) ->
+                delegate.getSplitter().stringWidth(FormattedCharSequence.codepoint(codePoint, withFont(style))));
     }
 
-    public OrderedText withFont(OrderedText text) {
+    public FormattedCharSequence withFont(FormattedCharSequence text) {
         return visitor -> text.accept((index, style, codePoint) -> visitor.accept(index, withFont(style), codePoint));
     }
 
-    public OrderedText formattedString(String text, boolean mirror) {
-        String renderedText = mirror && delegate.isRightToLeft() ? delegate.mirror(text) : text;
+    public FormattedCharSequence formattedString(String text, boolean mirror) {
+        String renderedText = mirror && delegate.isBidirectional() ? delegate.bidirectionalShaping(text) : text;
         List<FormattedCharacter> characters = new ArrayList<>();
-        TextVisitFactory.visitFormatted(renderedText, fontStyle, (index, style, codePoint) -> {
+        StringDecomposer.iterateFormatted(renderedText, fontStyle, (index, style, codePoint) -> {
             characters.add(new FormattedCharacter(index, withFont(style), codePoint));
             return true;
         });
@@ -207,19 +215,19 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
         };
     }
 
-    private StringVisitable withFont(StringVisitable text) {
-        List<StringVisitable> parts = new ArrayList<>();
+    private FormattedText withFont(FormattedText text) {
+        List<FormattedText> parts = new ArrayList<>();
         text.visit(
                 (style, string) -> {
-                    parts.add(StringVisitable.styled(string, withFont(style)));
+                    parts.add(FormattedText.of(string, withFont(style)));
                     return java.util.Optional.empty();
                 },
                 fontStyle);
-        return StringVisitable.concat(parts);
+        return FormattedText.composite(parts);
     }
 
     private Style withFont(Style style) {
-        return style.withFont(new StyleSpriteSource.Font(fontId));
+        return style.withFont(new FontDescription.Resource(fontId));
     }
 
     private record FormattedCharacter(int index, Style style, int codePoint) {}

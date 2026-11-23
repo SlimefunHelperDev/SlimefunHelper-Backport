@@ -1,17 +1,17 @@
 package me.matl114.renderer.text;
 
 import me.matl114.plugins.MainPlugin;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 public final class CustomFontTextDrawer extends ResourceFontTextDrawer {
     public static final Identifier UNICODE_FONT_ID = MainPlugin.identifier("unicode");
 
     public CustomFontTextDrawer() {
-        this(MinecraftClient.getInstance().textRenderer);
+        this(Minecraft.getInstance().font);
     }
 
-    public CustomFontTextDrawer(net.minecraft.client.font.TextRenderer delegate) {
+    public CustomFontTextDrawer(net.minecraft.client.gui.Font delegate) {
         super(delegate, UNICODE_FONT_ID);
     }
 }

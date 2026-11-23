@@ -10,18 +10,18 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.TrackedPosition;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.VecDeltaCodec;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,76 +34,77 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Entity.class)
 public abstract class EntityEvents<T extends Entity> implements EntityAccess<T> {
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void trackedPositionMarkOwner(EntityType type, World world, CallbackInfo ci) {
-        ((TrackedPositionAccess) this.trackedPosition).setOwner((Entity) (Object) this);
+    private void trackedPositionMarkOwner(EntityType type, Level world, CallbackInfo ci) {
+        ((TrackedPositionAccess) this.packetPositionCodec).setOwner((Entity) (Object) this);
     }
 
     @ModifyExpressionValue(
-            method = "updateVelocity",
+            method = "moveRelative",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/entity/Entity;movementInputToVelocity(Lnet/minecraft/util/math/Vec3d;FF)Lnet/minecraft/util/math/Vec3d;"))
-    private Vec3d onModifyVelocity(Vec3d original) {
+                                    "Lnet/minecraft/world/entity/Entity;getInputVector(Lnet/minecraft/world/phys/Vec3;FF)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 onModifyVelocity(Vec3 original) {
         if (!checkClientPlayer()) return original;
-        Event<Vec3d> vec3d = new Event<>(original, true, true);
+        Event<Vec3> vec3d = new Event<>(original, true, true);
         Listener.getPlayerVelocityTick().handleValue(vec3d);
         if (vec3d.isCancelled()) {
-            return Vec3d.ZERO;
+            return Vec3.ZERO;
         } else {
             return vec3d.context();
         }
     }
 
     @Shadow
-    protected abstract void setFlag(int index, boolean value);
+    protected abstract void setSharedFlag(int index, boolean value);
 
     @Shadow
-    protected abstract boolean getFlag(int index);
+    protected abstract boolean getSharedFlag(int index);
 
     @Shadow
-    protected abstract void fall(double heightDifference, boolean onGround, BlockState state, BlockPos landedPosition);
+    protected abstract void checkFallDamage(
+            double heightDifference, boolean onGround, BlockState state, BlockPos landedPosition);
 
     @Shadow
-    public abstract ActionResult interact(PlayerEntity player, Hand hand);
+    public abstract InteractionResult interact(Player player, InteractionHand hand);
 
     @Shadow
     @Final
-    private TrackedPosition trackedPosition;
+    private VecDeltaCodec packetPositionCodec;
 
     @Shadow
-    public abstract World getEntityWorld();
+    public abstract Level level();
 
     @Unique
     public void setDataFlag(int index, boolean val) {
-        this.setFlag(index, val);
+        this.setSharedFlag(index, val);
     }
 
     @Unique
     public boolean getDataFlag(int index) {
-        return getFlag(index);
+        return getSharedFlag(index);
     }
 
     @Inject(method = "setRemoved", at = @At("RETURN"))
     public void onEntityRemoved(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (this.getEntityWorld().isClient()) {
+        if (this.level().isClientSide()) {
             Listener.getEntityRemoveListener().broadcast((Entity) (Object) this, reason);
         }
     }
 
     @WrapOperation(
-            method = "updateMovementInFluid",
+            method = "updateFluidHeightAndDoFluidPushing",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/util/math/Vec3d;add(Lnet/minecraft/util/math/Vec3d;)Lnet/minecraft/util/math/Vec3d;",
+                                    "Lnet/minecraft/world/phys/Vec3;add(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
                             ordinal = 1))
-    public Vec3d onEntityUpdateVelocity(
-            Vec3d instance, Vec3d vec, Operation<Vec3d> original, @Local(argsOnly = true) TagKey<Fluid> tagKey) {
+    public Vec3 onEntityUpdateVelocity(
+            Vec3 instance, Vec3 vec, Operation<Vec3> original, @Local(argsOnly = true) TagKey<Fluid> tagKey) {
         if (checkClientPlayer()) {
-            Event<Vec3d> eventVec3d = new Event<>(vec, true, true, tagKey);
+            Event<Vec3> eventVec3d = new Event<>(vec, true, true, tagKey);
             Listener.getPlayerFluidVelocityPoint().handleValue(eventVec3d);
             if (eventVec3d.isCancelled()) {
                 return instance;

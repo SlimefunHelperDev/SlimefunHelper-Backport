@@ -24,21 +24,21 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.Debug;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.CraftingScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.SetTradeOffersS2CPacket;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.NetworkRecipeId;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.AbstractCraftingScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.village.TradeOffer;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.display.RecipeDisplayId;
+import net.minecraft.world.item.trading.MerchantOffer;
 import org.spongepowered.asm.mixin.Unique;
 
 public class FastCraft extends BaseModule {
@@ -68,17 +68,18 @@ public class FastCraft extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> autoSelectTrades = builder(
                     fastCraft.add("auto-select-trades"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, Set.of()))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, Set.of()))
             .build();
 
     @Override
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPostInitializeScreen().getChannel(HandledScreen.class), this::onCraftScreenInitialize);
+                Listener.getPostInitializeScreen().getChannel(AbstractContainerScreen.class),
+                this::onCraftScreenInitialize);
         registerListener(Listener.getClickCraftingRecipe(), this::onRecipeClicked);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(SetTradeOffersS2CPacket.class),
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundMerchantOffersPacket.class),
                 this::onTradeOffersUpdated);
         TaskManagers.getToggleManager().register(TaskManagers.PREFIX_BUTTON_TOGGLE + "." + "drop-craft", dropCraft);
     }
@@ -89,7 +90,7 @@ public class FastCraft extends BaseModule {
             if (event.context instanceof CraftingScreen craftingScreen) {
                 addCraftingInventoryButton(craftingScreen);
             } else if (event.context instanceof InventoryScreen inventoryScreen) {
-                if (!mc.interactionManager.getCurrentGameMode().isCreative()) {
+                if (!mc.gameMode.getPlayerMode().isCreative()) {
                     addInventoryButton(inventoryScreen);
                 }
             } else if (event.context instanceof MerchantScreen merchantScreen) {
@@ -98,24 +99,24 @@ public class FastCraft extends BaseModule {
         }
     }
 
-    public void onRecipeClicked(Event<NetworkRecipeId> event) {
+    public void onRecipeClicked(Event<RecipeDisplayId> event) {
         if (!isLock()) {
             lastCrafted = event.context();
         }
     }
 
     @Getter
-    private NetworkRecipeId lastCrafted;
+    private RecipeDisplayId lastCrafted;
 
     private boolean craftCurrentScreen() {
         if (checkNull() || !enable.get()) return false;
 
-        if (mc.currentScreen instanceof CraftingScreen craftingScreen) {
+        if (mc.screen instanceof CraftingScreen craftingScreen) {
             placeLastCraftingRecipe(craftingScreen, true);
             return true;
         }
-        if (mc.currentScreen instanceof InventoryScreen inventoryScreen
-                && !mc.interactionManager.getCurrentGameMode().isCreative()) {
+        if (mc.screen instanceof InventoryScreen inventoryScreen
+                && !mc.gameMode.getPlayerMode().isCreative()) {
             placeLastCraftingRecipe(inventoryScreen, true);
             return true;
         }
@@ -125,7 +126,7 @@ public class FastCraft extends BaseModule {
     private boolean tradeCurrentScreen() {
         if (checkNull() || !enable.get()) return false;
 
-        if (mc.currentScreen instanceof MerchantScreen merchantScreen) {
+        if (mc.screen instanceof MerchantScreen merchantScreen) {
             craftSelectedTrade(merchantScreen);
             return true;
         }
@@ -136,22 +137,22 @@ public class FastCraft extends BaseModule {
         if (checkNull()) return;
         var access = MerchantScreenAccess.of(screen);
         int index = access.getSelectedIndex();
-        var offers = screen.getScreenHandler().getRecipes();
+        var offers = screen.getMenu().getOffers();
         if (index < 0 || index >= offers.size()) return;
         access.setSelectedIndex(index);
-        TradeOffer offer = offers.get(index);
-        ItemStack output = offer.getSellItem();
+        MerchantOffer offer = offers.get(index);
+        ItemStack output = offer.getResult();
         if (!output.isEmpty()) {
-            int maxCraft = (int) Math.ceil((float) output.getMaxCount() / (float) output.getCount());
+            int maxCraft = (int) Math.ceil((float) output.getMaxStackSize() / (float) output.getCount());
             maxCraft = Math.min(maxCraft, offer.getMaxUses() - offer.getUses());
             craftAtSlotIndex(screen, output, maxCraft, 2);
         }
     }
 
-    private void onTradeOffersUpdated(Event<SetTradeOffersS2CPacket> event) {
+    private void onTradeOffersUpdated(Event<ClientboundMerchantOffersPacket> event) {
         if (checkNull()
-                || !(mc.currentScreen instanceof MerchantScreen screen)
-                || screen.getScreenHandler().syncId != event.context().getSyncId()) return;
+                || !(mc.screen instanceof MerchantScreen screen)
+                || screen.getMenu().containerId != event.context().getContainerId()) return;
         if (autoSelect.get()) {
             selectMatchingTrade(screen);
         }
@@ -160,12 +161,12 @@ public class FastCraft extends BaseModule {
     private void selectMatchingTrade(MerchantScreen screen) {
         var items = autoSelectTrades.get();
         if (items.set().isEmpty()) return;
-        var offers = screen.getScreenHandler().getRecipes();
+        var offers = screen.getMenu().getOffers();
         for (int index = 0; index < offers.size(); index++) {
-            TradeOffer offer = offers.get(index);
-            if (items.test(offer.getDisplayedFirstBuyItem().getItem())
-                    || items.test(offer.getDisplayedSecondBuyItem().getItem())
-                    || items.test(offer.getSellItem().getItem())) {
+            MerchantOffer offer = offers.get(index);
+            if (items.test(offer.getCostA().getItem())
+                    || items.test(offer.getCostB().getItem())
+                    || items.test(offer.getResult().getItem())) {
                 MerchantScreenAccess.of(screen).selectIndexLocally(index);
                 return;
             }
@@ -173,20 +174,20 @@ public class FastCraft extends BaseModule {
     }
 
     public void placeLastCraftingRecipe(
-            HandledScreen<? extends AbstractCraftingScreenHandler> craftingScreen, boolean doCraft) {
+            AbstractContainerScreen<? extends AbstractCraftingMenu> craftingScreen, boolean doCraft) {
         // var recipeBook = craftingScreen.getRecipeBookWidget();
-        NetworkRecipeId last = lastCrafted;
+        RecipeDisplayId last = lastCrafted;
         if (last != null) {
-            mc.interactionManager.clickRecipe(craftingScreen.getScreenHandler().syncId, last, true);
+            mc.gameMode.handlePlaceRecipe(craftingScreen.getMenu().containerId, last, true);
             if (doCraft) {
                 int maxCraft = 64;
                 for (Ingredient material : RecipeTasks.getIngredients(last)) {
                     for (ItemStack val :
                             RecipeTasks.streamIngredientOptions(material).toList()) {
-                        maxCraft = Math.min(maxCraft, val.getMaxCount());
+                        maxCraft = Math.min(maxCraft, val.getMaxStackSize());
                     }
                 }
-                int slot = craftingScreen.getScreenHandler().getOutputSlot().getIndex();
+                int slot = craftingScreen.getMenu().getResultSlot().getContainerSlot();
                 craftAtSlotIndex(craftingScreen, getDisplayItemStack(), maxCraft, slot);
             }
         } else {
@@ -194,27 +195,27 @@ public class FastCraft extends BaseModule {
         }
     }
 
-    public void craftAtSlotIndex(HandledScreen<?> screen, ItemStack resultItem, int maxCraft, int slot) {
+    public void craftAtSlotIndex(AbstractContainerScreen<?> screen, ItemStack resultItem, int maxCraft, int slot) {
         // Debug.info("What's wrong?",doCraft);
 
         boolean dropCraft = this.dropCraft.get();
         // Debug.info("Drop craft?",dropCraft);
-        var handler = screen.getScreenHandler();
+        var handler = screen.getMenu();
         if (dropCraft) {
             // do not use this
             InvTasks.getClickExecutor().execute(() -> {
-                if (mc.interactionManager == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
+                if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                     return false;
                 }
-                InvTasks.clickSlotAsync(slot, 1, SlotActionType.THROW);
+                InvTasks.clickSlotAsync(slot, 1, ClickType.THROW);
                 return true;
             });
         } else {
             InvTasks.getClickExecutor().execute(() -> {
-                if (mc.interactionManager == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
+                if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                     return false;
                 }
-                InvTasks.clickSlotAsync(slot, 1, SlotActionType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slot, 1, ClickType.QUICK_MOVE);
                 return true;
             });
         }

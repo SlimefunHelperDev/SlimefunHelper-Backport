@@ -32,23 +32,23 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.Debug;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.FlagEntry;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.Blocks;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class GrimIdiots extends BaseModule {
     public GrimIdiots() {
@@ -107,32 +107,32 @@ public class GrimIdiots extends BaseModule {
     }
 
     private final InteractionQueue placementQueue = new InteractionQueue(
-            64, Hand.MAIN_HAND, GhostHandMode.INV_SWAP, false, LegalInteractMode.LEGACY_SLIENT_ROT, true);
+            64, InteractionHand.MAIN_HAND, GhostHandMode.INV_SWAP, false, LegalInteractMode.LEGACY_SLIENT_ROT, true);
 
     private Double scoreItem(ItemStack stack) {
         if (stack.getItem() instanceof BlockItem bi) {
             if (bi == Items.OBSIDIAN) {
                 return 1E8;
             }
-            return bi.getBlock() instanceof BlockWithEntity
+            return bi.getBlock() instanceof BaseEntityBlock
                     ? -333
-                    : (double) bi.getBlock().getHardness();
+                    : (double) bi.getBlock().defaultDestroyTime();
         }
         return null;
     }
 
     private void markDick() {
         if (checkNull()) return;
-        if (mc.crosshairTarget != null
-                && mc.crosshairTarget instanceof BlockHitResult hit
+        if (mc.hitResult != null
+                && mc.hitResult instanceof BlockHitResult hit
                 && hit.getType() == HitResult.Type.BLOCK) {
-            BlockPos centerPos = hit.getBlockPos().offset(hit.getSide());
-            Direction hor = mc.player.getHorizontalFacing().rotateClockwise(Direction.Axis.Y);
+            BlockPos centerPos = hit.getBlockPos().relative(hit.getDirection());
+            Direction hor = mc.player.getDirection().getClockWise(Direction.Axis.Y);
             List<BlockPos> placeSequence = List.of(
-                    centerPos.offset(hor),
-                    centerPos.offset(hor.getOpposite()),
-                    centerPos.up(),
-                    centerPos.up().up());
+                    centerPos.relative(hor),
+                    centerPos.relative(hor.getOpposite()),
+                    centerPos.above(),
+                    centerPos.above().above());
             Mode mode = dickMode.get();
             if (mode != Mode.NONE) warnGrimRequirements();
             enqueueDick(centerPos, placeSequence, mode);
@@ -141,28 +141,28 @@ public class GrimIdiots extends BaseModule {
 
     private void markWither() {
         if (checkNull()) return;
-        Direction facing = mc.player.getHorizontalFacing();
-        BlockPos playerPos = mc.player.getBlockPos();
+        Direction facing = mc.player.getDirection();
+        BlockPos playerPos = mc.player.blockPosition();
         BlockPos center = findFloor(playerPos, facing);
         if (center == null) return;
         if (witherBypassMode.get() == BypassMode.GRIM) {
             warnGrimRequirements();
             enqueueTStructure(
-                    center, facing, this::isWitherBase, stack -> stack.isOf(Items.WITHER_SKELETON_SKULL), false);
+                    center, facing, this::isWitherBase, stack -> stack.is(Items.WITHER_SKELETON_SKULL), false);
         } else {
             enqueueAirTStructure(
-                    center, facing, this::isWitherBase, stack -> stack.isOf(Items.WITHER_SKELETON_SKULL), false);
+                    center, facing, this::isWitherBase, stack -> stack.is(Items.WITHER_SKELETON_SKULL), false);
         }
     }
 
     private void markGolem() {
         if (checkNull()) return;
-        Direction facing = mc.player.getHorizontalFacing();
-        BlockPos playerPos = mc.player.getBlockPos();
+        Direction facing = mc.player.getDirection();
+        BlockPos playerPos = mc.player.blockPosition();
         BlockPos center = findFloor(playerPos, facing);
         if (center == null) return;
-        Predicate<ItemStack> above = stack ->
-                stack.isOf(Items.CARVED_PUMPKIN) || stack.isOf(Items.JACK_O_LANTERN) || stack.isOf(Items.PUMPKIN);
+        Predicate<ItemStack> above =
+                stack -> stack.is(Items.CARVED_PUMPKIN) || stack.is(Items.JACK_O_LANTERN) || stack.is(Items.PUMPKIN);
         if (golemBypassMode.get() == BypassMode.GRIM) {
             warnGrimRequirements();
             enqueueTStructure(center, facing, this::isGolemBase, above, true);
@@ -179,7 +179,7 @@ public class GrimIdiots extends BaseModule {
         String missing = !grimDisabler && !dupRot
                 ? "Disabler 当前不是 GRIM，且 ViaFabricPlus 不支持 DupRot"
                 : !grimDisabler ? "Disabler 当前不是 GRIM" : "ViaFabricPlus 不支持 DupRot";
-        Debug.chat(Text.literal("[GrimIdiots] " + missing + "；仍继续执行").formatted(Formatting.YELLOW));
+        Debug.chat(Component.literal("[GrimIdiots] " + missing + "；仍继续执行").withStyle(ChatFormatting.YELLOW));
     }
 
     private void enqueueAirTStructure(
@@ -190,12 +190,12 @@ public class GrimIdiots extends BaseModule {
             boolean golem) {
         Function<ItemStack, Double> baseScore = stack -> score(tStruct, stack);
         Function<ItemStack, Double> aboveScore = stack -> score(aboveStruct, stack);
-        Direction turn = dir.rotateClockwise(Direction.Axis.Y);
+        Direction turn = dir.getClockWise(Direction.Axis.Y);
         List<InteractRequest> steps = new ArrayList<>();
         steps.add(directRequest(pos, baseScore));
-        steps.add(directRequest(pos.up(), baseScore));
-        steps.add(directRequest(pos.up().offset(turn), baseScore));
-        steps.add(directRequest(pos.up().offset(turn.getOpposite()), baseScore));
+        steps.add(directRequest(pos.above(), baseScore));
+        steps.add(directRequest(pos.above().relative(turn), baseScore));
+        steps.add(directRequest(pos.above().relative(turn.getOpposite()), baseScore));
         addAboveRequests(steps, pos, dir, aboveScore, golem);
         placementQueue.enqueueAll(steps);
     }
@@ -203,13 +203,13 @@ public class GrimIdiots extends BaseModule {
     private BlockPos findFloor(BlockPos playerPos, Direction facing) {
         // Search the two requested distances, with a small vertical tolerance for nearby level ground.
         for (int distance = 2; distance <= 3; distance++) {
-            BlockPos column = playerPos.offset(facing, distance);
+            BlockPos column = playerPos.relative(facing, distance);
             for (int yOffset = -3; yOffset <= 0; yOffset++) {
-                BlockPos candidate = column.add(0, yOffset, 0);
-                if (!mc.world.getBlockState(candidate.down()).isAir()
-                        && mc.world.getBlockState(candidate).isAir()
-                        && mc.world.getBlockState(candidate.up()).isAir()
-                        && mc.world.getBlockState(candidate.up().up()).isAir()) return candidate;
+                BlockPos candidate = column.offset(0, yOffset, 0);
+                if (!mc.level.getBlockState(candidate.below()).isAir()
+                        && mc.level.getBlockState(candidate).isAir()
+                        && mc.level.getBlockState(candidate.above()).isAir()
+                        && mc.level.getBlockState(candidate.above().above()).isAir()) return candidate;
             }
         }
         return null;
@@ -217,11 +217,11 @@ public class GrimIdiots extends BaseModule {
 
     private boolean isWitherBase(ItemStack stack) {
         return stack.getItem() instanceof BlockItem it
-                && it.getBlock().getDefaultState().isIn(BlockTags.WITHER_SUMMON_BASE_BLOCKS);
+                && it.getBlock().defaultBlockState().is(BlockTags.WITHER_SUMMON_BASE_BLOCKS);
     }
 
     private boolean isGolemBase(ItemStack stack) {
-        return stack.isOf(Items.IRON_BLOCK);
+        return stack.is(Items.IRON_BLOCK);
     }
 
     private Double score(Predicate<ItemStack> predicate, ItemStack stack) {
@@ -295,7 +295,7 @@ public class GrimIdiots extends BaseModule {
         return request(
                 itemScore,
                 (queue, matched) -> matched
-                        ? queue.success(InteractionTasks.createHitResult(pos, mc.player.getPos()))
+                        ? queue.success(InteractionTasks.createHitResult(pos, mc.player.position()))
                         : queue.abort(),
                 callback);
     }
@@ -391,22 +391,22 @@ public class GrimIdiots extends BaseModule {
                     Consumer<InteractionQueue> bugBlockFlush =
                             hasBugBlock[0] ? ignored -> flushTemporarySwap(() -> findSlot(this::isBugBlock)) : null;
                     steps.add(placeBlockRequest(pos, baseScore));
-                    steps.add(placeBlockRequest(pos.up(), baseScore, bugBlockFlush));
+                    steps.add(placeBlockRequest(pos.above(), baseScore, bugBlockFlush));
                     if (bugPath[0]) {
-                        Vec3d eyeDirection = mc.player.getEyePos().subtract(pos.toCenterPos());
-                        Direction turn = dir.rotateClockwise(Direction.Axis.Y);
-                        if (eyeDirection.dotProduct(Vec3d.of(turn.getVector())) > 0) turn = turn.getOpposite();
-                        steps.add(directRequest(pos.up(), turn, baseScore, bugBlockFlush));
-                        steps.add(directRequest(pos.up(), turn.getOpposite(), baseScore, bugBlockFlush));
+                        Vec3 eyeDirection = mc.player.getEyePosition().subtract(pos.getCenter());
+                        Direction turn = dir.getClockWise(Direction.Axis.Y);
+                        if (eyeDirection.dot(Vec3.atLowerCornerOf(turn.getUnitVec3i())) > 0) turn = turn.getOpposite();
+                        steps.add(directRequest(pos.above(), turn, baseScore, bugBlockFlush));
+                        steps.add(directRequest(pos.above(), turn.getOpposite(), baseScore, bugBlockFlush));
                     } else {
-                        Direction turn = dir.rotateClockwise(Direction.Axis.Y);
+                        Direction turn = dir.getClockWise(Direction.Axis.Y);
                         steps.add(placeTArmRequest(pos, turn, baseScore, tStruct, bugBlockFlush));
                         steps.add(placeTArmRequest(pos, turn.getOpposite(), baseScore, tStruct, bugBlockFlush));
                         steps.add((queue1, matched) -> {
                             if (!hasTStructureItems(tStruct, aboveStruct)) return queue1.abort();
                             if (Tasks.getTick() < startTick[0] + 5) return queue1.pause();
-                            BlockPos abovePos = pos.up().up();
-                            if (!golem) abovePos = abovePos.offset(dir.rotateClockwise(Direction.Axis.Y));
+                            BlockPos abovePos = pos.above().above();
+                            if (!golem) abovePos = abovePos.relative(dir.getClockWise(Direction.Axis.Y));
                             if (canPlaceBlock(queue1, abovePos)) return queue1.success();
                             if (isAutoPlaceTimedOut(autoPlaceStartTick)) return queue1.abort();
                             PlayerInputManager.INSTANCE.addJumpModifier(0, true, 0);
@@ -433,16 +433,16 @@ public class GrimIdiots extends BaseModule {
                 baseScore,
                 (queue, matched) -> {
                     if (!matched) return queue.abort();
-                    BlockPos armPos = pos.up().offset(turn);
+                    BlockPos armPos = pos.above().relative(turn);
                     var supporting = InteractionTasks.getPlaceSupportingResult(
-                            mc.player.getPos(),
+                            mc.player.position(),
                             armPos,
                             turn.getOpposite(),
                             queue.enableAirPlace(),
                             queue.enablePositionPlace());
                     if (supporting != null
-                            && supporting.val().getBlockPos().equals(pos.up())
-                            && supporting.val().getSide() == turn
+                            && supporting.val().getBlockPos().equals(pos.above())
+                            && supporting.val().getDirection() == turn
                             && InteractUtils.canInteractAndPlace(mc.player, supporting)) {
                         return queue.success(supporting.val());
                     }
@@ -457,13 +457,13 @@ public class GrimIdiots extends BaseModule {
                     Function<ItemStack, Double> empty = stack -> score(ItemStack::isEmpty, stack);
                     queue.enqueueNext(List.of(
                             placeBlockRequest(
-                                    pos.offset(turn), empty, ignored -> flushTemporarySwap(() -> findSlot(tStruct))),
+                                    pos.relative(turn), empty, ignored -> flushTemporarySwap(() -> findSlot(tStruct))),
                             directRequest(
-                                    pos.offset(turn),
+                                    pos.relative(turn),
                                     Direction.UP,
                                     empty,
                                     ignored -> flushTemporarySwap(() -> findSlot(tStruct))),
-                            directRequest(pos.offset(turn).up(), baseScore, afterPlacement)));
+                            directRequest(pos.relative(turn).above(), baseScore, afterPlacement)));
                 });
     }
 
@@ -474,21 +474,21 @@ public class GrimIdiots extends BaseModule {
             Function<ItemStack, Double> aboveScore,
             boolean golem) {
         if (golem) {
-            steps.add(directRequest(pos.up(), Direction.UP, aboveScore));
+            steps.add(directRequest(pos.above(), Direction.UP, aboveScore));
             steps.add(request(
-                    stack -> score(s -> s.isOf(Items.SHEARS), stack),
+                    stack -> score(s -> s.is(Items.SHEARS), stack),
                     (queue, matched) -> {
-                        if (mc.world.getBlockState(pos.up().up()).getBlock() != Blocks.PUMPKIN || !matched)
+                        if (mc.level.getBlockState(pos.above().above()).getBlock() != Blocks.PUMPKIN || !matched)
                             return queue.success();
                         return queue.success(
-                                InteractionTasks.createHitResult(pos.up().up(), mc.player.getPos()));
+                                InteractionTasks.createHitResult(pos.above().above(), mc.player.position()));
                     },
                     null));
         } else {
-            Direction turn = dir.rotateClockwise(Direction.Axis.Y);
-            steps.add(directRequest(pos.up().offset(turn), Direction.UP, aboveScore));
-            steps.add(directRequest(pos.up().offset(turn.getOpposite()), Direction.UP, aboveScore));
-            steps.add(directRequest(pos.up(), Direction.UP, aboveScore));
+            Direction turn = dir.getClockWise(Direction.Axis.Y);
+            steps.add(directRequest(pos.above().relative(turn), Direction.UP, aboveScore));
+            steps.add(directRequest(pos.above().relative(turn.getOpposite()), Direction.UP, aboveScore));
+            steps.add(directRequest(pos.above(), Direction.UP, aboveScore));
         }
     }
 
@@ -500,16 +500,16 @@ public class GrimIdiots extends BaseModule {
 
     private void tickAutoNameWither() {
         if (autoName.get()) {
-            for (var re : mc.world.getEntitiesByType(
-                    EntityType.WITHER, mc.player.getBoundingBox().expand(8, 8, 8), entity -> !entity.hasCustomName())) {
+            for (var re : mc.level.getEntities(
+                    EntityType.WITHER,
+                    mc.player.getBoundingBox().inflate(8, 8, 8),
+                    entity -> !entity.hasCustomName())) {
                 if (SequencedActionManager.INSTANCE.getEntityInteractTracker().isWaitingResponse(re)) {
                     continue;
                 }
                 if (!re.hasCustomName()) {
                     var entry = InventoryUtils.findPlayerItem(
-                            stack -> stack.isOf(Items.NAME_TAG) && stack.contains(DataComponentTypes.CUSTOM_NAME),
-                            false,
-                            false);
+                            stack -> stack.is(Items.NAME_TAG) && stack.has(DataComponents.CUSTOM_NAME), false, false);
                     if (entry != null) {
                         var val = InvExtra.INSTANCE.swapItemToHand(entry.index(), false, GhostHandMode.INV_SWAP);
                         if (val != null) {
@@ -617,8 +617,8 @@ public class GrimIdiots extends BaseModule {
                 },
                 ignored -> flushTemporarySwap(this::findBestSlot)));
         steps.add(directRequest(centerPos, Direction.UP, empty, ignored -> flushGhostSwap(high[0])));
-        steps.add(directRequest(centerPos.up(), Direction.UP, this::scoreItem));
-        steps.add(directRequest(centerPos.up(), Direction.UP, this::scoreItem));
+        steps.add(directRequest(centerPos.above(), Direction.UP, this::scoreItem));
+        steps.add(directRequest(centerPos.above(), Direction.UP, this::scoreItem));
         return steps;
     }
 
@@ -639,29 +639,29 @@ public class GrimIdiots extends BaseModule {
                 queue -> {
                     if (!interacted[0]) return;
                     if (flushTemporarySwap(this::findBestSlot)) {
-                        PlayerInteractionAccess.of(mc.interactionManager).sendStartBreakPacket(pos);
+                        PlayerInteractionAccess.of(mc.gameMode).sendStartBreakPacket(pos);
                     }
                 })));
     }
 
     private void markAirMine() {
         if (checkNull()) return;
-        if (mc.crosshairTarget != null
-                && mc.crosshairTarget instanceof BlockHitResult hit
+        if (mc.hitResult != null
+                && mc.hitResult instanceof BlockHitResult hit
                 && hit.getType() == HitResult.Type.BLOCK) {
-            BlockPos pos = hit.getBlockPos().offset(hit.getSide());
+            BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
             enqueueAirMine(pos);
         }
     }
 
     private boolean isHalfBlock(ItemStack stack) {
         if (stack.getItem() instanceof BlockItem bi) {
-            if (InteractionTasks.isSpecialPositionPlaceState(bi.getBlock().getDefaultState())) {
+            if (InteractionTasks.isSpecialPositionPlaceState(bi.getBlock().defaultBlockState())) {
                 return true;
             }
             try {
-                Box shape = InteractionTasks.getPositionPlaceBoundary(
-                        new BlockPos(0, 0, 0), bi.getBlock().getDefaultState());
+                AABB shape = InteractionTasks.getPositionPlaceBoundary(
+                        new BlockPos(0, 0, 0), bi.getBlock().defaultBlockState());
                 return shape.maxY < 0.6;
             } catch (Throwable e) {
             }
@@ -671,7 +671,7 @@ public class GrimIdiots extends BaseModule {
 
     private boolean isBugBlock(ItemStack stack) {
         if (stack.getItem() instanceof BlockItem bi) {
-            if (InteractionTasks.isSpecialPositionPlaceState(bi.getBlock().getDefaultState())) {
+            if (InteractionTasks.isSpecialPositionPlaceState(bi.getBlock().defaultBlockState())) {
                 return true;
             }
         }

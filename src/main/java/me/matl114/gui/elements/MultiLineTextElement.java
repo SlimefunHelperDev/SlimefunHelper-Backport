@@ -4,15 +4,15 @@ import lombok.experimental.Accessors;
 import me.matl114.gui.basic.ColorSampler;
 import me.matl114.gui.basic.TextAlign;
 import me.matl114.gui.basic.TextProvider;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 @Accessors(chain = true)
 public class MultiLineTextElement extends RawTextElement {
-    public MultiLineTextElement(Text text, int color) {
+    public MultiLineTextElement(Component text, int color) {
         this(TextProvider.of(text), color);
     }
 
-    public MultiLineTextElement(Text text, int color, TextAlign alignment) {
+    public MultiLineTextElement(Component text, int color, TextAlign alignment) {
         this(TextProvider.of(text, alignment), color);
     }
 

@@ -2,8 +2,8 @@ package me.matl114.utils.worldgen.structures;
 
 import java.util.Arrays;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Cubiomes 1.21.x desert pyramid start orientation and invariant chest columns. */
 public record DesertPyramidVariant(
@@ -57,7 +57,7 @@ public record DesertPyramidVariant(
 
     public List<BlockPos> chestPositions(CubiomesOverworldBiomeSampler terrain, int nextIntThree) {
         int minHeightmapY =
-                terrain.getLowestHeight(minBlockX, minBlockZ, sizeX, sizeZ, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES);
+                terrain.getLowestHeight(minBlockX, minBlockZ, sizeX, sizeZ, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES);
         return chestPositions(minHeightmapY, nextIntThree);
     }
 

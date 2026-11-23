@@ -5,22 +5,26 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.utils.ScreenUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.s2c.play.*;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundMountScreenOpenPacket;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
 
 public class InventoryManager extends BaseModule {
     public int lastSyncId = 0;
 
-    public HandledScreen<?> currentOpenScreen;
-    public ScreenHandler currentOpenScreenHandler;
+    public AbstractContainerScreen<?> currentOpenScreen;
+    public AbstractContainerMenu currentOpenScreenHandler;
 
     public static InventoryManager INSTANCE;
 
@@ -32,49 +36,51 @@ public class InventoryManager extends BaseModule {
     @Override
     public void registerAll() {
         super.registerAll();
-        registerListener(Listener.getPacketPoint().getChannel(OpenScreenS2CPacket.class), this::onOpenScreen);
-        registerListener(Listener.getPacketPoint().getChannel(OpenMountScreenS2CPacket.class), this::onOpenMountScreen);
+        registerListener(Listener.getPacketPoint().getChannel(ClientboundOpenScreenPacket.class), this::onOpenScreen);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundMountScreenOpenPacket.class), this::onOpenMountScreen);
         registerListener(Listener.getPostOpenHandledScreen(), this::onOpenHandledScreen, Integer.MIN_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(CloseScreenS2CPacket.class),
+                Listener.getPacketPoint().getChannel(ClientboundContainerClosePacket.class),
                 this::onCloseScreen,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(CloseHandledScreenC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundContainerClosePacket.class),
                 this::onCloseHandledScreen,
                 Integer.MAX_VALUE);
 
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(ScreenHandlerSlotUpdateS2CPacket.class),
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundContainerSetSlotPacket.class),
                 this::onScreenHandlerSlotUpdate);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(InventoryS2CPacket.class), this::onInventoryUpdate);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundContainerSetContentPacket.class),
+                this::onInventoryUpdate);
 
         registerListener(Listener.getGameJoinPoint(), this::onGameJoin);
         registerListener(Listener.getServerLeavePoint(), this::resetTrackedScreen);
         registerListener(Listener.getWorldSwitchPoint(), this::resetTrackedScreen);
     }
 
-    public ScreenHandler getCurrentServerScreenHandler(ClientPlayerEntity player) {
+    public AbstractContainerMenu getCurrentServerScreenHandler(LocalPlayer player) {
         if (player == null) {
             return null;
         }
-        return currentOpenScreenHandler != null ? currentOpenScreenHandler : player.currentScreenHandler;
+        return currentOpenScreenHandler != null ? currentOpenScreenHandler : player.containerMenu;
     }
 
-    public Screen getCurrentServerScreen(ClientPlayerEntity player) {
+    public Screen getCurrentServerScreen(LocalPlayer player) {
         return getCurrentServerOpeningScreen(player);
     }
 
-    public HandledScreen<?> getCurrentServerOpeningScreen(ClientPlayerEntity player) {
+    public AbstractContainerScreen<?> getCurrentServerOpeningScreen(LocalPlayer player) {
         if (player == null) {
             return null;
         }
-        HandledScreen<?> nowScreen = currentOpenScreen;
-        if (nowScreen == null && MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> handled) {
+        AbstractContainerScreen<?> nowScreen = currentOpenScreen;
+        if (nowScreen == null && Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> handled) {
             nowScreen = handled;
         }
-        return nowScreen instanceof CreativeInventoryScreen ? null : nowScreen;
+        return nowScreen instanceof CreativeModeInventoryScreen ? null : nowScreen;
     }
 
     private void resetTrackedScreen() {
@@ -82,62 +88,63 @@ public class InventoryManager extends BaseModule {
         currentOpenScreenHandler = null;
     }
 
-    private void onOpenScreen(Event<OpenScreenS2CPacket> packet) {
-        lastSyncId = packet.context.getSyncId();
+    private void onOpenScreen(Event<ClientboundOpenScreenPacket> packet) {
+        lastSyncId = packet.context.getContainerId();
     }
 
-    private void onOpenMountScreen(Event<OpenMountScreenS2CPacket> packet) {
-        lastSyncId = packet.context.getSyncId();
+    private void onOpenMountScreen(Event<ClientboundMountScreenOpenPacket> packet) {
+        lastSyncId = packet.context.getContainerId();
     }
 
-    private void onOpenHandledScreen(Event<HandledScreen<?>> event) {
+    private void onOpenHandledScreen(Event<AbstractContainerScreen<?>> event) {
         resetTrackedScreen();
-        HandledScreen<?> screen = event.context;
-        if (screen instanceof CreativeInventoryScreen) {
+        AbstractContainerScreen<?> screen = event.context;
+        if (screen instanceof CreativeModeInventoryScreen) {
             return;
         }
-        currentOpenScreenHandler = screen.getScreenHandler();
-        if (screen.getScreenHandler() == mc.player.currentScreenHandler) {
+        currentOpenScreenHandler = screen.getMenu();
+        if (screen.getMenu() == mc.player.containerMenu) {
             currentOpenScreen = screen;
         } else {
             currentOpenScreen = null;
         }
     }
 
-    private void onCloseScreen(Event<CloseScreenS2CPacket> event) {
+    private void onCloseScreen(Event<ClientboundContainerClosePacket> event) {
         if (event.isCancelled()) return;
-        int syncId = event.context.getSyncId();
-        if (currentOpenScreenHandler != null && currentOpenScreenHandler.syncId == syncId) {
+        int syncId = event.context.getContainerId();
+        if (currentOpenScreenHandler != null && currentOpenScreenHandler.containerId == syncId) {
             resetTrackedScreen();
         }
     }
 
-    private void onCloseHandledScreen(Event<CloseHandledScreenC2SPacket> event) {
+    private void onCloseHandledScreen(Event<ServerboundContainerClosePacket> event) {
         if (event.isCancelled()) return;
-        if (currentOpenScreenHandler != null && currentOpenScreenHandler.syncId == event.context.getSyncId()) {
+        if (currentOpenScreenHandler != null
+                && currentOpenScreenHandler.containerId == event.context.getContainerId()) {
             resetTrackedScreen();
         }
     }
 
-    private void onScreenHandlerSlotUpdate(Event<ScreenHandlerSlotUpdateS2CPacket> event) {
-        ClientPlayerEntity player = mc.player;
-        ScreenHandler handler = currentOpenScreenHandler;
+    private void onScreenHandlerSlotUpdate(Event<ClientboundContainerSetSlotPacket> event) {
+        LocalPlayer player = mc.player;
+        AbstractContainerMenu handler = currentOpenScreenHandler;
         if (player != null
                 && handler != null
-                && handler != player.currentScreenHandler
-                && event.context.getSyncId() == handler.syncId) {
-            handler.setStackInSlot(event.context.getSlot(), event.context.getRevision(), event.context.getStack());
+                && handler != player.containerMenu
+                && event.context.getContainerId() == handler.containerId) {
+            handler.setItem(event.context.getSlot(), event.context.getStateId(), event.context.getItem());
         }
     }
 
-    private void onInventoryUpdate(Event<InventoryS2CPacket> event) {
-        ClientPlayerEntity player = mc.player;
-        ScreenHandler handler = currentOpenScreenHandler;
+    private void onInventoryUpdate(Event<ClientboundContainerSetContentPacket> event) {
+        LocalPlayer player = mc.player;
+        AbstractContainerMenu handler = currentOpenScreenHandler;
         if (player != null
                 && handler != null
-                && handler != player.currentScreenHandler
-                && event.context.syncId() == handler.syncId) {
-            handler.updateSlotStacks(event.context.revision(), event.context.contents(), event.context.cursorStack());
+                && handler != player.containerMenu
+                && event.context.containerId() == handler.containerId) {
+            handler.initializeContents(event.context.stateId(), event.context.items(), event.context.carriedItem());
         }
     }
 
@@ -146,21 +153,21 @@ public class InventoryManager extends BaseModule {
         resetTrackedScreen();
     }
 
-    public void executePredictInventoryAction(Inventory topInventory, Consumer<ScreenHandler> callback) {
+    public void executePredictInventoryAction(Container topInventory, Consumer<AbstractContainerMenu> callback) {
         int nextPredictedIndex = (lastSyncId % 100) + 1;
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
-        ScreenHandler fakeScreenHandler = new GenericContainerScreenHandler(
-                ScreenUtils.getGenericScreenType(topInventory.size()),
+        LocalPlayer player = Minecraft.getInstance().player;
+        AbstractContainerMenu fakeScreenHandler = new ChestMenu(
+                ScreenUtils.getGenericScreenType(topInventory.getContainerSize()),
                 nextPredictedIndex,
                 player.getInventory(),
                 topInventory,
-                ((topInventory.size() - 1) / 9) + 1);
-        ScreenHandler handler = player.currentScreenHandler;
+                ((topInventory.getContainerSize() - 1) / 9) + 1);
+        AbstractContainerMenu handler = player.containerMenu;
         try {
-            player.currentScreenHandler = fakeScreenHandler;
+            player.containerMenu = fakeScreenHandler;
             callback.accept(fakeScreenHandler);
         } finally {
-            player.currentScreenHandler = handler;
+            player.containerMenu = handler;
         }
     }
 }

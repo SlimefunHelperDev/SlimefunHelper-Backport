@@ -29,20 +29,23 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VPacket;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class MineBot extends BaseModule {
     public static MineBot INSTANCE;
@@ -64,7 +67,7 @@ public class MineBot extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> whiteListBlockRegex = builder(
                     mineBot.add("whitelist"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(cobblestone|stone|.*ore)$"), Registries.BLOCK))
+            .defaultValue(new EntrySet<>(new Regex("^(cobblestone|stone|.*ore)$"), BuiltInRegistries.BLOCK))
             .build();
 
     public final EnumRef<MineBotMode> mineBotMode = builder(mineBot.add("mine-mode"), MineBotMode.class)
@@ -127,9 +130,9 @@ public class MineBot extends BaseModule {
             .build();
 
     private boolean isMineable(BlockState state) {
-        if (state != null && !state.isAir() && !state.isLiquid()) {
+        if (state != null && !state.isAir() && !state.liquid()) {
             Block block = state.getBlock();
-            if (block.getHardness() >= 0.0F && whiteListBlockRegex.get().test(block)) {
+            if (block.defaultDestroyTime() >= 0.0F && whiteListBlockRegex.get().test(block)) {
                 return true;
             }
         }
@@ -153,7 +156,7 @@ public class MineBot extends BaseModule {
     }
 
     public void onMineBotTick() {
-        if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
             return;
         }
         if (instantMineIntervalActive) {
@@ -180,21 +183,21 @@ public class MineBot extends BaseModule {
     public boolean isDurabilityOk(ItemStack item) {
         if (item.isEmpty()) return true;
         int durabilityLimit;
-        if (item.get(DataComponentTypes.UNBREAKABLE) != null) {
+        if (item.get(DataComponents.UNBREAKABLE) != null) {
             return true;
-        } else if (item.get(DataComponentTypes.MAX_DAMAGE) != null) {
-            RegistryEntry<Enchantment> unbreaking =
+        } else if (item.get(DataComponents.MAX_DAMAGE) != null) {
+            Holder<Enchantment> unbreaking =
                     RegistryUtils.getRegistryEntry(ItemStackUtils.registry(), Enchantments.UNBREAKING);
             int multiply = 1;
             if (unbreaking != null) {
-                multiply = EnchantmentHelper.getLevel(unbreaking, item) + 1;
+                multiply = EnchantmentHelper.getItemEnchantmentLevel(unbreaking, item) + 1;
             }
             durabilityLimit = (durMultiply * (2)) / multiply;
         } else {
             return true;
         }
         int max = Math.max(minDurLimit, durabilityLimit);
-        if (item.getDamage() > item.getMaxDamage() - max) {
+        if (item.getDamageValue() > item.getMaxDamage() - max) {
             return false;
         }
         return true;
@@ -207,7 +210,7 @@ public class MineBot extends BaseModule {
 
     public int onMineCommon(Supplier<BlockPos> posFinder) {
         int tryMine = 0;
-        Vec2f originPy = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+        Vec2 originPy = new Vec2(mc.player.getXRot(), mc.player.getYRot());
         while (true) {
             if (tryMine >= maxInstaMine.get()) {
                 break;
@@ -232,9 +235,9 @@ public class MineBot extends BaseModule {
                 break;
             }
         }
-        if (mc.player.getPitch() != originPy.x || mc.player.getYaw() != originPy.y) {
-            mc.player.setPitch(originPy.x);
-            mc.player.setYaw(originPy.y);
+        if (mc.player.getXRot() != originPy.x || mc.player.getYRot() != originPy.y) {
+            mc.player.setXRot(originPy.x);
+            mc.player.setYRot(originPy.y);
             ClientPlayerAccess.of(mc.player).resyncRot();
         }
         if (tryMine == 0) {
@@ -282,23 +285,23 @@ public class MineBot extends BaseModule {
     }
 
     public TickMineResult tickMine(BlockPos bp, MiningSettings settings) {
-        if (bp == null || mc.player == null || mc.world == null || mc.interactionManager == null) {
+        if (bp == null || mc.player == null || mc.level == null || mc.gameMode == null) {
             return TickMineResult.STOP;
         }
         if (settings.considerCooldown() && MineExtra.INSTANCE.getOptimMiningPacketCooldown(1) > 0) {
             return TickMineResult.STOP;
         }
         if (settings.rotate()) {
-            Vec3d facing = bp.toCenterPos().subtract(mc.player.getEyePos()).normalize();
-            Vec2f pitchYaw = EntityUtils.rotationToPitchYaw(facing);
-            if (Math.abs(EntityUtils.getSafeYawDiff(mc.player.getYaw(), pitchYaw.y)) > 30) {
-                mc.player.setPitch(pitchYaw.x);
-                mc.player.setYaw(pitchYaw.y);
-                mc.getNetworkHandler()
-                        .sendPacket(VPacket.newLookAndOnGround(
-                                mc.player.getYaw(),
-                                mc.player.getPitch(),
-                                mc.player.isOnGround(),
+            Vec3 facing = bp.getCenter().subtract(mc.player.getEyePosition()).normalize();
+            Vec2 pitchYaw = EntityUtils.rotationToPitchYaw(facing);
+            if (Math.abs(EntityUtils.getSafeYawDiff(mc.player.getYRot(), pitchYaw.y)) > 30) {
+                mc.player.setXRot(pitchYaw.x);
+                mc.player.setYRot(pitchYaw.y);
+                mc.getConnection()
+                        .send(VPacket.newLookAndOnGround(
+                                mc.player.getYRot(),
+                                mc.player.getXRot(),
+                                mc.player.onGround(),
                                 mc.player.horizontalCollision));
             }
         }
@@ -306,10 +309,10 @@ public class MineBot extends BaseModule {
             return TickMineResult.STOP;
         }
 
-        PlayerInteractionAccess access = PlayerInteractionAccess.of(mc.interactionManager);
+        PlayerInteractionAccess access = PlayerInteractionAccess.of(mc.gameMode);
         access.setMiningCooldown(0);
-        BlockState mineState = mc.world.getBlockState(bp);
-        IndexEntry<ItemStack> bestStack = settings.autoSwap() && mineState.getHardness(mc.world, bp) > 0
+        BlockState mineState = mc.level.getBlockState(bp);
+        IndexEntry<ItemStack> bestStack = settings.autoSwap() && mineState.getDestroySpeed(mc.level, bp) > 0
                 ? InventoryUtils.findBestPlayerItem(
                         item -> isDurabilityOk(item)
                                 ? (double) WorldUtils.getPlayerBlockBreakingSpeedWithCanMineMultiply(
@@ -326,14 +329,14 @@ public class MineBot extends BaseModule {
             bestStack = InventoryUtils.getSelectedItem();
         }
         InvExtra.INSTANCE.swapItemToHand(bestStack.index(), false, settings.ghostHand());
-        Vec3d shouldFacing = bp.toCenterPos().subtract(mc.player.getEyePos());
-        Direction dir = Direction.getFacing(shouldFacing).getOpposite();
-        mc.interactionManager.updateBlockBreakingProgress(bp, dir);
+        Vec3 shouldFacing = bp.getCenter().subtract(mc.player.getEyePosition());
+        Direction dir = Direction.getApproximateNearest(shouldFacing).getOpposite();
+        mc.gameMode.continueDestroyBlock(bp, dir);
         if (settings.swingHand()) {
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
         }
 
-        boolean miningComplete = mc.world.getBlockState(bp).isAir() || !mc.interactionManager.isBreakingBlock();
+        boolean miningComplete = mc.level.getBlockState(bp).isAir() || !mc.gameMode.isDestroying();
         boolean cooldownReset = !settings.considerCooldown() || access.getMiningCooldown() == 0;
         if (!miningComplete) {
             if (settings.doubleBreak()
@@ -367,13 +370,13 @@ public class MineBot extends BaseModule {
     }
 
     public int onMineCustomTool() {
-        if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == HitResult.Type.BLOCK) {
-            BlockHitResult result = ((BlockHitResult) mc.crosshairTarget);
+        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) {
+            BlockHitResult result = ((BlockHitResult) mc.hitResult);
             BlockPos pos = result.getBlockPos();
-            if (isMineable(mc.world.getBlockState(pos))) {
-                mc.interactionManager.sendSequencedPacket(mc.world, (sequence) -> {
-                    return new PlayerInteractItemC2SPacket(
-                            Hand.MAIN_HAND, sequence, mc.player.getYaw(), mc.player.getPitch());
+            if (isMineable(mc.level.getBlockState(pos))) {
+                mc.gameMode.startPrediction(mc.level, (sequence) -> {
+                    return new ServerboundUseItemPacket(
+                            InteractionHand.MAIN_HAND, sequence, mc.player.getYRot(), mc.player.getXRot());
                 });
             }
         }
@@ -403,23 +406,23 @@ public class MineBot extends BaseModule {
     }
 
     private boolean checkDistanceAndCondition(BlockPos newPos) {
-        var access = PlayerInteractionAccess.of(mc.interactionManager);
+        var access = PlayerInteractionAccess.of(mc.gameMode);
         // do not mine on double break
         if (Objects.equals(access.getCurrentFailBreakPos(), newPos)) {
             return false;
         }
-        if (MineTasks.distanceOutOfReach(newPos, mc.player.getEyePos())) {
+        if (MineTasks.distanceOutOfReach(newPos, mc.player.getEyePosition())) {
             return false;
         }
-        if (!isMineable(mc.world.getBlockState(newPos))) {
+        if (!isMineable(mc.level.getBlockState(newPos))) {
             return false;
         }
         return true;
     }
 
     private BlockPos findNextMinePosSpherical() {
-        BlockPos posStanding = mc.player.getSteppingPos();
-        BlockPos posCenter = posStanding.add(0, 1, 0);
+        BlockPos posStanding = mc.player.getOnPos();
+        BlockPos posCenter = posStanding.offset(0, 1, 0);
         int lowest = minY.get();
         int highest = maxY.get();
         for (var vec : InteractExtra.INSTANCE.getBlocksAround()) {
@@ -427,7 +430,7 @@ public class MineBot extends BaseModule {
             int y = vec.getY();
             int z = vec.getZ();
             if (y >= lowest && y <= highest) {
-                BlockPos newPose = posCenter.add(x, y, z);
+                BlockPos newPose = posCenter.offset(x, y, z);
                 if (checkDistanceAndCondition(newPose)) {
                     return newPose;
                 }
@@ -437,8 +440,8 @@ public class MineBot extends BaseModule {
     }
 
     private BlockPos findNextMinePosLayer(boolean up) {
-        BlockPos posStanding = mc.player.getSteppingPos();
-        BlockPos posCenter = posStanding.add(0, 1, 0);
+        BlockPos posStanding = mc.player.getOnPos();
+        BlockPos posCenter = posStanding.offset(0, 1, 0);
         int lowest = minY.get();
         int highest = maxY.get();
         IntList yLevelList = IntArrayList.toList(IntStream.range(lowest, highest));
@@ -449,7 +452,7 @@ public class MineBot extends BaseModule {
             for (var plate : InteractExtra.INSTANCE.getPlatesAround()) {
                 int x = plate.x;
                 int z = plate.y;
-                BlockPos newPose = posCenter.add(x, y, z);
+                BlockPos newPose = posCenter.offset(x, y, z);
                 if (checkDistanceAndCondition(newPose)) {
                     return newPose;
                 }
@@ -459,13 +462,13 @@ public class MineBot extends BaseModule {
     }
 
     private BlockPos findNextMinePosTunnel() {
-        BlockPos posStanding = mc.player.getSteppingPos();
-        BlockPos posCenter = posStanding.add(0, 1, 0);
+        BlockPos posStanding = mc.player.getOnPos();
+        BlockPos posCenter = posStanding.offset(0, 1, 0);
         int lowest = minY.get();
         int highest = maxY.get();
         // horizontal
-        Direction facingDirection = mc.player.getHorizontalFacing();
-        Direction facingDirectionCross = facingDirection.rotateYClockwise();
+        Direction facingDirection = mc.player.getDirection();
+        Direction facingDirectionCross = facingDirection.getClockWise();
         IntList searchingWidth = new IntArrayList();
         searchingWidth.add(0);
         for (var i = 1; i <= width.get(); ++i) {
@@ -474,11 +477,11 @@ public class MineBot extends BaseModule {
         }
         double reach = InteractExtra.INSTANCE.getBlockReachDistance();
         for (var k = 0; k <= reach; ++k) {
-            BlockPos currentCenter = posCenter.offset(facingDirection, k);
+            BlockPos currentCenter = posCenter.relative(facingDirection, k);
             for (var i = lowest; i < highest; ++i) {
-                BlockPos currentHeightCenter = currentCenter.add(0, i, 0);
+                BlockPos currentHeightCenter = currentCenter.offset(0, i, 0);
                 for (var j : searchingWidth) {
-                    BlockPos newPos = currentHeightCenter.offset(facingDirectionCross, j);
+                    BlockPos newPos = currentHeightCenter.relative(facingDirectionCross, j);
                     if (checkDistanceAndCondition(newPos)) {
                         return newPos;
                     }
@@ -489,8 +492,8 @@ public class MineBot extends BaseModule {
     }
 
     private BlockPos findNextMinePosSquare() {
-        BlockPos posStanding = mc.player.getSteppingPos();
-        BlockPos posCenter = posStanding.add(0, 1, 0);
+        BlockPos posStanding = mc.player.getOnPos();
+        BlockPos posCenter = posStanding.offset(0, 1, 0);
         int lowest = minY.get();
         int highest = maxY.get();
         // horizontal
@@ -498,7 +501,7 @@ public class MineBot extends BaseModule {
         for (var i = lowest; i < highest; ++i) {
             for (var j = -wid; j <= wid; ++j) {
                 for (int k = -wid; k <= wid; ++k) {
-                    BlockPos newPos = posCenter.add(j, i, k);
+                    BlockPos newPos = posCenter.offset(j, i, k);
                     if (checkDistanceAndCondition(newPos)) {
                         return newPos;
                     }
@@ -509,8 +512,8 @@ public class MineBot extends BaseModule {
     }
 
     private BlockPos findNextMinePosRandom() {
-        BlockPos posStanding = mc.player.getSteppingPos();
-        BlockPos posCenter = posStanding.add(0, 1, 0);
+        BlockPos posStanding = mc.player.getOnPos();
+        BlockPos posCenter = posStanding.offset(0, 1, 0);
         int lowest = minY.get();
         int highest = maxY.get();
         List<BlockPos> availablePos = new ArrayList<>();
@@ -519,7 +522,7 @@ public class MineBot extends BaseModule {
             int y = vec.getY();
             int z = vec.getZ();
             if (y >= lowest && y <= highest) {
-                BlockPos newPose = posCenter.add(x, y, z);
+                BlockPos newPose = posCenter.offset(x, y, z);
                 if (checkDistanceAndCondition(newPose)) {
                     availablePos.add(newPose);
                 }

@@ -1,40 +1,40 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.ProjectionType;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import me.matl114.plugins.MainPlugin;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.OutputTarget;
-import net.minecraft.client.render.RawProjectionMatrix;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 public final class MaskPostRenderer {
     private static final RenderPipeline CAPTURE =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.POSITION_TEX_COLOR_SNIPPET)
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/mask_capture"))
                     .withFragmentShader(MainPlugin.identifier("core/mask_capture"))
                     .withCull(false)
@@ -49,13 +49,13 @@ public final class MaskPostRenderer {
     private static final RenderPipeline FACE = postPipeline("pipeline/mask_face", "core/mask_face");
     private static final RenderPipeline OUTLINE = postPipeline("pipeline/mask_outline", "core/mask_outline");
 
-    private final Map<Identifier, RenderLayer> texturedLayers = new HashMap<>();
-    private SimpleFramebuffer framebuffer;
+    private final Map<Identifier, RenderType> texturedLayers = new HashMap<>();
+    private TextureTarget framebuffer;
     private final OutputTarget target = new OutputTarget("model_mask", () -> framebuffer);
-    private RenderLayer solidLayer;
-    private RawProjectionMatrix projection;
+    private RenderType solidLayer;
+    private PerspectiveProjectionMatrixBuffer projection;
 
-    public record Quad(Vec3d[] vertices, float[] u, float[] v, Identifier texture) {}
+    public record Quad(Vec3[] vertices, float[] u, float[] v, Identifier texture) {}
 
     private static RenderPipeline postPipeline(String location, String fragment) {
         return RenderPipelines.register(RenderPipeline.builder()
@@ -67,96 +67,96 @@ public final class MaskPostRenderer {
                 .withBlend(BlendFunction.TRANSLUCENT)
                 .withDepthWrite(false)
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
                 .build());
     }
 
     public void draw(
             List<Quad> quads, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, int faceColor, int outlineColor) {
         if (quads.isEmpty()) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        int width = mc.getWindow().getFramebufferWidth();
-        int height = mc.getWindow().getFramebufferHeight();
+        Minecraft mc = Minecraft.getInstance();
+        int width = mc.getWindow().getWidth();
+        int height = mc.getWindow().getHeight();
         if (width <= 0 || height <= 0) return;
         ensureFramebuffer(width, height);
 
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(framebuffer.getColorAttachment(), 0);
+        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(framebuffer.getColorTexture(), 0);
         RenderSystem.backupProjectionMatrix();
         var modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.set(modelViewMatrix);
         try {
-            RenderSystem.setProjectionMatrix(projection.set(projectionMatrix), ProjectionType.PERSPECTIVE);
-            try (BufferAllocator allocator = new BufferAllocator(4096)) {
-                VertexConsumerProvider.Immediate consumers = VertexConsumerProvider.immediate(allocator);
+            RenderSystem.setProjectionMatrix(projection.getBuffer(projectionMatrix), ProjectionType.PERSPECTIVE);
+            try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
+                MultiBufferSource.BufferSource consumers = MultiBufferSource.immediate(allocator);
                 for (Quad quad : quads) {
-                    RenderLayer layer = quad.texture() == null ? solidLayer : layer(quad.texture());
+                    RenderType layer = quad.texture() == null ? solidLayer : layer(quad.texture());
                     VertexConsumer consumer = consumers.getBuffer(layer);
                     for (int i = 0; i < 4; i++) {
-                        Vec3d vertex = quad.vertices()[i];
-                        consumer.vertex((float) vertex.x, (float) vertex.y, (float) vertex.z);
-                        if (quad.texture() != null) consumer.texture(quad.u()[i], quad.v()[i]);
-                        consumer.color(-1);
+                        Vec3 vertex = quad.vertices()[i];
+                        consumer.addVertex((float) vertex.x, (float) vertex.y, (float) vertex.z);
+                        if (quad.texture() != null) consumer.setUv(quad.u()[i], quad.v()[i]);
+                        consumer.setColor(-1);
                     }
                 }
-                consumers.draw();
+                consumers.endBatch();
             }
         } finally {
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
         }
 
-        if (ColorHelper.getAlpha(faceColor) > 0) composite(mc, FACE, faceColor);
-        if (ColorHelper.getAlpha(outlineColor) > 0) composite(mc, OUTLINE, outlineColor);
+        if (ARGB.alpha(faceColor) > 0) composite(mc, FACE, faceColor);
+        if (ARGB.alpha(outlineColor) > 0) composite(mc, OUTLINE, outlineColor);
     }
 
     private void ensureFramebuffer(int width, int height) {
         if (framebuffer == null) {
-            framebuffer = new SimpleFramebuffer("Model mask", width, height, false);
-            projection = new RawProjectionMatrix("model mask");
-            solidLayer = RenderLayer.of(
+            framebuffer = new TextureTarget("Model mask", width, height, false);
+            projection = new PerspectiveProjectionMatrixBuffer("model mask");
+            solidLayer = RenderType.create(
                     "model_mask_solid",
-                    RenderSetup.builder(SOLID).outputTarget(target).build());
-        } else if (framebuffer.textureWidth != width || framebuffer.textureHeight != height) {
+                    RenderSetup.builder(SOLID).setOutputTarget(target).createRenderSetup());
+        } else if (framebuffer.width != width || framebuffer.height != height) {
             framebuffer.resize(width, height);
         }
     }
 
-    private RenderLayer layer(Identifier texture) {
+    private RenderType layer(Identifier texture) {
         return texturedLayers.computeIfAbsent(
                 texture,
-                id -> RenderLayer.of(
+                id -> RenderType.create(
                         "model_mask/" + id,
                         RenderSetup.builder(CAPTURE)
-                                .texture("Sampler0", id)
-                                .outputTarget(target)
-                                .build()));
+                                .withTexture("Sampler0", id)
+                                .setOutputTarget(target)
+                                .createRenderSetup()));
     }
 
-    private void composite(MinecraftClient mc, RenderPipeline pipeline, int color) {
+    private void composite(Minecraft mc, RenderPipeline pipeline, int color) {
         var slice = RenderSystem.getDynamicUniforms()
-                .write(
+                .writeTransform(
                         new Matrix4f(),
                         new Vector4f(
-                                ColorHelper.getRed(color) / 255.0F,
-                                ColorHelper.getGreen(color) / 255.0F,
-                                ColorHelper.getBlue(color) / 255.0F,
-                                ColorHelper.getAlpha(color) / 255.0F),
+                                ARGB.red(color) / 255.0F,
+                                ARGB.green(color) / 255.0F,
+                                ARGB.blue(color) / 255.0F,
+                                ARGB.alpha(color) / 255.0F),
                         new Vector3f(),
                         new Matrix4f());
         try (RenderPass pass = RenderSystem.getDevice()
                 .createCommandEncoder()
                 .createRenderPass(
                         () -> "Model mask composite",
-                        mc.getFramebuffer().getColorAttachmentView(),
+                        mc.getMainRenderTarget().getColorTextureView(),
                         OptionalInt.empty())) {
             pass.setPipeline(pipeline);
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", slice);
             pass.bindTexture(
                     "InSampler",
-                    framebuffer.getColorAttachmentView(),
-                    RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+                    framebuffer.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(0, 3);
         }
     }

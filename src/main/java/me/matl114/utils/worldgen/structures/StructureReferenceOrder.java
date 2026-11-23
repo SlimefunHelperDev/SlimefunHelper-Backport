@@ -6,7 +6,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 /** Reproduces the start-reference order used by vanilla structure decoration. */
 final class StructureReferenceOrder {
@@ -17,17 +17,17 @@ final class StructureReferenceOrder {
     static <T> List<Start<T>> forChunk(ChunkPos chunk, Collection<Start<T>> starts) {
         Map<Long, Start<T>> startsByPosition = new HashMap<>();
         for (Start<T> start : starts) {
-            startsByPosition.put(ChunkPos.toLong(start.chunkX(), start.chunkZ()), start);
+            startsByPosition.put(ChunkPos.asLong(start.chunkX(), start.chunkZ()), start);
         }
 
         LongOpenHashSet references = new LongOpenHashSet();
-        int minBlockX = chunk.getStartX();
-        int minBlockZ = chunk.getStartZ();
+        int minBlockX = chunk.getMinBlockX();
+        int minBlockZ = chunk.getMinBlockZ();
         int maxBlockX = minBlockX + 15;
         int maxBlockZ = minBlockZ + 15;
         for (int x = chunk.x - REFERENCE_RADIUS; x <= chunk.x + REFERENCE_RADIUS; x++) {
             for (int z = chunk.z - REFERENCE_RADIUS; z <= chunk.z + REFERENCE_RADIUS; z++) {
-                long packed = ChunkPos.toLong(x, z);
+                long packed = ChunkPos.asLong(x, z);
                 Start start = startsByPosition.get(packed);
                 if (start != null && start.bounds().intersectsXZ(minBlockX, minBlockZ, maxBlockX, maxBlockZ)) {
                     references.add(packed);

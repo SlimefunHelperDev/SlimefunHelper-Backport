@@ -14,7 +14,7 @@ import me.matl114.renderer.TextRenderers;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.Debug;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class ModuleListHud extends IRender2DColoredModule {
     public final ModulePath hudRoot = makePath(Configs.RENDER_CONFIG, "in-game-hud");
@@ -95,8 +95,8 @@ public class ModuleListHud extends IRender2DColoredModule {
             this.lastDisplay = moduleEntry.getDisplay();
         }
 
-        Text lastDisplay;
-        Text lastMeta;
+        Component lastDisplay;
+        Component lastMeta;
 
         public boolean tickUpdate(float textHeight) {
             boolean update = false;
@@ -114,9 +114,9 @@ public class ModuleListHud extends IRender2DColoredModule {
                 lastDisplay = ((lastMeta != null && TextRenderers.get().getWidth(lastMeta) > 0.0F)
                         ? (moduleEntry
                                 .getDisplay()
-                                .append(Text.literal("["))
+                                .append(Component.literal("["))
                                 .append(lastMeta)
-                                .append(Text.literal("]")))
+                                .append(Component.literal("]")))
                         : moduleEntry.getDisplay());
                 update = true;
             }
@@ -134,7 +134,7 @@ public class ModuleListHud extends IRender2DColoredModule {
         }
 
         @Override
-        public Text getDisplay() {
+        public Component getDisplay() {
             return lastDisplay;
         }
     }
@@ -153,7 +153,7 @@ public class ModuleListHud extends IRender2DColoredModule {
                 double height = text.getAnimationHeight(textHeight);
                 if (height < 0 || i == size - 1) {
                     if (text.lastState) {
-                        Text display = text.getDisplay();
+                        Component display = text.getDisplay();
                         drawText(vdraw, display);
                         cnt += 1;
                     }

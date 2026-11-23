@@ -19,13 +19,13 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.phys.Vec3;
 
 public class PearlESP extends BaseModule {
     public static PearlESP INSTANCE;
@@ -50,7 +50,7 @@ public class PearlESP extends BaseModule {
             .build();
 
     public final NBTRef<WrapColor> color = builder(pearlEsp.add("color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.AQUA))
+            .defaultValue(new WrapColor(ChatFormatting.AQUA))
             .build();
 
     private final RenderCollector<RenderElements.Text> textCollector = RenderCollectors.createTextCollector();
@@ -76,13 +76,13 @@ public class PearlESP extends BaseModule {
 
         int textColor = color.get().withAlpha(255);
         float scale = (float) textScale.get();
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity instanceof EnderPearlEntity pearl) {
-                Text displayText = buildText(pearl);
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof ThrownEnderpearl pearl) {
+                Component displayText = buildText(pearl);
                 if (displayText == null) {
                     continue;
                 }
-                Vec3d textPos = pearl.getPos();
+                Vec3 textPos = pearl.position();
                 textCollector.submit(new RenderElements.Text(displayText, textPos, scale), textColor);
             }
         }
@@ -100,18 +100,18 @@ public class PearlESP extends BaseModule {
         }
     }
 
-    private Text buildText(EnderPearlEntity villager) {
-        if (villager.getOwner() instanceof PlayerEntity pl) {
-            return Text.empty()
-                    .append(pl.getNameForScoreboard())
-                    .append(Text.translatable("message.module.pearl-esp.display.online"));
+    private Component buildText(ThrownEnderpearl villager) {
+        if (villager.getOwner() instanceof Player pl) {
+            return Component.empty()
+                    .append(pl.getScoreboardName())
+                    .append(Component.translatable("message.module.pearl-esp.display.online"));
         }
         ProjectileAccess access = ProjectileAccess.of(villager);
         boolean hasOwner;
         boolean online;
         UUID uid = WorldManager.INSTANCE.getThrownEntityOwner(villager);
         hasOwner = uid != null || access.getOwnerEid().isPresent();
-        if (uid != null && mc.getNetworkHandler().getPlayerListEntry(uid) != null) {
+        if (uid != null && mc.getConnection().getPlayerInfo(uid) != null) {
             online = true;
         } else if (access.getOwnerEid().isPresent()) {
             online = true;
@@ -119,16 +119,16 @@ public class PearlESP extends BaseModule {
             online = false;
         }
         if (!hasOwner && !online) {
-            return Text.translatable("message.module.pearl-esp.display.no-owner");
+            return Component.translatable("message.module.pearl-esp.display.no-owner");
         } else {
-            MutableText txt = Text.empty();
+            MutableComponent txt = Component.empty();
             String name = WorldManager.INSTANCE.getThrownEntityOwnerName(villager);
             name = name == null ? "" : name;
             txt = txt.append(name);
             if (online) {
-                txt = txt.append(Text.translatable("message.module.pearl-esp.display.online"));
+                txt = txt.append(Component.translatable("message.module.pearl-esp.display.online"));
             } else {
-                txt = txt.append(Text.translatable("message.module.pearl-esp.display.offline"));
+                txt = txt.append(Component.translatable("message.module.pearl-esp.display.offline"));
             }
             return txt;
         }

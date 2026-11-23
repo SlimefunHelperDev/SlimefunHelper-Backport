@@ -15,11 +15,11 @@ import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoTunnel extends BaseModule {
     public AutoTunnel() {
@@ -53,7 +53,7 @@ public class AutoTunnel extends BaseModule {
             .validator(Configs.intRange(1, 64))
             .show(lockGround::get)
             .build();
-    public final RenderCollector<List<Vec3d>> lineCollector = RenderCollectors.createLinesCollector();
+    public final RenderCollector<List<Vec3>> lineCollector = RenderCollectors.createLinesCollector();
 
     @Override
     public void registerAll() {
@@ -68,7 +68,7 @@ public class AutoTunnel extends BaseModule {
     }
 
     private void onAutoTunnelTick() {
-        if (!isActive() || mc.player == null || mc.world == null || QueueMine.INSTANCE == null) {
+        if (!isActive() || mc.player == null || mc.level == null || QueueMine.INSTANCE == null) {
             return;
         }
 
@@ -89,9 +89,9 @@ public class AutoTunnel extends BaseModule {
     }
 
     private Set<BlockPos> getTunnelTargets() {
-        Box playerBox = mc.player.getBoundingBox();
+        AABB playerBox = mc.player.getBoundingBox();
         double width = expandWidth.get();
-        Box expandedBox = new Box(
+        AABB expandedBox = new AABB(
                 playerBox.minX - width,
                 playerBox.minY,
                 playerBox.minZ - width,
@@ -101,35 +101,36 @@ public class AutoTunnel extends BaseModule {
         if (lockGround.get()) {
             var groundY = findGroundY(playerBox);
             var down = Math.max(0, expandedBox.minY - groundY);
-            expandedBox = expandedBox.offset(0, -down, 0);
+            expandedBox = expandedBox.move(0, -down, 0);
         }
 
-        float yaw = axisLock.get() ? alignToAxis(mc.player.getYaw()) : mc.player.getYaw();
-        Vec3d movement = EntityUtils.pitchYawToRotation(0.0F, yaw)
-                .withAxis(Direction.Axis.Y, 0.0D)
+        float yaw = axisLock.get() ? alignToAxis(mc.player.getYRot()) : mc.player.getYRot();
+        Vec3 movement = EntityUtils.pitchYawToRotation(0.0F, yaw)
+                .with(Direction.Axis.Y, 0.0D)
                 .normalize()
-                .multiply(distance.get());
+                .scale(distance.get());
         Set<BlockPos> targets = new LinkedHashSet<>();
         Iterator<BlockPos> blockIterator = RaycastUtils.createRaycastBlockPosIterator(expandedBox, movement, false);
         while (blockIterator.hasNext()) {
             BlockPos target = blockIterator.next();
-            if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), target)) {
+            if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), target)) {
                 continue;
             }
-            if (isMineable(mc.world.getBlockState(target))) {
-                targets.add(target.toImmutable());
+            if (isMineable(mc.level.getBlockState(target))) {
+                targets.add(target.immutable());
             }
         }
         return targets;
     }
 
-    private double findGroundY(Box playerBox) {
+    private double findGroundY(AABB playerBox) {
         double searchMinY = playerBox.minY - groundLockDistance.get();
         double searchMaxY = playerBox.minY + 1.0E-7D;
-        Box searchBox = new Box(playerBox.minX, searchMinY, playerBox.minZ, playerBox.maxX, searchMaxY, playerBox.maxZ);
+        AABB searchBox =
+                new AABB(playerBox.minX, searchMinY, playerBox.minZ, playerBox.maxX, searchMaxY, playerBox.maxZ);
         double groundY = Double.NEGATIVE_INFINITY;
-        for (var collisionShape : mc.world.getBlockCollisions(mc.player, searchBox)) {
-            for (Box collisionBox : collisionShape.getBoundingBoxes()) {
+        for (var collisionShape : mc.level.getBlockCollisions(mc.player, searchBox)) {
+            for (AABB collisionBox : collisionShape.toAabbs()) {
                 double topY = collisionBox.maxY;
                 if (topY > searchMinY && topY <= searchMaxY) {
                     groundY = Math.max(groundY, topY);
@@ -158,7 +159,7 @@ public class AutoTunnel extends BaseModule {
     }
 
     private boolean isMineable(BlockState state) {
-        if (state.isAir() || state.isLiquid() || state.getBlock().getHardness() < 0.0F) {
+        if (state.isAir() || state.liquid() || state.getBlock().defaultDestroyTime() < 0.0F) {
             return false;
         }
         return PacketMine.INSTANCE == null || PacketMine.INSTANCE.isMineable(state);

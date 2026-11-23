@@ -7,47 +7,48 @@ import java.util.Objects;
 import javax.annotation.Nullable;
 import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.utils.RegistryUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.ComponentType;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.effect.EnchantmentEffectEntry;
-import net.minecraft.enchantment.effect.EnchantmentValueEffect;
-import net.minecraft.entity.DamageUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.AttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.damage.DamageType;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.MaceItem;
-import net.minecraft.loot.condition.DamageSourcePropertiesLootCondition;
-import net.minecraft.loot.condition.EntityPropertiesLootCondition;
-import net.minecraft.predicate.entity.*;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.DamageTypeTags;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.LocalRandom;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.advancements.criterion.DamageSourcePredicate;
+import net.minecraft.advancements.criterion.EntityPredicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.World;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.enchantment.ConditionalEffect;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.effects.EnchantmentValueEffect;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.SingleThreadedRandomSource;
+import net.minecraft.world.level.storage.loot.predicates.DamageSourceCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemEntityPropertyCondition;
 
 public class DamageUtils {
-    public static final MinecraftClient mc = MinecraftClient.getInstance();
+    public static final Minecraft mc = Minecraft.getInstance();
 
-    public static boolean isType(RegistryKey<DamageType> key, String type) {
-        return key != null && Objects.equals(key.getValue().getPath(), type);
+    public static boolean isType(ResourceKey<DamageType> key, String type) {
+        return key != null && Objects.equals(key.identifier().getPath(), type);
     }
 
     public static float getMaxRealAttackDamage(
-            PlayerEntity player, Entity livingEntity, ItemStack stack, double fallDistance, boolean attributeSwap) {
+            Player player, Entity livingEntity, ItemStack stack, double fallDistance, boolean attributeSwap) {
         return getAttackDamage(
                 player,
                 livingEntity,
@@ -57,27 +58,25 @@ public class DamageUtils {
                 1.0F);
     }
 
-    public static float getAttackDamageAttribute(PlayerEntity player, ItemStack stack, boolean attributeSwap) {
+    public static float getAttackDamageAttribute(Player player, ItemStack stack, boolean attributeSwap) {
         var attribute = attributeSwap
                 ? PlayerStateManager.INSTANCE.getOrCreatePlayerStatus(player).getAttribute()
                 : AttributeUtils.getAttributeWith(player, Map.of(EquipmentSlot.MAINHAND, stack));
-        return (float) attribute.getValue(EntityAttributes.ATTACK_DAMAGE);
+        return (float) attribute.getValue(Attributes.ATTACK_DAMAGE);
     }
 
-    public static float getAttackProgress(
-            PlayerEntity player, ItemStack stack, int cooldownTicks, boolean attributeSwap) {
+    public static float getAttackProgress(Player player, ItemStack stack, int cooldownTicks, boolean attributeSwap) {
         var attribute = attributeSwap
                 ? PlayerStateManager.INSTANCE.getOrCreatePlayerStatus(player).getAttribute()
                 : AttributeUtils.getAttributeWith(player, Map.of(EquipmentSlot.MAINHAND, stack));
-        return (float) MathHelper.clamp(
-                ((float) cooldownTicks + 0.5)
-                        / (float) (1.0 / attribute.getValue(EntityAttributes.ATTACK_SPEED) * 20.0),
+        return (float) Mth.clamp(
+                ((float) cooldownTicks + 0.5) / (float) (1.0 / attribute.getValue(Attributes.ATTACK_SPEED) * 20.0),
                 0.0F,
                 1.0F);
     }
 
     public static float getRealAttackDamage(
-            PlayerEntity player,
+            Player player,
             Entity livingEntity,
             ItemStack stack,
             double fallDistance,
@@ -94,13 +93,13 @@ public class DamageUtils {
     }
 
     private static float getAttackDamage(
-            PlayerEntity player,
+            Player player,
             Entity entity,
             ItemStack stack,
             double fallDistance,
             float attackDamage,
             float cooldownProgress) {
-        float f = player.isUsingRiptide() ? 8.0F : attackDamage;
+        float f = player.isAutoSpinAttack() ? 8.0F : attackDamage;
         DamageSource damageSource = createDamageSource(player, player, stack);
         float g = cooldownProgress;
         float h = g * (getDamageAgainst(stack, f, damageSource, entity) - f);
@@ -117,10 +116,10 @@ public class DamageUtils {
     private static float getDamageAgainst(
             ItemStack weapon, float baseDamage, DamageSource damageSource, Entity target) {
         return getConditionalMultiplierByWeaponEnchantment(
-                weapon, EnchantmentEffectComponentTypes.DAMAGE, damageSource, target, baseDamage);
+                weapon, EnchantmentEffectComponents.DAMAGE, damageSource, target, baseDamage);
     }
 
-    public static float getMultipliedDamageByDifficulty(World world, float amount) {
+    public static float getMultipliedDamageByDifficulty(Level world, float amount) {
         if (world.getDifficulty() == Difficulty.PEACEFUL) {
             amount = 0.0F;
         }
@@ -135,7 +134,7 @@ public class DamageUtils {
         return amount;
     }
 
-    public static float getRawDamageByDifficulty(World world, float amount) {
+    public static float getRawDamageByDifficulty(Level world, float amount) {
         if (world.getDifficulty() == Difficulty.PEACEFUL) {
             amount = 0.0F;
         }
@@ -150,27 +149,27 @@ public class DamageUtils {
     }
 
     public static DamageSource createDamageSource(
-            RegistryKey<DamageType> type, @Nullable Entity source, @Nullable Entity attacker) {
-        RegistryEntry<DamageType> re =
-                RegistryUtils.getRegistryEntry(mc.getNetworkHandler().getRegistryManager(), type);
+            ResourceKey<DamageType> type, @Nullable Entity source, @Nullable Entity attacker) {
+        Holder<DamageType> re =
+                RegistryUtils.getRegistryEntry(mc.getConnection().registryAccess(), type);
         re = re == null
-                ? RegistryUtils.getRegistryEntry(mc.getNetworkHandler().getRegistryManager(), DamageTypes.PLAYER_ATTACK)
+                ? RegistryUtils.getRegistryEntry(mc.getConnection().registryAccess(), DamageTypes.PLAYER_ATTACK)
                 : re;
         return new DamageSource(re, source, attacker);
     }
 
-    public static DamageSource createDirectDamageSource(RegistryKey<DamageType> type, @Nullable Entity attacker) {
+    public static DamageSource createDirectDamageSource(ResourceKey<DamageType> type, @Nullable Entity attacker) {
         return createDamageSource(type, attacker, attacker);
     }
 
-    public static DamageSource createDirectDamageSource(PlayerEntity attacker, ItemStack weapon) {
+    public static DamageSource createDirectDamageSource(Player attacker, ItemStack weapon) {
         return createDamageSource(attacker, attacker, weapon);
     }
 
-    public static DamageSource createDamageSource(Entity source, PlayerEntity attacker, ItemStack weapon) {
+    public static DamageSource createDamageSource(Entity source, Player attacker, ItemStack weapon) {
         DamageSource newSource;
         try {
-            newSource = attacker.getDamageSource(weapon);
+            newSource = attacker.createAttackSource(weapon);
         } catch (Throwable e) {
             newSource = createDamageSource(DamageTypes.PLAYER_ATTACK, source, attacker);
         }
@@ -184,7 +183,7 @@ public class DamageUtils {
     }
 
     public static boolean canDealCriticalGround(LivingEntity attacker, double fallDistance) {
-        return fallDistance > 0.0 && !attacker.isOnGround();
+        return fallDistance > 0.0 && !attacker.onGround();
     }
 
     public static boolean canDealCriticalEnvironmentSelf() {
@@ -194,10 +193,10 @@ public class DamageUtils {
     }
 
     public static boolean canDealCriticalEnvironment(LivingEntity attacker) {
-        return !attacker.isClimbing()
-                && !attacker.isTouchingWater()
-                && !attacker.hasStatusEffect(StatusEffects.BLINDNESS)
-                && !attacker.hasVehicle();
+        return !attacker.onClimbable()
+                && !attacker.isInWater()
+                && !attacker.hasEffect(MobEffects.BLINDNESS)
+                && !attacker.isPassenger();
     }
 
     public static boolean canDealCriticalProgress(float g) {
@@ -223,10 +222,9 @@ public class DamageUtils {
                                     ((current, enchantment, level) -> {
                                         for (var re : enchantment
                                                 .value()
-                                                .getEffect(
-                                                        EnchantmentEffectComponentTypes
-                                                                .SMASH_DAMAGE_PER_FALLEN_BLOCK)) {
-                                            current = re.effect().apply(level, randomSource, current);
+                                                .getEffects(
+                                                        EnchantmentEffectComponents.SMASH_DAMAGE_PER_FALLEN_BLOCK)) {
+                                            current = re.effect().process(level, randomSource, current);
                                         }
                                         return current;
                                     }),
@@ -248,7 +246,7 @@ public class DamageUtils {
         return false;
     }
 
-    public static float getFinalDamage(PlayerEntity player, float rawDamage, DamageSource damageSource) {
+    public static float getFinalDamage(Player player, float rawDamage, DamageSource damageSource) {
         DamageContext context = fromPlayer(player).build();
         rawDamage = getDamageAfterDifficulty(rawDamage, damageSource, context);
         if (rawDamage <= 0.0F) {
@@ -270,7 +268,7 @@ public class DamageUtils {
     }
 
     public static float getFinalAttackDamageAgainst(
-            PlayerEntity attacker, ItemStack weapon, float rawDamage, DamageContext context) {
+            Player attacker, ItemStack weapon, float rawDamage, DamageContext context) {
         DamageSource damageSource = createDamageSource(attacker, attacker, weapon);
         rawDamage = getDamageAfterDifficulty(rawDamage, damageSource, context);
         if (rawDamage <= 0.0F) return 0.0F;
@@ -282,7 +280,7 @@ public class DamageUtils {
     }
 
     public static float getDamageAfterDifficulty(float currentVal, DamageSource source, DamageContext context) {
-        if (source.isScaledWithDifficulty()) {
+        if (source.scalesWithDifficulty()) {
             return getMultipliedDamageByDifficulty(context.world, currentVal);
         }
         return currentVal;
@@ -294,11 +292,11 @@ public class DamageUtils {
 
     public static float getDamageAfterArmorReduce(
             float currentVal, @Nullable ItemStack weaponOverride, DamageSource source, DamageContext context) {
-        if (!source.isIn(DamageTypeTags.BYPASSES_ARMOR)) {
+        if (!source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             currentVal = getDamageLeftAfterArmor(
-                    (weaponOverride != null && source.getSource() == source.getAttacker())
+                    (weaponOverride != null && source.getDirectEntity() == source.getEntity())
                             ? weaponOverride
-                            : source.getWeaponStack(),
+                            : source.getWeaponItem(),
                     currentVal,
                     source,
                     context.armor,
@@ -310,12 +308,12 @@ public class DamageUtils {
 
     public static float getDamageAfterEffectAndProtection(
             float currentVal, DamageSource source, DamageContext context) {
-        if (source.isIn(DamageTypeTags.BYPASSES_EFFECTS)) {
+        if (source.is(DamageTypeTags.BYPASSES_EFFECTS)) {
             return currentVal;
         } else {
-            if (context.statusEffects.containsKey(StatusEffects.RESISTANCE)
-                    && !source.isIn(DamageTypeTags.BYPASSES_RESISTANCE)) {
-                int i = (context.statusEffects.get(StatusEffects.RESISTANCE) + 1) * 5;
+            if (context.statusEffects.containsKey(MobEffects.RESISTANCE)
+                    && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
+                int i = (context.statusEffects.get(MobEffects.RESISTANCE) + 1) * 5;
                 int j = 25 - i;
                 float f = currentVal * (float) j;
                 float g = currentVal;
@@ -324,16 +322,16 @@ public class DamageUtils {
 
             if (currentVal <= 0.0F) {
                 return 0.0F;
-            } else if (source.isIn(DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
+            } else if (source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
                 return currentVal;
             } else {
                 float k = context.assumeProtectionFour
                         ? 16.0F
                         : getProtectionAmount(
-                                context.armorSlots, EnchantmentEffectComponentTypes.DAMAGE_PROTECTION, source);
+                                context.armorSlots, EnchantmentEffectComponents.DAMAGE_PROTECTION, source);
 
                 if (k > 0.0F) {
-                    currentVal = DamageUtil.getInflictedDamage(currentVal, k);
+                    currentVal = CombatRules.getDamageAfterMagicAbsorb(currentVal, k);
                 }
 
                 return currentVal;
@@ -347,7 +345,7 @@ public class DamageUtils {
         livingEntity.setAbsorptionAmount(livingEntity.getAbsorptionAmount() - (f - amount));
 
         if (amount != 0.0F) {
-            livingEntity.getDamageTracker().onDamage(source, amount);
+            livingEntity.getCombatTracker().recordDamage(source, amount);
             livingEntity.setHealth(livingEntity.getHealth() - amount);
             livingEntity.setAbsorptionAmount(livingEntity.getAbsorptionAmount() - amount);
         }
@@ -363,14 +361,14 @@ public class DamageUtils {
         label12:
         {
             float f = 2.0F + armorToughness / 4.0F;
-            float g = MathHelper.clamp(armor - damageAmount / f, armor * 0.2F, 20.0F);
+            float g = Mth.clamp(armor - damageAmount / f, armor * 0.2F, 20.0F);
             float h = g / 25.0F;
             ItemStack itemStack = sourceWeapon;
             if (itemStack != null) {
 
-                i = MathHelper.clamp(
+                i = Mth.clamp(
                         getConditionalMultiplierByWeaponEnchantment(
-                                itemStack, EnchantmentEffectComponentTypes.ARMOR_EFFECTIVENESS, damageSource, null, h),
+                                itemStack, EnchantmentEffectComponents.ARMOR_EFFECTIVENESS, damageSource, null, h),
                         0.0F,
                         1.0F);
                 break label12;
@@ -383,11 +381,11 @@ public class DamageUtils {
         return damageAmount * j;
     }
 
-    private static final Random randomSource = new LocalRandom(1145141919);
+    private static final RandomSource randomSource = new SingleThreadedRandomSource(1145141919);
 
     private static float getConditionalMultiplierByWeaponEnchantment(
             ItemStack stack,
-            ComponentType<List<EnchantmentEffectEntry<EnchantmentValueEffect>>> listComponentType,
+            DataComponentType<List<ConditionalEffect<EnchantmentValueEffect>>> listComponentType,
             DamageSource source,
             @Nullable Entity target,
             float h) {
@@ -395,13 +393,13 @@ public class DamageUtils {
                 stack,
                 (v, en, i) -> {
                     Enchantment ench = en.value();
-                    for (var re : ench.getEffect(listComponentType)) {
+                    for (var re : ench.getEffects(listComponentType)) {
                         if (EnchantmentUtils.matchPartialCondition(re, (loot) -> {
-                            if (loot instanceof DamageSourcePropertiesLootCondition damage) {
+                            if (loot instanceof DamageSourceCondition damage) {
                                 return damage.predicate().isEmpty()
                                         || matchDamageSource(
                                                 source, damage.predicate().get());
-                            } else if (target != null && loot instanceof EntityPropertiesLootCondition predicate) {
+                            } else if (target != null && loot instanceof LootItemEntityPropertyCondition predicate) {
                                 return predicate.predicate().isEmpty()
                                         || matchEntityTypes(
                                                 target, predicate.predicate().get());
@@ -409,7 +407,7 @@ public class DamageUtils {
                                 return true;
                             }
                         })) {
-                            v = re.effect().apply(i, randomSource, v);
+                            v = re.effect().process(i, randomSource, v);
                         }
                     }
                     return v;
@@ -419,14 +417,14 @@ public class DamageUtils {
 
     private static float getProtectionAmount(
             Map<EquipmentSlot, ItemStack> equipments,
-            ComponentType<List<EnchantmentEffectEntry<EnchantmentValueEffect>>> listComponentType,
+            DataComponentType<List<ConditionalEffect<EnchantmentValueEffect>>> listComponentType,
             DamageSource source) {
         return EnchantmentUtils.calculate(
                 equipments,
                 (current, enchantment, level, stack, slot) -> {
-                    for (var re : enchantment.value().getEffect(listComponentType)) {
+                    for (var re : enchantment.value().getEffects(listComponentType)) {
                         if (EnchantmentUtils.matchPartialCondition(re, (loot -> {
-                            if (loot instanceof DamageSourcePropertiesLootCondition damage) {
+                            if (loot instanceof DamageSourceCondition damage) {
                                 return damage.predicate().isEmpty()
                                         || matchDamageSource(
                                                 source, damage.predicate().get());
@@ -434,7 +432,7 @@ public class DamageUtils {
                                 return true;
                             }
                         }))) {
-                            current = re.effect().apply(level, randomSource, current);
+                            current = re.effect().process(level, randomSource, current);
                         }
                     }
                     return current;
@@ -444,18 +442,18 @@ public class DamageUtils {
 
     public static boolean matchDamageSource(DamageSource source, DamageSourcePredicate predicate) {
         for (var re : predicate.tags()) {
-            if (!re.test(source.getTypeRegistryEntry())) {
+            if (!re.matches(source.typeHolder())) {
                 return false;
             }
         }
         if (predicate.directEntity().isPresent()
                 && !matchEntityTypes(
-                        source.getSource(), predicate.directEntity().get())) {
+                        source.getDirectEntity(), predicate.directEntity().get())) {
             return false;
         }
         if (predicate.sourceEntity().isPresent()
                 && !matchEntityTypes(
-                        source.getAttacker(), predicate.sourceEntity().get())) {
+                        source.getEntity(), predicate.sourceEntity().get())) {
             return false;
         }
         if (predicate.isDirect().isPresent() && predicate.isDirect().get() != source.isDirect()) {
@@ -467,27 +465,28 @@ public class DamageUtils {
     private static boolean matchEntityTypes(Entity entity, EntityPredicate predicate) {
         if (entity == null) {
             return false;
-        } else if (predicate.type().isPresent() && !(predicate.type().get()).matches(entity.getType())) {
+        } else if (predicate.entityType().isPresent()
+                && !(predicate.entityType().get()).matches(entity.getType())) {
             return false;
         } else {
             return true;
         }
     }
 
-    public static DamageContext.Builder fromPlayer(PlayerEntity player) {
+    public static DamageContext.Builder fromPlayer(Player player) {
         return fromLivingEntity(player);
     }
 
     public static DamageContext.Builder fromLivingEntity(LivingEntity entity) {
         DamageContext.Builder builder = new DamageContext.Builder();
-        AttributeContainer container = AttributeUtils.getAttributeWith(entity, Map.of());
-        builder.withArmor((float) container.getValue(EntityAttributes.ARMOR));
-        builder.withArmorToughness((float) container.getValue(EntityAttributes.ARMOR_TOUGHNESS));
+        AttributeMap container = AttributeUtils.getAttributeWith(entity, Map.of());
+        builder.withArmor((float) container.getValue(Attributes.ARMOR));
+        builder.withArmorToughness((float) container.getValue(Attributes.ARMOR_TOUGHNESS));
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack stack = entity.getEquippedStack(slot);
+            ItemStack stack = entity.getItemBySlot(slot);
             builder.withArmorSlot(slot, stack);
         }
-        for (var re : entity.getStatusEffects()) {
+        for (var re : entity.getActiveEffects()) {
             builder.withStatusEffect(re);
         }
         return builder;
@@ -502,12 +501,12 @@ public class DamageUtils {
     }
 
     public static final class DamageContext {
-        private final World world;
+        private final Level world;
         private final float armor;
         private final float armorToughness;
         private final boolean assumeProtectionFour;
         private final Map<EquipmentSlot, ItemStack> armorSlots;
-        private final Map<RegistryEntry<net.minecraft.entity.effect.StatusEffect>, Integer> statusEffects;
+        private final Map<Holder<net.minecraft.world.effect.MobEffect>, Integer> statusEffects;
 
         private DamageContext(DamageContext.Builder builder) {
             this.world = builder.world;
@@ -519,16 +518,15 @@ public class DamageUtils {
         }
 
         public static final class Builder {
-            private World world;
+            private Level world;
             private float armor;
             private float armorToughness;
             private boolean assumeProtectionFour;
             private final Map<EquipmentSlot, ItemStack> armorSlots = new HashMap<>();
-            private final Map<RegistryEntry<net.minecraft.entity.effect.StatusEffect>, Integer> statusEffects =
-                    new HashMap<>();
+            private final Map<Holder<net.minecraft.world.effect.MobEffect>, Integer> statusEffects = new HashMap<>();
 
             private Builder() {
-                this.world = MinecraftClient.getInstance().world;
+                this.world = Minecraft.getInstance().level;
             }
 
             private Builder(DamageContext context) {
@@ -540,7 +538,7 @@ public class DamageUtils {
                 this.statusEffects.putAll(context.statusEffects);
             }
 
-            public Builder withWorld(World world) {
+            public Builder withWorld(Level world) {
                 this.world = world;
                 return this;
             }
@@ -570,21 +568,19 @@ public class DamageUtils {
                 return this;
             }
 
-            public Builder withStatusEffect(
-                    RegistryEntry<net.minecraft.entity.effect.StatusEffect> effect, int amplifier) {
+            public Builder withStatusEffect(Holder<net.minecraft.world.effect.MobEffect> effect, int amplifier) {
                 if (effect != null && amplifier >= 0) {
                     this.statusEffects.merge(effect, amplifier, Math::max);
                 }
                 return this;
             }
 
-            public Builder withPotionEffect(
-                    RegistryEntry<net.minecraft.entity.effect.StatusEffect> effect, int amplifier) {
+            public Builder withPotionEffect(Holder<net.minecraft.world.effect.MobEffect> effect, int amplifier) {
                 return withStatusEffect(effect, amplifier);
             }
 
-            public Builder withStatusEffect(StatusEffectInstance statusEffect) {
-                return withStatusEffect(statusEffect.getEffectType(), statusEffect.getAmplifier());
+            public Builder withStatusEffect(MobEffectInstance statusEffect) {
+                return withStatusEffect(statusEffect.getEffect(), statusEffect.getAmplifier());
             }
 
             public DamageContext build() {

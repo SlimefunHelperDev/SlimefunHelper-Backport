@@ -33,25 +33,26 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class AutoSurround extends BaseModule {
     public static AutoSurround INSTANCE;
@@ -123,7 +124,7 @@ public class AutoSurround extends BaseModule {
             flagBuilder(autoSurround.add("use-white-list")).build();
 
     public final NBTRef<EntrySet<Item>> whiteList = builder(autoSurround.add("white-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.OBSIDIAN)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.OBSIDIAN)))
             .build();
 
     public final FlagRef onlyBlastResistance = builder(autoSurround.add("only-blast-resistance"), Boolean.class)
@@ -168,11 +169,11 @@ public class AutoSurround extends BaseModule {
     public void onInput() {
         boolean triggerCenterFix = lastCenter != null;
         if (enable.get()) {
-            boolean bl = mc.player.isSneaking();
+            boolean bl = mc.player.isShiftKeyDown();
             if (++delayTicks >= delay.get()) {
                 if (!eatingAbort.get() || !mc.player.isUsingItem()) {
                     if (checkSurround()) {
-                        if (autoCenter.get() && mc.player.getPose() != EntityPose.SWIMMING) {
+                        if (autoCenter.get() && mc.player.getPose() != Pose.SWIMMING) {
                             triggerCenterFix = true;
                         }
                         delayTicks = 0;
@@ -188,7 +189,7 @@ public class AutoSurround extends BaseModule {
                 needSneak = false;
                 if (autoSneak.get()) {
                     if (ViaFabricPlusHooks.isSupportInstaSneak()) {
-                        if (mc.player.isSneaking() != bl) {
+                        if (mc.player.isShiftKeyDown() != bl) {
                             PlayerInputUtils.of(mc.player)
                                     .sneak(bl)
                                     .sendPlayerSneakUpdatePacket()
@@ -200,12 +201,8 @@ public class AutoSurround extends BaseModule {
                 }
             }
         }
-        if (enable.get()
-                && autoCenter.get()
-                && triggerCenterFix
-                && mc.player.isOnGround()
-                && !mc.player.isFallFlying()) {
-            if (lastCenter == null || !MathUtils.isInBox(lastCenter.toCenterPos(), mc.player.getPos(), 0.75)) {
+        if (enable.get() && autoCenter.get() && triggerCenterFix && mc.player.onGround() && !mc.player.isFallFlying()) {
+            if (lastCenter == null || !MathUtils.isInBox(lastCenter.getCenter(), mc.player.position(), 0.75)) {
                 lastCenter = lastSurround == null ? PlayerStateManager.INSTANCE.lastVelocityAffectingPos : lastSurround;
             }
             var blockPos = lastCenter;
@@ -216,12 +213,12 @@ public class AutoSurround extends BaseModule {
             if (!fixed) {
                 PlayerInputUtils.Input inputUtils = PlayerInputUtils.of(mc.options);
                 if (!inputUtils.hasMovement()) {
-                    Vec3d lookHorizontal = blockPos.toCenterPos().subtract(mc.player.getPos());
+                    Vec3 lookHorizontal = blockPos.getCenter().subtract(mc.player.position());
                     float yaw = EntityUtils.rotationToYaw(lookHorizontal);
                     RotationManager.INSTANCE.push(RotationManager.ofDirection(Optional.empty(), Optional.of(yaw))
                             .preTick((rotation, player, matchRaycast) -> {
                                 PlayerInputUtils.Input movement = PlayerInputUtils.tryCorrectMovementInput(
-                                        new PlayerInputUtils.Input(true, false, false, false), yaw, player.getYaw());
+                                        new PlayerInputUtils.Input(true, false, false, false), yaw, player.getYRot());
                                 PlayerInputManager.INSTANCE.addInputModifier(
                                         PlayerInputManager.Modifier.empty(0)
                                                 .forward(movement.forward())
@@ -256,10 +253,10 @@ public class AutoSurround extends BaseModule {
 
     public Set<BlockPos> getTargetingPos() {
         BlockPos vcPos = PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
-        Box playerBox = mc.player.getBoundingBox();
+        AABB playerBox = mc.player.getBoundingBox();
         int minY = (int) Math.floor(playerBox.minY);
         int maxY = (int) Math.ceil(playerBox.maxY);
-        playerBox = playerBox.withMaxY(Math.max(
+        playerBox = playerBox.setMaxY(Math.max(
                 playerBox.minY
                         + InteractExtra.INSTANCE.getPotentialEyeHeights().max().orElse(0),
                 playerBox.maxY));
@@ -273,7 +270,7 @@ public class AutoSurround extends BaseModule {
         var directionTestPoses = new LinkedHashSet<BlockPos>();
         if (placeLower.get()) {
             for (var re : occupiedPoses) {
-                BlockPos test = re.withY(minY - 1);
+                BlockPos test = re.atY(minY - 1);
                 if (occupiedPoses.contains(test)) {
                     continue;
                 }
@@ -283,7 +280,7 @@ public class AutoSurround extends BaseModule {
         for (int direction = 0; direction < 4; ++direction) {
             Direction dir = dd[direction];
             for (BlockPos occupiedPos : occupiedBasePoses) {
-                BlockPos expandedPos = occupiedPos.offset(dir);
+                BlockPos expandedPos = occupiedPos.relative(dir);
                 if (!occupiedBasePoses.contains(expandedPos)) {
                     directionTestPoses.add(expandedPos);
                 }
@@ -292,7 +289,7 @@ public class AutoSurround extends BaseModule {
         // do not place under me
         for (int y = minY; y < maxY; ++y) {
             for (BlockPos testPos : directionTestPoses) {
-                BlockPos test = testPos.withY(y);
+                BlockPos test = testPos.atY(y);
                 if (occupiedPoses.contains(test)) {
                     continue;
                 }
@@ -301,7 +298,7 @@ public class AutoSurround extends BaseModule {
         }
         if (placeUpper.get()) {
             for (var re : occupiedPoses) {
-                BlockPos test = re.withY(maxY);
+                BlockPos test = re.atY(maxY);
                 if (occupiedPoses.contains(test)) {
                     continue;
                 }
@@ -312,12 +309,12 @@ public class AutoSurround extends BaseModule {
         Set<BlockPos> scaffoldPoses = new LinkedHashSet<>();
         if (scaffold.get().isPresent()) {
             for (var re : directionTestPoses) {
-                BlockState stateUp = mc.world.getBlockState(re.withY(minY));
-                if (stateUp.isAir() || stateUp.isLiquid()) {
+                BlockState stateUp = mc.level.getBlockState(re.atY(minY));
+                if (stateUp.isAir() || stateUp.liquid()) {
                     for (var i = 1; i <= scaffold.get().getValue(); ++i) {
-                        BlockPos test = re.withY(minY - i);
-                        BlockState currentState = mc.world.getBlockState(test);
-                        if (currentState.isAir() || currentState.isLiquid()) {
+                        BlockPos test = re.atY(minY - i);
+                        BlockState currentState = mc.level.getBlockState(test);
+                        if (currentState.isAir() || currentState.liquid()) {
                             if (occupiedPoses.contains(test)) {
                                 continue;
                             }
@@ -329,12 +326,12 @@ public class AutoSurround extends BaseModule {
                 }
             }
             for (BlockPos occupiedPos : directionTestPoses) {
-                BlockState stateUp = mc.world.getBlockState(occupiedPos.withY(maxY - 1));
-                if (stateUp.isAir() || stateUp.isLiquid()) {
+                BlockState stateUp = mc.level.getBlockState(occupiedPos.atY(maxY - 1));
+                if (stateUp.isAir() || stateUp.liquid()) {
                     for (var i = 0; i < scaffold.get().getValue(); ++i) {
-                        BlockPos upperPos = occupiedPos.withY(maxY + i);
-                        BlockState currentState = mc.world.getBlockState(upperPos);
-                        if (currentState.isAir() || currentState.isLiquid()) {
+                        BlockPos upperPos = occupiedPos.atY(maxY + i);
+                        BlockState currentState = mc.level.getBlockState(upperPos);
+                        if (currentState.isAir() || currentState.liquid()) {
                             if (occupiedPoses.contains(upperPos)) {
                                 continue;
                             }
@@ -351,17 +348,17 @@ public class AutoSurround extends BaseModule {
         return result;
     }
 
-    private boolean canCubePlace(ClientPlayerEntity player, BlockPos pos, Set<EndCrystalEntity> pendingRemove) {
-        BlockState state = Blocks.OBSIDIAN.getDefaultState();
-        VoxelShape shape = state.getCollisionShape(mc.world, pos, ShapeContext.of(mc.player))
-                .offset(pos.getX(), pos.getY(), pos.getZ());
+    private boolean canCubePlace(LocalPlayer player, BlockPos pos, Set<EndCrystal> pendingRemove) {
+        BlockState state = Blocks.OBSIDIAN.defaultBlockState();
+        VoxelShape shape = state.getCollisionShape(mc.level, pos, CollisionContext.of(mc.player))
+                .move(pos.getX(), pos.getY(), pos.getZ());
 
         return !CollisionUtil.hasAnyIntersects(
-                mc.world, (entity) -> entity instanceof EndCrystalEntity end && pendingRemove.contains(end), shape);
+                mc.level, (entity) -> entity instanceof EndCrystal end && pendingRemove.contains(end), shape);
     }
 
     public boolean checkSurround() {
-        if (onlyGround.get() && !mc.player.isOnGround() && !CollisionUtil.isEntitySupported(mc.player, 1.5D)) {
+        if (onlyGround.get() && !mc.player.onGround() && !CollisionUtil.isEntitySupported(mc.player, 1.5D)) {
             return false;
         }
         if (onlyPlayerNear.get().isPresent()) {
@@ -382,7 +379,7 @@ public class AutoSurround extends BaseModule {
 
         int placeCnt = 0;
         Runnable invCallback = null;
-        Set<EndCrystalEntity> pendingRemoval = new HashSet<>();
+        Set<EndCrystal> pendingRemoval = new HashSet<>();
         boolean offhandOk = offhand.get();
         var resultPoses = getTargetingPos();
         Set<BlockPos> bbs = Set.of();
@@ -397,16 +394,15 @@ public class AutoSurround extends BaseModule {
         }
         Set<BlockPos> fillMinePoses = new LinkedHashSet<>();
         if (autoFillMinePos.get()) {
-            BlockPos currentMinePos =
-                    PlayerInteractionAccess.of(mc.interactionManager).getCurrentMiningPos();
+            BlockPos currentMinePos = PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
             for (BlockPos minePos : bbs) {
                 for (int i = 0; i < 4; i++) {
-                    BlockPos neighbor = minePos.offset(dd[i]);
+                    BlockPos neighbor = minePos.relative(dd[i]);
                     if (Objects.equals(neighbor, currentMinePos)) {
                         continue;
                     }
-                    BlockState neighbourState = mc.world.getBlockState(neighbor);
-                    if (neighbourState.isAir() || neighbourState.isLiquid() || neighbourState.isReplaceable()) {
+                    BlockState neighbourState = mc.level.getBlockState(neighbor);
+                    if (neighbourState.isAir() || neighbourState.liquid() || neighbourState.canBeReplaced()) {
                         fillMinePoses.add(neighbor);
                     }
                 }
@@ -417,14 +413,14 @@ public class AutoSurround extends BaseModule {
         orderedResultPoses.addAll(resultPoses);
         orderedResultPoses.addAll(fillMinePoses);
         for (var test : orderedResultPoses) {
-            BlockState state = mc.world.getBlockState(test);
-            if ((state.isAir() || state.isReplaceable())) {
+            BlockState state = mc.level.getBlockState(test);
+            if ((state.isAir() || state.canBeReplaced())) {
                 var hitResult = InteractionTasks.getPlaceSupportingResult(test, airplace.get(), !legal);
                 if (hitResult != null && hitResult.flag()) {
                     if (!needSneak
                             && autoSneak.get()
                             && ViaFabricPlusHooks.isSupportInstaSneak()
-                            && !mc.player.isSneaking()) {
+                            && !mc.player.isShiftKeyDown()) {
                         PlayerInputUtils.of(mc.player)
                                 .sneak(true)
                                 .sendPlayerSneakUpdatePacket()
@@ -435,11 +431,10 @@ public class AutoSurround extends BaseModule {
                 boolean canPlace = InteractUtils.canInteractAndPlace(mc.player, hitResult);
                 if (canPlace) {
                     if (autoAttackCrystals.get()) {
-                        mc.world
-                                .getOtherEntities(
-                                        null, MathUtils.getBlockBox(test), (e) -> e instanceof EndCrystalEntity)
+                        mc.level
+                                .getEntities((Entity) null, MathUtils.getBlockBox(test), (e) -> e instanceof EndCrystal)
                                 .forEach(endCrystalEntity -> {
-                                    if (endCrystalEntity instanceof EndCrystalEntity endCrystal
+                                    if (endCrystalEntity instanceof EndCrystal endCrystal
                                             && CombatManager.INSTANCE.attackCrystal(endCrystalEntity)) {
                                         pendingRemoval.add(endCrystal);
                                     }
@@ -461,7 +456,7 @@ public class AutoSurround extends BaseModule {
                         boolean completed = InteractionTasks.handlePlaceMode(
                                 mode.get(),
                                 hitResult.val(),
-                                offhandOk ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                                offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
                                 swingHand.get());
                         placeCnt += 1;
                         if (!completed || placeCnt >= mul) {
@@ -471,16 +466,15 @@ public class AutoSurround extends BaseModule {
                 }
             } else if (antiPacketMine.get()
                     && bbs.contains(test)
-                    && mc.world
-                            .getOtherEntities(
-                                    null, new Box(test), predicate -> !(predicate instanceof EndCrystalEntity))
+                    && mc.level
+                            .getEntities((Entity) null, new AABB(test), predicate -> !(predicate instanceof EndCrystal))
                             .isEmpty()) {
                 pendingMine.add(test);
             }
         }
         if (placeCnt < mul && !mc.player.isUsingItem()) {
             for (var test : pendingMine) {
-                BlockHitResult selfHitResult = InteractionTasks.createHitResult(test, mc.player.getPos());
+                BlockHitResult selfHitResult = InteractionTasks.createHitResult(test, mc.player.position());
                 if (placeCnt == 0) {
                     var supply = supplyBlocks();
                     if (supply == null) {
@@ -494,7 +488,10 @@ public class AutoSurround extends BaseModule {
                     invCallback = InvExtra.INSTANCE.swapItemToHand(supply.index(), offhandOk, ghostHand.get());
                 }
                 boolean completed = InteractionTasks.handlePlaceMode(
-                        mode.get(), selfHitResult, offhandOk ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                        mode.get(),
+                        selfHitResult,
+                        offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                        swingHand.get());
                 placeCnt += 1;
                 if (!completed || placeCnt >= mul) {
                     break;
@@ -516,12 +513,12 @@ public class AutoSurround extends BaseModule {
                                 return null;
                             }
                         }
-                        if (onlyBlastResistance.get() && blockItem.getBlock().getBlastResistance() < 600) {
+                        if (onlyBlastResistance.get() && blockItem.getBlock().getExplosionResistance() < 600) {
                             return null;
                         }
-                        return (double) (blockItem.getBlock().getBlastResistance())
+                        return (double) (blockItem.getBlock().getExplosionResistance())
                                 + ((blockItem == Items.OBSIDIAN) ? 1E8 : 0)
-                                + (blockItem.getBlock() instanceof BlockWithEntity ? -1E8 : 0);
+                                + (blockItem.getBlock() instanceof BaseEntityBlock ? -1E8 : 0);
                     }
                     return null;
                 },

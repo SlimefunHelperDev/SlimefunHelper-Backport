@@ -26,7 +26,7 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.config.WrapperFactory;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 public interface ElementFactory {
@@ -77,48 +77,54 @@ public interface ElementFactory {
 
     default ElementHandler createLabel(String translationKey) {
         return createLabel(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")));
     }
 
     default ElementHandler createLabel(String translationKey, boolean splitter) {
         return createLabel(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 splitter);
     }
 
-    default ElementHandler createLabel(Supplier<Text> text, Supplier<List<Text>> tooltips) {
+    default ElementHandler createLabel(Supplier<Component> text, Supplier<List<Component>> tooltips) {
         return createLabel(el -> text.get(), TooltipHandler.of(tooltips));
     }
 
-    default ElementHandler createLabel(Supplier<Text> text, Supplier<List<Text>> tooltips, boolean splitter) {
+    default ElementHandler createLabel(Supplier<Component> text, Supplier<List<Component>> tooltips, boolean splitter) {
         return createLabel(el -> text.get(), TooltipHandler.of(tooltips), splitter);
     }
 
     default DrawableWidget createLabel(String translationKey, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createLabel(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", ""))));
     }
 
     default DrawableWidget createLabel(String translationKey, int x, int y, int dx, int dy, boolean splitter) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createLabel(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         splitter));
     }
 
     default DrawableWidget createLabel(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy) {
+            Supplier<Component> text, Supplier<List<Component>> tooltips, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createLabel(el -> text.get(), TooltipHandler.of(tooltips)));
     }
 
     default DrawableWidget createLabel(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy, boolean splitter) {
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
+            int x,
+            int y,
+            int dx,
+            int dy,
+            boolean splitter) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createLabel(el -> text.get(), TooltipHandler.of(tooltips), splitter));
     }
@@ -138,48 +144,54 @@ public interface ElementFactory {
 
     default ElementHandler createText(String translationKey) {
         return createText(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")));
     }
 
     default ElementHandler createText(String translationKey, boolean splitter) {
         return createText(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 splitter);
     }
 
-    default ElementHandler createText(Supplier<Text> text, Supplier<List<Text>> tooltips) {
+    default ElementHandler createText(Supplier<Component> text, Supplier<List<Component>> tooltips) {
         return createText(el -> text.get(), TooltipHandler.of(tooltips));
     }
 
-    default ElementHandler createText(Supplier<Text> text, Supplier<List<Text>> tooltips, boolean splitter) {
+    default ElementHandler createText(Supplier<Component> text, Supplier<List<Component>> tooltips, boolean splitter) {
         return createText(el -> text.get(), TooltipHandler.of(tooltips), splitter);
     }
 
     default DrawableWidget createText(String translationKey, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createText(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", ""))));
     }
 
     default DrawableWidget createText(String translationKey, int x, int y, int dx, int dy, boolean splitter) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createText(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         splitter));
     }
 
     default DrawableWidget createText(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy) {
+            Supplier<Component> text, Supplier<List<Component>> tooltips, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createText(el -> text.get(), TooltipHandler.of(tooltips)));
     }
 
     default DrawableWidget createText(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy, boolean splitter) {
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
+            int x,
+            int y,
+            int dx,
+            int dy,
+            boolean splitter) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createText(el -> text.get(), TooltipHandler.of(tooltips), splitter));
     }
@@ -227,48 +239,54 @@ public interface ElementFactory {
 
     default ElementHandler createTitle(String translationKey) {
         return createTitle(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")));
     }
 
     default ElementHandler createTitle(String translationKey, boolean splitter) {
         return createTitle(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 splitter);
     }
 
-    default ElementHandler createTitle(Supplier<Text> text, Supplier<List<Text>> tooltips) {
+    default ElementHandler createTitle(Supplier<Component> text, Supplier<List<Component>> tooltips) {
         return createTitle(el -> text.get(), TooltipHandler.of(tooltips));
     }
 
-    default ElementHandler createTitle(Supplier<Text> text, Supplier<List<Text>> tooltips, boolean splitter) {
+    default ElementHandler createTitle(Supplier<Component> text, Supplier<List<Component>> tooltips, boolean splitter) {
         return createTitle(el -> text.get(), TooltipHandler.of(tooltips), splitter);
     }
 
     default DrawableWidget createTitle(String translationKey, int x, int y, int dx, int dy) {
         return DisplayWidget.instance(x, y, dx, dy)
                 .setRenderHandler(createTitle(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", ""))));
     }
 
     default DrawableWidget createTitle(String translationKey, int x, int y, int dx, int dy, boolean splitter) {
         return DisplayWidget.instance(x, y, dx, dy)
                 .setRenderHandler(createTitle(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         splitter));
     }
 
     default DrawableWidget createTitle(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy) {
+            Supplier<Component> text, Supplier<List<Component>> tooltips, int x, int y, int dx, int dy) {
         return DisplayWidget.instance(x, y, dx, dy)
                 .setRenderHandler(createTitle(el -> text.get(), TooltipHandler.of(tooltips)));
     }
 
     default DrawableWidget createTitle(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, int x, int y, int dx, int dy, boolean splitter) {
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
+            int x,
+            int y,
+            int dx,
+            int dy,
+            boolean splitter) {
         return DisplayWidget.instance(x, y, dx, dy)
                 .setRenderHandler(createTitle(el -> text.get(), TooltipHandler.of(tooltips), splitter));
     }
@@ -312,7 +330,7 @@ public interface ElementFactory {
 
     default ElementHandler createExecuteButton(String translationKey, ButtonAction action) {
         return createButton(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 action,
                 () -> true,
@@ -321,7 +339,7 @@ public interface ElementFactory {
 
     default ElementHandler createExecuteButton(String translationKey, ButtonAction action, BooleanSupplier active) {
         return createButton(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 action,
                 active,
@@ -329,7 +347,7 @@ public interface ElementFactory {
     }
 
     default ElementHandler createExecuteButton(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, ButtonAction action, BooleanSupplier active) {
+            Supplier<Component> text, Supplier<List<Component>> tooltips, ButtonAction action, BooleanSupplier active) {
         return createButton(el -> text.get(), TooltipHandler.of(tooltips), action, active, active);
     }
 
@@ -337,7 +355,7 @@ public interface ElementFactory {
             String translationKey, ButtonAction action, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         action,
                         () -> true,
@@ -348,7 +366,7 @@ public interface ElementFactory {
             String translationKey, ButtonAction action, BooleanSupplier active, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         action,
                         active,
@@ -356,8 +374,8 @@ public interface ElementFactory {
     }
 
     default DrawableWidget createExecuteButton(
-            Supplier<Text> text,
-            Supplier<List<Text>> tooltips,
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
             ButtonAction action,
             BooleanSupplier active,
             int x,
@@ -369,7 +387,13 @@ public interface ElementFactory {
     }
 
     default DrawableWidget createExecuteButton(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, ButtonAction action, int x, int y, int dx, int dy) {
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
+            ButtonAction action,
+            int x,
+            int y,
+            int dx,
+            int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(
                         createButton(el -> text.get(), TooltipHandler.of(tooltips), action, () -> true, () -> false));
@@ -390,7 +414,7 @@ public interface ElementFactory {
 
     default ElementHandler createToggleButton(String translationKey, ValueAccessor<Boolean> accessor) {
         return createToggleButton(
-                TextProvider.of(Text.translatable(translationKey)),
+                TextProvider.of(Component.translatable(translationKey)),
                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                 accessor,
                 true);
@@ -412,12 +436,15 @@ public interface ElementFactory {
     }
 
     default ElementHandler createToggleButton(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, ValueAccessor<Boolean> accessor) {
+            Supplier<Component> text, Supplier<List<Component>> tooltips, ValueAccessor<Boolean> accessor) {
         return createToggleButton(el -> text.get(), TooltipHandler.of(tooltips), accessor, true);
     }
 
     default ElementHandler createToggleButton(
-            Supplier<Text> text, Supplier<List<Text>> tooltips, ValueAccessor<Boolean> accessor, boolean frame) {
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
+            ValueAccessor<Boolean> accessor,
+            boolean frame) {
         return createToggleButton(el -> text.get(), TooltipHandler.of(tooltips), accessor, frame);
     }
 
@@ -425,7 +452,7 @@ public interface ElementFactory {
             String translationKey, ValueAccessor<Boolean> accessor, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createToggleButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         accessor,
                         true));
@@ -435,7 +462,7 @@ public interface ElementFactory {
             String translationKey, ValueAccessor<Boolean> accessor, boolean frame, int x, int y, int dx, int dy) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createToggleButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         accessor,
                         frame));
@@ -445,15 +472,15 @@ public interface ElementFactory {
             String translationKey, ValueAccessor<Boolean> accessor, int x, int y, int dx, int dy, boolean frame) {
         return ExecutableWidget.instance(x, y, dx, dy)
                 .setElementHandler(createToggleButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(translationKey + ".tooltips", "")),
                         accessor,
                         frame));
     }
 
     default DrawableWidget createToggleButton(
-            Supplier<Text> text,
-            Supplier<List<Text>> tooltips,
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
             ValueAccessor<Boolean> accessor,
             int x,
             int y,
@@ -464,8 +491,8 @@ public interface ElementFactory {
     }
 
     default DrawableWidget createToggleButton(
-            Supplier<Text> text,
-            Supplier<List<Text>> tooltips,
+            Supplier<Component> text,
+            Supplier<List<Component>> tooltips,
             ValueAccessor<Boolean> accessor,
             boolean frame,
             int x,

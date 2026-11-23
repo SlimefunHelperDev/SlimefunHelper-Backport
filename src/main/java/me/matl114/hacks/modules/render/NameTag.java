@@ -18,14 +18,14 @@ import me.matl114.managers.config.EnumRef;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.versioned.api.VDrawContext;
 import me.matl114.versioned.api.VDrawContext3d;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 import org.joml.Vector4f;
@@ -79,7 +79,7 @@ public class NameTag extends INameTag {
             var stack = event.context.drawContext();
             Matrix4f cam = RenderListener.getWorldModelViewMatrix();
             Matrix4f proj = RenderListener.getWorldBasicProjectionMatrix();
-            Function<Vec3d, Vector2d> projector = RenderUtils.createProjector(cam, proj);
+            Function<Vec3, Vector2d> projector = RenderUtils.createProjector(cam, proj);
             for (var entity : nameTagInfos) {
                 if (entity.player == mc.getCameraEntity()) {
                     continue;
@@ -97,11 +97,10 @@ public class NameTag extends INameTag {
         }
 
         float tick = event.context().partialTicks();
-        Vec3d cameraPos = RenderUtils.getCameraPos();
+        Vec3 cameraPos = RenderUtils.getCameraPos();
         Matrix4f viewMatrix = RenderListener.getWorldModelViewMatrix();
         Matrix4f projectionMatrix = RenderListener.getWorldBasicProjectionMatrix();
-        float guiHeight =
-                (float) (mc.getWindow().getFramebufferHeight() / mc.getWindow().getScaleFactor());
+        float guiHeight = (float) (mc.getWindow().getHeight() / mc.getWindow().getGuiScale());
         var matrices = event.context().stack();
         RenderUtils.startDrawVirtual(matrices);
         try {
@@ -110,8 +109,8 @@ public class NameTag extends INameTag {
                     continue;
                 }
 
-                Vec3d headPos = player.player.getLerpedPos(tick).add(0, player.player.getHeight() + 0.5, 0);
-                Vec3d relativePos = headPos.subtract(cameraPos);
+                Vec3 headPos = player.player.getPosition(tick).add(0, player.player.getBbHeight() + 0.5, 0);
+                Vec3 relativePos = headPos.subtract(cameraPos);
                 Vector4f clipPos = new Vector4f(
                                 (float) relativePos.x, (float) relativePos.y, (float) relativePos.z, 1.0F)
                         .mul(viewMatrix)
@@ -124,13 +123,12 @@ public class NameTag extends INameTag {
                 if (!Float.isFinite(pixelScale) || pixelScale <= 0) {
                     continue;
                 }
-                Vec3d anchor =
-                        headPos.add(0, height.get() * worldPerGuiPixel, 0).subtract(cameraPos);
+                Vec3 anchor = headPos.add(0, height.get() * worldPerGuiPixel, 0).subtract(cameraPos);
 
-                matrices.push();
+                matrices.pushPose();
                 try {
                     matrices.translate(anchor.x, anchor.y, anchor.z);
-                    matrices.multiply(RenderUtils.getBillboardRotation(DisplayEntity.BillboardMode.CENTER, 0, 0));
+                    matrices.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0));
                     matrices.scale(pixelScale, -pixelScale, pixelScale);
                     VDrawContext3d drawContext = VDrawContext3d.createDrawContext(matrices);
                     VDrawContext worldDraw = VDrawContext.of(drawContext.cast());
@@ -141,7 +139,7 @@ public class NameTag extends INameTag {
                     worldDraw.tryDraw();
                     drawContext.render();
                 } finally {
-                    matrices.pop();
+                    matrices.popPose();
                 }
             }
         } finally {
@@ -150,8 +148,8 @@ public class NameTag extends INameTag {
     }
 
     public void onRenderPlayer(
-            PlayerNameTagInfo player, VDrawContext vdraw, Function<Vec3d, Vector2d> projector, float tick) {
-        Vec3d pos = player.player.getLerpedPos(tick).add(0, player.player.getHeight() + 0.5, 0);
+            PlayerNameTagInfo player, VDrawContext vdraw, Function<Vec3, Vector2d> projector, float tick) {
+        Vec3 pos = player.player.getPosition(tick).add(0, player.player.getBbHeight() + 0.5, 0);
         Vector2d screenPos = projector.apply(pos);
         if (screenPos != null) {
             vdraw.getMatrices().pushMatrix();
@@ -186,7 +184,8 @@ public class NameTag extends INameTag {
             float length = player.nameLength;
             float lengthHalf = length / 2.0F;
             vdraw.getMatrices().translate(0, -textHeight);
-            vdraw.drawText(vdraw.getTextDrawer(), player.nameDisplay.asOrderedText(), (int) -lengthHalf, 0, -1, false);
+            vdraw.drawText(
+                    vdraw.getTextDrawer(), player.nameDisplay.getVisualOrderText(), (int) -lengthHalf, 0, -1, false);
         }
     }
 
@@ -208,11 +207,11 @@ public class NameTag extends INameTag {
                     vdraw.drawItemInSlot(vdraw.getTextDrawer(), stackOverride, startX + i * 18, -17, null);
                     if (equipmentPercentage.get().isNotIn(ItemStackDisplayUtils.DamageDisplay.NONE)
                             && stackOverride.getCount() == 1
-                            && stackOverride.isDamageable()) {
+                            && stackOverride.isDamageableItem()) {
                         hasDurability = true;
-                        OrderedText dur = ItemStackDisplayUtils.getDamageShowText(
+                        FormattedCharSequence dur = ItemStackDisplayUtils.getDamageShowText(
                                         stackOverride, equipmentPercentage.get())
-                                .asOrderedText();
+                                .getVisualOrderText();
                         float width = vdraw.getTextDrawer().getWidth(dur);
                         int color = ItemStackDisplayUtils.getDamageDisplayColor(stackOverride);
                         vdraw.drawText(
@@ -238,14 +237,19 @@ public class NameTag extends INameTag {
             vdraw.getMatrices().translate(0, -textHeight);
             vdraw.getMatrices().pushMatrix();
             vdraw.drawText(
-                    vdraw.getTextDrawer(), player.otherInfoDisplay.asOrderedText(), (int) -lengthHalf, 0, -1, false);
+                    vdraw.getTextDrawer(),
+                    player.otherInfoDisplay.getVisualOrderText(),
+                    (int) -lengthHalf,
+                    0,
+                    -1,
+                    false);
             vdraw.getMatrices().popMatrix();
         }
     }
 
     public void handleEffectDisplayPlayer(VDrawContext vdraw, PlayerNameTagInfo player) {
         if (player.visibleEffects != null) {
-            List<Map.Entry<RegistryEntry<StatusEffect>, Text>> line =
+            List<Map.Entry<Holder<MobEffect>, Component>> line =
                     player.visibleEffects.entrySet().stream().toList();
             int size = line.size();
             for (var i = 0; i < size; i += 3) {
@@ -272,7 +276,7 @@ public class NameTag extends INameTag {
                         vdraw.getMatrices().translate(9, 0);
                         vdraw.drawText(
                                 vdraw.getTextDrawer(),
-                                entry.getValue().asOrderedText(),
+                                entry.getValue().getVisualOrderText(),
                                 0,
                                 (int) ((9 - vdraw.getTextDrawer().getTextHeight()) / 2.0F),
                                 potionColor.get().withAlpha(255),

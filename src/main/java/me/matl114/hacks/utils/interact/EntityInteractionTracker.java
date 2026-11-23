@@ -9,8 +9,8 @@ import me.matl114.hacks.modules.interact.SequencedActionManager;
 import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 
 public final class EntityInteractionTracker {
     private static final int RESPONSE_TIMEOUT_TICKS = 40;
@@ -24,7 +24,7 @@ public final class EntityInteractionTracker {
         IndexEntry<?> previousItemUse = actionManager == null ? null : actionManager.lastItemUse;
         interactions.remove(entity);
 
-        InteractionTasks.interactItem(Hand.OFF_HAND, true, false);
+        InteractionTasks.interactItem(InteractionHand.OFF_HAND, true, false);
 
         if (actionManager != null) {
             IndexEntry<?> currentItemUse = actionManager.lastItemUse;

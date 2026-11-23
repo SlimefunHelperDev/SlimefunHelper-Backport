@@ -1,20 +1,20 @@
 package me.matl114.renderer.text;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import java.util.List;
-import net.minecraft.client.font.TextHandler;
-import net.minecraft.client.font.TextRenderer.GlyphDrawable;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Text;
+import net.minecraft.client.StringSplitter;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.gui.Font.PreparedText;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 
 public interface TextDrawer {
     int fontHeight();
 
-    default net.minecraft.client.font.TextRenderer unwrap() {
+    default net.minecraft.client.gui.Font unwrap() {
         return null;
     }
 
@@ -28,24 +28,30 @@ public interface TextDrawer {
 
     int getWidth(String text);
 
-    int getWidth(StringVisitable text);
+    int getWidth(FormattedText text);
 
-    int getWidth(OrderedText text);
+    int getWidth(FormattedCharSequence text);
 
-    default int getWidth(Text text) {
-        return getWidth(text.asOrderedText());
+    default int getWidth(Component text) {
+        return getWidth(text.getVisualOrderText());
     }
 
     String trimToWidth(String text, int maxWidth, boolean backwards);
 
     String trimToWidth(String text, int maxWidth);
 
-    StringVisitable trimToWidth(StringVisitable text, int width);
+    FormattedText trimToWidth(FormattedText text, int width);
 
-    GlyphDrawable prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor);
+    PreparedText prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor);
 
-    GlyphDrawable prepare(
-            OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor);
+    PreparedText prepare(
+            FormattedCharSequence text,
+            float x,
+            float y,
+            int color,
+            boolean shadow,
+            boolean trackEmpty,
+            int backgroundColor);
 
     void draw(
             String text,
@@ -54,59 +60,59 @@ public interface TextDrawer {
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light);
 
     void draw(
-            Text text,
+            Component text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light);
 
     void draw(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light);
 
     void drawWithOutline(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             int outlineColor,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
+            MultiBufferSource vertexConsumers,
             int light);
 
     default void draw(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            TextLayerType layerType,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        try (BufferAllocator allocator = new BufferAllocator(4096)) {
-            VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(allocator);
+        try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
+            MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(allocator);
             draw(text, x, y, color, shadow, matrix, immediate, layerType, backgroundColor, light);
-            immediate.draw();
+            immediate.endBatch();
         }
     }
 
@@ -117,33 +123,33 @@ public interface TextDrawer {
             int color,
             boolean shadow,
             Matrix4f matrix,
-            TextLayerType layerType,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
         if (text == null) return;
-        try (BufferAllocator allocator = new BufferAllocator(4096)) {
-            VertexConsumerProvider.Immediate immediate = VertexConsumerProvider.immediate(allocator);
+        try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
+            MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(allocator);
             draw(text, x, y, color, shadow, matrix, immediate, layerType, backgroundColor, light);
-            immediate.draw();
+            immediate.endBatch();
         }
     }
 
     default void draw(
-            Text text,
+            Component text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            TextLayerType layerType,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        draw(text.asOrderedText(), x, y, color, shadow, matrix, layerType, backgroundColor, light);
+        draw(text.getVisualOrderText(), x, y, color, shadow, matrix, layerType, backgroundColor, light);
     }
 
-    float getWrappedLinesHeight(StringVisitable text, int maxWidth);
+    float getWrappedLinesHeight(FormattedText text, int maxWidth);
 
-    List<OrderedText> wrapLines(StringVisitable text, int width);
+    List<FormattedCharSequence> wrapLines(FormattedText text, int width);
 
-    TextHandler getTextHandler();
+    StringSplitter getTextHandler();
 }

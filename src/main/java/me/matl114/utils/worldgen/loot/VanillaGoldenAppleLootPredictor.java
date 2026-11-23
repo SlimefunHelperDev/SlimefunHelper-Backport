@@ -4,40 +4,41 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.component.type.SuspiciousStewEffectsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.potion.Potions;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.SuspiciousStewEffects;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /** Simulates vanilla 1.21.11 loot for supported chest tables. */
 public final class VanillaGoldenAppleLootPredictor {
-    private static final Identifier DESERT_PYRAMID = Identifier.ofVanilla("chests/desert_pyramid");
-    private static final Identifier SIMPLE_DUNGEON = Identifier.ofVanilla("chests/simple_dungeon");
-    private static final Identifier ABANDONED_MINESHAFT = Identifier.ofVanilla("chests/abandoned_mineshaft");
-    private static final Identifier ANCIENT_CITY = Identifier.ofVanilla("chests/ancient_city");
-    private static final Identifier ANCIENT_CITY_ICE_BOX = Identifier.ofVanilla("chests/ancient_city_ice_box");
-    private static final Identifier RUINED_PORTAL = Identifier.ofVanilla("chests/ruined_portal");
-    private static final Identifier BOOK_ID = Identifier.ofVanilla("book");
-    private static final Identifier SUSPICIOUS_STEW_ID = Identifier.ofVanilla("suspicious_stew");
-    private static final RegistryKey<Enchantment> LUNGE =
-            RegistryKey.of(RegistryKeys.ENCHANTMENT, Identifier.ofVanilla("lunge"));
+    private static final Identifier DESERT_PYRAMID = Identifier.withDefaultNamespace("chests/desert_pyramid");
+    private static final Identifier SIMPLE_DUNGEON = Identifier.withDefaultNamespace("chests/simple_dungeon");
+    private static final Identifier ABANDONED_MINESHAFT = Identifier.withDefaultNamespace("chests/abandoned_mineshaft");
+    private static final Identifier ANCIENT_CITY = Identifier.withDefaultNamespace("chests/ancient_city");
+    private static final Identifier ANCIENT_CITY_ICE_BOX =
+            Identifier.withDefaultNamespace("chests/ancient_city_ice_box");
+    private static final Identifier RUINED_PORTAL = Identifier.withDefaultNamespace("chests/ruined_portal");
+    private static final Identifier BOOK_ID = Identifier.withDefaultNamespace("book");
+    private static final Identifier SUSPICIOUS_STEW_ID = Identifier.withDefaultNamespace("suspicious_stew");
+    private static final ResourceKey<Enchantment> LUNGE =
+            ResourceKey.create(Registries.ENCHANTMENT, Identifier.withDefaultNamespace("lunge"));
 
     private static final List<Pool> LEGACY_SIMPLE_DUNGEON_POOLS = simpleDungeonPools(false);
     private static final List<Pool> V1_21_11_SIMPLE_DUNGEON_POOLS = simpleDungeonPools(true);
@@ -48,79 +49,82 @@ public final class VanillaGoldenAppleLootPredictor {
                     2,
                     4,
                     List.of(
-                            Entry.uniform(5, Identifier.ofVanilla("diamond"), 1, 3),
-                            Entry.uniform(15, Identifier.ofVanilla("iron_ingot"), 1, 5),
-                            Entry.uniform(15, Identifier.ofVanilla("gold_ingot"), 2, 7),
-                            Entry.uniform(15, Identifier.ofVanilla("emerald"), 1, 3),
-                            Entry.uniform(25, Identifier.ofVanilla("bone"), 4, 6),
-                            Entry.uniform(25, Identifier.ofVanilla("spider_eye"), 1, 3),
-                            Entry.uniform(25, Identifier.ofVanilla("rotten_flesh"), 3, 7),
-                            Entry.uniform(20, Identifier.ofVanilla("leather"), 1, 5),
-                            Entry.item(15, Identifier.ofVanilla("copper_horse_armor")),
-                            Entry.item(15, Identifier.ofVanilla("iron_horse_armor")),
-                            Entry.item(10, Identifier.ofVanilla("golden_horse_armor")),
-                            Entry.item(5, Identifier.ofVanilla("diamond_horse_armor")),
-                            Entry.randomlyEnchanted(20, Identifier.ofVanilla("book")),
-                            Entry.item(20, Identifier.ofVanilla("golden_apple")),
-                            Entry.item(2, Identifier.ofVanilla("enchanted_golden_apple")),
+                            Entry.uniform(5, Identifier.withDefaultNamespace("diamond"), 1, 3),
+                            Entry.uniform(15, Identifier.withDefaultNamespace("iron_ingot"), 1, 5),
+                            Entry.uniform(15, Identifier.withDefaultNamespace("gold_ingot"), 2, 7),
+                            Entry.uniform(15, Identifier.withDefaultNamespace("emerald"), 1, 3),
+                            Entry.uniform(25, Identifier.withDefaultNamespace("bone"), 4, 6),
+                            Entry.uniform(25, Identifier.withDefaultNamespace("spider_eye"), 1, 3),
+                            Entry.uniform(25, Identifier.withDefaultNamespace("rotten_flesh"), 3, 7),
+                            Entry.uniform(20, Identifier.withDefaultNamespace("leather"), 1, 5),
+                            Entry.item(15, Identifier.withDefaultNamespace("copper_horse_armor")),
+                            Entry.item(15, Identifier.withDefaultNamespace("iron_horse_armor")),
+                            Entry.item(10, Identifier.withDefaultNamespace("golden_horse_armor")),
+                            Entry.item(5, Identifier.withDefaultNamespace("diamond_horse_armor")),
+                            Entry.randomlyEnchanted(20, Identifier.withDefaultNamespace("book")),
+                            Entry.item(20, Identifier.withDefaultNamespace("golden_apple")),
+                            Entry.item(2, Identifier.withDefaultNamespace("enchanted_golden_apple")),
                             Entry.empty(15))),
             new Pool(
                     4,
                     4,
                     List.of(
-                            Entry.uniform(10, Identifier.ofVanilla("bone"), 1, 8),
-                            Entry.uniform(10, Identifier.ofVanilla("gunpowder"), 1, 8),
-                            Entry.uniform(10, Identifier.ofVanilla("rotten_flesh"), 1, 8),
-                            Entry.uniform(10, Identifier.ofVanilla("string"), 1, 8),
-                            Entry.uniform(10, Identifier.ofVanilla("sand"), 1, 8))),
+                            Entry.uniform(10, Identifier.withDefaultNamespace("bone"), 1, 8),
+                            Entry.uniform(10, Identifier.withDefaultNamespace("gunpowder"), 1, 8),
+                            Entry.uniform(10, Identifier.withDefaultNamespace("rotten_flesh"), 1, 8),
+                            Entry.uniform(10, Identifier.withDefaultNamespace("string"), 1, 8),
+                            Entry.uniform(10, Identifier.withDefaultNamespace("sand"), 1, 8))),
             new Pool(
                     1,
                     1,
                     List.of(
                             Entry.empty(6),
-                            Entry.fixed(1, Identifier.ofVanilla("dune_armor_trim_smithing_template"), 2))));
+                            Entry.fixed(1, Identifier.withDefaultNamespace("dune_armor_trim_smithing_template"), 2))));
 
     private static final List<Pool> RUINED_PORTAL_POOLS = List.of(
             new Pool(
                     4,
                     8,
                     List.of(
-                            Entry.uniform(40, Identifier.ofVanilla("obsidian"), 1, 2),
-                            Entry.uniform(40, Identifier.ofVanilla("flint"), 1, 4),
-                            Entry.uniform(40, Identifier.ofVanilla("iron_nugget"), 9, 18),
-                            Entry.item(40, Identifier.ofVanilla("flint_and_steel")),
-                            Entry.item(40, Identifier.ofVanilla("fire_charge")),
-                            Entry.item(15, Identifier.ofVanilla("golden_apple")),
-                            Entry.uniform(15, Identifier.ofVanilla("gold_nugget"), 4, 24),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_sword")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_axe")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_hoe")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_shovel")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_pickaxe")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_boots")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_chestplate")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_helmet")),
-                            Entry.randomlyEnchanted(15, Identifier.ofVanilla("golden_leggings")),
-                            Entry.uniform(5, Identifier.ofVanilla("glistering_melon_slice"), 4, 12),
-                            Entry.item(5, Identifier.ofVanilla("golden_horse_armor")),
-                            Entry.item(5, Identifier.ofVanilla("light_weighted_pressure_plate")),
-                            Entry.uniform(5, Identifier.ofVanilla("golden_carrot"), 4, 12),
-                            Entry.item(5, Identifier.ofVanilla("clock")),
-                            Entry.uniform(5, Identifier.ofVanilla("gold_ingot"), 2, 8),
-                            Entry.item(1, Identifier.ofVanilla("bell")),
-                            Entry.item(1, Identifier.ofVanilla("enchanted_golden_apple")),
-                            Entry.uniform(1, Identifier.ofVanilla("gold_block"), 1, 2))),
-            new Pool(1, 1, List.of(Entry.empty(1), Entry.uniform(2, Identifier.ofVanilla("lodestone"), 1, 2))));
+                            Entry.uniform(40, Identifier.withDefaultNamespace("obsidian"), 1, 2),
+                            Entry.uniform(40, Identifier.withDefaultNamespace("flint"), 1, 4),
+                            Entry.uniform(40, Identifier.withDefaultNamespace("iron_nugget"), 9, 18),
+                            Entry.item(40, Identifier.withDefaultNamespace("flint_and_steel")),
+                            Entry.item(40, Identifier.withDefaultNamespace("fire_charge")),
+                            Entry.item(15, Identifier.withDefaultNamespace("golden_apple")),
+                            Entry.uniform(15, Identifier.withDefaultNamespace("gold_nugget"), 4, 24),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_sword")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_axe")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_hoe")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_shovel")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_pickaxe")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_boots")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_chestplate")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_helmet")),
+                            Entry.randomlyEnchanted(15, Identifier.withDefaultNamespace("golden_leggings")),
+                            Entry.uniform(5, Identifier.withDefaultNamespace("glistering_melon_slice"), 4, 12),
+                            Entry.item(5, Identifier.withDefaultNamespace("golden_horse_armor")),
+                            Entry.item(5, Identifier.withDefaultNamespace("light_weighted_pressure_plate")),
+                            Entry.uniform(5, Identifier.withDefaultNamespace("golden_carrot"), 4, 12),
+                            Entry.item(5, Identifier.withDefaultNamespace("clock")),
+                            Entry.uniform(5, Identifier.withDefaultNamespace("gold_ingot"), 2, 8),
+                            Entry.item(1, Identifier.withDefaultNamespace("bell")),
+                            Entry.item(1, Identifier.withDefaultNamespace("enchanted_golden_apple")),
+                            Entry.uniform(1, Identifier.withDefaultNamespace("gold_block"), 1, 2))),
+            new Pool(
+                    1,
+                    1,
+                    List.of(Entry.empty(1), Entry.uniform(2, Identifier.withDefaultNamespace("lodestone"), 1, 2))));
 
     private static final List<Pool> ANCIENT_CITY_ICE_BOX_POOLS = List.of(new Pool(
             4,
             10,
             List.of(
-                    Entry.uniform(1, Identifier.ofVanilla("suspicious_stew"), 2, 6),
-                    Entry.uniform(1, Identifier.ofVanilla("golden_carrot"), 1, 10),
-                    Entry.uniform(1, Identifier.ofVanilla("baked_potato"), 1, 10),
-                    Entry.uniform(2, Identifier.ofVanilla("packed_ice"), 2, 6),
-                    Entry.uniform(4, Identifier.ofVanilla("snowball"), 2, 6))));
+                    Entry.uniform(1, Identifier.withDefaultNamespace("suspicious_stew"), 2, 6),
+                    Entry.uniform(1, Identifier.withDefaultNamespace("golden_carrot"), 1, 10),
+                    Entry.uniform(1, Identifier.withDefaultNamespace("baked_potato"), 1, 10),
+                    Entry.uniform(2, Identifier.withDefaultNamespace("packed_ice"), 2, 6),
+                    Entry.uniform(4, Identifier.withDefaultNamespace("snowball"), 2, 6))));
 
     private static final List<Pool> LEGACY_DESERT_PYRAMID_POOLS = createLegacyDesertPyramidPools();
     private static final List<Pool> LEGACY_ANCIENT_CITY_POOLS = ancientCityPools(LootVersion.V1_21_1);
@@ -130,7 +134,7 @@ public final class VanillaGoldenAppleLootPredictor {
     private static List<Pool> createLegacyDesertPyramidPools() {
         List<Entry> entries = new ArrayList<>(DESERT_PYRAMID_POOLS.getFirst().entries());
         // Before 1.21.11, the leather and copper horse armor slots were a saddle slot.
-        entries.set(7, Entry.item(20, Identifier.ofVanilla("saddle")));
+        entries.set(7, Entry.item(20, Identifier.withDefaultNamespace("saddle")));
         entries.remove(8);
         return List.of(new Pool(2, 4, entries), DESERT_PYRAMID_POOLS.get(1), DESERT_PYRAMID_POOLS.get(2));
     }
@@ -139,21 +143,21 @@ public final class VanillaGoldenAppleLootPredictor {
         List<Entry> treasureEntries = new ArrayList<>();
         treasureEntries.add(
                 modern
-                        ? Entry.uniform(20, Identifier.ofVanilla("leather"), 1, 5)
-                        : Entry.item(20, Identifier.ofVanilla("saddle")));
-        treasureEntries.add(Entry.item(15, Identifier.ofVanilla("golden_apple")));
-        treasureEntries.add(Entry.item(2, Identifier.ofVanilla("enchanted_golden_apple")));
-        treasureEntries.add(Entry.item(2, Identifier.ofVanilla("music_disc_otherside")));
-        treasureEntries.add(Entry.item(15, Identifier.ofVanilla("music_disc_13")));
-        treasureEntries.add(Entry.item(15, Identifier.ofVanilla("music_disc_cat")));
-        treasureEntries.add(Entry.item(20, Identifier.ofVanilla("name_tag")));
-        treasureEntries.add(Entry.item(10, Identifier.ofVanilla("golden_horse_armor")));
+                        ? Entry.uniform(20, Identifier.withDefaultNamespace("leather"), 1, 5)
+                        : Entry.item(20, Identifier.withDefaultNamespace("saddle")));
+        treasureEntries.add(Entry.item(15, Identifier.withDefaultNamespace("golden_apple")));
+        treasureEntries.add(Entry.item(2, Identifier.withDefaultNamespace("enchanted_golden_apple")));
+        treasureEntries.add(Entry.item(2, Identifier.withDefaultNamespace("music_disc_otherside")));
+        treasureEntries.add(Entry.item(15, Identifier.withDefaultNamespace("music_disc_13")));
+        treasureEntries.add(Entry.item(15, Identifier.withDefaultNamespace("music_disc_cat")));
+        treasureEntries.add(Entry.item(20, Identifier.withDefaultNamespace("name_tag")));
+        treasureEntries.add(Entry.item(10, Identifier.withDefaultNamespace("golden_horse_armor")));
         if (modern) {
-            treasureEntries.add(Entry.item(15, Identifier.ofVanilla("copper_horse_armor")));
+            treasureEntries.add(Entry.item(15, Identifier.withDefaultNamespace("copper_horse_armor")));
         }
-        treasureEntries.add(Entry.item(15, Identifier.ofVanilla("iron_horse_armor")));
-        treasureEntries.add(Entry.item(5, Identifier.ofVanilla("diamond_horse_armor")));
-        treasureEntries.add(Entry.randomlyEnchanted(10, Identifier.ofVanilla("book")));
+        treasureEntries.add(Entry.item(15, Identifier.withDefaultNamespace("iron_horse_armor")));
+        treasureEntries.add(Entry.item(5, Identifier.withDefaultNamespace("diamond_horse_armor")));
+        treasureEntries.add(Entry.randomlyEnchanted(10, Identifier.withDefaultNamespace("book")));
 
         return List.of(
                 new Pool(1, 3, treasureEntries),
@@ -161,24 +165,24 @@ public final class VanillaGoldenAppleLootPredictor {
                         1,
                         4,
                         List.of(
-                                Entry.uniform(10, Identifier.ofVanilla("iron_ingot"), 1, 4),
-                                Entry.uniform(5, Identifier.ofVanilla("gold_ingot"), 1, 4),
-                                Entry.item(20, Identifier.ofVanilla("bread")),
-                                Entry.uniform(20, Identifier.ofVanilla("wheat"), 1, 4),
-                                Entry.item(10, Identifier.ofVanilla("bucket")),
-                                Entry.uniform(15, Identifier.ofVanilla("redstone"), 1, 4),
-                                Entry.uniform(15, Identifier.ofVanilla("coal"), 1, 4),
-                                Entry.uniform(10, Identifier.ofVanilla("melon_seeds"), 2, 4),
-                                Entry.uniform(10, Identifier.ofVanilla("pumpkin_seeds"), 2, 4),
-                                Entry.uniform(10, Identifier.ofVanilla("beetroot_seeds"), 2, 4))),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("iron_ingot"), 1, 4),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("gold_ingot"), 1, 4),
+                                Entry.item(20, Identifier.withDefaultNamespace("bread")),
+                                Entry.uniform(20, Identifier.withDefaultNamespace("wheat"), 1, 4),
+                                Entry.item(10, Identifier.withDefaultNamespace("bucket")),
+                                Entry.uniform(15, Identifier.withDefaultNamespace("redstone"), 1, 4),
+                                Entry.uniform(15, Identifier.withDefaultNamespace("coal"), 1, 4),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("melon_seeds"), 2, 4),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("pumpkin_seeds"), 2, 4),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("beetroot_seeds"), 2, 4))),
                 new Pool(
                         3,
                         3,
                         List.of(
-                                Entry.uniform(10, Identifier.ofVanilla("bone"), 1, 8),
-                                Entry.uniform(10, Identifier.ofVanilla("gunpowder"), 1, 8),
-                                Entry.uniform(10, Identifier.ofVanilla("rotten_flesh"), 1, 8),
-                                Entry.uniform(10, Identifier.ofVanilla("string"), 1, 8))));
+                                Entry.uniform(10, Identifier.withDefaultNamespace("bone"), 1, 8),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("gunpowder"), 1, 8),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("rotten_flesh"), 1, 8),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("string"), 1, 8))));
     }
 
     private static List<Pool> abandonedMineshaftPools() {
@@ -187,78 +191,79 @@ public final class VanillaGoldenAppleLootPredictor {
                         1,
                         1,
                         List.of(
-                                Entry.item(20, Identifier.ofVanilla("golden_apple")),
-                                Entry.item(1, Identifier.ofVanilla("enchanted_golden_apple")),
-                                Entry.item(30, Identifier.ofVanilla("name_tag")),
-                                Entry.randomlyEnchanted(10, Identifier.ofVanilla("book")),
-                                Entry.item(5, Identifier.ofVanilla("iron_pickaxe")),
+                                Entry.item(20, Identifier.withDefaultNamespace("golden_apple")),
+                                Entry.item(1, Identifier.withDefaultNamespace("enchanted_golden_apple")),
+                                Entry.item(30, Identifier.withDefaultNamespace("name_tag")),
+                                Entry.randomlyEnchanted(10, Identifier.withDefaultNamespace("book")),
+                                Entry.item(5, Identifier.withDefaultNamespace("iron_pickaxe")),
                                 Entry.empty(5))),
                 new Pool(
                         2,
                         4,
                         List.of(
-                                Entry.uniform(10, Identifier.ofVanilla("iron_ingot"), 1, 5),
-                                Entry.uniform(5, Identifier.ofVanilla("gold_ingot"), 1, 3),
-                                Entry.uniform(5, Identifier.ofVanilla("redstone"), 4, 9),
-                                Entry.uniform(5, Identifier.ofVanilla("lapis_lazuli"), 4, 9),
-                                Entry.uniform(3, Identifier.ofVanilla("diamond"), 1, 2),
-                                Entry.uniform(10, Identifier.ofVanilla("coal"), 3, 8),
-                                Entry.uniform(15, Identifier.ofVanilla("bread"), 1, 3),
-                                Entry.uniform(15, Identifier.ofVanilla("glow_berries"), 3, 6),
-                                Entry.uniform(10, Identifier.ofVanilla("melon_seeds"), 2, 4),
-                                Entry.uniform(10, Identifier.ofVanilla("pumpkin_seeds"), 2, 4),
-                                Entry.uniform(10, Identifier.ofVanilla("beetroot_seeds"), 2, 4))),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("iron_ingot"), 1, 5),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("gold_ingot"), 1, 3),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("redstone"), 4, 9),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("lapis_lazuli"), 4, 9),
+                                Entry.uniform(3, Identifier.withDefaultNamespace("diamond"), 1, 2),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("coal"), 3, 8),
+                                Entry.uniform(15, Identifier.withDefaultNamespace("bread"), 1, 3),
+                                Entry.uniform(15, Identifier.withDefaultNamespace("glow_berries"), 3, 6),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("melon_seeds"), 2, 4),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("pumpkin_seeds"), 2, 4),
+                                Entry.uniform(10, Identifier.withDefaultNamespace("beetroot_seeds"), 2, 4))),
                 new Pool(
                         3,
                         3,
                         List.of(
-                                Entry.uniform(20, Identifier.ofVanilla("rail"), 4, 8),
-                                Entry.uniform(5, Identifier.ofVanilla("powered_rail"), 1, 4),
-                                Entry.uniform(5, Identifier.ofVanilla("detector_rail"), 1, 4),
-                                Entry.uniform(5, Identifier.ofVanilla("activator_rail"), 1, 4),
-                                Entry.uniform(15, Identifier.ofVanilla("torch"), 1, 16))));
+                                Entry.uniform(20, Identifier.withDefaultNamespace("rail"), 4, 8),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("powered_rail"), 1, 4),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("detector_rail"), 1, 4),
+                                Entry.uniform(5, Identifier.withDefaultNamespace("activator_rail"), 1, 4),
+                                Entry.uniform(15, Identifier.withDefaultNamespace("torch"), 1, 16))));
     }
 
     private static List<Pool> ancientCityPools(LootVersion version) {
         List<Entry> entries = new ArrayList<>();
-        entries.add(Entry.uniform(1, Identifier.ofVanilla("enchanted_golden_apple"), 1, 2));
-        entries.add(Entry.item(1, Identifier.ofVanilla("music_disc_otherside")));
-        entries.add(Entry.fixed(2, Identifier.ofVanilla("compass"), 1));
-        entries.add(Entry.uniform(2, Identifier.ofVanilla("sculk_catalyst"), 1, 2));
+        entries.add(Entry.uniform(1, Identifier.withDefaultNamespace("enchanted_golden_apple"), 1, 2));
+        entries.add(Entry.item(1, Identifier.withDefaultNamespace("music_disc_otherside")));
+        entries.add(Entry.fixed(2, Identifier.withDefaultNamespace("compass"), 1));
+        entries.add(Entry.uniform(2, Identifier.withDefaultNamespace("sculk_catalyst"), 1, 2));
         if (version.ancientCityHasNameTag()) {
-            entries.add(Entry.item(2, Identifier.ofVanilla("name_tag")));
+            entries.add(Entry.item(2, Identifier.withDefaultNamespace("name_tag")));
         }
-        entries.add(Entry.fixed(2, Identifier.ofVanilla("diamond_hoe"), 1)
+        entries.add(Entry.fixed(2, Identifier.withDefaultNamespace("diamond_hoe"), 1)
                 .withDamage(0.8F, 1.0F)
                 .withEnchantment(EnchantmentOperation.WITH_LEVELS, 30, 50));
-        entries.add(Entry.fixed(2, Identifier.ofVanilla("lead"), 1));
-        entries.add(Entry.fixed(2, Identifier.ofVanilla("diamond_horse_armor"), 1));
+        entries.add(Entry.fixed(2, Identifier.withDefaultNamespace("lead"), 1));
+        entries.add(Entry.fixed(2, Identifier.withDefaultNamespace("diamond_horse_armor"), 1));
         entries.add(
                 version.ancientCityUsesLeatherInsteadOfSaddle()
-                        ? Entry.uniform(2, Identifier.ofVanilla("leather"), 1, 5)
-                        : Entry.item(2, Identifier.ofVanilla("saddle")));
-        entries.add(Entry.item(2, Identifier.ofVanilla("music_disc_13")));
-        entries.add(Entry.item(2, Identifier.ofVanilla("music_disc_cat")));
-        entries.add(Entry.item(2, Identifier.ofVanilla("diamond_leggings"))
+                        ? Entry.uniform(2, Identifier.withDefaultNamespace("leather"), 1, 5)
+                        : Entry.item(2, Identifier.withDefaultNamespace("saddle")));
+        entries.add(Entry.item(2, Identifier.withDefaultNamespace("music_disc_13")));
+        entries.add(Entry.item(2, Identifier.withDefaultNamespace("music_disc_cat")));
+        entries.add(Entry.item(2, Identifier.withDefaultNamespace("diamond_leggings"))
                 .withEnchantment(EnchantmentOperation.WITH_LEVELS, 30, 50));
-        entries.add(
-                Entry.item(3, Identifier.ofVanilla("book")).withEnchantment(EnchantmentOperation.RANDOM_FIXED, 1, 3));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("sculk"), 4, 10));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("sculk_sensor"), 1, 3));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("candle"), 1, 4));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("amethyst_shard"), 1, 15));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("experience_bottle"), 1, 3));
-        entries.add(Entry.uniform(3, Identifier.ofVanilla("glow_berries"), 1, 15));
-        entries.add(Entry.item(3, Identifier.ofVanilla("iron_leggings"))
+        entries.add(Entry.item(3, Identifier.withDefaultNamespace("book"))
+                .withEnchantment(EnchantmentOperation.RANDOM_FIXED, 1, 3));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("sculk"), 4, 10));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("sculk_sensor"), 1, 3));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("candle"), 1, 4));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("amethyst_shard"), 1, 15));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("experience_bottle"), 1, 3));
+        entries.add(Entry.uniform(3, Identifier.withDefaultNamespace("glow_berries"), 1, 15));
+        entries.add(Entry.item(3, Identifier.withDefaultNamespace("iron_leggings"))
                 .withEnchantment(EnchantmentOperation.WITH_LEVELS, 20, 39));
-        entries.add(Entry.uniform(4, Identifier.ofVanilla("echo_shard"), 1, 3));
-        entries.add(Entry.uniform(4, Identifier.ofVanilla("disc_fragment_5"), 1, 3));
-        entries.add(Entry.uniform(5, Identifier.ofVanilla("potion"), 1, 3).withStrongRegenerationPotion());
-        entries.add(Entry.randomlyEnchanted(5, Identifier.ofVanilla("book")));
-        entries.add(Entry.uniform(5, Identifier.ofVanilla("book"), 3, 10));
-        entries.add(Entry.uniform(5, Identifier.ofVanilla("bone"), 1, 15));
-        entries.add(Entry.uniform(5, Identifier.ofVanilla("soul_torch"), 1, 15));
-        entries.add(Entry.uniform(7, Identifier.ofVanilla("coal"), 6, 15));
+        entries.add(Entry.uniform(4, Identifier.withDefaultNamespace("echo_shard"), 1, 3));
+        entries.add(Entry.uniform(4, Identifier.withDefaultNamespace("disc_fragment_5"), 1, 3));
+        entries.add(Entry.uniform(5, Identifier.withDefaultNamespace("potion"), 1, 3)
+                .withStrongRegenerationPotion());
+        entries.add(Entry.randomlyEnchanted(5, Identifier.withDefaultNamespace("book")));
+        entries.add(Entry.uniform(5, Identifier.withDefaultNamespace("book"), 3, 10));
+        entries.add(Entry.uniform(5, Identifier.withDefaultNamespace("bone"), 1, 15));
+        entries.add(Entry.uniform(5, Identifier.withDefaultNamespace("soul_torch"), 1, 15));
+        entries.add(Entry.uniform(7, Identifier.withDefaultNamespace("coal"), 6, 15));
 
         return List.of(
                 new Pool(5, 10, entries),
@@ -267,8 +272,9 @@ public final class VanillaGoldenAppleLootPredictor {
                         1,
                         List.of(
                                 Entry.empty(75),
-                                Entry.item(4, Identifier.ofVanilla("ward_armor_trim_smithing_template")),
-                                Entry.item(1, Identifier.ofVanilla("silence_armor_trim_smithing_template")))));
+                                Entry.item(4, Identifier.withDefaultNamespace("ward_armor_trim_smithing_template")),
+                                Entry.item(
+                                        1, Identifier.withDefaultNamespace("silence_armor_trim_smithing_template")))));
     }
 
     private VanillaGoldenAppleLootPredictor() {}
@@ -288,7 +294,7 @@ public final class VanillaGoldenAppleLootPredictor {
      * vanilla's LootTableSeed is zero; the supplied random source is advanced by loot generation.
      */
     public static Optional<List<ItemStack>> generateContents(
-            Identifier lootTable, Random random, LootVersion lootVersion) {
+            Identifier lootTable, RandomSource random, LootVersion lootVersion) {
         return simulate(lootTable, random, lootVersion).map(GeneratedLoot::stacks);
     }
 
@@ -301,7 +307,7 @@ public final class VanillaGoldenAppleLootPredictor {
 
     /** Generates final chest slots from the caller's current random-sequence state. */
     public static Optional<List<ItemStack>> generateInventoryContents(
-            Identifier lootTable, Random random, LootVersion lootVersion) {
+            Identifier lootTable, RandomSource random, LootVersion lootVersion) {
         return simulate(lootTable, random, lootVersion)
                 .map(generated -> fillChest(generated.stacks(), generated.random()));
     }
@@ -311,19 +317,19 @@ public final class VanillaGoldenAppleLootPredictor {
             return Optional.empty();
         }
 
-        return simulate(lootTable, Random.create(lootSeed), lootVersion);
+        return simulate(lootTable, RandomSource.create(lootSeed), lootVersion);
     }
 
-    private static Optional<GeneratedLoot> simulate(Identifier lootTable, Random random, LootVersion lootVersion) {
+    private static Optional<GeneratedLoot> simulate(
+            Identifier lootTable, RandomSource random, LootVersion lootVersion) {
         List<Pool> pools = poolsFor(lootTable, lootVersion);
         if (pools == null) {
             return Optional.empty();
         }
         java.util.Objects.requireNonNull(random);
-        RegistryWrapper.Impl<Enchantment> enchantments =
-                DefaultWorldgenRegistryManager.registry().getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
-        Optional<RegistryEntryList.Named<Enchantment>> randomLootSet =
-                enchantments.getEntry(EnchantmentTags.ON_RANDOM_LOOT);
+        HolderLookup.RegistryLookup<Enchantment> enchantments =
+                DefaultWorldgenRegistryManager.registry().lookupOrThrow(Registries.ENCHANTMENT);
+        Optional<HolderSet.Named<Enchantment>> randomLootSet = enchantments.get(EnchantmentTags.ON_RANDOM_LOOT);
 
         List<ItemStack> contents = new ArrayList<>();
         for (Pool pool : pools) {
@@ -345,20 +351,20 @@ public final class VanillaGoldenAppleLootPredictor {
 
     /** Mirrors LootTable.processStacks before LootTable.supplyInventory fills the chest. */
     private static void addProcessedStacks(List<ItemStack> contents, ItemStack stack) {
-        if (stack.getCount() < stack.getMaxCount()) {
+        if (stack.getCount() < stack.getMaxStackSize()) {
             contents.add(stack);
             return;
         }
 
         int remaining = stack.getCount();
         while (remaining > 0) {
-            ItemStack processedStack = stack.copyWithCount(Math.min(stack.getMaxCount(), remaining));
+            ItemStack processedStack = stack.copyWithCount(Math.min(stack.getMaxStackSize(), remaining));
             remaining -= processedStack.getCount();
             contents.add(processedStack);
         }
     }
 
-    private static List<ItemStack> fillChest(List<ItemStack> generatedStacks, Random random) {
+    private static List<ItemStack> fillChest(List<ItemStack> generatedStacks, RandomSource random) {
         List<Integer> freeSlots = new ArrayList<>(27);
         for (int slot = 0; slot < 27; slot++) {
             freeSlots.add(slot);
@@ -377,7 +383,7 @@ public final class VanillaGoldenAppleLootPredictor {
         return List.copyOf(inventory);
     }
 
-    private static void spreadStacks(List<ItemStack> stacks, int freeSlots, Random random) {
+    private static void spreadStacks(List<ItemStack> stacks, int freeSlots, RandomSource random) {
         List<ItemStack> splitCandidates = new ArrayList<>();
         for (var iterator = stacks.iterator(); iterator.hasNext(); ) {
             ItemStack stack = iterator.next();
@@ -391,8 +397,8 @@ public final class VanillaGoldenAppleLootPredictor {
 
         while (freeSlots - stacks.size() - splitCandidates.size() > 0 && !splitCandidates.isEmpty()) {
             // Vanilla MathHelper.nextInt skips RNG when min == max; Random.nextInt(1) would consume a draw.
-            ItemStack stack = splitCandidates.remove(MathHelper.nextInt(random, 0, splitCandidates.size() - 1));
-            ItemStack split = stack.split(MathHelper.nextInt(random, 1, stack.getCount() / 2));
+            ItemStack stack = splitCandidates.remove(Mth.nextInt(random, 0, splitCandidates.size() - 1));
+            ItemStack split = stack.split(Mth.nextInt(random, 1, stack.getCount() / 2));
             if (stack.getCount() > 1 && random.nextBoolean()) {
                 splitCandidates.add(stack);
             } else {
@@ -409,7 +415,7 @@ public final class VanillaGoldenAppleLootPredictor {
         Util.shuffle(stacks, random);
     }
 
-    private record GeneratedLoot(List<ItemStack> stacks, Random random) {}
+    private record GeneratedLoot(List<ItemStack> stacks, RandomSource random) {}
 
     /**
      * Whether the seeded loot contains an enchanted golden apple. Draws exactly like
@@ -425,11 +431,10 @@ public final class VanillaGoldenAppleLootPredictor {
         if (pools == null) {
             return Optional.empty();
         }
-        Random random = Random.create(lootSeed);
-        RegistryWrapper.Impl<Enchantment> enchantments =
-                DefaultWorldgenRegistryManager.registry().getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
-        Optional<RegistryEntryList.Named<Enchantment>> randomLootSet =
-                enchantments.getEntry(EnchantmentTags.ON_RANDOM_LOOT);
+        RandomSource random = RandomSource.create(lootSeed);
+        HolderLookup.RegistryLookup<Enchantment> enchantments =
+                DefaultWorldgenRegistryManager.registry().lookupOrThrow(Registries.ENCHANTMENT);
+        Optional<HolderSet.Named<Enchantment>> randomLootSet = enchantments.get(EnchantmentTags.ON_RANDOM_LOOT);
         for (int index = 0; index < pools.size(); index++) {
             if (pools.subList(index, pools.size()).stream().noneMatch(Pool::canHoldApple)) {
                 return Optional.of(false);
@@ -453,13 +458,14 @@ public final class VanillaGoldenAppleLootPredictor {
         return Optional.of(false);
     }
 
-    private static final Identifier ENCHANTED_GOLDEN_APPLE_ID = Identifier.ofVanilla("enchanted_golden_apple");
+    private static final Identifier ENCHANTED_GOLDEN_APPLE_ID =
+            Identifier.withDefaultNamespace("enchanted_golden_apple");
 
     private static Optional<ItemStack> generateEntry(
             Entry entry,
-            Random random,
-            RegistryWrapper.Impl<Enchantment> enchantments,
-            Optional<RegistryEntryList.Named<Enchantment>> randomLootSet,
+            RandomSource random,
+            HolderLookup.RegistryLookup<Enchantment> enchantments,
+            Optional<HolderSet.Named<Enchantment>> randomLootSet,
             LootVersion lootVersion) {
         int count = entry.minCount();
         ItemStack stack;
@@ -473,12 +479,12 @@ public final class VanillaGoldenAppleLootPredictor {
             int maxDuration = nightVision ? 10 : 7;
             int duration = (minDuration + random.nextInt(maxDuration - minDuration + 1)) * 20;
             stack = new ItemStack(Items.SUSPICIOUS_STEW);
-            stack.apply(
-                    DataComponentTypes.SUSPICIOUS_STEW_EFFECTS,
-                    SuspiciousStewEffectsComponent.DEFAULT,
-                    new SuspiciousStewEffectsComponent.StewEffect(
-                            nightVision ? StatusEffects.NIGHT_VISION : StatusEffects.BLINDNESS, duration),
-                    SuspiciousStewEffectsComponent::with);
+            stack.update(
+                    DataComponents.SUSPICIOUS_STEW_EFFECTS,
+                    SuspiciousStewEffects.EMPTY,
+                    new SuspiciousStewEffects.Entry(
+                            nightVision ? MobEffects.NIGHT_VISION : MobEffects.BLINDNESS, duration),
+                    SuspiciousStewEffects::withEffectAdded);
             count += random.nextInt(entry.maxCount() - entry.minCount() + 1);
             stack.setCount(count);
         } else {
@@ -486,8 +492,8 @@ public final class VanillaGoldenAppleLootPredictor {
                 count += random.nextInt(entry.maxCount() - entry.minCount() + 1);
             }
             if (entry.strongRegenerationPotion()) {
-                stack = PotionContentsComponent.createStack(
-                        Items.POTION, Registries.POTION.getEntry(Potions.STRONG_REGENERATION.value()));
+                stack = PotionContents.createItemStack(
+                        Items.POTION, BuiltInRegistries.POTION.wrapAsHolder(Potions.STRONG_REGENERATION.value()));
                 stack.setCount(count);
             } else {
                 stack = new ItemStack(item, count);
@@ -497,7 +503,7 @@ public final class VanillaGoldenAppleLootPredictor {
         if (entry.damageMin() != null) {
             float damageFraction = entry.damageMin() + random.nextFloat() * (entry.damageMax() - entry.damageMin());
             int damage = (int) Math.floor(stack.getMaxDamage() * (1.0F - Math.clamp(damageFraction, 0.0F, 1.0F)));
-            stack.setDamage(damage);
+            stack.setDamageValue(damage);
         }
 
         switch (entry.enchantment()) {
@@ -505,30 +511,30 @@ public final class VanillaGoldenAppleLootPredictor {
             case WITH_LEVELS -> {
                 int level = entry.minEnchantmentLevel()
                         + random.nextInt(entry.maxEnchantmentLevel() - entry.minEnchantmentLevel() + 1);
-                stack = EnchantmentHelper.enchant(
+                stack = EnchantmentHelper.enchantItem(
                         random,
                         stack,
                         level,
                         randomLootSet
-                                .<java.util.stream.Stream<RegistryEntry<Enchantment>>>map(RegistryEntryList::stream)
-                                .orElseGet(() -> enchantments.streamEntries().map(registryEntry ->
-                                        (RegistryEntry<Enchantment>) registryEntry)));
+                                .<java.util.stream.Stream<Holder<Enchantment>>>map(HolderSet::stream)
+                                .orElseGet(() -> enchantments.listElements().map(registryEntry ->
+                                        (Holder<Enchantment>) registryEntry)));
             }
             case RANDOM_TAG -> {
                 if (randomLootSet.isEmpty()) {
                     return Optional.empty();
                 }
                 ItemStack candidateStack = stack;
-                List<RegistryEntry<Enchantment>> choices = randomLootSet.get().stream()
+                List<Holder<Enchantment>> choices = randomLootSet.get().stream()
                         // The runtime registry is 1.21.11; drop entries the selected version did not have.
-                        .filter(enchantment -> lootVersion.hasLungeEnchantment() || !enchantment.matchesKey(LUNGE))
+                        .filter(enchantment -> lootVersion.hasLungeEnchantment() || !enchantment.is(LUNGE))
                         .filter(enchantment -> BOOK_ID.equals(entry.itemId())
                                 || enchantment.value().isSupportedItem(candidateStack))
                         .toList();
                 if (choices.isEmpty()) {
                     return Optional.of(stack);
                 }
-                RegistryEntry<Enchantment> selected = choices.get(random.nextInt(choices.size()));
+                Holder<Enchantment> selected = choices.get(random.nextInt(choices.size()));
                 int minLevel = selected.value().getMinLevel();
                 int maxLevel = selected.value().getMaxLevel();
                 int level = minLevel >= maxLevel ? minLevel : minLevel + random.nextInt(maxLevel - minLevel + 1);
@@ -536,8 +542,8 @@ public final class VanillaGoldenAppleLootPredictor {
             }
             case RANDOM_FIXED -> {
                 random.nextInt(1); // The table's only option is minecraft:swift_sneak.
-                RegistryEntry<Enchantment> selected = enchantments.getOrThrow(
-                        RegistryKey.of(RegistryKeys.ENCHANTMENT, Identifier.ofVanilla("swift_sneak")));
+                Holder<Enchantment> selected = enchantments.getOrThrow(
+                        ResourceKey.create(Registries.ENCHANTMENT, Identifier.withDefaultNamespace("swift_sneak")));
                 int level = entry.minEnchantmentLevel()
                         + random.nextInt(entry.maxEnchantmentLevel() - entry.minEnchantmentLevel() + 1);
                 stack = enchant(stack, selected, level);
@@ -546,11 +552,11 @@ public final class VanillaGoldenAppleLootPredictor {
         return Optional.of(stack);
     }
 
-    private static ItemStack enchant(ItemStack stack, RegistryEntry<Enchantment> enchantment, int level) {
-        if (stack.isOf(Items.BOOK)) {
+    private static ItemStack enchant(ItemStack stack, Holder<Enchantment> enchantment, int level) {
+        if (stack.is(Items.BOOK)) {
             stack = new ItemStack(Items.ENCHANTED_BOOK, stack.getCount());
         }
-        stack.addEnchantment(enchantment, level);
+        stack.enchant(enchantment, level);
         return stack;
     }
 
@@ -597,11 +603,11 @@ public final class VanillaGoldenAppleLootPredictor {
             return entries.stream().anyMatch(entry -> ENCHANTED_GOLDEN_APPLE_ID.equals(entry.itemId()));
         }
 
-        private int rolls(Random random) {
+        private int rolls(RandomSource random) {
             return minRolls + (minRolls == maxRolls ? 0 : random.nextInt(maxRolls - minRolls + 1));
         }
 
-        private Entry select(Random random) {
+        private Entry select(RandomSource random) {
             int totalWeight = entries.stream().mapToInt(Entry::weight).sum();
             int selection = random.nextInt(totalWeight);
             for (Entry entry : entries) {
@@ -703,7 +709,9 @@ public final class VanillaGoldenAppleLootPredictor {
             return new Entry(
                     weight,
                     itemId,
-                    itemId != null && Registries.ITEM.containsId(itemId) ? Registries.ITEM.get(itemId) : null,
+                    itemId != null && BuiltInRegistries.ITEM.containsKey(itemId)
+                            ? BuiltInRegistries.ITEM.getValue(itemId)
+                            : null,
                     min,
                     max,
                     randomCount,

@@ -14,12 +14,12 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 public class NameList extends INameTag {
     public NameList() {
@@ -108,7 +108,7 @@ public class NameList extends INameTag {
             }
             vdraw.drawText(
                     vdraw.getTextDrawer(),
-                    player.nameDisplay.asOrderedText(),
+                    player.nameDisplay.getVisualOrderText(),
                     (int) 0,
                     (int) ((9 - vdraw.getTextDrawer().getTextHeight()) / 2.0F),
                     -1,
@@ -137,13 +137,13 @@ public class NameList extends INameTag {
                     ItemStack stackOverride = stacks[i];
                     if (equipmentPercentage.get().isNotIn(ItemStackDisplayUtils.DamageDisplay.NONE)
                             && stackOverride.getCount() == 1
-                            && stackOverride.isDamageable()) {
+                            && stackOverride.isDamageableItem()) {
 
                         countOverride = ItemStackDisplayUtils.getDamageShowText(
                                         stackOverride, equipmentPercentage.get())
                                 .getString();
                         stackOverride = stackOverride.copy();
-                        stackOverride.setDamage(0);
+                        stackOverride.setDamageValue(0);
                     }
                     vdraw.drawItemInSlot(vdraw.getTextDrawer(), stackOverride, i * 16, 0, countOverride);
                 }
@@ -163,7 +163,7 @@ public class NameList extends INameTag {
             }
             vdraw.drawText(
                     vdraw.getTextDrawer(),
-                    player.otherInfoDisplay.asOrderedText(),
+                    player.otherInfoDisplay.getVisualOrderText(),
                     (int) 0,
                     (int) ((9 - vdraw.getTextDrawer().getTextHeight()) / 2.0F),
                     -1,
@@ -176,7 +176,7 @@ public class NameList extends INameTag {
 
     public void handleEffectDisplayList(VDrawContext vdraw, PlayerNameTagInfo player) {
         if (player.visibleEffects != null) {
-            List<Map.Entry<RegistryEntry<StatusEffect>, Text>> line =
+            List<Map.Entry<Holder<MobEffect>, Component>> line =
                     player.visibleEffects.entrySet().stream().toList();
             int size = line.size();
             for (var i = 0; i < size; i++) {
@@ -191,7 +191,7 @@ public class NameList extends INameTag {
                 vdraw.getMatrices().popMatrix();
                 vdraw.drawText(
                         vdraw.getTextDrawer(),
-                        entry.getValue().asOrderedText(),
+                        entry.getValue().getVisualOrderText(),
                         9,
                         (int) ((9 - vdraw.getTextDrawer().getTextHeight()) / 2.0F),
                         potionColor.get().withAlpha(255),
@@ -206,8 +206,9 @@ public class NameList extends INameTag {
 
     public void handleTooManyPlayerList(VDrawContext vdraw) {
         vdraw.pushMatrix();
-        OrderedText display = Text.literal("......(" + (nameTagInfos.size() - playerListMaxLength.get()) + " more)")
-                .asOrderedText();
+        FormattedCharSequence display = Component.literal(
+                        "......(" + (nameTagInfos.size() - playerListMaxLength.get()) + " more)")
+                .getVisualOrderText();
         float length = vdraw.getTextDrawer().getWidth(display);
         if (right.get()) {
             vdraw.getMatrices().translate(-length, 0);

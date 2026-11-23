@@ -31,35 +31,36 @@ import me.matl114.utils.algorithms.SerialExecutor;
 import me.matl114.utils.world.BlockLocation;
 import me.matl114.versioned.api.VDataFlag;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.TrialSpawnerBlock;
-import net.minecraft.block.VaultBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.block.entity.TrialSpawnerBlockEntity;
-import net.minecraft.block.entity.VaultBlockEntity;
-import net.minecraft.block.enums.TrialSpawnerState;
-import net.minecraft.block.enums.VaultState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.SetTradeOffersS2CPacket;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.util.Uuids;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.village.TradedItem;
-import net.minecraft.village.VillagerData;
-import net.minecraft.village.VillagerProfession;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
+import net.minecraft.world.level.block.VaultBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultState;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class WorldManager extends BaseModule {
     public static WorldManager INSTANCE;
@@ -91,12 +92,13 @@ public class WorldManager extends BaseModule {
         registerListener(
                 Listener.getEntityTrackDataUpdate().getChannel(EntityType.VILLAGER), this::onVillagerProfessionUpdate);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(SetTradeOffersS2CPacket.class),
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundMerchantOffersPacket.class),
                 this::onVillagerTradeUpdate);
         registerListener(
                 Listener.getBlockUpdateListener().getChannel(Blocks.TRIAL_SPAWNER), this::onTrialSpawnerStateUpdate);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(BlockUpdateS2CPacket.class), this::onVaultStateUpdate);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundBlockUpdatePacket.class),
+                this::onVaultStateUpdate);
 
         registerListener(
                 Listener.getServerEntitySpawnListener().getChannel(EntityType.ENDER_PEARL),
@@ -115,49 +117,47 @@ public class WorldManager extends BaseModule {
     public static final String KEY_VILLAGER_TRADE_LOCK = "slimefunhelper:trade_lock";
     public static final String KEY_VILLAGER_TRADE_LIST = "slimefunhelper:trade_list";
 
-    public void setVillagerTradeLock(VillagerEntity villager, boolean lock) {
+    public void setVillagerTradeLock(Villager villager, boolean lock) {
         var status = getStatus(villager, true);
-        NbtCompound nbtCompound = status.getDataContainer();
-        NbtCompound sub = NBTUtils.ensurePath(nbtCompound, KEY_VILLAGER_TRADE);
+        CompoundTag nbtCompound = status.getDataContainer();
+        CompoundTag sub = NBTUtils.ensurePath(nbtCompound, KEY_VILLAGER_TRADE);
         sub.putByte(KEY_VILLAGER_TRADE_LOCK, lock ? (byte) 1 : (byte) 0);
         status.markDirty();
     }
 
-    public boolean isVillagerTradeLock(VillagerEntity villager) {
+    public boolean isVillagerTradeLock(Villager villager) {
         var status = getStatus(villager, false);
         return status != null
                 && NBTUtils.resolve(status.getDataContainer(), KEY_VILLAGER_TRADE, KEY_VILLAGER_TRADE_LOCK)
-                        instanceof NbtByte nbtByte
+                        instanceof ByteTag nbtByte
                 && nbtByte.byteValue() == (byte) 1;
     }
 
-    public static boolean canVillagerResetTrade(MerchantScreenHandler handler) {
-        return handler.getExperience() == 0 && handler.getLevelProgress() <= 1;
+    public static boolean canVillagerResetTrade(MerchantMenu handler) {
+        return handler.getTraderXp() == 0 && handler.getTraderLevel() <= 1;
     }
 
-    public void setVillagerTradeList(VillagerEntity villager, List<TradeRecord> trades) {
+    public void setVillagerTradeList(Villager villager, List<TradeRecord> trades) {
         var status = getStatus(villager, true);
-        NbtCompound nbtCompound = status.getDataContainer();
-        NbtCompound sub = NBTUtils.ensurePath(nbtCompound, KEY_VILLAGER_TRADE);
+        CompoundTag nbtCompound = status.getDataContainer();
+        CompoundTag sub = NBTUtils.ensurePath(nbtCompound, KEY_VILLAGER_TRADE);
         NBTUtils.putValue(
                 sub,
                 KEY_VILLAGER_TRADE_LIST,
                 trades,
                 Codec.list(TradeRecord.CODEC),
-                mc.getNetworkHandler().getRegistryManager());
+                mc.getConnection().registryAccess());
         status.markDirty();
     }
 
     @Nullable
-    public List<TradeRecord> getVillagerTradeList(VillagerEntity villager) {
+    public List<TradeRecord> getVillagerTradeList(Villager villager) {
         var status = getStatus(villager, false);
         return status != null
                         && NBTUtils.resolve(status.getDataContainer(), KEY_VILLAGER_TRADE, KEY_VILLAGER_TRADE_LIST)
-                                instanceof NbtList list
+                                instanceof ListTag list
                 ? NBTUtils.toValue(
-                        list,
-                        Codec.list(TradeRecord.CODEC),
-                        mc.getNetworkHandler().getRegistryManager())
+                        list, Codec.list(TradeRecord.CODEC), mc.getConnection().registryAccess())
                 : null;
     }
 
@@ -180,25 +180,24 @@ public class WorldManager extends BaseModule {
                 .apply(instance, TradeRecord::new));
     }
 
-    public void onVillagerTradeUpdate(Event<SetTradeOffersS2CPacket> eventSetTrade) {
-        if (eventSetTrade.context.getSyncId() == mc.player.currentScreenHandler.syncId) {
-            if (mc.player.currentScreenHandler instanceof EntityInventory<?> inventory
-                    && inventory.getOwner() instanceof VillagerEntity villager) {
+    public void onVillagerTradeUpdate(Event<ClientboundMerchantOffersPacket> eventSetTrade) {
+        if (eventSetTrade.context.getContainerId() == mc.player.containerMenu.containerId) {
+            if (mc.player.containerMenu instanceof EntityInventory<?> inventory
+                    && inventory.getOwner() instanceof Villager villager) {
                 asyncExecutor.execute(() -> {
                     var offers = eventSetTrade.context.getOffers();
                     var canRefresh =
-                            eventSetTrade.context.getExperience() == 0 && eventSetTrade.context.getLevelProgress() <= 1;
+                            eventSetTrade.context.getVillagerXp() == 0 && eventSetTrade.context.getVillagerLevel() <= 1;
                     setVillagerTradeLock(villager, !canRefresh);
                     List<TradeRecord> trades = offers.stream()
                             .map(offer -> {
-                                ItemStack buy1 = offer.getFirstBuyItem().itemStack();
-                                int discountedPrice =
-                                        offer.getDisplayedFirstBuyItem().getCount();
+                                ItemStack buy1 = offer.getItemCostA().itemStack();
+                                int discountedPrice = offer.getCostA().getCount();
                                 return new TradeRecord(
-                                        offer.getSellItem(),
+                                        offer.getResult(),
                                         buy1,
-                                        offer.getSecondBuyItem()
-                                                .map(TradedItem::itemStack)
+                                        offer.getItemCostB()
+                                                .map(ItemCost::itemStack)
                                                 .orElse(ItemStack.EMPTY),
                                         offer.getMaxUses(),
                                         discountedPrice != buy1.getCount()
@@ -213,11 +212,11 @@ public class WorldManager extends BaseModule {
     }
 
     public void onVillagerProfessionUpdate(Event<MetadataUpdate> eventDataUpdate) {
-        if (eventDataUpdate.context().entity() instanceof VillagerEntity villager) {
+        if (eventDataUpdate.context().entity() instanceof Villager villager) {
             if (eventDataUpdate.context().metadata().id() == VDataFlag.ID_VILLAGER_PROFESSION_DATA
                     && eventDataUpdate.context().metadata().value() instanceof VillagerData data) {
                 asyncExecutor.execute(() -> {
-                    var profession = data.profession().getKey().orElse(null);
+                    var profession = data.profession().unwrapKey().orElse(null);
                     if (Objects.equals(profession, VillagerProfession.NONE)
                             || Objects.equals(profession, VillagerProfession.NITWIT)) {
                         var status = getStatus(villager, false);
@@ -243,14 +242,14 @@ public class WorldManager extends BaseModule {
 
     public static final String KEY_VAULT_OPEN_PLAYERS = "slimefunhelper:vault_open_players";
 
-    private static final Codec<List<UUID>> VAULT_OPEN_PLAYERS_CODEC = Codec.list(Uuids.INT_STREAM_CODEC);
+    private static final Codec<List<UUID>> VAULT_OPEN_PLAYERS_CODEC = Codec.list(UUIDUtil.CODEC);
 
     public Set<UUID> getVaultOpenPlayers(VaultBlockEntity vault) {
         BlockStatus status = getStatus(vault, false);
         if (status == null) {
             return Set.of();
         }
-        NbtElement element = NBTUtils.resolve(status.getDataContainer(), KEY_TRIAL_INFO, KEY_VAULT_OPEN_PLAYERS);
+        Tag element = NBTUtils.resolve(status.getDataContainer(), KEY_TRIAL_INFO, KEY_VAULT_OPEN_PLAYERS);
         List<UUID> players = element == null ? null : NBTUtils.toValue(element, VAULT_OPEN_PLAYERS_CODEC);
         return players == null ? Set.of() : Set.copyOf(players);
     }
@@ -261,7 +260,7 @@ public class WorldManager extends BaseModule {
 
     public void recordVaultOpenedBy(VaultBlockEntity vault, Set<UUID> players) {
         BlockStatus status = getStatus(vault, true);
-        NbtCompound trialInfo = NBTUtils.ensurePath(status.getDataContainer(), KEY_TRIAL_INFO);
+        CompoundTag trialInfo = NBTUtils.ensurePath(status.getDataContainer(), KEY_TRIAL_INFO);
         NBTUtils.putValue(trialInfo, KEY_VAULT_OPEN_PLAYERS, List.copyOf(players), VAULT_OPEN_PLAYERS_CODEC);
         status.markDirty();
     }
@@ -271,7 +270,7 @@ public class WorldManager extends BaseModule {
             return;
         }
         BlockStatus status = getStatus(vault, true);
-        NbtCompound trialInfo = NBTUtils.ensurePath(status.getDataContainer(), KEY_TRIAL_INFO);
+        CompoundTag trialInfo = NBTUtils.ensurePath(status.getDataContainer(), KEY_TRIAL_INFO);
         Set<UUID> players = new LinkedHashSet<>(getVaultOpenPlayers(vault));
         if (players.add(player)) {
             NBTUtils.putValue(trialInfo, KEY_VAULT_OPEN_PLAYERS, List.copyOf(players), VAULT_OPEN_PLAYERS_CODEC);
@@ -279,21 +278,21 @@ public class WorldManager extends BaseModule {
         }
     }
 
-    private void onVaultStateUpdate(Event<BlockUpdateS2CPacket> event) {
+    private void onVaultStateUpdate(Event<ClientboundBlockUpdatePacket> event) {
         if (checkNull()) {
             return;
         }
-        BlockUpdateS2CPacket packet = event.context;
+        ClientboundBlockUpdatePacket packet = event.context;
         BlockPos pos = packet.getPos();
-        BlockState newState = packet.getState();
+        BlockState newState = packet.getBlockState();
         if (newState.getBlock() != Blocks.VAULT
-                || newState.get(VaultBlock.VAULT_STATE) != VaultState.UNLOCKING
-                || !(mc.world.getBlockEntity(pos) instanceof VaultBlockEntity vault)
+                || newState.getValue(VaultBlock.STATE) != VaultState.UNLOCKING
+                || !(mc.level.getBlockEntity(pos) instanceof VaultBlockEntity vault)
                 || !SequencedActionManager.INSTANCE.isWaitingBlockResponse(
-                        pos, stack -> stack.isOf(Items.TRIAL_KEY) || stack.isOf(Items.OMINOUS_TRIAL_KEY))) {
+                        pos, stack -> stack.is(Items.TRIAL_KEY) || stack.is(Items.OMINOUS_TRIAL_KEY))) {
             return;
         }
-        recordVaultOpenedBy(vault, mc.player.getUuid());
+        recordVaultOpenedBy(vault, mc.player.getUUID());
     }
 
     public void onTrialSpawnerStateUpdate(Event<BlockUpdate> event) {
@@ -302,9 +301,9 @@ public class WorldManager extends BaseModule {
             BlockState oldState = event.context.oldState();
             BlockState newState = event.context.newState();
             BlockPos pos = event.context.pos();
-            if (mc.world.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity be) {
-                TrialSpawnerState oldAct = oldState.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
-                TrialSpawnerState newAct = newState.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
+            if (mc.level.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity be) {
+                TrialSpawnerState oldAct = oldState.getValue(TrialSpawnerBlock.STATE);
+                TrialSpawnerState newAct = newState.getValue(TrialSpawnerBlock.STATE);
                 if (oldAct != newAct) {
                     if (newAct == TrialSpawnerState.COOLDOWN) {
                         var bc = getStatus(be, true);
@@ -330,37 +329,37 @@ public class WorldManager extends BaseModule {
     public static final String KEY_PEARL_UUID = "slimefunhelper:owner_info/uid";
 
     public void onThrownOwnerDataUpdate(Event<Entity> data) {
-        if (data.context instanceof ProjectileEntity thrown) {
+        if (data.context instanceof Projectile thrown) {
             getStatus(thrown, true).setUpdateCallback((lv) -> {
-                if (lv instanceof ProjectileEntity thrown2
+                if (lv instanceof Projectile thrown2
                         && EntityAccess.of(thrown2).getLivingTicks() > 250
-                        && thrown2.getOwner() instanceof PlayerEntity pl) {
+                        && thrown2.getOwner() instanceof Player pl) {
                     var bc = getStatus(lv, true);
                     var sub = NBTUtils.ensurePath(bc.getDataContainer(), KEY_PEARL_INFO);
-                    sub.put(KEY_PEARL_NAME, NbtString.of(pl.getNameForScoreboard()));
-                    NBTUtils.putValue(sub, KEY_PEARL_UUID, pl.getUuid(), Uuids.CODEC);
+                    sub.put(KEY_PEARL_NAME, StringTag.valueOf(pl.getScoreboardName()));
+                    NBTUtils.putValue(sub, KEY_PEARL_UUID, pl.getUUID(), UUIDUtil.CODEC);
                     bc.markDirty();
                 }
             });
         }
     }
 
-    public UUID getThrownEntityOwner(ProjectileEntity thrown) {
+    public UUID getThrownEntityOwner(Projectile thrown) {
         var status = getStatus(thrown, false);
         if (status != null) {
             var uuid = NBTUtils.resolve(status.getDataContainer(), KEY_PEARL_INFO, KEY_PEARL_UUID);
             if (uuid != null) {
-                return NBTUtils.toValue(uuid, Uuids.CODEC);
+                return NBTUtils.toValue(uuid, UUIDUtil.AUTHLIB_CODEC);
             }
         }
         return null;
     }
 
-    public String getThrownEntityOwnerName(ProjectileEntity thrown) {
+    public String getThrownEntityOwnerName(Projectile thrown) {
         var status = getStatus(thrown, false);
         return status != null
                         && NBTUtils.resolve(status.getDataContainer(), KEY_PEARL_INFO, KEY_PEARL_NAME)
-                                instanceof NbtString str
+                                instanceof StringTag str
                 ? str.value()
                 : null;
     }
@@ -371,7 +370,7 @@ public class WorldManager extends BaseModule {
             return OptionalLong.empty();
         }
         var nbtLong = NBTUtils.resolve(container.getDataContainer(), KEY_TRIAL_INFO, KEY_TRIAL_FINISH_GLOBAL_TIME);
-        return nbtLong instanceof NbtLong longValue ? OptionalLong.of(longValue.longValue()) : OptionalLong.empty();
+        return nbtLong instanceof LongTag longValue ? OptionalLong.of(longValue.longValue()) : OptionalLong.empty();
     }
 
     public OptionalLong getTrialSpawnerActiveStartTime(BlockEntity be) {
@@ -380,12 +379,12 @@ public class WorldManager extends BaseModule {
             return OptionalLong.empty();
         }
         var nbtLong = NBTUtils.resolve(container.getDataContainer(), KEY_TRIAL_INFO, KEY_TRIAL_ACTIVE_GLOBAL_TIME);
-        return nbtLong instanceof NbtLong longValue ? OptionalLong.of(longValue.longValue()) : OptionalLong.empty();
+        return nbtLong instanceof LongTag longValue ? OptionalLong.of(longValue.longValue()) : OptionalLong.empty();
     }
 
     public void onLoad(Event<ServerStorage.Meta> event) {
         ServerStorage.Meta meta = event.context;
-        DynamicRegistryManager manager = event.getArgs(1);
+        RegistryAccess manager = event.getArgs(1);
         currentEntities.clear();
         currentBlocks.clear();
         for (var storage : meta.allEntityStorages()) {
@@ -418,9 +417,9 @@ public class WorldManager extends BaseModule {
         while (iter.hasNext()) {
             var r = iter.next();
             var re = r.getKey();
-            if (re.isLocationLoaded(mc.world)) {
+            if (re.isLocationLoaded(mc.level)) {
                 BlockPos pos = re.getPos();
-                BlockEntity be = mc.world.getBlockEntity(pos);
+                BlockEntity be = mc.level.getBlockEntity(pos);
                 if (be != null && be.getType() == r.getValue().getType()) {
                     r.getValue().update(pos, be);
                 } else {
@@ -432,7 +431,7 @@ public class WorldManager extends BaseModule {
         var iter2 = currentEntities.entrySet().iterator();
         while (iter2.hasNext()) {
             var re = iter2.next();
-            var entity = mc.world.getEntityLookup().get(re.getKey());
+            var entity = mc.level.getEntities().get(re.getKey());
             if (isAlive(entity)) {
                 re.getValue().update(entity);
             }
@@ -442,15 +441,15 @@ public class WorldManager extends BaseModule {
     public EntityStatus getStatus(Entity entity, boolean create) {
         if (isAlive(entity)) {
             return create
-                    ? currentEntities.computeIfAbsent(entity.getUuid(), (uv) -> new EntityStatus())
-                    : currentEntities.get(entity.getUuid());
+                    ? currentEntities.computeIfAbsent(entity.getUUID(), (uv) -> new EntityStatus())
+                    : currentEntities.get(entity.getUUID());
         } else {
             return null;
         }
     }
 
     public BlockStatus getStatus(BlockEntity entity, boolean create) {
-        BlockLocation bl = BlockLocation.of(entity.getWorld(), entity.getPos());
+        BlockLocation bl = BlockLocation.of(entity.getLevel(), entity.getBlockPos());
         return currentBlocks.compute(bl, (k, v) -> {
             if (v == null) {
                 return create ? new BlockStatus(entity.getType()) : null;
@@ -472,17 +471,17 @@ public class WorldManager extends BaseModule {
                 onConfirmDeathEntities(entity);
             }
         } else {
-            if (entity.getPos().squaredDistanceTo(mc.player.getPos()) < MathUtils.s2(60)) {
+            if (entity.position().distanceToSqr(mc.player.position()) < MathUtils.s2(60)) {
                 onConfirmDeathEntities(entity);
             }
         }
     }
 
     private void onConfirmDeathEntities(Entity entity) {
-        currentEntities.remove(entity.getUuid());
+        currentEntities.remove(entity.getUUID());
         var meta = ServerStorage.getStorage();
         if (meta != null) {
-            EntityStorage storage = meta.getEntityStorage(entity.getUuid(), false);
+            EntityStorage storage = meta.getEntityStorage(entity.getUUID(), false);
             if (storage != null) {
                 storage.put(ENTITY_DATA_KEY, null);
             }
@@ -500,7 +499,7 @@ public class WorldManager extends BaseModule {
     }
 
     public void onSave(Event<ServerStorage.Meta> event) {
-        DynamicRegistryManager manager = event.getArgs(1);
+        RegistryAccess manager = event.getArgs(1);
         ServerStorage.Meta meta = event.context;
         if (enableEntityPersistentStorage.getValue()) {
             for (var entry : currentEntities.entrySet()) {
@@ -544,19 +543,19 @@ public class WorldManager extends BaseModule {
     @Getter
     public static class EntityStatus {
         long lastUpdatedMs;
-        NbtCompound dataContainer = new NbtCompound();
+        CompoundTag dataContainer = new CompoundTag();
         boolean dirty = false;
         public static final Codec<EntityStatus> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Codec.LONG.optionalFieldOf("timestamp", 0L).forGetter(EntityStatus::getLastUpdatedMs),
-                        NbtCompound.CODEC
-                                .optionalFieldOf("data", new NbtCompound())
+                        CompoundTag.CODEC
+                                .optionalFieldOf("data", new CompoundTag())
                                 .forGetter(EntityStatus::getDataContainer))
                 .apply(instance, EntityStatus::new));
 
         @Setter
         public Consumer<Entity> updateCallback;
 
-        public EntityStatus(long lastUpdatedMs, NbtCompound dataContainer) {
+        public EntityStatus(long lastUpdatedMs, CompoundTag dataContainer) {
             this.lastUpdatedMs = lastUpdatedMs;
             this.dataContainer = dataContainer.copy();
         }
@@ -589,13 +588,13 @@ public class WorldManager extends BaseModule {
     public static class BlockStatus {
         long lastUpdatedMs;
         final BlockEntityType<?> type;
-        NbtCompound dataContainer = new NbtCompound();
+        CompoundTag dataContainer = new CompoundTag();
         boolean dirty = false;
 
         @Setter
         BiConsumer<BlockPos, BlockEntity> updateCallback;
 
-        public BlockStatus(BlockEntityType<?> type, long lastUpdatedMs, NbtCompound dataContainer) {
+        public BlockStatus(BlockEntityType<?> type, long lastUpdatedMs, CompoundTag dataContainer) {
             this.type = type;
             this.lastUpdatedMs = lastUpdatedMs;
             this.dataContainer = dataContainer.copy();
@@ -626,13 +625,13 @@ public class WorldManager extends BaseModule {
         }
 
         public static final Codec<BlockStatus> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Registries.BLOCK_ENTITY_TYPE
-                                .getCodec()
+                        BuiltInRegistries.BLOCK_ENTITY_TYPE
+                                .byNameCodec()
                                 .fieldOf("block-type")
                                 .forGetter(BlockStatus::getType),
                         Codec.LONG.fieldOf("timestamp").forGetter(BlockStatus::getLastUpdatedMs),
-                        NbtCompound.CODEC
-                                .optionalFieldOf("data", new NbtCompound())
+                        CompoundTag.CODEC
+                                .optionalFieldOf("data", new CompoundTag())
                                 .forGetter(BlockStatus::getDataContainer))
                 .apply(instance, BlockStatus::new));
     }

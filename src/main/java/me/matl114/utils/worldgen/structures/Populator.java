@@ -13,27 +13,27 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import me.matl114.utils.worldgen.MinecraftWorldgenRandom;
 import me.matl114.utils.worldgen.loot.LootVersion;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ChunkPos;
 
 public final class Populator {
     private static final int ANCIENT_CITY_START_SEARCH_HALO_CHUNKS = 9;
     private static final int END_CITY_START_SEARCH_HALO_CHUNKS = 8;
-    private static final Identifier END_CITY = Identifier.ofVanilla("end_city");
-    private static final Identifier MINESHAFTS = Identifier.ofVanilla("mineshafts");
-    private static final Identifier END_CITY_LOOT = Identifier.ofVanilla("chests/end_city_treasure");
-    private static final Identifier DESERT_PYRAMID = Identifier.ofVanilla("desert_pyramid");
-    private static final Identifier DESERT_PYRAMID_LOOT = Identifier.ofVanilla("chests/desert_pyramid");
-    private static final Identifier RUINED_PORTAL_LOOT = Identifier.ofVanilla("chests/ruined_portal");
-    private static final Identifier RUINED_PORTAL_NETHER = Identifier.ofVanilla("ruined_portal_nether");
+    private static final Identifier END_CITY = Identifier.withDefaultNamespace("end_city");
+    private static final Identifier MINESHAFTS = Identifier.withDefaultNamespace("mineshafts");
+    private static final Identifier END_CITY_LOOT = Identifier.withDefaultNamespace("chests/end_city_treasure");
+    private static final Identifier DESERT_PYRAMID = Identifier.withDefaultNamespace("desert_pyramid");
+    private static final Identifier DESERT_PYRAMID_LOOT = Identifier.withDefaultNamespace("chests/desert_pyramid");
+    private static final Identifier RUINED_PORTAL_LOOT = Identifier.withDefaultNamespace("chests/ruined_portal");
+    private static final Identifier RUINED_PORTAL_NETHER = Identifier.withDefaultNamespace("ruined_portal_nether");
     private static final List<Identifier> RUINED_PORTAL_STRUCTURE_ORDER = List.of(
-            Identifier.ofVanilla("ruined_portal"),
-            Identifier.ofVanilla("ruined_portal_desert"),
-            Identifier.ofVanilla("ruined_portal_jungle"),
-            Identifier.ofVanilla("ruined_portal_swamp"),
-            Identifier.ofVanilla("ruined_portal_mountain"),
-            Identifier.ofVanilla("ruined_portal_ocean"),
+            Identifier.withDefaultNamespace("ruined_portal"),
+            Identifier.withDefaultNamespace("ruined_portal_desert"),
+            Identifier.withDefaultNamespace("ruined_portal_jungle"),
+            Identifier.withDefaultNamespace("ruined_portal_swamp"),
+            Identifier.withDefaultNamespace("ruined_portal_mountain"),
+            Identifier.withDefaultNamespace("ruined_portal_ocean"),
             RUINED_PORTAL_NETHER);
 
     private final long seed;
@@ -68,7 +68,7 @@ public final class Populator {
 
     public Optional<AncientCityVariant> generateAncientCity(StructurePosition structure) {
         Objects.requireNonNull(structure);
-        if (!structure.config().containsStructure(Identifier.ofVanilla("ancient_city"))) {
+        if (!structure.config().containsStructure(Identifier.withDefaultNamespace("ancient_city"))) {
             return Optional.empty();
         }
         return Optional.of(AncientCityVariant.generate(seed, structure));
@@ -88,7 +88,7 @@ public final class Populator {
         Objects.requireNonNull(config);
         Objects.requireNonNull(chestChunkRange);
         Objects.requireNonNull(sampler);
-        if (!config.containsStructure(Identifier.ofVanilla("ancient_city"))) {
+        if (!config.containsStructure(Identifier.withDefaultNamespace("ancient_city"))) {
             return List.of();
         }
         ChunkRange candidateRange = new ChunkRange(
@@ -151,7 +151,7 @@ public final class Populator {
         List<PredictedChest> predicted = new ArrayList<>();
         for (ChunkPos chunk : targetChunks) {
             Optional<MinecraftWorldgenRandom> random =
-                    decorationRandom(chunk.x, chunk.z, Identifier.ofVanilla("ancient_city"));
+                    decorationRandom(chunk.x, chunk.z, Identifier.withDefaultNamespace("ancient_city"));
             if (random.isEmpty()) {
                 continue;
             }
@@ -190,7 +190,7 @@ public final class Populator {
 
     public Optional<DesertPyramidVariant> generateDesertPyramid(StructurePosition structure) {
         Objects.requireNonNull(structure);
-        if (!structure.config().containsStructure(Identifier.ofVanilla("desert_pyramid"))) {
+        if (!structure.config().containsStructure(Identifier.withDefaultNamespace("desert_pyramid"))) {
             return Optional.empty();
         }
         return Optional.of(DesertPyramidVariant.generate(seed, structure));
@@ -543,7 +543,7 @@ public final class Populator {
     /** Generates complete nearby End City starts and predicts all chest loot seeds in the target chunks. */
     public Optional<List<PredictedChest>> generateEndCityChests(ChunkRange targetChunkRange) {
         Objects.requireNonNull(targetChunkRange);
-        StructureConfig config = StructureConfig.vanillaConfigs().get(Identifier.ofVanilla("end_cities"));
+        StructureConfig config = StructureConfig.vanillaConfigs().get(Identifier.withDefaultNamespace("end_cities"));
         if (config == null) {
             return Optional.empty();
         }

@@ -9,8 +9,8 @@ import me.matl114.gui.presets.index.IndexedScreen;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.managers.config.Config;
 import me.matl114.managers.config.StringRef;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public class ConfigMultiLevelListScreen extends IndexedScreen<Config, DrawableWidget> {
     private static final int CONFIG_BUTTON_WIDTH = 120;
@@ -45,7 +45,7 @@ public class ConfigMultiLevelListScreen extends IndexedScreen<Config, DrawableWi
     @Override
     protected ElementHandler createIndexHandler(Config config) {
         return factory.createButton(
-                TextProvider.of(Text.translatable(config.getTranslationKey())),
+                TextProvider.of(Component.translatable(config.getTranslationKey())),
                 TooltipHandler.of(List.of()),
                 ButtonAction.run(() -> setGlobal(config)),
                 () -> getGlobal() == config,
@@ -80,7 +80,7 @@ public class ConfigMultiLevelListScreen extends IndexedScreen<Config, DrawableWi
 
     static {
         Listener.getHotKeyTriggeredListener().registerHandler(iHotKeyEvent -> {
-            if (MinecraftClient.getInstance().currentScreen instanceof ConfigMultiLevelListScreen) {
+            if (Minecraft.getInstance().screen instanceof ConfigMultiLevelListScreen) {
                 iHotKeyEvent.cancel();
             }
         });

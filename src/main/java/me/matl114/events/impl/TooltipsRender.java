@@ -2,15 +2,15 @@ package me.matl114.events.impl;
 
 import java.util.List;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.gui.tooltip.TooltipPositioner;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 public class TooltipsRender {
     public final VDrawContext context;
-    public final List<TooltipComponent> components;
-    public final TooltipPositioner positioner;
+    public final List<ClientTooltipComponent> components;
+    public final ClientTooltipPositioner positioner;
 
     @Nullable
     public final Identifier texture;
@@ -20,10 +20,10 @@ public class TooltipsRender {
 
     public TooltipsRender(
             VDrawContext context,
-            List<TooltipComponent> components,
+            List<ClientTooltipComponent> components,
             int x,
             int y,
-            TooltipPositioner positioner,
+            ClientTooltipPositioner positioner,
             @Nullable Identifier texture) {
         this.context = context;
         this.components = components;

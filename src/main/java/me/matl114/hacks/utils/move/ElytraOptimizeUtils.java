@@ -10,17 +10,17 @@ import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.config.OptionalPrimitive;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.utils.MathUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 @ApiStatus.Experimental
 public class ElytraOptimizeUtils {
-    public static final MinecraftClient mc = MinecraftClient.getInstance();
+    public static final Minecraft mc = Minecraft.getInstance();
 
     public int test_method() {
         return 1;
@@ -50,9 +50,9 @@ public class ElytraOptimizeUtils {
         };
     }
 
-    public static Vec2f calculateBestPullupSpeed(float pitch, float yaw, ElytraExtra.Al al) {
-        if (al == null) return new Vec2f(pitch, yaw);
-        Vec3d vec3d = EntityUtils.pitchYawToRotation(pitch, yaw);
+    public static Vec2 calculateBestPullupSpeed(float pitch, float yaw, ElytraExtra.Al al) {
+        if (al == null) return new Vec2(pitch, yaw);
+        Vec3 vec3d = EntityUtils.pitchYawToRotation(pitch, yaw);
         switch (al) {
             case V3 -> {
                 return calculateBestV3ClimbingSpeed(pitch, yaw);
@@ -71,13 +71,13 @@ public class ElytraOptimizeUtils {
                     return calculateBestV3ClimbingSpeed(pitch, yaw);
                 }
                 if (pitch < V5_PITCH) {
-                    return new Vec2f(pitch, yaw);
+                    return new Vec2(pitch, yaw);
                 }
                 double pitchDeg = -5;
                 if (pitch > pitchDeg) {
-                    return new Vec2f(pitch, yaw);
+                    return new Vec2(pitch, yaw);
                 }
-                return new Vec2f(V5_PITCH, yaw);
+                return new Vec2(V5_PITCH, yaw);
             }
             case V5_PULLUP_ONLY -> {
                 if (!ViaFabricPlusHooks.isSupportDupRot()) {
@@ -86,10 +86,10 @@ public class ElytraOptimizeUtils {
                 return calculateBestV5ClimbingSpeed(pitch, yaw);
             }
             case V1 -> {
-                double horizontal = vec3d.horizontalLength();
+                double horizontal = vec3d.horizontalDistance();
                 if (horizontal < 1E-6) {
-                    vec3d = vec3d.withAxis(Direction.Axis.X, 5);
-                    horizontal = vec3d.horizontalLength();
+                    vec3d = vec3d.with(Direction.Axis.X, 5);
+                    horizontal = vec3d.horizontalDistance();
                 }
                 double pitchDeg = -36;
                 double pitchRad = Math.toRadians(pitchDeg);
@@ -98,13 +98,13 @@ public class ElytraOptimizeUtils {
                 // 等价写法：double newY = horizontal * Math.tan(Math.toRadians(54.5));
 
                 // 4. 返回新的向量（保持 x 和 z 不变，仅替换 y）
-                return new Vec2f(-36.0F, yaw);
+                return new Vec2(-36.0F, yaw);
             }
             case V2 -> {
-                double horizontal = vec3d.horizontalLength();
+                double horizontal = vec3d.horizontalDistance();
                 if (horizontal < 1E-6) {
-                    vec3d = vec3d.withAxis(Direction.Axis.X, 5);
-                    horizontal = vec3d.horizontalLength();
+                    vec3d = vec3d.with(Direction.Axis.X, 5);
+                    horizontal = vec3d.horizontalDistance();
                 }
                 double pitchDeg = -54.5;
                 double pitchRad = Math.toRadians(pitchDeg);
@@ -113,21 +113,21 @@ public class ElytraOptimizeUtils {
                 // 等价写法：double newY = horizontal * Math.tan(Math.toRadians(54.5));
 
                 // 4. 返回新的向量（保持 x 和 z 不变，仅替换 y）
-                return new Vec2f(-54.5F, yaw);
+                return new Vec2(-54.5F, yaw);
             }
         }
-        return new Vec2f(pitch, yaw);
+        return new Vec2(pitch, yaw);
     }
 
     public static float calculateBestPullUpAngle(float yaw, ElytraExtra.Al al) {
         return calculateBestPullUpRotation(yaw, al).x;
     }
 
-    public static Vec2f calculateBestPullUpRotation(float yaw, ElytraExtra.Al al) {
+    public static Vec2 calculateBestPullUpRotation(float yaw, ElytraExtra.Al al) {
         return calculateBestPullupSpeed(-45.0F, yaw, al);
     }
 
-    public static Vec2f calculateBestV3ClimbingSpeed(float pitch, float yaw) {
+    public static Vec2 calculateBestV3ClimbingSpeed(float pitch, float yaw) {
         float yawDeg = yaw;
 
         // 2. 计算水平方向的最大分量 M = max(|sin(yaw)|, |cos(yaw)|)
@@ -145,13 +145,13 @@ public class ElytraOptimizeUtils {
         float newPitchDeg = (float) Math.toDegrees(newPitchRad);
 
         // 4. 用新的俯仰角和原始偏航角重新组合视线方向向量
-        return new Vec2f(newPitchDeg, yawDeg);
+        return new Vec2(newPitchDeg, yawDeg);
     }
 
-    public static Vec2f calculateBestV3GreedyClimbingSpeed() {
+    public static Vec2 calculateBestV3GreedyClimbingSpeed() {
         // Match new18: pair-plan score is horizontal speed over the next two ticks (lambda = 0).
-        Vec3d velocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d previousLook = EntityUtils.pitchYawToRotation(
+        Vec3 velocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 previousLook = EntityUtils.pitchYawToRotation(
                         PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw)
                 .normalize();
         float previousYaw = EntityUtils.rotationToPitchYaw(previousLook).y;
@@ -161,20 +161,20 @@ public class ElytraOptimizeUtils {
         float bestPitch = 45;
         float bestSecondYaw = previousYaw;
         for (float firstYaw : V3_GREEDY_YAWS) {
-            Vec2f firstAngles = calculateBestV3ClimbingSpeed(-45.0F, firstYaw);
-            Vec3d firstLook =
+            Vec2 firstAngles = calculateBestV3ClimbingSpeed(-45.0F, firstYaw);
+            Vec3 firstLook =
                     EntityUtils.pitchYawToRotation(firstAngles.x, firstAngles.y).normalize();
-            Vec3d firstRequest = firstLook.multiply(V3_GREEDY_REQUEST_SPEED);
-            Vec3d firstVelocity = simulateV3GreedyCandidate(
+            Vec3 firstRequest = firstLook.scale(V3_GREEDY_REQUEST_SPEED);
+            Vec3 firstVelocity = simulateV3GreedyCandidate(
                     velocity, previousLook, firstRequest, firstAngles.x, firstAngles.y, autoRescaleAmount);
             for (float secondYaw : V3_GREEDY_YAWS) {
-                Vec2f secondAngles = calculateBestV3ClimbingSpeed(-45.0F, secondYaw);
-                Vec3d secondRequest = EntityUtils.pitchYawToRotation(secondAngles.x, secondAngles.y)
+                Vec2 secondAngles = calculateBestV3ClimbingSpeed(-45.0F, secondYaw);
+                Vec3 secondRequest = EntityUtils.pitchYawToRotation(secondAngles.x, secondAngles.y)
                         .normalize()
-                        .multiply(V3_GREEDY_REQUEST_SPEED);
-                Vec3d secondVelocity = simulateV3GreedyCandidate(
+                        .scale(V3_GREEDY_REQUEST_SPEED);
+                Vec3 secondVelocity = simulateV3GreedyCandidate(
                         firstVelocity, firstLook, secondRequest, secondAngles.x, secondAngles.y, autoRescaleAmount);
-                double score = firstVelocity.horizontalLength() + secondVelocity.horizontalLength();
+                double score = firstVelocity.horizontalDistance() + secondVelocity.horizontalDistance();
                 double currentDelta = absoluteYawDelta(firstYaw, previousYaw);
                 double bestDelta = absoluteYawDelta(bestYaw, previousYaw);
                 boolean currentSwitches = firstYaw != secondYaw;
@@ -189,15 +189,15 @@ public class ElytraOptimizeUtils {
                 }
             }
         }
-        return new Vec2f(bestPitch, bestYaw);
+        return new Vec2(bestPitch, bestYaw);
     }
 
-    private static Vec3d simulateV3GreedyCandidate(
-            Vec3d velocity, Vec3d previousLook, Vec3d request, float pitch, float yaw, double autoRescaleAmount) {
-        Vec3d savedVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+    private static Vec3 simulateV3GreedyCandidate(
+            Vec3 velocity, Vec3 previousLook, Vec3 request, float pitch, float yaw, double autoRescaleAmount) {
+        Vec3 savedVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
         float savedPitch = PlayerStateManager.INSTANCE.lastPitch;
         float savedYaw = PlayerStateManager.INSTANCE.lastYaw;
-        Vec2f previousAngles = EntityUtils.rotationToPitchYaw(previousLook);
+        Vec2 previousAngles = EntityUtils.rotationToPitchYaw(previousLook);
         PlayerStateManager.INSTANCE.lastKnownClientVelocity = velocity;
         PlayerStateManager.INSTANCE.lastPitch = previousAngles.x;
         PlayerStateManager.INSTANCE.lastYaw = previousAngles.y;
@@ -210,7 +210,7 @@ public class ElytraOptimizeUtils {
         }
     }
 
-    public static Vec2f calculateBestV4ClimbingSpeed(float pitch, float yaw) {
+    public static Vec2 calculateBestV4ClimbingSpeed(float pitch, float yaw) {
         float yawDeg = yaw;
         double yawRad = Math.toRadians(yawDeg);
         double sinY = Math.abs(Math.sin(yawRad));
@@ -220,18 +220,18 @@ public class ElytraOptimizeUtils {
         double cosPitchCrit =
                 ViaFabricPlusHooks.isSupportDupRot() ? Math.max(-1.0, Math.min(1.0, 1.0 / m - 1.0)) : 0.5 / m;
         float newPitchDeg = (float) -Math.toDegrees(Math.acos(cosPitchCrit));
-        return new Vec2f(Math.clamp(newPitchDeg, -88, 88), yawDeg);
+        return new Vec2(Math.clamp(newPitchDeg, -88, 88), yawDeg);
     }
 
-    public static Vec2f calculateBestV5ClimbingSpeed(float pitch, float yaw) {
+    public static Vec2 calculateBestV5ClimbingSpeed(float pitch, float yaw) {
         if (!ViaFabricPlusHooks.isSupportDupRot()) {
             return calculateBestV3ClimbingSpeed(pitch, yaw);
         }
         double requestSpeed = 1.7D;
         double autoRescaleAmount = ElytraExtra.INSTANCE.autoRescaleAmount.get();
-        Vec3d lastVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 lastVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
         float previousYaw = yaw;
-        double anchorYaw = lastVelocity.horizontalLength() > V5_EPSILON
+        double anchorYaw = lastVelocity.horizontalDistance() > V5_EPSILON
                 ? Math.toDegrees(Math.atan2(-lastVelocity.x, lastVelocity.z))
                 : previousYaw;
 
@@ -256,7 +256,7 @@ public class ElytraOptimizeUtils {
                 }
             }
         }
-        return new Vec2f(V5_PITCH, bestInputYaw);
+        return new Vec2(V5_PITCH, bestInputYaw);
     }
 
     private record V5Bounds(double uMinX, double uMaxX, double uMinY, double uMaxY, double uMinZ, double uMaxZ) {}
@@ -272,7 +272,7 @@ public class ElytraOptimizeUtils {
         return Math.abs(delta);
     }
 
-    private static Vec3d simulateV5Velocity(Vec3d velocity, Vec3d rotation) {
+    private static Vec3 simulateV5Velocity(Vec3 velocity, Vec3 rotation) {
         return PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                 ? EntityUtils.simulateTravelInFluidVelocity(
                         velocity, PlayerStateManager.INSTANCE.lastInWater, PlayerStateManager.INSTANCE.lastInLava, true)
@@ -280,11 +280,11 @@ public class ElytraOptimizeUtils {
     }
 
     private static V5Bounds calculateV5Bounds(
-            Vec3d lastVelocity,
-            Vec3d simulated,
-            Vec3d currentLook,
-            Vec3d extraLook,
-            Vec3d currentMotion,
+            Vec3 lastVelocity,
+            Vec3 simulated,
+            Vec3 currentLook,
+            Vec3 extraLook,
+            Vec3 currentMotion,
             double autoRescaleAmount) {
         double antiTickSkipping = 0.05D;
         currentLook = currentLook.normalize();
@@ -323,25 +323,25 @@ public class ElytraOptimizeUtils {
     }
 
     private static double scoreV5Candidate(
-            Vec3d lastVelocity,
+            Vec3 lastVelocity,
             float inputYaw,
             float extraYaw,
             float pitch,
             float currentInputYaw,
             double requestSpeed,
             double autoRescaleAmount) {
-        Vec3d currentLook = EntityUtils.pitchYawToRotation(pitch, inputYaw).normalize();
-        Vec3d extraLook = EntityUtils.pitchYawToRotation(0.0F, extraYaw).normalize();
-        Vec3d request = currentLook.multiply(requestSpeed);
-        Vec3d simulated = simulateV5Velocity(lastVelocity, currentLook);
+        Vec3 currentLook = EntityUtils.pitchYawToRotation(pitch, inputYaw).normalize();
+        Vec3 extraLook = EntityUtils.pitchYawToRotation(0.0F, extraYaw).normalize();
+        Vec3 request = currentLook.scale(requestSpeed);
+        Vec3 simulated = simulateV5Velocity(lastVelocity, currentLook);
         V5Bounds bounds =
                 calculateV5Bounds(lastVelocity, simulated, currentLook, extraLook, request, autoRescaleAmount);
         return Math.max(bounds.uMinX() * bounds.uMinX(), bounds.uMaxX() * bounds.uMaxX())
                 + Math.max(bounds.uMinZ() * bounds.uMinZ(), bounds.uMaxZ() * bounds.uMaxZ());
     }
 
-    private static float getV5ExtraYaw(Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount) {
-        Vec3d lastVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+    private static float getV5ExtraYaw(Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount) {
+        Vec3 lastVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
         float inputYaw = yaw;
         float bestExtraYaw = 0.0F;
         double bestScore = Double.NEGATIVE_INFINITY;
@@ -357,7 +357,7 @@ public class ElytraOptimizeUtils {
         return bestExtraYaw;
     }
 
-    public static Vec2f calculateBestDownForwardSpeed(
+    public static Vec2 calculateBestDownForwardSpeed(
             float pitch, float yaw, ElytraExtra.Al al, boolean natural, boolean downward) {
         if (al.isIn(ElytraExtra.Al.V3, ElytraExtra.Al.V3_PULLUP_ONLY)) {
             return downwardLimitor(pitch, yaw, 30.5F, natural, downward);
@@ -371,38 +371,38 @@ public class ElytraOptimizeUtils {
         if (al.isIn(ElytraExtra.Al.V1)) {
             return downwardLimitor(pitch, yaw, 36.0F, natural, downward);
         }
-        return new Vec2f(pitch, yaw);
+        return new Vec2(pitch, yaw);
     }
 
-    private static Vec2f downwardLimitor(float pitch, float yaw, float bestPitch, boolean natural, boolean downward) {
+    private static Vec2 downwardLimitor(float pitch, float yaw, float bestPitch, boolean natural, boolean downward) {
         if (downward && pitch > 75) {
-            return new Vec2f(pitch, yaw);
+            return new Vec2(pitch, yaw);
         }
         float pitchDeg = bestPitch;
         if (natural && pitch < pitchDeg) {
-            return new Vec2f(pitch, yaw);
+            return new Vec2(pitch, yaw);
         }
-        return new Vec2f(pitchDeg, yaw);
+        return new Vec2(pitchDeg, yaw);
     }
 
-    private static void setOverridingFireworkVelocity(Vec3d vec3d) {
+    private static void setOverridingFireworkVelocity(Vec3 vec3d) {
         ElytraExtra.INSTANCE.setOverridingFireworkVelocity(vec3d);
     }
 
-    public static Vec3d applyAxisLimit(
-            @Nullable ElytraExtra.Al al, Vec3d currentMotion, float pitch, float yaw, boolean applyGravity) {
+    public static Vec3 applyAxisLimit(
+            @Nullable ElytraExtra.Al al, Vec3 currentMotion, float pitch, float yaw, boolean applyGravity) {
         return applyAxisLimit(al, currentMotion, pitch, yaw, true, applyGravity);
     }
 
-    private static Vec3d applyAxisLimit(
+    private static Vec3 applyAxisLimit(
             @Nullable ElytraExtra.Al al,
-            Vec3d currentMotion,
+            Vec3 currentMotion,
             float pitch,
             float yaw,
             boolean apply,
             boolean applyGravity) {
         clearApplyOverrides(apply);
-        Vec3d result;
+        Vec3 result;
         if (al == null) {
             result = applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, applyGravity);
         } else {
@@ -425,17 +425,17 @@ public class ElytraOptimizeUtils {
         }
     }
 
-    private static Vec3d applyAxisLimitWithoutAlgorithm(
-            Vec3d currentMotion, float pitch, float yaw, boolean apply, boolean applyGravity) {
-        if (currentMotion.lengthSquared() < 1E-6) {
+    private static Vec3 applyAxisLimitWithoutAlgorithm(
+            Vec3 currentMotion, float pitch, float yaw, boolean apply, boolean applyGravity) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             if (apply) setOverridingFireworkVelocity(currentMotion);
             return currentMotion;
         }
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
-        Vec3d cuttingMotion =
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 cuttingMotion =
                 EntityUtils.calculateGlidingVelocity(mc.player, currentMotion, currentRotation, applyGravity);
-        Vec3d lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d simulatedMotion = PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
+        Vec3 lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 simulatedMotion = PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                 ? EntityUtils.simulateTravelInFluidVelocity(
                         lastTickVelocity,
                         PlayerStateManager.INSTANCE.lastInWater,
@@ -444,10 +444,10 @@ public class ElytraOptimizeUtils {
                 : EntityUtils.calculateGlidingVelocity(mc.player, lastTickVelocity, currentRotation, true);
 
         ElytraExtra extra = ElytraExtra.INSTANCE;
-        Vec3d previousRotation = EntityUtils.pitchYawToRotation(
+        Vec3 previousRotation = EntityUtils.pitchYawToRotation(
                 PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
-        Vec3d currentLook = currentRotation.normalize();
-        Vec3d previousLook = previousRotation.normalize();
+        Vec3 currentLook = currentRotation.normalize();
+        Vec3 previousLook = previousRotation.normalize();
         double antiTickSkipping = 0.05;
 
         double threshold = currentMotion.length();
@@ -479,7 +479,7 @@ public class ElytraOptimizeUtils {
         double uMinZ = simulatedMotion.z + minDeltaZ + thresholdLeft;
         double uMaxZ = simulatedMotion.z + maxDeltaZ - thresholdLeft;
 
-        Vec3d result = cuttingMotion;
+        Vec3 result = cuttingMotion;
         boolean outsideFireworkBox = cuttingMotion.x < uMinX
                 || cuttingMotion.x > uMaxX
                 || cuttingMotion.y < uMinY
@@ -503,7 +503,7 @@ public class ElytraOptimizeUtils {
             } else if (cuttingMotion.z < uMinZ) {
                 shrinkFactor = Math.min(shrinkFactor, uMinZ < 0 ? uMinZ / cuttingMotion.z : 0.0);
             }
-            result = cuttingMotion.multiply(Math.max(0.0, Math.min(1.0, shrinkFactor)));
+            result = cuttingMotion.scale(Math.max(0.0, Math.min(1.0, shrinkFactor)));
         }
         if (apply) {
             setOverridingFireworkVelocity(result);
@@ -511,33 +511,33 @@ public class ElytraOptimizeUtils {
         return result;
     }
 
-    private static Vec3d applySpeedLimit(Vec3d vec3d) {
+    private static Vec3 applySpeedLimit(Vec3 vec3d) {
         ElytraExtra extra = ElytraExtra.INSTANCE;
         OptionalPrimitive<Double> speedLimit =
                 vec3d.y > 0 ? extra.fireworkSpeedLimitUp.get() : extra.fireworkSpeedLimitDown.get();
         if (speedLimit.isPresent() && vec3d.length() > speedLimit.getValue()) {
             if (vec3d.y > 0) {
-                double horizontal = vec3d.horizontalLengthSquared();
+                double horizontal = vec3d.horizontalDistanceSqr();
                 double newY = Math.sqrt(Math.max(0, MathUtils.s2(speedLimit.getValue()) - horizontal));
-                return vec3d.withAxis(Direction.Axis.Y, newY);
+                return vec3d.with(Direction.Axis.Y, newY);
             }
             double vertical = Math.abs(vec3d.y);
             double newXZ = Math.sqrt(Math.max(0, MathUtils.s2(speedLimit.getValue()) - MathUtils.s2(vertical)));
-            double horizontal = vec3d.horizontalLength();
+            double horizontal = vec3d.horizontalDistance();
             double percentage = newXZ / horizontal;
             return vec3d.multiply(percentage, 1, percentage);
         }
         return vec3d;
     }
 
-    private static Vec3d applyAxisLimit1(Vec3d currentMotion, float pitch, float yaw, boolean realApply) {
+    private static Vec3 applyAxisLimit1(Vec3 currentMotion, float pitch, float yaw, boolean realApply) {
         ElytraExtra extra = ElytraExtra.INSTANCE;
-        if (currentMotion.lengthSquared() < 1E-6) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, realApply, false);
         }
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
-        Vec3d lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d thisTickSimulationVelocity =
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 thisTickSimulationVelocity =
                 PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                         ? EntityUtils.simulateTravelInFluidVelocity(
                                 lastTickVelocity,
@@ -547,13 +547,13 @@ public class ElytraOptimizeUtils {
                         : EntityUtils.calculateGlidingVelocity(mc.player, lastTickVelocity, currentRotation, true);
 
         double antiTickSkipping = 0.05;
-        Vec3d currentLook = currentRotation.normalize();
-        double minX = Math.min(-antiTickSkipping, currentLook.getX());
-        double minY = Math.min(-antiTickSkipping, currentLook.getY());
-        double minZ = Math.min(-antiTickSkipping, currentLook.getZ());
-        double maxX = Math.max(antiTickSkipping, currentLook.getX());
-        double maxY = Math.max(antiTickSkipping, currentLook.getY());
-        double maxZ = Math.max(antiTickSkipping, currentLook.getZ());
+        Vec3 currentLook = currentRotation.normalize();
+        double minX = Math.min(-antiTickSkipping, currentLook.x());
+        double minY = Math.min(-antiTickSkipping, currentLook.y());
+        double minZ = Math.min(-antiTickSkipping, currentLook.z());
+        double maxX = Math.max(antiTickSkipping, currentLook.x());
+        double maxY = Math.max(antiTickSkipping, currentLook.y());
+        double maxZ = Math.max(antiTickSkipping, currentLook.z());
 
         double threshold = Math.min(extra.autoRescaleAmount.get(), currentMotion.length());
         minX = Math.max(-threshold, minX * threshold);
@@ -562,8 +562,8 @@ public class ElytraOptimizeUtils {
         maxY = Math.min(threshold, maxY * threshold);
         minZ = Math.max(-threshold, minZ * threshold);
         maxZ = Math.min(threshold, maxZ * threshold);
-        Vec3d v1 = lastTickVelocity;
-        Vec3d v3 = thisTickSimulationVelocity;
+        Vec3 v1 = lastTickVelocity;
+        Vec3 v3 = thisTickSimulationVelocity;
         double eMinX = Math.min(0, minX - v1.x);
         double eMaxX = Math.max(0, maxX - v1.x);
         double eMinY = Math.min(0, minY - v1.y);
@@ -591,25 +591,25 @@ public class ElytraOptimizeUtils {
         if (maxScale < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, realApply, false);
         }
-        Vec3d clampedMotion = currentMotion.multiply(1 / maxScale);
+        Vec3 clampedMotion = currentMotion.scale(1 / maxScale);
         if (clampedMotion.y > 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMaxY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMaxY);
         } else if (clampedMotion.y < 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMinY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMinY);
         }
         clampedMotion = applySpeedLimit(clampedMotion);
         if (realApply) setOverridingFireworkVelocity(clampedMotion);
         return clampedMotion;
     }
 
-    private static Vec3d applyAxisLimit2(Vec3d currentMotion, float pitch, float yaw, boolean apply) {
+    private static Vec3 applyAxisLimit2(Vec3 currentMotion, float pitch, float yaw, boolean apply) {
         ElytraExtra extra = ElytraExtra.INSTANCE;
-        if (currentMotion.lengthSquared() < 1E-6) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, false);
         }
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
-        Vec3d lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d thisTickSimulationVelocity =
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 thisTickSimulationVelocity =
                 PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                         ? EntityUtils.simulateTravelInFluidVelocity(
                                 lastTickVelocity,
@@ -618,23 +618,23 @@ public class ElytraOptimizeUtils {
                                 true)
                         : EntityUtils.calculateGlidingVelocity(mc.player, lastTickVelocity, currentRotation, true);
 
-        Vec3d lastPitchYaw = EntityUtils.pitchYawToRotation(
+        Vec3 lastPitchYaw = EntityUtils.pitchYawToRotation(
                 PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
         double antiTickSkipping = 0.05;
-        Vec3d currentLook = currentRotation.normalize();
-        Vec3d lastLook = lastPitchYaw.normalize();
-        double minX = Math.min(-antiTickSkipping, currentLook.getX());
-        minX += Math.min(-antiTickSkipping, lastLook.getX());
-        double minY = Math.min(-antiTickSkipping, currentLook.getY());
-        minY += Math.min(-antiTickSkipping, lastLook.getY());
-        double minZ = Math.min(-antiTickSkipping, currentLook.getZ());
-        minZ += Math.min(-antiTickSkipping, lastLook.getZ());
-        double maxX = Math.max(antiTickSkipping, currentLook.getX());
-        maxX += Math.max(antiTickSkipping, lastLook.getX());
-        double maxY = Math.max(antiTickSkipping, currentLook.getY());
-        maxY += Math.max(antiTickSkipping, lastLook.getY());
-        double maxZ = Math.max(antiTickSkipping, currentLook.getZ());
-        maxZ += Math.max(antiTickSkipping, lastLook.getZ());
+        Vec3 currentLook = currentRotation.normalize();
+        Vec3 lastLook = lastPitchYaw.normalize();
+        double minX = Math.min(-antiTickSkipping, currentLook.x());
+        minX += Math.min(-antiTickSkipping, lastLook.x());
+        double minY = Math.min(-antiTickSkipping, currentLook.y());
+        minY += Math.min(-antiTickSkipping, lastLook.y());
+        double minZ = Math.min(-antiTickSkipping, currentLook.z());
+        minZ += Math.min(-antiTickSkipping, lastLook.z());
+        double maxX = Math.max(antiTickSkipping, currentLook.x());
+        maxX += Math.max(antiTickSkipping, lastLook.x());
+        double maxY = Math.max(antiTickSkipping, currentLook.y());
+        maxY += Math.max(antiTickSkipping, lastLook.y());
+        double maxZ = Math.max(antiTickSkipping, currentLook.z());
+        maxZ += Math.max(antiTickSkipping, lastLook.z());
 
         double threshold = Math.min(extra.autoRescaleAmount.get(), currentMotion.length());
         minX = Math.max(-threshold, minX * threshold);
@@ -643,8 +643,8 @@ public class ElytraOptimizeUtils {
         maxY = Math.min(threshold, maxY * threshold);
         minZ = Math.max(-threshold, minZ * threshold);
         maxZ = Math.min(threshold, maxZ * threshold);
-        Vec3d v1 = lastTickVelocity;
-        Vec3d v3 = thisTickSimulationVelocity;
+        Vec3 v1 = lastTickVelocity;
+        Vec3 v3 = thisTickSimulationVelocity;
         double eMinX = Math.min(0, minX - v1.x);
         double eMaxX = Math.max(0, maxX - v1.x);
         double eMinY = Math.min(0, minY - v1.y);
@@ -673,22 +673,22 @@ public class ElytraOptimizeUtils {
         else if (dz < 0) exceedZ = dz / uMinZ;
 
         double maxScale = Math.max(exceedX, Math.max(exceedY, exceedZ));
-        Vec3d clampedMotion;
+        Vec3 clampedMotion;
         if (maxScale < 1E-6) {
             clampedMotion = currentMotion;
         } else {
-            clampedMotion = currentMotion.multiply(1 / maxScale);
+            clampedMotion = currentMotion.scale(1 / maxScale);
         }
         clampedMotion = applySpeedLimit(clampedMotion);
         if (apply) setOverridingFireworkVelocity(clampedMotion);
         return clampedMotion;
     }
 
-    private static Vec3d applyAxisLimit30(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean realApply) {
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
-        Vec3d lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d thisTickSimulationVelocity =
+    private static Vec3 applyAxisLimit30(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean realApply) {
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 thisTickSimulationVelocity =
                 PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                         ? EntityUtils.simulateTravelInFluidVelocity(
                                 lastTickVelocity,
@@ -698,17 +698,17 @@ public class ElytraOptimizeUtils {
                         : EntityUtils.calculateGlidingVelocity(mc.player, lastTickVelocity, currentRotation, true);
 
         // --- fireworksBox 构造 (保持不变) ---
-        Vec3d lastPitchYaw = EntityUtils.pitchYawToRotation(
+        Vec3 lastPitchYaw = EntityUtils.pitchYawToRotation(
                 PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
         double antiTickSkipping = 0.05;
-        Vec3d currentLook = currentRotation.normalize();
-        Vec3d lastLook = lastPitchYaw.normalize();
-        double minX = Math.min(-antiTickSkipping, currentLook.getX()) + Math.min(-antiTickSkipping, lastLook.getX());
-        double minY = Math.min(-antiTickSkipping, currentLook.getY()) + Math.min(-antiTickSkipping, lastLook.getY());
-        double minZ = Math.min(-antiTickSkipping, currentLook.getZ()) + Math.min(-antiTickSkipping, lastLook.getZ());
-        double maxX = Math.max(antiTickSkipping, currentLook.getX()) + Math.max(antiTickSkipping, lastLook.getX());
-        double maxY = Math.max(antiTickSkipping, currentLook.getY()) + Math.max(antiTickSkipping, lastLook.getY());
-        double maxZ = Math.max(antiTickSkipping, currentLook.getZ()) + Math.max(antiTickSkipping, lastLook.getZ());
+        Vec3 currentLook = currentRotation.normalize();
+        Vec3 lastLook = lastPitchYaw.normalize();
+        double minX = Math.min(-antiTickSkipping, currentLook.x()) + Math.min(-antiTickSkipping, lastLook.x());
+        double minY = Math.min(-antiTickSkipping, currentLook.y()) + Math.min(-antiTickSkipping, lastLook.y());
+        double minZ = Math.min(-antiTickSkipping, currentLook.z()) + Math.min(-antiTickSkipping, lastLook.z());
+        double maxX = Math.max(antiTickSkipping, currentLook.x()) + Math.max(antiTickSkipping, lastLook.x());
+        double maxY = Math.max(antiTickSkipping, currentLook.y()) + Math.max(antiTickSkipping, lastLook.y());
+        double maxZ = Math.max(antiTickSkipping, currentLook.z()) + Math.max(antiTickSkipping, lastLook.z());
 
         double threshold = Math.min(autoRescaleAmount, currentMotion.length());
         minX *= threshold;
@@ -724,8 +724,8 @@ public class ElytraOptimizeUtils {
         minZ = Math.max(-threshold, minZ);
         maxZ = Math.min(threshold, maxZ);
         // Box box = new Box(minX, minY, minZ, maxX, maxY, maxZ);
-        Vec3d v1 = lastTickVelocity;
-        Vec3d v3 = thisTickSimulationVelocity;
+        Vec3 v1 = lastTickVelocity;
+        Vec3 v3 = thisTickSimulationVelocity;
         double eMinX = Math.min(0, minX - v1.x);
         double eMaxX = Math.max(0, maxX - v1.x);
         double eMinY = Math.min(0, minY - v1.y);
@@ -756,12 +756,12 @@ public class ElytraOptimizeUtils {
         double maxScale = Math.max(exceedX, exceedZ);
 
         // 特殊情况: dx = dz = 0
-        Vec3d clampedMotion = maxScale > 1E-6 ? currentMotion.multiply(1 / maxScale) : currentMotion;
+        Vec3 clampedMotion = maxScale > 1E-6 ? currentMotion.scale(1 / maxScale) : currentMotion;
         // todo : add more angle restrict
         if (clampedMotion.y > 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMaxY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMaxY);
         } else if (clampedMotion.y < 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMinY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMinY);
         }
         clampedMotion = applySpeedLimit(clampedMotion);
 
@@ -770,9 +770,9 @@ public class ElytraOptimizeUtils {
         return clampedMotion;
     }
 
-    private static Vec3d applyAxisLimit3_0(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
-        if (currentMotion.lengthSquared() < 1E-6) {
+    private static Vec3 applyAxisLimit3_0(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, false);
         }
         ;
@@ -792,17 +792,17 @@ public class ElytraOptimizeUtils {
         return applyAxisLimit30(currentMotion, pitch, yaw, autoRescaleAmount, apply);
     }
 
-    private static Vec3d applyAxisLimit3_1(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
-        if (currentMotion.lengthSquared() < 1E-6) {
+    private static Vec3 applyAxisLimit3_1(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, false);
         }
         return applyAxisLimit30_Greedy(currentMotion, pitch, yaw, autoRescaleAmount, apply);
     }
 
-    public static Vec3d calculateTowardsTargetV3Direction(ElytraExtra.Al al, Vec3d targetPosition, double speed) {
-        Vec3d targetDirection = targetPosition.normalize();
-        Vec2f pitchYaw = EntityUtils.rotationToPitchYaw(targetDirection);
+    public static Vec3 calculateTowardsTargetV3Direction(ElytraExtra.Al al, Vec3 targetPosition, double speed) {
+        Vec3 targetDirection = targetPosition.normalize();
+        Vec2 pitchYaw = EntityUtils.rotationToPitchYaw(targetDirection);
         float p = pitchYaw.x;
         float y = pitchYaw.y;
         float startPitch;
@@ -825,8 +825,8 @@ public class ElytraOptimizeUtils {
         float endDot;
 
         Function<Float, Float> dotFunction = (pitch) -> {
-            Vec3d simulateVec3d = EntityUtils.pitchYawToRotation(pitch, y).normalize();
-            Vec3d tickSpeed = simulateAxisLimitSpeed(al, simulateVec3d.multiply(speed), pitch, y);
+            Vec3 simulateVec3d = EntityUtils.pitchYawToRotation(pitch, y).normalize();
+            Vec3 tickSpeed = simulateAxisLimitSpeed(al, simulateVec3d.scale(speed), pitch, y);
             float movingPitch = EntityUtils.rotationToPitch(tickSpeed.normalize());
             return movingPitch - p;
         };
@@ -853,9 +853,9 @@ public class ElytraOptimizeUtils {
         return EntityUtils.pitchYawToRotation(midPitch, y);
     }
 
-    public static Vec3d calculateLookTowardsTargetV3Direction(ElytraExtra.Al al, Vec3d targetPosition, double speed) {
-        Vec3d targetDirection = targetPosition.normalize();
-        Vec2f pitchYaw = EntityUtils.rotationToPitchYaw(targetDirection);
+    public static Vec3 calculateLookTowardsTargetV3Direction(ElytraExtra.Al al, Vec3 targetPosition, double speed) {
+        Vec3 targetDirection = targetPosition.normalize();
+        Vec2 pitchYaw = EntityUtils.rotationToPitchYaw(targetDirection);
         float p = pitchYaw.x;
         float y = pitchYaw.y;
         float startPitch;
@@ -878,9 +878,9 @@ public class ElytraOptimizeUtils {
         float endDot;
 
         Function<Float, Float> dotFunction = (pitch) -> {
-            Vec3d simulateVec3d = EntityUtils.pitchYawToRotation(pitch, y).normalize();
-            Vec3d tickSpeed = simulateAxisLimitSpeed(al, simulateVec3d.multiply(speed), pitch, y);
-            Vec3d predictLook = targetPosition.subtract(tickSpeed);
+            Vec3 simulateVec3d = EntityUtils.pitchYawToRotation(pitch, y).normalize();
+            Vec3 tickSpeed = simulateAxisLimitSpeed(al, simulateVec3d.scale(speed), pitch, y);
+            Vec3 predictLook = targetPosition.subtract(tickSpeed);
             float realNeedPitch = EntityUtils.rotationToPitch(predictLook.normalize());
             return realNeedPitch - pitch;
         };
@@ -907,20 +907,20 @@ public class ElytraOptimizeUtils {
         return EntityUtils.pitchYawToRotation(midPitch, y);
     }
 
-    public static Vec3d simulateAxisLimitSpeed(ElytraExtra.Al al, Vec3d currentMotion, float pitch, float yaw) {
+    public static Vec3 simulateAxisLimitSpeed(ElytraExtra.Al al, Vec3 currentMotion, float pitch, float yaw) {
         return applyAxisLimit(al, currentMotion, pitch, yaw, false, true);
     }
 
-    private static Vec3d simulateAxisLimitSpeed(
+    private static Vec3 simulateAxisLimitSpeed(
             ElytraExtra.Al al,
-            Vec3d currentMotion,
+            Vec3 currentMotion,
             float pitch,
             float yaw,
-            Vec3d lastVelocity,
+            Vec3 lastVelocity,
             float lastPitch,
             float lastYaw) {
         PlayerStateManager playerState = PlayerStateManager.INSTANCE;
-        Vec3d savedVelocity = playerState.lastKnownClientVelocity;
+        Vec3 savedVelocity = playerState.lastKnownClientVelocity;
         float savedPitch = playerState.lastPitch;
         float savedYaw = playerState.lastYaw;
         playerState.lastKnownClientVelocity = lastVelocity;
@@ -937,40 +937,40 @@ public class ElytraOptimizeUtils {
 
     public void onPreTravel() {}
 
-    public static void onPreElytraMovement(Event<Vec3d> currentMotion) {
+    public static void onPreElytraMovement(Event<Vec3> currentMotion) {
         if (packetToSend != null) {
-            mc.getNetworkHandler().sendPacket(packetToSend);
+            mc.getConnection().send(packetToSend);
             packetToSend = null;
         }
     }
 
-    private static PlayerMoveC2SPacket packetToSend;
+    private static ServerboundMovePlayerPacket packetToSend;
 
-    private static Vec3d applyAxisLimit4(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
+    private static Vec3 applyAxisLimit4(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
         return applyAxisLimit4_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);
     }
 
-    private static Vec3d applyAxisLimit4_0(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
-        if (currentMotion.lengthSquared() < 1E-6) {
+    private static Vec3 applyAxisLimit4_0(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, false);
         }
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
         if (!ViaFabricPlusHooks.isSupportDupRot()) {
             return applyAxisLimit3_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);
         }
-        Vec3d extraTargeting = null;
+        Vec3 extraTargeting = null;
         if (pitch > 0) {
             if (pitch > 60) {
                 return applyAxisLimit2(currentMotion, pitch, yaw, apply);
             } else {
                 double len = 1.01 - Math.abs(currentRotation.y);
-                Vec3d targetTo = new Vec3d(0, -len, 0);
-                double lenSqr = targetTo.lengthSquared();
+                Vec3 targetTo = new Vec3(0, -len, 0);
+                double lenSqr = targetTo.lengthSqr();
                 if (lenSqr < 1) {
-                    Vec3d horizontal =
-                            EntityUtils.pitchYawToRotation(0, yaw).normalize().multiply(Math.sqrt(1 - lenSqr));
+                    Vec3 horizontal =
+                            EntityUtils.pitchYawToRotation(0, yaw).normalize().scale(Math.sqrt(1 - lenSqr));
                     targetTo = targetTo.add(horizontal);
                 }
                 targetTo = targetTo.normalize();
@@ -981,12 +981,12 @@ public class ElytraOptimizeUtils {
                 return applyAxisLimit2(currentMotion, pitch, yaw, apply);
             } else {
                 //
-                Vec3d horizontal = new Vec3d(currentRotation.x, 0, currentRotation.z);
-                Vec3d targetHorizontal = EntityUtils.pitchYawToRotation(0, yaw);
+                Vec3 horizontal = new Vec3(currentRotation.x, 0, currentRotation.z);
+                Vec3 targetHorizontal = EntityUtils.pitchYawToRotation(0, yaw);
                 double scale = Math.min(1.01 / Math.abs(targetHorizontal.x), 1.01 / Math.abs(targetHorizontal.z));
-                targetHorizontal = targetHorizontal.multiply(scale);
-                Vec3d targetTo = targetHorizontal.subtract(horizontal);
-                double lenSqr = targetTo.lengthSquared();
+                targetHorizontal = targetHorizontal.scale(scale);
+                Vec3 targetTo = targetHorizontal.subtract(horizontal);
+                double lenSqr = targetTo.lengthSqr();
                 if (lenSqr < 1) {
                     targetTo = targetTo.add(0, Math.sqrt(1 - lenSqr), 0);
                 }
@@ -1003,17 +1003,17 @@ public class ElytraOptimizeUtils {
             PlayerStateManager.INSTANCE.lastPitch = extraPitch;
             PlayerStateManager.INSTANCE.lastYaw = extraYaw;
         }
-        Vec3d result = applyAxisLimit30(currentMotion, pitch, yaw, autoRescaleAmount, apply);
+        Vec3 result = applyAxisLimit30(currentMotion, pitch, yaw, autoRescaleAmount, apply);
         PlayerStateManager.INSTANCE.lastPitch = lastPitch;
         PlayerStateManager.INSTANCE.lastYaw = lastYaw;
         return result;
     }
 
-    private static Vec3d applyAxisLimit30_Greedy(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean realApply) {
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
-        Vec3d lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
-        Vec3d thisTickSimulationVelocity =
+    private static Vec3 applyAxisLimit30_Greedy(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean realApply) {
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 lastTickVelocity = PlayerStateManager.INSTANCE.lastKnownClientVelocity;
+        Vec3 thisTickSimulationVelocity =
                 PlayerStateManager.INSTANCE.lastInWater || PlayerStateManager.INSTANCE.lastInLava
                         ? EntityUtils.simulateTravelInFluidVelocity(
                                 lastTickVelocity,
@@ -1023,17 +1023,17 @@ public class ElytraOptimizeUtils {
                         : EntityUtils.calculateGlidingVelocity(mc.player, lastTickVelocity, currentRotation, true);
 
         // --- fireworksBox 构造 (保持不变) ---
-        Vec3d lastPitchYaw = EntityUtils.pitchYawToRotation(
+        Vec3 lastPitchYaw = EntityUtils.pitchYawToRotation(
                 PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
         double antiTickSkipping = 0.05;
-        Vec3d currentLook = currentRotation.normalize();
-        Vec3d lastLook = lastPitchYaw.normalize();
-        double minX = Math.min(-antiTickSkipping, currentLook.getX()) + Math.min(-antiTickSkipping, lastLook.getX());
-        double minY = Math.min(-antiTickSkipping, currentLook.getY()) + Math.min(-antiTickSkipping, lastLook.getY());
-        double minZ = Math.min(-antiTickSkipping, currentLook.getZ()) + Math.min(-antiTickSkipping, lastLook.getZ());
-        double maxX = Math.max(antiTickSkipping, currentLook.getX()) + Math.max(antiTickSkipping, lastLook.getX());
-        double maxY = Math.max(antiTickSkipping, currentLook.getY()) + Math.max(antiTickSkipping, lastLook.getY());
-        double maxZ = Math.max(antiTickSkipping, currentLook.getZ()) + Math.max(antiTickSkipping, lastLook.getZ());
+        Vec3 currentLook = currentRotation.normalize();
+        Vec3 lastLook = lastPitchYaw.normalize();
+        double minX = Math.min(-antiTickSkipping, currentLook.x()) + Math.min(-antiTickSkipping, lastLook.x());
+        double minY = Math.min(-antiTickSkipping, currentLook.y()) + Math.min(-antiTickSkipping, lastLook.y());
+        double minZ = Math.min(-antiTickSkipping, currentLook.z()) + Math.min(-antiTickSkipping, lastLook.z());
+        double maxX = Math.max(antiTickSkipping, currentLook.x()) + Math.max(antiTickSkipping, lastLook.x());
+        double maxY = Math.max(antiTickSkipping, currentLook.y()) + Math.max(antiTickSkipping, lastLook.y());
+        double maxZ = Math.max(antiTickSkipping, currentLook.z()) + Math.max(antiTickSkipping, lastLook.z());
 
         double threshold = Math.min(autoRescaleAmount, currentMotion.length());
         minX *= threshold;
@@ -1049,8 +1049,8 @@ public class ElytraOptimizeUtils {
         minZ = Math.max(-threshold, minZ);
         maxZ = Math.min(threshold, maxZ);
         // Box box = new Box(minX, minY, minZ, maxX, maxY, maxZ);
-        Vec3d v1 = lastTickVelocity;
-        Vec3d v3 = thisTickSimulationVelocity;
+        Vec3 v1 = lastTickVelocity;
+        Vec3 v3 = thisTickSimulationVelocity;
         double eMinX = Math.min(0, minX - v1.x);
         double eMaxX = Math.max(0, maxX - v1.x);
         double eMinY = Math.min(0, minY - v1.y);
@@ -1070,22 +1070,22 @@ public class ElytraOptimizeUtils {
         // ??????????????????????????????????????????????????????????????????????????
         // dy
 
-        Vec3d clampedMotion = currentMotion;
+        Vec3 clampedMotion = currentMotion;
         // todo : add more angle restrict
         if (clampedMotion.y > 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMaxY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMaxY);
         } else if (clampedMotion.y < 0) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Y, uMinY);
+            clampedMotion = clampedMotion.with(Direction.Axis.Y, uMinY);
         }
         if (Math.abs(uMaxX) > Math.abs(uMinX)) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.X, uMaxX);
+            clampedMotion = clampedMotion.with(Direction.Axis.X, uMaxX);
         } else {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.X, uMinX);
+            clampedMotion = clampedMotion.with(Direction.Axis.X, uMinX);
         }
         if (Math.abs(uMaxZ) > Math.abs(uMinZ)) {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Z, uMaxZ);
+            clampedMotion = clampedMotion.with(Direction.Axis.Z, uMaxZ);
         } else {
-            clampedMotion = clampedMotion.withAxis(Direction.Axis.Z, uMinZ);
+            clampedMotion = clampedMotion.with(Direction.Axis.Z, uMinZ);
         }
         clampedMotion = applySpeedLimit(clampedMotion);
         // 已在盒内，无需缩放
@@ -1105,26 +1105,26 @@ public class ElytraOptimizeUtils {
         return clampedMotion;
     }
 
-    private static Vec3d applyAxisLimit5_0(
-            Vec3d currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
-        if (currentMotion.lengthSquared() < 1E-6) {
+    private static Vec3 applyAxisLimit5_0(
+            Vec3 currentMotion, float pitch, float yaw, double autoRescaleAmount, boolean apply) {
+        if (currentMotion.lengthSqr() < 1E-6) {
             return applyAxisLimitWithoutAlgorithm(currentMotion, pitch, yaw, apply, false);
         }
-        Vec3d currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
+        Vec3 currentRotation = EntityUtils.pitchYawToRotation(pitch, yaw);
         if (!ViaFabricPlusHooks.isSupportDupRot()) {
             return applyAxisLimit3_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);
         }
-        Vec3d extraTargeting = null;
+        Vec3 extraTargeting = null;
         if (pitch > 0) {
             if (pitch > 60) {
                 return applyAxisLimit2(currentMotion, pitch, yaw, apply);
             } else {
                 double len = 1.01 - Math.abs(currentRotation.y);
-                Vec3d targetTo = new Vec3d(0, -len, 0);
-                double lenSqr = targetTo.lengthSquared();
+                Vec3 targetTo = new Vec3(0, -len, 0);
+                double lenSqr = targetTo.lengthSqr();
                 if (lenSqr < 1) {
-                    Vec3d horizontal =
-                            EntityUtils.pitchYawToRotation(0, yaw).normalize().multiply(Math.sqrt(1 - lenSqr));
+                    Vec3 horizontal =
+                            EntityUtils.pitchYawToRotation(0, yaw).normalize().scale(Math.sqrt(1 - lenSqr));
                     targetTo = targetTo.add(horizontal);
                 }
                 targetTo = targetTo.normalize();
@@ -1147,7 +1147,7 @@ public class ElytraOptimizeUtils {
             PlayerStateManager.INSTANCE.lastPitch = extraPitch;
             PlayerStateManager.INSTANCE.lastYaw = extraYaw;
         }
-        Vec3d result = applyAxisLimit30_Greedy(currentMotion, pitch, yaw, autoRescaleAmount, apply);
+        Vec3 result = applyAxisLimit30_Greedy(currentMotion, pitch, yaw, autoRescaleAmount, apply);
         PlayerStateManager.INSTANCE.lastPitch = lastPitch;
         PlayerStateManager.INSTANCE.lastYaw = lastYaw;
         return result;

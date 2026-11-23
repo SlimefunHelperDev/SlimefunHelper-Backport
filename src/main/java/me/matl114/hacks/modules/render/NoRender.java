@@ -1,5 +1,6 @@
 package me.matl114.hacks.modules.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.RenderListener;
@@ -13,18 +14,17 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityStatusEffectS2CPacket;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 public class NoRender extends BaseModule {
     public static NoRender INSTANCE;
@@ -101,7 +101,7 @@ public class NoRender extends BaseModule {
 
     public final NBTRef<EntrySet<BlockEntityType<?>>> blockEntityTypes = builder(
                     worldEffect.add("block-entity-types"), EntrySet.<BlockEntityType<?>>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^()$"), Registries.BLOCK_ENTITY_TYPE))
+            .defaultValue(new EntrySet<>(new Regex("^()$"), BuiltInRegistries.BLOCK_ENTITY_TYPE))
             .build();
 
     public final FlagRef noNausea = flagBuilder(effectSetting.add("no-nausea")).build();
@@ -115,9 +115,9 @@ public class NoRender extends BaseModule {
     public final FlagRef noEffectForce =
             flagBuilder(effectSetting.add("force-no")).build();
 
-    public final NBTRef<EntrySet<StatusEffect>> noEffectTypes = builder(
-                    effectSetting.add("types"), EntrySet.<StatusEffect>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(blindness|darkness|nausea)$"), Registries.STATUS_EFFECT))
+    public final NBTRef<EntrySet<MobEffect>> noEffectTypes = builder(
+                    effectSetting.add("types"), EntrySet.<MobEffect>parameter())
+            .defaultValue(new EntrySet<>(new Regex("^(blindness|darkness|nausea)$"), BuiltInRegistries.MOB_EFFECT))
             .build();
 
     public final FlagRef noFlyFov = flagBuilder(fovEffect.add("fly")).build();
@@ -156,14 +156,15 @@ public class NoRender extends BaseModule {
 
     public final NBTRef<EntrySet<ParticleType<?>>> particleTypes = builder(
                     particle.add("types"), EntrySet.<ParticleType<?>>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^()$"), Registries.PARTICLE_TYPE))
+            .defaultValue(new EntrySet<>(new Regex("^()$"), BuiltInRegistries.PARTICLE_TYPE))
             .build();
 
     @Override
     public void registerAll() {
         super.registerAll();
-        registerListener(Listener.getPacketPoint().getChannel(EntityStatusEffectS2CPacket.class), this::doCancelEffect);
-        registerListener(Listener.getPacketPoint().getChannel(EntitySpawnS2CPacket.class), this::doCancelSpawn);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundUpdateMobEffectPacket.class), this::doCancelEffect);
+        registerListener(Listener.getPacketPoint().getChannel(ClientboundAddEntityPacket.class), this::doCancelSpawn);
         registerListener(RenderListener.getApplyWorldBobView(), this::onApplyWorldBobView);
         registerListener(
                 Listener.getParticleCreateListener().getChannel(ParticleTypes.RAIN), this::doParticleSpawnWeather);
@@ -174,18 +175,18 @@ public class NoRender extends BaseModule {
         registerListener(RenderListener.getEntityRenderListener(), this::doCancelRender);
     }
 
-    public void doCancelEffect(Event<EntityStatusEffectS2CPacket> packet) {
+    public void doCancelEffect(Event<ClientboundUpdateMobEffectPacket> packet) {
         if (checkNull()) return;
         if (enable.get()
                 && noEffectForce.get()
-                && noEffectTypes.get().test(packet.context.getEffectId().value())) {
+                && noEffectTypes.get().test(packet.context.getEffect().value())) {
             packet.cancel();
         }
     }
 
-    public void doCancelSpawn(Event<EntitySpawnS2CPacket> packet) {
+    public void doCancelSpawn(Event<ClientboundAddEntityPacket> packet) {
         if (checkNull()) return;
-        if (enable.get() && ignoreSpawn.get() && types.get().test(packet.context.getEntityType())) {
+        if (enable.get() && ignoreSpawn.get() && types.get().test(packet.context.getType())) {
             packet.cancel();
         }
     }
@@ -207,7 +208,7 @@ public class NoRender extends BaseModule {
     public void doParticleSpawnWeather(Event<Particle> event) {
         if (checkNull()) return;
         if (enable.get() && noWeather.get()) {
-            if (mc.world.isRaining()) {
+            if (mc.level.isRaining()) {
                 event.cancel();
             }
         }
@@ -218,7 +219,7 @@ public class NoRender extends BaseModule {
             return;
         }
         if (enable.get() && ignoreParticle.get()) {
-            ParticleEffect p = event.getArgs(0);
+            ParticleOptions p = event.getArgs(0);
             if (particleTypes.get().test(p.getType())) {
                 event.cancel();
             }
@@ -283,7 +284,7 @@ public class NoRender extends BaseModule {
         return isActive() && noWorldBobView.get();
     }
 
-    public void onApplyWorldBobView(Event<MatrixStack> event) {
+    public void onApplyWorldBobView(Event<PoseStack> event) {
         if (noWorldBobView()) {
             event.cancel();
         }

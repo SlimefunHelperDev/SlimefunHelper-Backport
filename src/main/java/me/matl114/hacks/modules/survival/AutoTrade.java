@@ -33,22 +33,22 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.village.TradeOffer;
-import net.minecraft.village.TradeOfferList;
-import net.minecraft.village.VillagerProfession;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public class AutoTrade extends BaseModule {
     private static final String COOLDOWN_METADATA_KEY = "slimefunhelper:auto_trade/cooldown_tick";
@@ -85,18 +85,18 @@ public class AutoTrade extends BaseModule {
 
     public final NBTRef<EntrySet<VillagerProfession>> villagerTypes = builder(
                     root.add("villager-types"), EntrySet.<VillagerProfession>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(?!none$|nitwit$).*"), Registries.VILLAGER_PROFESSION))
+            .defaultValue(new EntrySet<>(new Regex("^(?!none$|nitwit$).*"), BuiltInRegistries.VILLAGER_PROFESSION))
             .build();
 
     public final NBTRef<EntrySet<Item>> tradeItemTypes = builder(
                     root.add("trade-item-types"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of()))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of()))
             .build();
 
     private final PathingSchedular pathingSchedular = new PathingSchedular();
     private final AdjustmentSchedular adjustmentSchedular = new AdjustmentSchedular();
 
-    private VillagerEntity pendingVillager;
+    private Villager pendingVillager;
     private TradeTarget pendingTarget;
     private TradeTarget currentTarget;
     private int pendingInteractionTick = Integer.MIN_VALUE;
@@ -161,7 +161,7 @@ public class AutoTrade extends BaseModule {
             return;
         }
 
-        if (mc.currentScreen != null) {
+        if (mc.screen != null) {
             tickSchedulers();
             return;
         }
@@ -196,12 +196,12 @@ public class AutoTrade extends BaseModule {
     }
 
     private boolean processPendingTrade(int tick) {
-        if (!(mc.currentScreen instanceof MerchantScreen screen) || !isPendingScreen(screen)) {
+        if (!(mc.screen instanceof MerchantScreen screen) || !isPendingScreen(screen)) {
             return false;
         }
 
-        MerchantScreenHandler handler = screen.getScreenHandler();
-        TradeOfferList offers = handler.getRecipes();
+        MerchantMenu handler = screen.getMenu();
+        MerchantOffers offers = handler.getOffers();
         if (offers.isEmpty()) {
             return false;
         }
@@ -209,7 +209,7 @@ public class AutoTrade extends BaseModule {
         int offerIndex = findOffer(offers);
         if (offerIndex >= 0) {
             MerchantScreenAccess.of(screen).setSelectedIndex(offerIndex);
-            mc.interactionManager.clickSlot(handler.syncId, 2, 1, SlotActionType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 1, ClickType.PICKUP, mc.player);
         }
         closeScreenTick = tick + 1;
         return true;
@@ -230,16 +230,16 @@ public class AutoTrade extends BaseModule {
     }
 
     private void closePendingScreen() {
-        if (pendingVillager != null && mc.currentScreen instanceof MerchantScreen screen && isPendingScreen(screen)) {
-            screen.close();
+        if (pendingVillager != null && mc.screen instanceof MerchantScreen screen && isPendingScreen(screen)) {
+            screen.onClose();
         }
     }
 
-    private int findOffer(TradeOfferList offers) {
+    private int findOffer(MerchantOffers offers) {
         for (int i = 0; i < offers.size(); i++) {
-            TradeOffer offer = offers.get(i);
-            if (!offer.isDisabled()
-                    && tradeItemTypes.get().test(offer.getSellItem().getItem())) {
+            MerchantOffer offer = offers.get(i);
+            if (!offer.isOutOfStock()
+                    && tradeItemTypes.get().test(offer.getResult().getItem())) {
                 return i;
             }
         }
@@ -271,10 +271,10 @@ public class AutoTrade extends BaseModule {
 
     private List<TradeTarget> collectTradeTargets() {
         return mc
-                .world
-                .getEntitiesByType(
+                .level
+                .getEntities(
                         EntityType.VILLAGER,
-                        mc.player.getBoundingBox().expand(searchRadius.get()),
+                        mc.player.getBoundingBox().inflate(searchRadius.get()),
                         this::isTradeCandidate)
                 .stream()
                 .map(this::createTradeTarget)
@@ -319,7 +319,7 @@ public class AutoTrade extends BaseModule {
         return true;
     }
 
-    private TradeTarget createTradeTarget(VillagerEntity villager) {
+    private TradeTarget createTradeTarget(Villager villager) {
         BlockPos workstation = findWorkStation(villager);
         BlockPos pathPos = workstation == null ? null : findWorkStationOuterPos(villager, workstation);
         return new TradeTarget(villager, workstation, pathPos, -1);
@@ -385,103 +385,103 @@ public class AutoTrade extends BaseModule {
     }
 
     private double distanceToPlayer(TradeTarget target) {
-        return target.villager().getPos().squaredDistanceTo(mc.player.getPos());
+        return target.villager().position().distanceToSqr(mc.player.position());
     }
 
-    private boolean isTradeCandidate(VillagerEntity villager) {
+    private boolean isTradeCandidate(Villager villager) {
         if (!EntityUtils.isEntityValid(villager)) {
             return false;
         }
-        RegistryKey<VillagerProfession> profession =
-                villager.getVillagerData().profession().getKey().orElse(null);
-        return profession != null && villagerTypes.get().test(Registries.VILLAGER_PROFESSION.get(profession));
+        ResourceKey<VillagerProfession> profession =
+                villager.getVillagerData().profession().unwrapKey().orElse(null);
+        return profession != null
+                && villagerTypes.get().test(BuiltInRegistries.VILLAGER_PROFESSION.getValue(profession));
     }
 
-    private boolean isWithinInteractionRange(VillagerEntity villager) {
-        return TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), villager);
+    private boolean isWithinInteractionRange(Villager villager) {
+        return TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), villager);
     }
 
-    private BlockPos findWorkStation(VillagerEntity villager) {
+    private BlockPos findWorkStation(Villager villager) {
         AutoLibrarian autoLibrarian = SurvivalTasks.getAutoLibrarian();
         return autoLibrarian == null ? null : autoLibrarian.findWorkStation(villager);
     }
 
-    private BlockPos findWorkStationOuterPos(VillagerEntity villager, BlockPos workstation) {
-        Direction facing =
-                MathUtils.getHorizontalFacing(workstation.toCenterPos().subtract(villager.getPos()));
-        Direction clockwise = facing.rotateClockwise(Direction.Axis.Y);
-        BlockPos pathPos = workstation.add(0, 1, 0).offset(clockwise);
-        BlockState state = mc.world.getBlockState(pathPos);
-        if (!state.getCollisionShape(mc.world, pathPos, ShapeContext.of(mc.player))
+    private BlockPos findWorkStationOuterPos(Villager villager, BlockPos workstation) {
+        Direction facing = MathUtils.getHorizontalFacing(workstation.getCenter().subtract(villager.position()));
+        Direction clockwise = facing.getClockWise(Direction.Axis.Y);
+        BlockPos pathPos = workstation.offset(0, 1, 0).relative(clockwise);
+        BlockState state = mc.level.getBlockState(pathPos);
+        if (!state.getCollisionShape(mc.level, pathPos, CollisionContext.of(mc.player))
                 .isEmpty()) {
-            pathPos = workstation.add(0, 1, 0).offset(clockwise.getOpposite());
+            pathPos = workstation.offset(0, 1, 0).relative(clockwise.getOpposite());
         }
         return pathPos;
     }
 
     private IPathGoal processGoal() {
-        if (pendingVillager != null || mc.currentScreen != null || currentTarget == null) {
+        if (pendingVillager != null || mc.screen != null || currentTarget == null) {
             return null;
         }
         if (currentTarget.pathPos() != null) {
             return new GoalNearBlockPos(currentTarget.pathPos());
         }
-        return PathingSchedular.pathToOrNearStopGoal(currentTarget.villager().getBlockPos(), PATH_STOP_DISTANCE);
+        return PathingSchedular.pathToOrNearStopGoal(currentTarget.villager().blockPosition(), PATH_STOP_DISTANCE);
     }
 
-    private Vec3d adjustmentGoal() {
+    private Vec3 adjustmentGoal() {
         if (!adjustmentControl.get() || pendingVillager != null || currentTarget == null) {
             return null;
         }
         if (currentTarget.workstation() == null) {
-            return isWithinTwoBlocks(currentTarget.villager().getBlockPos())
-                    ? currentTarget.villager().getPos()
+            return isWithinTwoBlocks(currentTarget.villager().blockPosition())
+                    ? currentTarget.villager().position()
                     : null;
         }
 
-        BlockPos workspace = currentTarget.workstation().add(0, 1, 0);
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos workspace = currentTarget.workstation().offset(0, 1, 0);
+        BlockPos playerPos = mc.player.blockPosition();
         int manDistance = MathUtils.getManhattanDistance(workspace, playerPos);
         if (manDistance <= 1) {
             Direction facing = MathUtils.getHorizontalFacing(currentTarget
                     .workstation()
-                    .toCenterPos()
-                    .subtract(currentTarget.villager().getPos()));
-            Direction left = facing.rotateYClockwise();
-            Direction right = facing.rotateYCounterclockwise();
-            BlockPos leftPos = workspace.offset(left);
-            BlockPos rightPos = workspace.offset(right);
+                    .getCenter()
+                    .subtract(currentTarget.villager().position()));
+            Direction left = facing.getClockWise();
+            Direction right = facing.getCounterClockWise();
+            BlockPos leftPos = workspace.relative(left);
+            BlockPos rightPos = workspace.relative(right);
             if (Objects.equals(playerPos, leftPos)) {
-                Vec3d corner = playerPos
-                        .toBottomCenterPos()
-                        .offset(facing.getOpposite(), 0.2)
-                        .offset(right, 0.15);
-                if (MathUtils.isInBox(corner, mc.player.getPos(), 0.05)) {
+                Vec3 corner = playerPos
+                        .getBottomCenter()
+                        .relative(facing.getOpposite(), 0.2)
+                        .relative(right, 0.15);
+                if (MathUtils.isInBox(corner, mc.player.position(), 0.05)) {
                     return null;
                 }
-                return corner.offset(facing.getOpposite(), 0.5);
+                return corner.relative(facing.getOpposite(), 0.5);
             } else if (Objects.equals(playerPos, rightPos)) {
-                Vec3d corner = playerPos
-                        .toBottomCenterPos()
-                        .offset(facing.getOpposite(), 0.23)
-                        .offset(left, 0.15);
-                if (MathUtils.isInBox(corner, mc.player.getPos(), 0.05)) {
+                Vec3 corner = playerPos
+                        .getBottomCenter()
+                        .relative(facing.getOpposite(), 0.23)
+                        .relative(left, 0.15);
+                if (MathUtils.isInBox(corner, mc.player.position(), 0.05)) {
                     return null;
                 }
-                return corner.offset(facing.getOpposite(), 0.5);
+                return corner.relative(facing.getOpposite(), 0.5);
             } else if (Objects.equals(playerPos, workspace)) {
-                return MathUtils.isInBox(leftPos.toCenterPos(), mc.player.getPos(), 1)
-                        ? leftPos.toBottomCenterPos()
-                        : rightPos.toBottomCenterPos();
+                return MathUtils.isInBox(leftPos.getCenter(), mc.player.position(), 1)
+                        ? leftPos.getBottomCenter()
+                        : rightPos.getBottomCenter();
             }
         } else if (manDistance == 2) {
-            return currentTarget.villager().getPos();
+            return currentTarget.villager().position();
         }
         return null;
     }
 
     private boolean isWithinTwoBlocks(BlockPos pos) {
-        return MathUtils.getManhattanDistance(pos, mc.player.getBlockPos()) <= 2;
+        return MathUtils.getManhattanDistance(pos, mc.player.blockPosition()) <= 2;
     }
 
     {
@@ -490,12 +490,12 @@ public class AutoTrade extends BaseModule {
                         && baritoneControl.get()
                         && currentTarget != null
                         && pendingVillager == null
-                        && mc.currentScreen == null)
+                        && mc.screen == null)
                 .processGoal(this::processGoal);
         adjustmentSchedular.adjustRange(1.5D).center(this::adjustmentGoal);
     }
 
-    private boolean isOnCooldown(VillagerEntity villager) {
+    private boolean isOnCooldown(Villager villager) {
         if (!(villager instanceof MetadataHolder holder)) {
             return false;
         }
@@ -503,7 +503,7 @@ public class AutoTrade extends BaseModule {
         return lastInteraction != null && Tasks.getTick() - lastInteraction < cooldown.get();
     }
 
-    private void markCooldown(VillagerEntity villager, int tick) {
+    private void markCooldown(Villager villager, int tick) {
         if (villager instanceof MetadataHolder holder) {
             holder.getMetadata().put(this, COOLDOWN_METADATA_KEY, (long) tick);
         }
@@ -513,5 +513,5 @@ public class AutoTrade extends BaseModule {
 
     private record TradeLine(List<TradeTarget> targets) {}
 
-    private record TradeTarget(VillagerEntity villager, BlockPos workstation, BlockPos pathPos, int lineIndex) {}
+    private record TradeTarget(Villager villager, BlockPos workstation, BlockPos pathPos, int lineIndex) {}
 }

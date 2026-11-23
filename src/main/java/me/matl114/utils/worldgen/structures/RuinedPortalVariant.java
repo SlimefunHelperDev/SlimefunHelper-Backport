@@ -1,9 +1,9 @@
 package me.matl114.utils.worldgen.structures;
 
 import java.util.Set;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ChunkPos;
 
 /** Cubiomes 1.21.x ruined portal template and placement flags. */
 public record RuinedPortalVariant(
@@ -113,7 +113,7 @@ public record RuinedPortalVariant(
                     default -> underground ? VerticalPlacement.UNDERGROUND : VerticalPlacement.ON_LAND_SURFACE;
                 };
         return new RuinedPortalVariant(
-                Identifier.ofVanilla("ruined_portal/" + templateName),
+                Identifier.withDefaultNamespace("ruined_portal/" + templateName),
                 family,
                 rotation,
                 mirrored,
@@ -128,7 +128,7 @@ public record RuinedPortalVariant(
     public BlockPos chestPosition(BlockPos structureOrigin) {
         int[] transformed = transformTemplatePoint(
                 templateData.chestX(), templateData.chestZ(), templateData.sizeX() / 2, templateData.sizeZ() / 2);
-        return structureOrigin.add(transformed[0], templateData.chestY(), transformed[1]);
+        return structureOrigin.offset(transformed[0], templateData.chestY(), transformed[1]);
     }
 
     public HorizontalBounds horizontalBounds(StructurePosition structure) {
@@ -163,7 +163,7 @@ public record RuinedPortalVariant(
                     case "nether_wastes" -> "nether";
                     default -> null;
                 };
-        return Identifier.ofVanilla(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
+        return Identifier.withDefaultNamespace(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
     }
 
     int originY(long seed, StructurePosition structure, CubiomesOverworldBiomeSampler terrain) {
@@ -251,7 +251,7 @@ public record RuinedPortalVariant(
                     case "nether_wastes" -> "nether";
                     default -> null;
                 };
-        return Identifier.ofVanilla(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
+        return Identifier.withDefaultNamespace(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
     }
 
     public enum VerticalPlacement {

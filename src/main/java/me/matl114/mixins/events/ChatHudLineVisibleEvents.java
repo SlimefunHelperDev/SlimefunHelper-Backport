@@ -5,12 +5,12 @@ import java.util.Set;
 import me.matl114.accessors.events.ChatHudLineAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.hud.ChatHudLine;
+import net.minecraft.client.GuiMessage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Environment(EnvType.CLIENT)
-@Mixin(ChatHudLine.Visible.class)
+@Mixin(GuiMessage.Line.class)
 public abstract class ChatHudLineVisibleEvents implements ChatHudLineAccess {
     @Unique
     private final Set<String> uniqueMessageIds = new HashSet<>();

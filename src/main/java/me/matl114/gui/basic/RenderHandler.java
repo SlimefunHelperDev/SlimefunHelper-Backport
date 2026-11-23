@@ -5,13 +5,13 @@ import java.util.function.Supplier;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.item.ItemStack;
 
 public interface RenderHandler {
     /**
@@ -244,9 +244,9 @@ public interface RenderHandler {
         });
     }
 
-    public static MinecraftClient mc = MinecraftClient.getInstance();
+    public static Minecraft mc = Minecraft.getInstance();
 
-    public static RenderHandler ofScrollableText(Text text, int color) {
+    public static RenderHandler ofScrollableText(Component text, int color) {
         final int color1 = color;
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             drawScrollableText(
@@ -261,7 +261,7 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofAutoScaleText(Text text, int color) {
+    public static RenderHandler ofAutoScaleText(Component text, int color) {
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             RenderHandler.drawScaledText0(
                     context,
@@ -279,7 +279,7 @@ public interface RenderHandler {
     public static void drawScrollableText(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int startX,
             int startY,
             int endX,
@@ -291,20 +291,21 @@ public interface RenderHandler {
     public static void drawScrollableText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int centerX,
             int startX,
             int startY,
             int endX,
             int endY,
             int color) {
-        drawScrollableText0(context, textRenderer, text.asOrderedText(), centerX, startX, startY, endX, endY, color);
+        drawScrollableText0(
+                context, textRenderer, text.getVisualOrderText(), centerX, startX, startY, endX, endY, color);
     }
 
     public static void drawScrollableText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int centerX,
             int startX,
             int startY,
@@ -318,15 +319,15 @@ public interface RenderHandler {
         int l;
         if (i > k) {
             l = i - k;
-            double d = (double) Util.getMeasuringTimeMs() / 1000.0;
+            double d = (double) Util.getMillis() / 1000.0;
             double e = Math.max((double) l * 0.5, 3.0);
             double f = Math.sin(1.5707963267948966 * Math.cos(6.283185307179586 * d / e)) / 2.0 + 0.5;
-            double g = MathHelper.lerp(f, 0.0, (double) l);
+            double g = Mth.lerp(f, 0.0, (double) l);
             context.enableScissor(startX, startY, endX, endY);
             context.drawText(textRenderer, text, startX - (int) g, j, color, false);
             context.disableScissor();
         } else {
-            l = MathHelper.clamp(centerX, startX + i / 2, endX - i / 2);
+            l = Mth.clamp(centerX, startX + i / 2, endX - i / 2);
             context.drawCenteredTextWithShadow(textRenderer, text, l, j, color);
         }
     }
@@ -334,20 +335,20 @@ public interface RenderHandler {
     public static void drawScaledText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int startX,
             float startY,
             int endX,
             float endY,
             int color,
             TextAlign alignment) {
-        drawScaledText0(context, textRenderer, text.asOrderedText(), startX, startY, endX, endY, color, alignment);
+        drawScaledText0(context, textRenderer, text.getVisualOrderText(), startX, startY, endX, endY, color, alignment);
     }
 
     public static void drawScaledText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int startX,
             float startY,
             int endX,
@@ -392,7 +393,7 @@ public interface RenderHandler {
     public static void drawScrollingText(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int startX,
             int startY,
             int endX,
@@ -409,7 +410,7 @@ public interface RenderHandler {
 
         int overflow = textWidth - availableWidth;
         double period = Math.max(overflow * 0.5, 3.0);
-        double phase = (double) Util.getMeasuringTimeMs() / 1000.0;
+        double phase = (double) Util.getMillis() / 1000.0;
         int offset =
                 (int) (Math.sin(Math.PI * Math.cos(2.0 * Math.PI * phase / period)) / 2.0 * overflow + overflow / 2.0);
         context.enableScissor(startX + 2, startY, endX - 2, endY);

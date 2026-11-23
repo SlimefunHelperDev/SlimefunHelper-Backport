@@ -1,5 +1,6 @@
 package me.matl114.events.model;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -10,23 +11,22 @@ import lombok.AllArgsConstructor;
 import lombok.With;
 import me.matl114.accessors.events.ItemRenderStateAccess;
 import me.matl114.events.RenderListener;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.item.ItemModelManager;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.Vector2f;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Atlases;
-import net.minecraft.util.HeldItemContext;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -73,12 +73,12 @@ public interface GuiModel {
     }
 
     default void update(
-            ItemRenderState renderState,
+            ItemStackRenderState renderState,
             ItemStack stack,
-            ItemModelManager resolver,
+            ItemModelResolver resolver,
             ItemDisplayContext displayContext,
-            @Nullable ClientWorld world,
-            @Nullable HeldItemContext heldItemContext,
+            @Nullable ClientLevel world,
+            @Nullable ItemOwner heldItemContext,
             int seed) {
         Entry entry = updateAndSubmit(renderState, stack, resolver, displayContext, world, heldItemContext, seed);
         if (entry != null) {
@@ -92,23 +92,23 @@ public interface GuiModel {
 
     // do not call
     public Entry updateAndSubmit(
-            ItemRenderState renderState,
+            ItemStackRenderState renderState,
             ItemStack stack,
-            ItemModelManager resolver,
+            ItemModelResolver resolver,
             ItemDisplayContext displayContext,
-            @Nullable ClientWorld world,
-            @Nullable HeldItemContext heldItemContext,
+            @Nullable ClientLevel world,
+            @Nullable ItemOwner heldItemContext,
             int seed);
 
     public static class BlankGuiModel implements GuiModel {
         @Override
         public Entry updateAndSubmit(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             return null;
         }
@@ -120,18 +120,18 @@ public interface GuiModel {
 
         @Override
         public Entry updateAndSubmit(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             if (itemStack != null && !itemStack.isEmpty()) {
-                ItemRenderState state2 = new ItemRenderState();
+                ItemStackRenderState state2 = new ItemStackRenderState();
 
                 // init attached info
-                resolver.clearAndUpdate(state2, itemStack, displayContext, world, heldItemContext, seed);
+                resolver.updateForTopItem(state2, itemStack, displayContext, world, heldItemContext, seed);
                 return new Entry(null, state2);
             }
             return null;
@@ -144,18 +144,18 @@ public interface GuiModel {
 
         @Override
         public Entry updateAndSubmit(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             if (itemModel == null) {
                 return null;
             }
 
-            ItemRenderState state2 = new ItemRenderState();
+            ItemStackRenderState state2 = new ItemStackRenderState();
             state2.clear();
             ItemRenderStateAccess.of(state2).setDisplayContext(displayContext);
             state2.setOversizedInGui(false);
@@ -171,27 +171,27 @@ public interface GuiModel {
 
         @Override
         public Entry updateAndSubmit(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
-            Sprite sprite = MinecraftClient.getInstance()
+            TextureAtlasSprite sprite = Minecraft.getInstance()
                     .getAtlasManager()
-                    .getAtlasTexture(Atlases.GUI)
+                    .getAtlasOrThrow(AtlasIds.GUI)
                     .getSprite(spriteId);
-            ItemRenderState state = new ItemRenderState();
+            ItemStackRenderState state = new ItemStackRenderState();
             ItemRenderStateAccess.of(state).setDisplayContext(displayContext);
-            ItemRenderState.LayerRenderState layer = state.newLayer();
-            layer.setRenderLayer(RenderLayers.entityTranslucent(sprite.getAtlasId()));
-            layer.setUseLight(false);
+            ItemStackRenderState.LayerRenderState layer = state.newLayer();
+            layer.setRenderType(RenderTypes.entityTranslucent(sprite.atlasLocation()));
+            layer.setUsesBlockLight(false);
 
-            float minU = sprite.getMinU();
-            float maxU = sprite.getMaxU();
-            float minV = sprite.getMinV();
-            float maxV = sprite.getMaxV();
+            float minU = sprite.getU0();
+            float maxU = sprite.getU1();
+            float minV = sprite.getV0();
+            float maxV = sprite.getV1();
             float z = 8.5F / 16.0F;
             Vector3fc[] vertices = {
                 new Vector3f(0.0F, 1.0F, z),
@@ -199,17 +199,17 @@ public interface GuiModel {
                 new Vector3f(1.0F, 0.0F, z),
                 new Vector3f(1.0F, 1.0F, z)
             };
-            layer.setVertices(() -> vertices);
-            layer.getQuads()
+            layer.setExtents(() -> vertices);
+            layer.prepareQuadList()
                     .add(new BakedQuad(
                             vertices[0],
                             vertices[1],
                             vertices[2],
                             vertices[3],
-                            Vector2f.toLong(minU, minV),
-                            Vector2f.toLong(minU, maxV),
-                            Vector2f.toLong(maxU, maxV),
-                            Vector2f.toLong(maxU, minV),
+                            UVPair.pack(minU, minV),
+                            UVPair.pack(minU, maxV),
+                            UVPair.pack(maxU, maxV),
+                            UVPair.pack(maxU, minV),
                             -1,
                             Direction.SOUTH,
                             sprite,
@@ -225,12 +225,12 @@ public interface GuiModel {
 
         @Override
         public void update(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             List<Entry> updatedList =
                     updateAndSubmitList(renderState, stack, resolver, displayContext, world, heldItemContext, seed);
@@ -246,12 +246,12 @@ public interface GuiModel {
         }
 
         public List<Entry> updateAndSubmitList(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             return guiModelList.stream()
                     .flatMap(s -> {
@@ -270,12 +270,12 @@ public interface GuiModel {
 
         @Override
         public Entry updateAndSubmit(
-                ItemRenderState renderState,
+                ItemStackRenderState renderState,
                 ItemStack stack,
-                ItemModelManager resolver,
+                ItemModelResolver resolver,
                 ItemDisplayContext displayContext,
-                @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable ClientLevel world,
+                @Nullable ItemOwner heldItemContext,
                 int seed) {
             throw new UnsupportedOperationException("DO NOT CALL");
         }
@@ -295,11 +295,11 @@ public interface GuiModel {
                 float dx = offsets[i][0];
                 float dy = -offsets[i][1];
                 // 平移变换器（注意：GUI中Y轴向下为正，向上为负，所以dy为负时向上移动）
-                UnaryOperator<MatrixStack> translator = matrices -> {
+                UnaryOperator<PoseStack> translator = matrices -> {
                     matrices.translate(dx, dy, 0);
                     return matrices;
                 };
-                UnaryOperator<MatrixStack> combined = entry.stackTransformer() != null
+                UnaryOperator<PoseStack> combined = entry.stackTransformer() != null
                         ? matrices -> entry.stackTransformer().apply(translator.apply(matrices))
                         : translator;
                 result.add(entry.withStackTransformer(combined));
@@ -309,5 +309,5 @@ public interface GuiModel {
     }
 
     @With
-    public static record Entry(@Nullable UnaryOperator<MatrixStack> stackTransformer, ItemRenderState state) {}
+    public static record Entry(@Nullable UnaryOperator<PoseStack> stackTransformer, ItemStackRenderState state) {}
 }

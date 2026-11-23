@@ -33,24 +33,24 @@ import me.matl114.utils.RegistryUtils;
 import me.matl114.utils.ResourceUtils;
 import me.matl114.utils.inventory.ItemStackSample;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.component.type.SuspiciousStewEffectsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.item.BowItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.MaceItem;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.component.SuspiciousStewEffects;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class ItemDisplay extends BaseModule {
     public final ModulePath modelConfig =
@@ -62,7 +62,7 @@ public class ItemDisplay extends BaseModule {
 
     public static final String NAMESPACE = "slimefunhelper";
     public static final String MODEL_PATH = "enchantment_icon/";
-    public static final Map<RegistryKey<Enchantment>, Identifier> ENCHANTMENT_ICON_MODELS = Map.ofEntries(
+    public static final Map<ResourceKey<Enchantment>, Identifier> ENCHANTMENT_ICON_MODELS = Map.ofEntries(
             Map.entry(Enchantments.BANE_OF_ARTHROPODS, enchantmentIcon("icon_bane_of_arthropods")),
             Map.entry(Enchantments.BLAST_PROTECTION, enchantmentIcon("icon_blast_protection")),
             Map.entry(Enchantments.BREACH, enchantmentIcon("icon_breach")),
@@ -105,7 +105,7 @@ public class ItemDisplay extends BaseModule {
                     potionEffectConfig.add("crossbow-potion-arrow-component"), true)
             .build();
 
-    public final Map<Item, List<RegistryKey<Enchantment>>> checkList = new HashMap<>();
+    public final Map<Item, List<ResourceKey<Enchantment>>> checkList = new HashMap<>();
     public final Map<Item, FlagRef> checkFlags = new HashMap<>();
 
     public ItemDisplay() {
@@ -113,7 +113,7 @@ public class ItemDisplay extends BaseModule {
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.storage-display"), modelConfig);
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.enchantment-display"), enchantmentConfig);
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.potion-effect-display"), potionEffectConfig);
-        for (var item : Registries.ITEM) {
+        for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof MaceItem) {
                 checkList.put(item, List.of(Enchantments.DENSITY, Enchantments.BREACH));
                 checkFlags.put(item, enableMace);
@@ -121,12 +121,12 @@ public class ItemDisplay extends BaseModule {
                 checkList.put(
                         item, List.of(Enchantments.SHARPNESS, Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS));
                 checkFlags.put(item, enableWeapon);
-            } else if (item.getComponents().contains(DataComponentTypes.EQUIPPABLE)) {
+            } else if (item.components().has(DataComponents.EQUIPPABLE)) {
                 checkList.put(
                         item,
                         List.of(Enchantments.PROTECTION, Enchantments.BLAST_PROTECTION, Enchantments.FIRE_PROTECTION));
                 checkFlags.put(item, enableEquippable);
-            } else if (item.getComponents().contains(DataComponentTypes.TOOL)) {
+            } else if (item.components().has(DataComponents.TOOL)) {
                 checkList.put(item, List.of(Enchantments.FORTUNE, Enchantments.SILK_TOUCH));
                 checkFlags.put(item, enableTool);
             } else if (item instanceof BowItem) {
@@ -161,7 +161,7 @@ public class ItemDisplay extends BaseModule {
     private static final Map<EntityType<?>, ItemStack> spawnEggNewStyleItem = new HashMap<>();
 
     static {
-        for (EntityType<?> types : Registries.ENTITY_TYPE) {
+        for (EntityType<?> types : BuiltInRegistries.ENTITY_TYPE) {
             Item optionalEgg = RegistryUtils.entityToSpawnEgg(types);
             if (optionalEgg != null && optionalEgg != Items.AIR) {
                 spawnEggNewStyleItem.put(types, NewStyleModel.ofNewVersion(new ItemStack(optionalEgg)));
@@ -208,7 +208,7 @@ public class ItemDisplay extends BaseModule {
         if (!enable.get() || !checkList.containsKey(stack.getItem())) return;
         FlagRef checkFlag = checkFlags.get(stack.getItem());
         if (checkFlag == null || !checkFlag.get()) return;
-        ItemEnchantmentsComponent enchantments = stack.get(DataComponentTypes.ENCHANTMENTS);
+        ItemEnchantments enchantments = stack.get(DataComponents.ENCHANTMENTS);
         if (enchantments != null && !enchantments.isEmpty()) {
             for (var enchantment : checkList.get(stack.getItem())) {
                 if (ItemStackUtils.getEnchantmentLevel(enchantments, enchantment) > 0) {
@@ -223,27 +223,27 @@ public class ItemDisplay extends BaseModule {
         if (!enablePotionEffectDisplay.get()) return;
 
         if (showPotionComponent.get()) {
-            PotionContentsComponent potionContents = stack.get(DataComponentTypes.POTION_CONTENTS);
+            PotionContents potionContents = stack.get(DataComponents.POTION_CONTENTS);
             if (potionContents != null) {
                 addPotionContentsDisplay(event.context(), potionContents);
             }
         }
 
         if (showStewComponent.get()) {
-            SuspiciousStewEffectsComponent stewEffects = stack.get(DataComponentTypes.SUSPICIOUS_STEW_EFFECTS);
+            SuspiciousStewEffects stewEffects = stack.get(DataComponents.SUSPICIOUS_STEW_EFFECTS);
             if (stewEffects != null && !stewEffects.effects().isEmpty()) {
                 for (var effect : stewEffects.effects()) {
-                    addStatusEffectDisplay(event.context(), effect.createStatusEffectInstance());
+                    addStatusEffectDisplay(event.context(), effect.createEffectInstance());
                 }
             }
         }
 
         if (showCrossbowPotionArrowComponent.get()) {
-            ChargedProjectilesComponent projectiles = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
+            ChargedProjectiles projectiles = stack.get(DataComponents.CHARGED_PROJECTILES);
             if (projectiles != null) {
-                for (ItemStack projectile : projectiles.getProjectiles()) {
-                    if (projectile.isOf(Items.TIPPED_ARROW)) {
-                        PotionContentsComponent contents = projectile.get(DataComponentTypes.POTION_CONTENTS);
+                for (ItemStack projectile : projectiles.getItems()) {
+                    if (projectile.is(Items.TIPPED_ARROW)) {
+                        PotionContents contents = projectile.get(DataComponents.POTION_CONTENTS);
                         if (contents != null && contents.hasEffects()) {
                             addPotionContentsDisplay(event.context(), contents);
                         }
@@ -253,16 +253,16 @@ public class ItemDisplay extends BaseModule {
         }
     }
 
-    private static void addPotionContentsDisplay(List<GuiModel> models, PotionContentsComponent contents) {
+    private static void addPotionContentsDisplay(List<GuiModel> models, PotionContents contents) {
         if (contents.hasEffects()) {
-            for (StatusEffectInstance effect : contents.getEffects()) {
+            for (MobEffectInstance effect : contents.getAllEffects()) {
                 addStatusEffectDisplay(models, effect);
             }
         }
     }
 
-    private static void addStatusEffectDisplay(List<GuiModel> models, StatusEffectInstance effect) {
-        models.add(GuiModel.ofSprite(RegistryDisplays.getEffectTexture(effect.getEffectType())));
+    private static void addStatusEffectDisplay(List<GuiModel> models, MobEffectInstance effect) {
+        models.add(GuiModel.ofSprite(RegistryDisplays.getEffectTexture(effect.getEffect())));
     }
 
     public void onContainerSpawner(Event<List<GuiModel>> event) {
@@ -281,15 +281,15 @@ public class ItemDisplay extends BaseModule {
     public void onContainerVanilla(Event<List<GuiModel>> event) {
         if (shulkerDisplay.get()) {
             ItemStack stack = event.getArgs(0);
-            var container = stack.get(DataComponentTypes.CONTAINER);
+            var container = stack.get(DataComponents.CONTAINER);
             if (container != null) {
                 ItemStackWithTimeStamp timeStamp = asyncUpdateItemInfo(stack, ((st0) -> {
                     ItemStack st = (ItemStack) st0;
-                    var con = st.get(DataComponentTypes.CONTAINER);
+                    var con = st.get(DataComponents.CONTAINER);
                     if (con != null) {
                         Map<ItemStackSample, Integer> map = new LinkedHashMap<>();
                         loop_items:
-                        for (var item : con.iterateNonEmpty()) {
+                        for (var item : con.nonEmptyItems()) {
                             if (item.isEmpty()) {
                                 continue loop_items;
                             }
@@ -317,15 +317,15 @@ public class ItemDisplay extends BaseModule {
         }
         if (bundleDisplay.get()) {
             ItemStack stack = event.getArgs(0);
-            var container = stack.get(DataComponentTypes.BUNDLE_CONTENTS);
+            var container = stack.get(DataComponents.BUNDLE_CONTENTS);
             if (container != null) {
                 ItemStackWithTimeStamp timeStamp = asyncUpdateItemInfo(stack, ((st0) -> {
                     ItemStack st = (ItemStack) st0;
-                    var con = st.get(DataComponentTypes.BUNDLE_CONTENTS);
+                    var con = st.get(DataComponents.BUNDLE_CONTENTS);
                     if (con != null) {
                         Map<ItemStackSample, Integer> map = new LinkedHashMap<>();
                         loop_items:
-                        for (var item : con.iterate()) {
+                        for (var item : con.items()) {
                             if (item.isEmpty()) {
                                 continue loop_items;
                             }
@@ -363,13 +363,13 @@ public class ItemDisplay extends BaseModule {
             new Object2ReferenceOpenCustomHashMap<>(new Hash.Strategy<ItemStack>() {
                 @Override
                 public int hashCode(ItemStack o) {
-                    return o != null ? ItemStack.hashCode(o) : 0;
+                    return o != null ? ItemStack.hashItemAndComponents(o) : 0;
                 }
 
                 @Override
                 public boolean equals(ItemStack a, ItemStack b) {
                     if (a != null && b != null) {
-                        return ItemStack.areItemsAndComponentsEqual(a, b);
+                        return ItemStack.isSameItemSameComponents(a, b);
                     } else {
                         return a == b;
                     }
@@ -439,7 +439,7 @@ public class ItemDisplay extends BaseModule {
     public void onContainerPluginStorage(Event<List<GuiModel>> event) {
         if (storageDisplay.get()) {
             ItemStack stack = event.getArgs(0);
-            NbtCompound tag = getBukkitValueReadOnly(stack);
+            CompoundTag tag = getBukkitValueReadOnly(stack);
             // add nbt check before this
             if (hasAnyStorage(tag)) {
                 ItemStackWithTimeStamp timeStamp = asyncUpdateItemInfo(stack, (st) -> {
@@ -540,34 +540,34 @@ public class ItemDisplay extends BaseModule {
             FINALTECH_STORAGE_ITEM_NEW,
             FINALTECH_STORAGE_ITEM_OLD);
 
-    private static boolean hasAnyStorage(NbtCompound tag) { // pass pdc
+    private static boolean hasAnyStorage(CompoundTag tag) { // pass pdc
         return tag != null
                 && (
                 // need a slimefun id to keep going
                 ItemStackUtils.getSfIdFromBukkitValues(tag) != null
-                        && tag.getKeys().size() > 1
-                        && tag.getKeys().stream().anyMatch(potentialKeys::contains));
+                        && tag.keySet().size() > 1
+                        && tag.keySet().stream().anyMatch(potentialKeys::contains));
     }
 
-    public static BukkitItemStack getNetworkStoraged(NbtCompound tag) {
+    public static BukkitItemStack getNetworkStoraged(CompoundTag tag) {
         try {
             if (tag != null) {
                 if (tag.contains(NETWORK_STORAGE_PATH)) {
-                    if (tag.get(NETWORK_STORAGE_PATH) instanceof NbtCompound storageNbt
-                            && storageNbt.get(NETWORK_STORAGE_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(NETWORK_STORAGE_PATH) instanceof CompoundTag storageNbt
+                            && storageNbt.get(NETWORK_STORAGE_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
                 } else if (tag.contains(NETWORK_MOVER_ITEM_PATH)) {
-                    if (tag.get(NETWORK_MOVER_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(NETWORK_MOVER_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
 
                 } else if (tag.contains(OLD_NETWORK_STORAGE_PATH)) {
-                    if (tag.get(OLD_NETWORK_STORAGE_PATH) instanceof NbtCompound storageNbt
-                            && storageNbt.get(OLD_NETWORK_STORAGE_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(OLD_NETWORK_STORAGE_PATH) instanceof CompoundTag storageNbt
+                            && storageNbt.get(OLD_NETWORK_STORAGE_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
                 }
@@ -578,19 +578,19 @@ public class ItemDisplay extends BaseModule {
         }
     }
 
-    public static BukkitItemStack getNetworkBlueprint(NbtCompound tag) {
+    public static BukkitItemStack getNetworkBlueprint(CompoundTag tag) {
         try {
             if (tag != null) {
                 if (tag.contains(NETWORK_BLUEPRINT_PATH)) {
-                    if (tag.get(NETWORK_BLUEPRINT_PATH) instanceof NbtCompound storageNbt
-                            && storageNbt.get(NETWORK_BLUEPRINT_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(NETWORK_BLUEPRINT_PATH) instanceof CompoundTag storageNbt
+                            && storageNbt.get(NETWORK_BLUEPRINT_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
                 } else if (tag.contains(OLD_NETWORK_BLUEPRINT_ITEM_PATH)) {
-                    if (tag.get(OLD_NETWORK_BLUEPRINT_PATH) instanceof NbtCompound storageNbt
-                            && storageNbt.get(OLD_NETWORK_BLUEPRINT_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(OLD_NETWORK_BLUEPRINT_PATH) instanceof CompoundTag storageNbt
+                            && storageNbt.get(OLD_NETWORK_BLUEPRINT_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
                 }
@@ -601,13 +601,13 @@ public class ItemDisplay extends BaseModule {
         }
     }
 
-    public static BukkitItemStack getLogitechSingularity(NbtCompound tag) {
+    public static BukkitItemStack getLogitechSingularity(CompoundTag tag) {
         try {
             if (tag != null) {
                 if (tag.contains(LOGITECH_SINGULARITY_PATH)) {
-                    if (tag.get(LOGITECH_SINGULARITY_PATH) instanceof NbtCompound storageNbt
-                            && storageNbt.get(LOGITECH_SINGULARITY_ITEM_PATH) instanceof NbtByteArray byteArray) {
-                        byte[] byteStream = byteArray.getByteArray();
+                    if (tag.get(LOGITECH_SINGULARITY_PATH) instanceof CompoundTag storageNbt
+                            && storageNbt.get(LOGITECH_SINGULARITY_ITEM_PATH) instanceof ByteArrayTag byteArray) {
+                        byte[] byteStream = byteArray.getAsByteArray();
                         return BukkitItemStackUtils.DATATYPE_MOCKITEMSTACK.fromPrimitive(byteStream);
                     }
                 }
@@ -618,11 +618,11 @@ public class ItemDisplay extends BaseModule {
         }
     }
 
-    public static BukkitItemStack getInfinityStorage(NbtCompound tag) {
+    public static BukkitItemStack getInfinityStorage(CompoundTag tag) {
         try {
             if (tag != null) {
                 if (tag.contains(INFINTY_STORAGE_ITEM_PATH)) {
-                    if (tag.get(INFINTY_STORAGE_ITEM_PATH) instanceof NbtString nbtString) {
+                    if (tag.get(INFINTY_STORAGE_ITEM_PATH) instanceof StringTag nbtString) {
                         String config = nbtString.value();
                         return BukkitConfigDeserializor.deserializeItemFromString(config);
                     }
@@ -634,16 +634,16 @@ public class ItemDisplay extends BaseModule {
         }
     }
 
-    public static BukkitItemStack getFinalTechStorage(NbtCompound tag) {
+    public static BukkitItemStack getFinalTechStorage(CompoundTag tag) {
         try {
             if (tag != null) {
                 if (tag.contains(FINALTECH_STORAGE_ITEM_OLD)) {
-                    if (tag.get(FINALTECH_STORAGE_ITEM_OLD) instanceof NbtString nbtString) {
+                    if (tag.get(FINALTECH_STORAGE_ITEM_OLD) instanceof StringTag nbtString) {
                         String config = nbtString.value();
                         return BukkitConfigDeserializor.deserializeItemFromString(config);
                     }
                 } else if (tag.contains(FINALTECH_STORAGE_ITEM_NEW)) {
-                    if (tag.get(FINALTECH_STORAGE_ITEM_NEW) instanceof NbtString nbtString) {
+                    if (tag.get(FINALTECH_STORAGE_ITEM_NEW) instanceof StringTag nbtString) {
                         String config = nbtString.value();
                         return BukkitConfigDeserializor.deserializeItemFromString(config);
                     }
@@ -810,7 +810,7 @@ public class ItemDisplay extends BaseModule {
     }
 
     public static String handlePureChickenDNAInfo(ItemStack item) {
-        NbtCompound tag = ItemStackUtils.getCustomDataReadOnly(item);
+        CompoundTag tag = ItemStackUtils.getCustomDataReadOnly(item);
 
         String val = getSfId(tag);
         if (val != null
@@ -818,8 +818,8 @@ public class ItemDisplay extends BaseModule {
                 && (tag = getBukkitValue(tag)) != null
                 && tag.contains(GCE_CHICKEN_PATH)) {
             try {
-                if (tag.get(GCE_CHICKEN_PATH) instanceof NbtIntArray intArray) {
-                    int[] dna = intArray.getIntArray();
+                if (tag.get(GCE_CHICKEN_PATH) instanceof IntArrayTag intArray) {
+                    int[] dna = intArray.getAsIntArray();
                     int len = dna.length;
                     StringBuilder sb = new StringBuilder();
                     for (int i = 0; i < 6; i++) {
@@ -1455,8 +1455,8 @@ public class ItemDisplay extends BaseModule {
     public static ItemStack handleElectricSpawnerInfo(ItemStack item, String sfid) {
         if (sfid != null && sfid.startsWith(ES_PREFIX)) {
             String entity = sfid.substring(ES_PREFIX_LEN);
-            EntityType<?> entity1 = Registries.ENTITY_TYPE
-                    .getOrEmpty(new Identifier("minecraft", entity.toLowerCase(Locale.ROOT)))
+            EntityType<?> entity1 = BuiltInRegistries.ENTITY_TYPE
+                    .getOptional(new Identifier("minecraft", entity.toLowerCase(Locale.ROOT)))
                     .orElse(null);
             if (entity1 != null) {
                 return getRenderingEntityContent(entity1);

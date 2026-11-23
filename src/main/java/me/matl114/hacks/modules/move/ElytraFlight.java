@@ -26,10 +26,10 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.Debug;
 import me.matl114.utils.MathUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class ElytraFlight extends BaseModule implements LegalMovementManager.MovementModifier {
     public static ElytraFlight INSTANCE;
@@ -212,11 +212,11 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
     PressExecutor holdJump = new PressExecutor();
 
     public void applyPreTickModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         if (player.isFallFlying()) {
             currentTakeOff = true;
         }
-        if (mc.options.jumpKey.isPressed()) {
+        if (mc.options.keyJump.isDown()) {
             holdJump.press();
         }
 
@@ -224,7 +224,7 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
             if (!player.isFallFlying()
                     && takeOffOptimize.get().isPresent()
                     && holdJump.canRun(takeOffOptimize.get().getValue())) {
-                if (!mc.player.isOnGround() && mc.player.checkGliding()) {
+                if (!mc.player.onGround() && mc.player.tryToStartFallFlying()) {
                     ElytraExtra.INSTANCE.tryStartFallFlying();
                 }
             }
@@ -236,54 +236,53 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                     return;
                 }
                 ElytraExtra.Al algorithm = ElytraExtra.INSTANCE.autoRescaleAl.get();
-                Vec3d controlMotion;
+                Vec3 controlMotion;
                 boolean shouldControl = false;
                 double motionAmount = this.packetMotion.get();
                 boolean shouldCheckRocket = false;
                 boolean shouldControlRotation = false;
                 PlayerInputUtils.Input input = PlayerInputUtils.of(mc.options);
-                Vec2f motionRotation;
+                Vec2 motionRotation;
                 switch (controlMode.get()) {
                     case CONTROL -> {
                         boolean packetMotion = true;
 
-                        Vec3d movementInput =
-                                new Vec3d(input.sidewaysSpeed(), input.upwardSpeed(), input.forwardSpeed());
-                        if (movementInput.horizontalLength() < 1E-2
+                        Vec3 movementInput = new Vec3(input.sidewaysSpeed(), input.upwardSpeed(), input.forwardSpeed());
+                        if (movementInput.horizontalDistance() < 1E-2
                                 && movementInput.y > 0.5
                                 && autoPullupModeWhenPressBlankOnly.get()) {
                             algorithm = ElytraOptimizeUtils.getPullupOnlyAl(algorithm);
-                            movementInput = new Vec3d(0, movementInput.y, 1);
+                            movementInput = new Vec3(0, movementInput.y, 1);
                         }
-                        Vec2f rotation = EntityUtils.movementInputToRotation(movementInput, player.getYaw());
+                        Vec2 rotation = EntityUtils.movementInputToRotation(movementInput, player.getYRot());
                         motionRotation = rotation;
                         if (useAutoRescale.get() && autoRescaleBestClimbingSpeed.get()) {
                             if (movementInput.y > 0 && rotation.x < 0 && rotation.x > -60) {
-                                Vec2f best =
+                                Vec2 best =
                                         ElytraOptimizeUtils.calculateBestPullupSpeed(rotation.x, rotation.y, algorithm);
                                 motionRotation = best;
                             } else if (movementInput.y < 0 && rotation.x > 0 && rotation.x < 60) {
-                                Vec2f best = ElytraOptimizeUtils.calculateBestDownForwardSpeed(
+                                Vec2 best = ElytraOptimizeUtils.calculateBestDownForwardSpeed(
                                         rotation.x, rotation.y, algorithm, false, true);
                                 motionRotation = best;
                             }
                         }
-                        if (movementInput.horizontalLengthSquared() > 0.0D) {
+                        if (movementInput.horizontalDistanceSqr() > 0.0D) {
                             if (movementInput.y > 0) {
                                 if (overridePullupAngle.get().isPresent()) {
                                     double angle = overridePullupAngle.get().getValue();
-                                    motionRotation = new Vec2f((float) -angle, motionRotation.y);
+                                    motionRotation = new Vec2((float) -angle, motionRotation.y);
                                 }
                             } else if (movementInput.y < 0) {
                                 if (overrideDownwardAngle.get().isPresent()) {
                                     double angle = overrideDownwardAngle.get().getValue();
-                                    motionRotation = new Vec2f((float) angle, motionRotation.y);
+                                    motionRotation = new Vec2((float) angle, motionRotation.y);
                                 }
                             } else {
                                 if (overrideHorizontalFlyAngle.get().isPresent()) {
                                     double angle =
                                             overrideHorizontalFlyAngle.get().getValue();
-                                    motionRotation = new Vec2f((float) angle, motionRotation.y);
+                                    motionRotation = new Vec2((float) angle, motionRotation.y);
                                 }
                             }
                         }
@@ -303,7 +302,7 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                             }
                         }
                         controlMotion = EntityUtils.pitchYawToRotation(motionRotation.x, motionRotation.y)
-                                .multiply(movementInput.length())
+                                .scale(movementInput.length())
                                 .normalize();
                         if (packetMotion) {
                             shouldControl = true;
@@ -312,21 +311,20 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                     case ROTATION -> {
                         // todo
                         boolean packetMotion = true;
-                        Vec3d velocity = EntityUtils.lookCoordToPos(
-                                player.getPitch(), player.getYaw(), input.sidewaysSpeed(), 0, input.forwardSpeed());
-                        Vec3d movementInput =
-                                new Vec3d(input.sidewaysSpeed(), input.upwardSpeed(), input.forwardSpeed());
+                        Vec3 velocity = EntityUtils.lookCoordToPos(
+                                player.getXRot(), player.getYRot(), input.sidewaysSpeed(), 0, input.forwardSpeed());
+                        Vec3 movementInput = new Vec3(input.sidewaysSpeed(), input.upwardSpeed(), input.forwardSpeed());
 
-                        if (movementInput.horizontalLength() < 1E-2
+                        if (movementInput.horizontalDistance() < 1E-2
                                 && movementInput.y > 0.5
                                 && autoPullupModeWhenPressBlankOnly.get()) {
                             algorithm = ElytraOptimizeUtils.getPullupOnlyAl(algorithm);
                         }
-                        Vec3d vertical = new Vec3d(0, input.upwardSpeed(), 0);
+                        Vec3 vertical = new Vec3(0, input.upwardSpeed(), 0);
                         velocity = velocity.add(vertical);
-                        if (velocity.horizontalLength() < 1E-12) {
+                        if (velocity.horizontalDistance() < 1E-12) {
                             motionRotation =
-                                    new Vec2f(EntityUtils.rotationToPitch(velocity.normalize()), mc.player.getYaw());
+                                    new Vec2(EntityUtils.rotationToPitch(velocity.normalize()), mc.player.getYRot());
                         } else {
                             motionRotation = EntityUtils.rotationToPitchYaw(velocity.normalize());
                         }
@@ -334,11 +332,11 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                                 && velocity.y > 0
                                 && useAutoRescale.get()
                                 && autoRescaleBestClimbingSpeed.get()) {
-                            Vec2f best = ElytraOptimizeUtils.calculateBestPullupSpeed(
+                            Vec2 best = ElytraOptimizeUtils.calculateBestPullupSpeed(
                                     motionRotation.x, motionRotation.y, algorithm);
                             motionRotation = best;
                             velocity = EntityUtils.pitchYawToRotation(best.x, best.y)
-                                    .multiply(velocity.length());
+                                    .scale(velocity.length());
                         }
 
                         if (motionMode.get() == ElytraExtra.MotionMode.FIRE_WORKS) {
@@ -361,16 +359,16 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                         }
                     }
                     default -> {
-                        controlMotion = new Vec3d(0, 0, 0);
-                        motionRotation = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+                        controlMotion = new Vec3(0, 0, 0);
+                        motionRotation = new Vec2(mc.player.getXRot(), mc.player.getYRot());
                     }
                 }
-                if (controlMotion.lengthSquared() < 1E-6 && autoFly.get()) {
-                    controlMotion = mc.player.getRotationVector();
+                if (controlMotion.lengthSqr() < 1E-6 && autoFly.get()) {
+                    controlMotion = mc.player.getLookAngle();
                 }
-                Vec3d wayVector = controlMotion.normalize();
+                Vec3 wayVector = controlMotion.normalize();
 
-                Vec3d realVector0 = wayVector.multiply(motionAmount);
+                Vec3 realVector0 = wayVector.scale(motionAmount);
                 // add custom elytra event for bot to control elytra
                 ElytraMotion motion = new ElytraMotion(
                         ElytraExtra.INSTANCE.autoRescale.get() && useAutoRescale.get() ? algorithm : null,
@@ -422,16 +420,16 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                                 motion.pitch(), Math.abs(motion.pitch()) == 90.0F ? null : motion.yaw())
                         : me.matl114.hacks.utils.move.Rotation.EMPTY;
                 if (shouldControl) {
-                    boolean noGravity = (Math.abs(motion.pitch()) <= 1e-1
-                                    && horizontalFlyNoGravity.get()
-                                    && !mc.player.isOnGround())
-                            || motion.speed() <= 1e-3;
+                    boolean noGravity =
+                            (Math.abs(motion.pitch()) <= 1e-1 && horizontalFlyNoGravity.get() && !mc.player.onGround())
+                                    || motion.speed() <= 1e-3;
                     if (motionMode.get() == ElytraExtra.MotionMode.VOID) {
                         var requestedMotion = motion.movement();
-                        RotationManager.INSTANCE.push(RotationManager.ofDirection(
-                                        me.matl114.hacks.utils.move.Rotation.EMPTY)
-                                .priority(Integer.MAX_VALUE)
-                                .preTick((rotation, player2, matchRaycast) -> player2.setVelocity(requestedMotion)));
+                        RotationManager.INSTANCE.push(
+                                RotationManager.ofDirection(me.matl114.hacks.utils.move.Rotation.EMPTY)
+                                        .priority(Integer.MAX_VALUE)
+                                        .preTick((rotation, player2, matchRaycast) ->
+                                                player2.setDeltaMovement(requestedMotion)));
                     } else {
                         ElytraExtra.INSTANCE.pushAxisLimitTask(
                                 motion.algorithm(), motion.movement(), !noGravity, useAutoRescale.get());
@@ -441,11 +439,11 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                         && PlayerStateManager.INSTANCE.lastKnownMovementSpeed.length() < 1E-8
                         && shouldCheckRocket
                         && MathUtils.getOccupiedBlockPositions(
-                                        mc.player.getBoundingBox().expand(5, 5, 5))
+                                        mc.player.getBoundingBox().inflate(5, 5, 5))
                                 .stream()
                                 .allMatch(s -> {
-                                    BlockState nearState = mc.world.getBlockState(s);
-                                    return nearState.isAir() || nearState.isLiquid();
+                                    BlockState nearState = mc.level.getBlockState(s);
+                                    return nearState.isAir() || nearState.liquid();
                                 })) {
                     FloatingUtils.INSTANCE.setGrimFloatingTick(true);
                 }
@@ -465,7 +463,7 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                             RotationManager.ofDirection(me.matl114.hacks.utils.move.Rotation.EMPTY)
                                     .priority(Integer.MAX_VALUE)
                                     .preTick((rotation, player2, matchRaycast) -> MovTasks.getElytraExtra()
-                                            .launchFirework(player2.getPitch(), player2.getYaw())));
+                                            .launchFirework(player2.getXRot(), player2.getYRot())));
                 }
             } else {
                 if (autoFly.get() && autoFlyAutoJumpOff.get()) {
@@ -473,7 +471,7 @@ public class ElytraFlight extends BaseModule implements LegalMovementManager.Mov
                 }
             }
         }
-        if (currentTakeOff && !mc.player.isFallFlying() && mc.player.isOnGround()) {
+        if (currentTakeOff && !mc.player.isFallFlying() && mc.player.onGround()) {
             if (enable.get() && landAutoClose.get()) {
                 HotKeyUtils.wrapFlagAsToggle(
                                 simpleFlightControl.add("enable-control").toPath(), enable)

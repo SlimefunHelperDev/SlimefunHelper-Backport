@@ -1,7 +1,7 @@
 package me.matl114.accessors.gui;
 
 import me.matl114.gui.basic.ColorProvider;
-import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.components.AbstractWidget;
 
 public interface TextFieldAccess {
     public void setBorderColorProvider(ColorProvider provider);
@@ -12,7 +12,7 @@ public interface TextFieldAccess {
 
     public void resetSelect();
 
-    static TextFieldAccess of(ClickableWidget clickableWidget) {
+    static TextFieldAccess of(AbstractWidget clickableWidget) {
         return (TextFieldAccess) clickableWidget;
     }
 }

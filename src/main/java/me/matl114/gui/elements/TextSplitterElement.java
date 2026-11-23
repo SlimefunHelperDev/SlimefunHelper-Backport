@@ -3,7 +3,7 @@ package me.matl114.gui.elements;
 import me.matl114.gui.basic.*;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.text.OrderedText;
+import net.minecraft.util.FormattedCharSequence;
 
 public class TextSplitterElement extends AbstractElement {
     private final TextProvider text;
@@ -23,7 +23,7 @@ public class TextSplitterElement extends AbstractElement {
             float delta,
             float alpha,
             boolean shouldHighlight) {
-        OrderedText label = text.getLabel(element);
+        FormattedCharSequence label = text.getLabel(element);
         TextAlign align = text.getAlign(element);
         int textWidth = label == null ? 0 : TextRenderers.get().getWidth(label);
         int width = element.getTextureWidth();

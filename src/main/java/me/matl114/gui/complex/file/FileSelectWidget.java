@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import me.matl114.gui.basic.SubScreenWidget;
 import me.matl114.gui.interfaces.ElementFactory;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /** File tree plus a predicate-guarded confirmation button. Predicates should be cheap and side-effect free. */
@@ -30,8 +30,8 @@ public class FileSelectWidget extends SubScreenWidget {
         tree = factory.createFileTree(root, 0, 0, width, height - 24);
         addDrawableChild(tree);
         addDrawableChild(factory.createExecuteButton(
-                () -> Text.translatable("widget.file.select"),
-                () -> List.of(Text.translatable("widget.file.select_hint")),
+                () -> Component.translatable("widget.file.select"),
+                () -> List.of(Component.translatable("widget.file.select_hint")),
                 (element, widget, button) -> {
                     if (button != 0) return false;
                     File file = getSelectedFile();

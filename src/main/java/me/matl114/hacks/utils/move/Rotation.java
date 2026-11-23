@@ -4,8 +4,8 @@ import javax.annotation.Nullable;
 import lombok.With;
 import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.hacks.utils.EntityUtils;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 @With
 public record Rotation(@Nullable Float pitch, @Nullable Float yaw) {
@@ -15,12 +15,12 @@ public record Rotation(@Nullable Float pitch, @Nullable Float yaw) {
         this(null, null);
     }
 
-    public static Rotation from(Vec2f vec2f) {
+    public static Rotation from(Vec2 vec2f) {
         return new Rotation(vec2f.x, vec2f.y);
     }
 
-    public static Rotation from(Vec3d vec3d) {
-        if (vec3d.horizontalLength() == 0) {
+    public static Rotation from(Vec3 vec3d) {
+        if (vec3d.horizontalDistance() == 0) {
             return new Rotation(EntityUtils.rotationToPitch(vec3d), null);
         }
         var vec2f = EntityUtils.rotationToPitchYaw(vec3d);
@@ -59,10 +59,10 @@ public record Rotation(@Nullable Float pitch, @Nullable Float yaw) {
         return hasYaw() ? getYaw() : pitch;
     }
 
-    public Vec2f toPitchYaw() {
+    public Vec2 toPitchYaw() {
         if (!hasPitch() && !hasYaw()) {
             return null;
         }
-        return new Vec2f(getPitch(PlayerStateManager.INSTANCE.lastPitch), getYaw(PlayerStateManager.INSTANCE.lastYaw));
+        return new Vec2(getPitch(PlayerStateManager.INSTANCE.lastPitch), getYaw(PlayerStateManager.INSTANCE.lastYaw));
     }
 }

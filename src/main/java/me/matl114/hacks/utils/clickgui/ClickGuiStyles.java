@@ -5,12 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import me.matl114.hacks.modules.task.ClickGui;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /** Registry of ClickGui layout styles. */
 public final class ClickGuiStyles {
-    public static final Identifier SUB_SCREEN = Identifier.of("slimefunhelper", "sub_screen");
-    public static final Identifier SLIDER = Identifier.of("slimefunhelper", "slider");
+    public static final Identifier SUB_SCREEN = Identifier.fromNamespaceAndPath("slimefunhelper", "sub_screen");
+    public static final Identifier SLIDER = Identifier.fromNamespaceAndPath("slimefunhelper", "slider");
 
     private static final Map<Identifier, ClickGuiStyle> STYLES = new LinkedHashMap<>();
 

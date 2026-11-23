@@ -1,9 +1,9 @@
 package me.matl114.hooks.mixin.sodium;
 
 import me.matl114.hacks.modules.render.Xray;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -21,11 +21,11 @@ public abstract class SodiumLightDataAccessXrayMixin {
     private static final int slimefunhelper$fullLight = 15 | (15 << 4) | (15 << 8);
 
     @Shadow
-    protected BlockRenderView level;
+    protected BlockAndTintGetter level;
 
     @Shadow
     @Final
-    private BlockPos.Mutable pos;
+    private BlockPos.MutableBlockPos pos;
 
     @Unique
     private Xray slimefunhelper$xray;

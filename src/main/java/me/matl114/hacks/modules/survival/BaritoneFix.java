@@ -24,10 +24,10 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Box;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 
 public class BaritoneFix extends BaseModule {
     public static BaritoneFix INSTANCE;
@@ -148,15 +148,15 @@ public class BaritoneFix extends BaseModule {
         ElytraMotion motion = event.context();
         var rotation = hooks.getBaritoneCurrentMoveRot(mc.player);
         if (rotation.hasRotate()) {
-            float pitch = rotation.getPitch(mc.player.getPitch());
-            float yaw = rotation.getYaw(mc.player.getYaw());
+            float pitch = rotation.getPitch(mc.player.getXRot());
+            float yaw = rotation.getYaw(mc.player.getYRot());
             if (motion.algorithm() != null
                     && pitch == PlayerStateManager.INSTANCE.lastPitch
                     && yaw == PlayerStateManager.INSTANCE.lastYaw) {
                 hooks.updateBaritoneLookTarget(pitch, yaw + 0.01F);
                 rotation = hooks.getBaritoneCurrentMoveRot(mc.player);
-                pitch = rotation.getPitch(mc.player.getPitch());
-                yaw = rotation.getYaw(mc.player.getYaw());
+                pitch = rotation.getPitch(mc.player.getXRot());
+                yaw = rotation.getYaw(mc.player.getYRot());
             }
             motion.rotation(pitch, yaw);
         }
@@ -176,14 +176,14 @@ public class BaritoneFix extends BaseModule {
 
     private boolean canGlideEquipment() {
         ElytraExtra extra = ElytraExtra.INSTANCE;
-        ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         if (extra.isCurrentArmorGliding()) {
             return true;
         } else if (extra.enableUnbreakableElytra.get()) {
             return true;
         }
         return stack.getItem() == Items.ELYTRA
-                && stack.getMaxDamage() - stack.getDamage() >= durabilitySetting.getValue();
+                && stack.getMaxDamage() - stack.getDamageValue() >= durabilitySetting.getValue();
     }
 
     private boolean hasEnoughFirework() {
@@ -282,11 +282,12 @@ public class BaritoneFix extends BaseModule {
 
     public void onPlayerPreTick() {
         if (!lastAutoJumpExecutor.canRun(20) && mc.player.isFallFlying()) {
-            Box blockCheckBox = mc.player.getBoundingBox().stretch(0, -1, 0).expand(2, 0, 2);
-            Box checkHeadBox = mc.player.getBoundingBox().stretch(0, 1, 0);
-            if (CollisionUtil.isBoxCollided(mc.world, mc.player, blockCheckBox)
-                    && !CollisionUtil.isBoxCollided(mc.world, mc.player, checkHeadBox)) {
-                BaritoneHooks.getInstance().updateBaritoneLookTarget(-89.0F, mc.player.getYaw());
+            AABB blockCheckBox =
+                    mc.player.getBoundingBox().expandTowards(0, -1, 0).inflate(2, 0, 2);
+            AABB checkHeadBox = mc.player.getBoundingBox().expandTowards(0, 1, 0);
+            if (CollisionUtil.isBoxCollided(mc.level, mc.player, blockCheckBox)
+                    && !CollisionUtil.isBoxCollided(mc.level, mc.player, checkHeadBox)) {
+                BaritoneHooks.getInstance().updateBaritoneLookTarget(-89.0F, mc.player.getYRot());
             }
         }
     }

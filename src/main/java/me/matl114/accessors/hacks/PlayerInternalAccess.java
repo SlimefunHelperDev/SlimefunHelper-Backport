@@ -1,5 +1,5 @@
 package me.matl114.accessors.hacks;
 
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 
-public interface PlayerInternalAccess extends EntityInternalAccess<PlayerEntity> {}
+public interface PlayerInternalAccess extends EntityInternalAccess<Player> {}

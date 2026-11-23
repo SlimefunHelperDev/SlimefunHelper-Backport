@@ -33,21 +33,21 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.MathUtils;
 import me.matl114.utils.ScreenUtils;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class XaeroHelper extends BaseModule {
     public static XaeroHelper INSTANCE;
 
     @Getter
     @Broadcast
-    private static final EventChannel<World> worldSwitchPoint = new EventChannel<>();
+    private static final EventChannel<Level> worldSwitchPoint = new EventChannel<>();
 
     public XaeroHelper() {
         super("XaeroHelper");
@@ -61,7 +61,7 @@ public class XaeroHelper extends BaseModule {
             .build();
 
     public final NBTRef<WrapColor> loadedChunkColor = builder(root.add("loaded-chunk-render-color"), WrapColor.class)
-            .defaultValue(new WrapColor((Formatting.RED)))
+            .defaultValue(new WrapColor((ChatFormatting.RED)))
             .build();
 
     public final FlagRef xplusBaritonePathFix =
@@ -140,8 +140,8 @@ public class XaeroHelper extends BaseModule {
 
     final List<LineWrapper<?>> loadedChunkLines = new ArrayList<>();
 
-    public List<LineWrapper<?>> supplyLoadedChunkLines(int x, int y, int w, RegistryKey<World> dimension) {
-        if (mc.world != null && Objects.equals(mc.world.getRegistryKey(), dimension)) {
+    public List<LineWrapper<?>> supplyLoadedChunkLines(int x, int y, int w, ResourceKey<Level> dimension) {
+        if (mc.level != null && Objects.equals(mc.level.dimension(), dimension)) {
             return loadedChunkLines;
         } else {
             return List.of();
@@ -205,19 +205,19 @@ public class XaeroHelper extends BaseModule {
     }
 
     private static final Map<String, Object> formatMap = ImmutableMap.<String, Object>builder()
-            .put("pos", Text.translatable("message.module.xaero-helper.right-click-command.pos"))
-            .put("pos_str", Text.translatable("message.module.xaero-helper.right-click-command.pos_str"))
-            .put("x", Text.translatable("message.module.xaero-helper.right-click-command.pos_x"))
-            .put("y", Text.translatable("message.module.xaero-helper.right-click-command.pos_y"))
-            .put("z", Text.translatable("message.module.xaero-helper.right-click-command.pos_z"))
+            .put("pos", Component.translatable("message.module.xaero-helper.right-click-command.pos"))
+            .put("pos_str", Component.translatable("message.module.xaero-helper.right-click-command.pos_str"))
+            .put("x", Component.translatable("message.module.xaero-helper.right-click-command.pos_x"))
+            .put("y", Component.translatable("message.module.xaero-helper.right-click-command.pos_y"))
+            .put("z", Component.translatable("message.module.xaero-helper.right-click-command.pos_z"))
             .build();
 
     public void onXaeroWorldMapClick(Event<ArrayList<MapClickContext>> event) {
         if (xaeroCommandInsert.get()) {
-            RegistryKey<World> worldKey = event.getArgs(0);
+            ResourceKey<Level> worldKey = event.getArgs(0);
             BlockPos pos = event.getArgs(1);
             Map<String, String> map = ImmutableMap.<String, String>builder()
-                    .put("world", worldKey.getValue().getPath())
+                    .put("world", worldKey.identifier().getPath())
                     .put("pos", "%d %d %d".formatted(pos.getX(), pos.getY(), pos.getZ()))
                     .put("pos_str", "%d,%d,%d".formatted(pos.getX(), pos.getY(), pos.getZ()))
                     .put("x", String.valueOf(pos.getX()))
@@ -225,7 +225,7 @@ public class XaeroHelper extends BaseModule {
                     .put("z", String.valueOf(pos.getZ()))
                     .build();
             for (var format : xaeroRightClickCommand.get().list()) {
-                String name = ChatUtils.textToPlainString(Text.translatable(
+                String name = ChatUtils.textToPlainString(Component.translatable(
                         "message.module.xaero-helper.right-click-command.command", format.formatText(formatMap)));
                 event.context.add(new MapClickContext(name, (world, position) -> {
                     String formatted = format.format(map);
@@ -233,7 +233,7 @@ public class XaeroHelper extends BaseModule {
                 }));
             }
             for (var format : xaeroRightClickSuggest.get().list()) {
-                String name = ChatUtils.textToPlainString(Text.translatable(
+                String name = ChatUtils.textToPlainString(Component.translatable(
                         "message.module.xaero-helper.right-click-command.suggest", format.formatText(formatMap)));
                 event.context.add(new MapClickContext(name, (world, position) -> {
                     String formatted = format.format(map);
@@ -264,7 +264,7 @@ public class XaeroHelper extends BaseModule {
         access = null;
     }
 
-    private void onWorldSwitch(Event<World> event) {
+    private void onWorldSwitch(Event<Level> event) {
         clearWaypoints();
         worldSwitchPoint.broadcast(event.context);
     }
@@ -297,8 +297,8 @@ public class XaeroHelper extends BaseModule {
 
     private void syncWaypointAccess() {
         IXWaypointFactory factory = XaeroHooks.getInstance().getWaypointFactory();
-        RegistryKey<World> currentWorld = factory == null ? null : factory.getCurrentWorld();
-        IXWaypointAccess currentAccess = factory == null || !Objects.equals(currentWorld, mc.world.getRegistryKey())
+        ResourceKey<Level> currentWorld = factory == null ? null : factory.getCurrentWorld();
+        IXWaypointAccess currentAccess = factory == null || !Objects.equals(currentWorld, mc.level.dimension())
                 ? null
                 : factory.getCurrentWaypointSet();
         if (!Objects.equals(currentAccess, access)) {
@@ -374,7 +374,7 @@ public class XaeroHelper extends BaseModule {
 
     public void removeWaypoint(Object owner, BlockPos pos) {
         cleanupCollectedWaypoints();
-        double scale = mc.world == null ? 1 : mc.world.getDimension().coordinateScale();
+        double scale = mc.level == null ? 1 : mc.level.dimensionType().coordinateScale();
         int x = (int) (pos.getX() * scale);
         int y = pos.getY();
         int z = (int) (pos.getZ() * scale);
@@ -424,7 +424,7 @@ public class XaeroHelper extends BaseModule {
                 removeWaypoint(travelPoint);
                 travelPoint = null;
             } else {
-                Vec3d target = TravellingControl.travelTask.getCurrentFlyingTarget();
+                Vec3 target = TravellingControl.travelTask.getCurrentFlyingTarget();
                 BlockPos pos = new BlockPos((int) target.x, (int) Math.clamp(target.y, -512, 512), (int) target.z);
                 if (travelPoint == null) {
                     travelPoint = submitWaypoint(
@@ -434,7 +434,7 @@ public class XaeroHelper extends BaseModule {
                             pos.getZ(),
                             "[SFH] Travel",
                             "T",
-                            Formatting.GREEN.ordinal(),
+                            ChatFormatting.GREEN.ordinal(),
                             0,
                             true,
                             true);

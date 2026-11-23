@@ -1,7 +1,6 @@
 package me.matl114.hacks.modules.interact;
 
 import java.util.*;
-import java.util.List;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
@@ -24,18 +23,18 @@ import me.matl114.utils.CollisionUtil;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class Scaffold extends BaseModule {
     public Scaffold() {
@@ -114,7 +113,10 @@ public class Scaffold extends BaseModule {
         }
         try {
             return InteractionTasks.handlePlaceMode(
-                    legalMode.get(), result, offhandOk ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                    legalMode.get(),
+                    result,
+                    offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                    swingHand.get());
         } finally {
             InteractionTasks.finishInteractGhostHand(legalMode.get(), callback);
         }
@@ -125,13 +127,13 @@ public class Scaffold extends BaseModule {
     public int supplyBlock() {
         if (availableItemBlocks == null) {
             availableItemBlocks = new HashSet<>();
-            for (var item : Registries.ITEM) {
+            for (var item : BuiltInRegistries.ITEM) {
                 if (item instanceof BlockItem blockItem
-                        && !blockItem.getBlock().getDefaultState().isAir()
+                        && !blockItem.getBlock().defaultBlockState().isAir()
                         && blockItem
                                 .getBlock()
-                                .getDefaultState()
-                                .isFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN)) {
+                                .defaultBlockState()
+                                .isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
                     availableItemBlocks.add(blockItem);
                 }
             }
@@ -150,7 +152,7 @@ public class Scaffold extends BaseModule {
         if (checkNull()) {
             return;
         }
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             lastOnGroundY = mc.player.getBlockY();
         }
         if (!enable.get()) {
@@ -171,30 +173,30 @@ public class Scaffold extends BaseModule {
             return false;
         }
 
-        Vec3d playerPos = mc.player.getPos();
-        Box boundingBox = mc.player.getBoundingBox();
-        Box checkBox = new Box(
+        Vec3 playerPos = mc.player.position();
+        AABB boundingBox = mc.player.getBoundingBox();
+        AABB checkBox = new AABB(
                 playerPos.x - 0.0001,
                 boundingBox.minY - 0.5,
                 playerPos.z - 0.0001,
                 playerPos.x + 0.0001,
                 boundingBox.maxY,
                 playerPos.z + 0.0001);
-        if (CollisionUtil.isBoxCollided(mc.world, mc.player, checkBox)) {
+        if (CollisionUtil.isBoxCollided(mc.level, mc.player, checkBox)) {
             return false;
         }
-        BlockPos current = BlockPos.ofFloored(playerPos);
-        BlockPos target = BlockPos.ofFloored(playerPos.subtract(0, 0.5F, 0));
+        BlockPos current = BlockPos.containing(playerPos);
+        BlockPos target = BlockPos.containing(playerPos.subtract(0, 0.5F, 0));
         if (keepY.get() && target.getY() == lastOnGroundY) {
-            target = target.withY(lastOnGroundY - 1);
+            target = target.atY(lastOnGroundY - 1);
         }
         if (Objects.equals(current, target)) {
             return false;
         }
-        BlockState targetState = mc.world.getBlockState(target);
-        if (!targetState.isReplaceable()
+        BlockState targetState = mc.level.getBlockState(target);
+        if (!targetState.canBeReplaced()
                 || (!targetState.isAir()
-                        && !targetState.getCollisionShape(mc.world, target).isEmpty())) {
+                        && !targetState.getCollisionShape(mc.level, target).isEmpty())) {
             return false;
         }
         List<BlockPos> path = findPlacementPath(playerPos, target);
@@ -223,11 +225,11 @@ public class Scaffold extends BaseModule {
         return ccc > 0;
     }
 
-    private List<BlockPos> findPlacementPath(Vec3d playerPos, BlockPos target) {
+    private List<BlockPos> findPlacementPath(Vec3 playerPos, BlockPos target) {
         Queue<BlockPos> queue = new ArrayDeque<>();
         Map<BlockPos, BlockPos> previous = new HashMap<>();
         Set<BlockPos> visited = new HashSet<>();
-        BlockPos start = target.toImmutable();
+        BlockPos start = target.immutable();
         queue.add(start);
         visited.add(start);
         boolean positionPlaceCheck = legalMode.get().isLegal();
@@ -237,21 +239,21 @@ public class Scaffold extends BaseModule {
             if (InteractUtils.canInteractAndPlace(mc.player, hitResult)) {
                 List<BlockPos> path = new ArrayList<>();
                 for (BlockPos step = current; step != null; step = previous.get(step)) {
-                    path.add(step.toImmutable());
+                    path.add(step.immutable());
                 }
                 return path;
             }
 
             for (Direction direction : PATH_DIRECTIONS) {
-                BlockPos next = current.offset(direction);
+                BlockPos next = current.relative(direction);
                 if (!isWithinSearchBounds(next, start) || visited.contains(next) || !isPlaceableTarget(next)) {
                     continue;
                 }
                 if (positionPlaceCheck) {
                     // we tend to interact nextBlock with face direction.opposite
                     Direction interactDirection = direction.getOpposite();
-                    if (!InteractionTasks.checkInHead(next, mc.player.getPos())
-                            && !InteractionTasks.checkPositionPlace(next, interactDirection, mc.player.getPos())) {
+                    if (!InteractionTasks.checkInHead(next, mc.player.position())
+                            && !InteractionTasks.checkPositionPlace(next, interactDirection, mc.player.position())) {
                         continue;
                     }
                 }
@@ -263,22 +265,21 @@ public class Scaffold extends BaseModule {
         return null;
     }
 
-    private FlagEntry<BlockHitResult> getPlacementResult(Vec3d playerPos, BlockPos target) {
+    private FlagEntry<BlockHitResult> getPlacementResult(Vec3 playerPos, BlockPos target) {
         if (!isPlaceableTarget(target)) {
             return null;
         }
         return InteractionTasks.getPlaceSupportingResult(
                 playerPos,
                 target,
-                mc.player.getFacing(),
+                mc.player.getNearestViewDirection(),
                 airplace.get(),
                 !legalMode.get().isLegal());
     }
 
     private boolean isPlaceableTarget(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
-        return (state.isAir() || state.isLiquid() || state.isReplaceable())
-                && InteractUtils.canCubePlace(mc.player, pos);
+        BlockState state = mc.level.getBlockState(pos);
+        return (state.isAir() || state.liquid() || state.canBeReplaced()) && InteractUtils.canCubePlace(mc.player, pos);
     }
 
     private boolean isWithinSearchBounds(BlockPos pos, BlockPos target) {

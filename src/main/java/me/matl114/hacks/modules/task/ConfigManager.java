@@ -39,9 +39,9 @@ import me.matl114.utils.commands.params.ArgumentReader;
 import me.matl114.utils.commands.params.SimpleCommandArgs;
 import me.matl114.utils.commands.params.api.TabResult;
 import me.matl114.utils.config.AttrKeyValue;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 public class ConfigManager extends BaseModule {
@@ -74,8 +74,8 @@ public class ConfigManager extends BaseModule {
     }
 
     private void openSnapshotScreen(ElementFactory factory, boolean saving) {
-        int width = Math.max(120, Math.min(440, mc.getWindow().getScaledWidth() - 20));
-        int height = Math.max(150, Math.min(320, mc.getWindow().getScaledHeight() - 30));
+        int width = Math.max(120, Math.min(440, mc.getWindow().getGuiScaledWidth() - 20));
+        int height = Math.max(150, Math.min(320, mc.getWindow().getGuiScaledHeight() - 30));
         DrawableWidget widget = saving
                 ? factory.createFileSaver(
                         FileManager.CONFIG_SAVE_FOLDER,
@@ -121,7 +121,7 @@ public class ConfigManager extends BaseModule {
         Map<Identifier, MapRef> snapshotMap = new LinkedHashMap<>();
         for (Config config : Config.REGISTRY) {
             if (config.getRegistryKey() != null) {
-                snapshotMap.put(config.getRegistryKey().getValue(), filterSnapshotByPathPrefix(config, ""));
+                snapshotMap.put(config.getRegistryKey().identifier(), filterSnapshotByPathPrefix(config, ""));
             }
         }
         save(snapshotRelativePath(file), new ConfigSnapshot(snapshotMap));
@@ -133,8 +133,8 @@ public class ConfigManager extends BaseModule {
         ConfigSnapshot snapshot = load(fileName);
         if (snapshot == null) return;
         applySnapshot(snapshot, null, "");
-        Debug.chat(Text.translatable("message.command.config.snapshot.load-success", fileName)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.snapshot.load-success", fileName)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     @Override
@@ -150,7 +150,7 @@ public class ConfigManager extends BaseModule {
                 .tabCompletor(TabResult.ofStreamSupplier(() -> Config.REGISTRY.stream()
                         .map(Config::getRegistryKey)
                         .filter(Objects::nonNull)
-                        .map(registryKey -> registryKey.getValue().toString())))
+                        .map(registryKey -> registryKey.identifier().toString())))
                 .build();
 
         SimpleCommandArgs.Argument configOrAllNameArgument = SimpleCommandArgs.argumentBuilder()
@@ -160,12 +160,12 @@ public class ConfigManager extends BaseModule {
                 .tabCompletor(TabResult.ofStreamSupplier(() -> Config.REGISTRY.stream()
                         .map(Config::getRegistryKey)
                         .filter(Objects::nonNull)
-                        .map(registryKey -> registryKey.getValue().toString())))
+                        .map(registryKey -> registryKey.identifier().toString())))
                 .build();
         SimpleCommandArgs.Argument pathArgument = SimpleCommandArgs.argumentBuilder()
                 .name("path")
                 .tabCompletor(TabResult.ofDispatcher((sender, configName) -> {
-                    Config config = Config.REGISTRY.get(Identifier.tryParse(configName));
+                    Config config = Config.REGISTRY.getValue(Identifier.tryParse(configName));
                     if (config == null) {
                         return Stream.empty();
                     }
@@ -178,7 +178,7 @@ public class ConfigManager extends BaseModule {
                         FileManager.CONFIG_SAVE_FOLDER,
                         (sx) -> sx.endsWith(".nbt") || sx.endsWith(".dat") || sx.endsWith(".json"))))
                 .tabCompletor(TabResult.ofStreamSupplier(
-                        () -> Stream.of(Text.translatable("message.command.config.file-name.placeholder")
+                        () -> Stream.of(Component.translatable("message.command.config.file-name.placeholder")
                                 .getString())))
                 .build();
         SimpleCommandArgs.Argument pathPrefixArgument = SimpleCommandArgs.argumentBuilder()
@@ -189,7 +189,7 @@ public class ConfigManager extends BaseModule {
         SimpleCommandArgs.Argument fileLoadArgument = SimpleCommandArgs.argumentBuilder()
                 .name("path")
                 .tabCompletor(TabResult.ofStreamSupplier(
-                        () -> Stream.of(Text.translatable("message.command.config.file-name.placeholder")
+                        () -> Stream.of(Component.translatable("message.command.config.file-name.placeholder")
                                 .getString())))
                 .tabCompletor(
                         TabResult.ofStreamSupplier(CommandUtils.fileSupplier(FileManager.CONFIG_SAVE_FOLDER, (sx) -> {
@@ -352,18 +352,19 @@ public class ConfigManager extends BaseModule {
 
     public void onOpen() {
         Tasks.scheduleDelayed(ClickGui.INSTANCE::openConfigScreen, 1);
-        Debug.chat(Text.translatable("message.command.config.open.success").formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.open.success").withStyle(ChatFormatting.GREEN));
     }
 
     public void onReload() {
         Tasks.scheduleDelayed(Config::reloadAll, 1);
-        Debug.chat(Text.translatable("message.command.config.reload.success").formatted(Formatting.GREEN));
+        Debug.chat(
+                Component.translatable("message.command.config.reload.success").withStyle(ChatFormatting.GREEN));
     }
 
     public void onOpenFolder() {
-        Util.getOperatingSystem().open(FileManager.CONFIG_SAVE_FOLDER);
-        Debug.chat(
-                Text.translatable("message.command.config.open-folder.success").formatted(Formatting.GREEN));
+        Util.getPlatform().openFile(FileManager.CONFIG_SAVE_FOLDER);
+        Debug.chat(Component.translatable("message.command.config.open-folder.success")
+                .withStyle(ChatFormatting.GREEN));
     }
 
     public void onSet(ArgumentInputStream args) {
@@ -371,57 +372,57 @@ public class ConfigManager extends BaseModule {
         String rawPath = args.nextNonnullString();
         String value = args.nextNonnullString();
 
-        Config config = Config.REGISTRY.get(Identifier.tryParse(configName));
+        Config config = Config.REGISTRY.getValue(Identifier.tryParse(configName));
         if (config == null) {
-            Debug.chat(Text.translatable("message.command.config.config-not-found", configName)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.config-not-found", configName)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
 
         Ref<?> ref = config.get(rawPath.split("\\."));
         if (ref == null) {
-            Debug.chat(Text.translatable("message.command.config.path-not-found", configName, rawPath)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.path-not-found", configName, rawPath)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
 
         AttrKeyValue<?> keyValue = ref.createKeyValue(rawPath);
         keyValue.setInput(value);
         if (!keyValue.isValidate()) {
-            Debug.chat(Text.translatable("message.command.config.path-invalid", configName, rawPath)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.path-invalid", configName, rawPath)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
-        Debug.chat(Text.translatable("message.command.config.path.set-success", configName, rawPath)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.path.set-success", configName, rawPath)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     public void onReset(ArgumentInputStream args) {
         String configName = args.nextNonnullString();
         String rawPath = args.nextNonnullString();
 
-        Config config = Config.REGISTRY.get(Identifier.tryParse(configName));
+        Config config = Config.REGISTRY.getValue(Identifier.tryParse(configName));
         if (config == null) {
-            Debug.chat(Text.translatable("message.command.config.config-not-found", configName)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.config-not-found", configName)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
 
         Ref<?> ref = config.get(rawPath.split("\\."));
         if (ref == null) {
-            Debug.chat(Text.translatable("message.command.config.path-not-found", configName, rawPath)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.path-not-found", configName, rawPath)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
         if (!ref.hasDefaultValue()) {
-            Debug.chat(Text.translatable("message.command.config.path.no-default", configName, rawPath)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.path.no-default", configName, rawPath)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
 
         ref.resetValue();
-        Debug.chat(Text.translatable("message.command.config.path.reset-success", configName, rawPath)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.path.reset-success", configName, rawPath)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     public void onResetModule(ArgumentInputStream args, ArgumentReader reader) {
@@ -433,8 +434,8 @@ public class ConfigManager extends BaseModule {
             for (var ref : re.getEditableConfig()) {
                 ref.ref().resetValue();
             }
-            Debug.chat(Text.translatable("message.command.config.module.reset-success", re.getName())
-                    .formatted(Formatting.GREEN));
+            Debug.chat(Component.translatable("message.command.config.module.reset-success", re.getName())
+                    .withStyle(ChatFormatting.GREEN));
         }
     }
 
@@ -445,10 +446,10 @@ public class ConfigManager extends BaseModule {
             if ("all".equalsIgnoreCase(configName)) {
                 resetAll();
             } else {
-                var config = Config.REGISTRY.get(Identifier.tryParse(configName));
+                var config = Config.REGISTRY.getValue(Identifier.tryParse(configName));
                 if (config == null) {
-                    Debug.chat(Text.translatable("message.command.config.config-not-found", configName)
-                            .formatted(Formatting.RED));
+                    Debug.chat(Component.translatable("message.command.config.config-not-found", configName)
+                            .withStyle(ChatFormatting.RED));
                     return;
                 }
                 for (var path : config.getVisiblePaths()) {
@@ -460,11 +461,11 @@ public class ConfigManager extends BaseModule {
             }
         } else {
             Debug.chat(
-                    Text.translatable("message.command.config.reset-all.confirm")
-                            .formatted(Formatting.RED),
+                    Component.translatable("message.command.config.reset-all.confirm")
+                            .withStyle(ChatFormatting.RED),
                     ChatTasks.createCallbackText(() ->
                                     MainCommand.dispatchClientCommand("config resetall " + configName + " --confirm"))
-                            .formatted(Formatting.BOLD));
+                            .withStyle(ChatFormatting.BOLD));
         }
     }
 
@@ -500,7 +501,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             return;
         }
         String allName = args.nextNonnullString();
@@ -512,20 +513,20 @@ public class ConfigManager extends BaseModule {
                 if (config.getRegistryKey() == null) {
                     continue;
                 }
-                Identifier identifier = config.getRegistryKey().getValue();
+                Identifier identifier = config.getRegistryKey().identifier();
                 snapshotMap.put(identifier, filterSnapshotByPathPrefix(config, pathPrefix));
             }
 
             snapshot = new ConfigSnapshot(snapshotMap);
         } else {
-            Config config = Config.REGISTRY.get(Identifier.tryParse(allName));
+            Config config = Config.REGISTRY.getValue(Identifier.tryParse(allName));
             if (config == null) {
-                Debug.chat(Text.translatable("message.command.config.config-not-found", allName)
-                        .formatted(Formatting.RED));
+                Debug.chat(Component.translatable("message.command.config.config-not-found", allName)
+                        .withStyle(ChatFormatting.RED));
                 return;
             }
             Map<Identifier, MapRef> snapshotMap = new LinkedHashMap<>();
-            Identifier identifier = config.getRegistryKey().getValue();
+            Identifier identifier = config.getRegistryKey().identifier();
             snapshotMap.put(identifier, filterSnapshotByPathPrefix(config, pathPrefix));
             snapshot = new ConfigSnapshot(snapshotMap);
         }
@@ -539,7 +540,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             return;
         }
         Map<Identifier, MapRef> snapshotMap = new LinkedHashMap<>();
@@ -547,7 +548,7 @@ public class ConfigManager extends BaseModule {
             if (config.getRegistryKey() == null) {
                 continue;
             }
-            Identifier identifier = config.getRegistryKey().getValue();
+            Identifier identifier = config.getRegistryKey().identifier();
             MapRef hotkeySnapshot = new MapRef();
             for (LeafEntry leaf : flattenConfig(config)) {
                 if (leaf.value() instanceof KeyBindRef) {
@@ -567,7 +568,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             return;
         }
         List<BaseModule> baseModules = readModuleArguments(argsReader);
@@ -581,7 +582,7 @@ public class ConfigManager extends BaseModule {
                 var path = entry.path();
                 var ff = entry.ref();
                 snapshotMap
-                        .computeIfAbsent(config.getRegistryKey().getValue(), k -> new MapRef())
+                        .computeIfAbsent(config.getRegistryKey().identifier(), k -> new MapRef())
                         .setValue(ff, path);
             }
         }
@@ -594,20 +595,20 @@ public class ConfigManager extends BaseModule {
         // Materialize values before confirmation so later config edits do not change this save.
         DataResult<JsonElement> encoded = ConfigSnapshot.CODEC.encodeStart(JsonOps.INSTANCE, snapshot);
         if (encoded.isError()) {
-            String message = encoded.error().map(DataResult.Error::message).orElseGet(() -> Text.translatable(
+            String message = encoded.error().map(DataResult.Error::message).orElseGet(() -> Component.translatable(
                             "message.command.config.save.unknown-error")
                     .getString());
-            Debug.chat(Text.translatable("message.command.config.save.error", message)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.save.error", message)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
 
         JsonElement data = encoded.getOrThrow();
         if (FileManager.getInstance().hasConfigStorage(fileName)) {
-            Debug.chat(Text.translatable("message.command.config.save.replace", fileName)
-                    .formatted(Formatting.YELLOW)
+            Debug.chat(Component.translatable("message.command.config.save.replace", fileName)
+                    .withStyle(ChatFormatting.YELLOW)
                     .append(ChatTasks.createCallbackText(() -> writeSnapshot(fileName, data))
-                            .formatted(Formatting.BOLD)));
+                            .withStyle(ChatFormatting.BOLD)));
             return;
         }
         writeSnapshot(fileName, data);
@@ -617,9 +618,9 @@ public class ConfigManager extends BaseModule {
         try (FileStorage storage =
                 FileManager.getInstance().getConfigStorage(fileName).asAutoSave()) {
             storage.write(data, JsonOps.INSTANCE);
-            Debug.chat(Text.translatable("message.command.config.save.success", fileName)
-                    .formatted(Formatting.GREEN)
-                    .styled(style -> style.withClickEvent(
+            Debug.chat(Component.translatable("message.command.config.save.success", fileName)
+                    .withStyle(ChatFormatting.GREEN)
+                    .withStyle(style -> style.withClickEvent(
                             ChatUtils.getOpenFile(storage.getFile().getParentFile()))));
         }
     }
@@ -634,7 +635,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             promptSnapshotFolderImport();
             return;
         }
@@ -642,27 +643,28 @@ public class ConfigManager extends BaseModule {
         String prefix = args.nextNonnullString();
         Config config = null;
         if (!"all".equalsIgnoreCase(name)) {
-            config = Config.REGISTRY.get(Identifier.tryParse(name));
+            config = Config.REGISTRY.getValue(Identifier.tryParse(name));
             if (config == null) {
-                Debug.chat(Text.translatable("message.command.config.config-not-found", name)
-                        .formatted(Formatting.RED));
+                Debug.chat(Component.translatable("message.command.config.config-not-found", name)
+                        .withStyle(ChatFormatting.RED));
                 return;
             }
         }
         var snapshot = load(fileName);
         if (snapshot == null) return;
         applySnapshot(snapshot, config, prefix);
-        Debug.chat(Text.translatable("message.command.config.snapshot.load-success", fileName)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.snapshot.load-success", fileName)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     private void applySnapshot(ConfigSnapshot snapshot, Config config, String prefix) {
         if (config == null) {
             for (Map.Entry<Identifier, MapRef> entry : snapshot.snapSnot().entrySet()) {
-                Config config2 = Config.REGISTRY.get(entry.getKey());
+                Config config2 = Config.REGISTRY.getValue(entry.getKey());
                 if (config2 == null) {
-                    Debug.chat(Text.translatable("message.command.config.snapshot.skip-unregistered", entry.getKey())
-                            .formatted(Formatting.YELLOW));
+                    Debug.chat(
+                            Component.translatable("message.command.config.snapshot.skip-unregistered", entry.getKey())
+                                    .withStyle(ChatFormatting.YELLOW));
                     continue;
                 }
                 for (LeafEntry leaf : flattenMapRef(entry.getValue())) {
@@ -677,7 +679,7 @@ public class ConfigManager extends BaseModule {
                 }
             }
         } else {
-            MapRef mapRef2 = snapshot.snapSnot().get(config.getRegistryKey().getValue());
+            MapRef mapRef2 = snapshot.snapSnot().get(config.getRegistryKey().identifier());
             if (mapRef2 != null) {
                 for (LeafEntry leaf : flattenMapRef(mapRef2)) {
                     String pathStr = String.join(".", leaf.path());
@@ -703,7 +705,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             promptSnapshotFolderImport();
             return;
         }
@@ -711,7 +713,7 @@ public class ConfigManager extends BaseModule {
         ConfigSnapshot snapshot = load(fileName);
         if (snapshot == null) return;
         for (Map.Entry<Identifier, MapRef> entry : snapshot.snapSnot().entrySet()) {
-            Config config = Config.REGISTRY.get(entry.getKey());
+            Config config = Config.REGISTRY.getValue(entry.getKey());
             if (config == null) {
                 continue;
             }
@@ -725,15 +727,15 @@ public class ConfigManager extends BaseModule {
                 }
             }
         }
-        Debug.chat(Text.translatable("message.command.config.hotkey.load-success", fileName)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.hotkey.load-success", fileName)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     public ConfigSnapshot load(String fileName) {
         try (FileStorage storage = FileManager.getInstance().getConfigStorage(fileName, true, false)) {
             if (storage == null) {
-                Debug.chat(Text.translatable("message.command.config.snapshot.not-found", fileName)
-                        .formatted(Formatting.RED));
+                Debug.chat(Component.translatable("message.command.config.snapshot.not-found", fileName)
+                        .withStyle(ChatFormatting.RED));
                 promptSnapshotFolderImport();
                 return null;
             }
@@ -741,11 +743,11 @@ public class ConfigManager extends BaseModule {
             Ref<?> rawSnapshot = storage.asReadOnly(ConfigOp.INSTANCE);
             DataResult<ConfigSnapshot> decoded = ConfigSnapshot.CODEC.parse(ConfigOp.INSTANCE, rawSnapshot);
             if (decoded.isError()) {
-                String message = decoded.error().map(DataResult.Error::message).orElseGet(() -> Text.translatable(
+                String message = decoded.error().map(DataResult.Error::message).orElseGet(() -> Component.translatable(
                                 "message.command.config.snapshot.unknown-decode-error")
                         .getString());
-                Debug.chat(Text.translatable("message.command.config.snapshot.load-error", message)
-                        .formatted(Formatting.RED));
+                Debug.chat(Component.translatable("message.command.config.snapshot.load-error", message)
+                        .withStyle(ChatFormatting.RED));
                 return null;
             }
 
@@ -765,7 +767,7 @@ public class ConfigManager extends BaseModule {
         try {
             fileName = normalizeSnapshotFileName(rawPath);
         } catch (IllegalArgumentException e) {
-            Debug.chat(Text.literal(e.getMessage()).formatted(Formatting.RED));
+            Debug.chat(Component.literal(e.getMessage()).withStyle(ChatFormatting.RED));
             promptSnapshotFolderImport();
             return;
         }
@@ -781,7 +783,7 @@ public class ConfigManager extends BaseModule {
                 var config = entry.config();
                 var path = entry.path();
                 var ff = entry.ref();
-                var refMap = snapshot.snapSnot.get(config.getRegistryKey().getValue());
+                var refMap = snapshot.snapSnot.get(config.getRegistryKey().identifier());
                 if (refMap != null) {
                     var ref = refMap.get(path);
                     if (ref != null) {
@@ -790,8 +792,8 @@ public class ConfigManager extends BaseModule {
                 }
             }
         }
-        Debug.chat(Text.translatable("message.command.config.snapshot.load-success", fileName)
-                .formatted(Formatting.GREEN));
+        Debug.chat(Component.translatable("message.command.config.snapshot.load-success", fileName)
+                .withStyle(ChatFormatting.GREEN));
     }
 
     private List<BaseModule> readModuleArguments(me.matl114.utils.commands.params.ArgumentReader argsReader) {
@@ -810,8 +812,8 @@ public class ConfigManager extends BaseModule {
     private void addModuleArgument(List<BaseModule> result, Map<String, BaseModule> moduleMap, String moduleName) {
         BaseModule baseModule = moduleMap.get(moduleName.toLowerCase(Locale.ROOT));
         if (baseModule == null) {
-            Debug.chat(Text.translatable("message.command.config.module.not-found", moduleName)
-                    .formatted(Formatting.RED));
+            Debug.chat(Component.translatable("message.command.config.module.not-found", moduleName)
+                    .withStyle(ChatFormatting.RED));
             return;
         }
         if (!result.contains(baseModule)) {
@@ -834,7 +836,7 @@ public class ConfigManager extends BaseModule {
                     .distinct()
                     .sorted();
         }
-        Config config = Config.REGISTRY.get(Identifier.tryParse(configName));
+        Config config = Config.REGISTRY.getValue(Identifier.tryParse(configName));
         if (config == null) {
             return Stream.empty();
         }
@@ -865,9 +867,9 @@ public class ConfigManager extends BaseModule {
     }
 
     private void promptSnapshotFolderImport() {
-        Debug.chat(Text.translatable("message.command.config.snapshot.import-hint")
-                .formatted(Formatting.YELLOW)
-                .styled(style -> style.withClickEvent(ChatUtils.getOpenFile(FileManager.CONFIG_SAVE_FOLDER))));
+        Debug.chat(Component.translatable("message.command.config.snapshot.import-hint")
+                .withStyle(ChatFormatting.YELLOW)
+                .withStyle(style -> style.withClickEvent(ChatUtils.getOpenFile(FileManager.CONFIG_SAVE_FOLDER))));
     }
 
     private static List<LeafEntry> flattenMapRef(MapRef mapRef) {
@@ -931,8 +933,8 @@ public class ConfigManager extends BaseModule {
         for (var re : portPaths.entrySet()) {
             ModulePath from = re.getKey();
             ModulePath to = re.getValue();
-            Identifier fromId = from.getConfig().getRegistryKey().getValue();
-            Identifier toId = to.getConfig().getRegistryKey().getValue();
+            Identifier fromId = from.getConfig().getRegistryKey().identifier();
+            Identifier toId = to.getConfig().getRegistryKey().identifier();
             if (copyMap.containsKey(fromId)) {
                 MapRef ref = copyMap.get(fromId);
                 var section = ref.get(from.toPath());

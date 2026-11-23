@@ -4,13 +4,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import me.matl114.gui.basic.*;
 import me.matl114.gui.elements.*;
-import me.matl114.gui.elements.BoxElement;
-import me.matl114.gui.elements.RawTextElement;
 import me.matl114.hacks.utils.widgets.GuiColorSamplier;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.config.WrapperFactory;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 public class CustomElementFactory implements ElementFactory {
@@ -86,7 +84,7 @@ public class CustomElementFactory implements ElementFactory {
     public ElementHandler createBackground(ColorSampler overrideColor) {
         ColorSampler background = overrideColor == null ? backgroundColor() : overrideColor;
         return new ColorLabelElement(background)
-                .withElement(new RawTextElement(TextProvider.of(Text.empty()), textColor()));
+                .withElement(new RawTextElement(TextProvider.of(Component.empty()), textColor()));
     }
 
     @Override

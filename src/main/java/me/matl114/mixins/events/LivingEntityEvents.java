@@ -13,18 +13,18 @@ import me.matl114.hacks.utils.AttributeUtils;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.AttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.util.Util;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LivingEntityEvents extends Entity
         implements EntityAccess<LivingEntity>, LivingEntityAccess<LivingEntity> {
 
-    public LivingEntityEvents(EntityType<?> type, World world) {
+    public LivingEntityEvents(EntityType<?> type, Level world) {
         super(type, world);
     }
 
@@ -48,7 +48,7 @@ public abstract class LivingEntityEvents extends Entity
     @Unique
     public Map<EquipmentSlot, ItemStack> getClientLastEquipmentSnapshot() {
         if (clientLastEquipmentSnapshot == null) {
-            clientLastEquipmentSnapshot = Util.mapEnum(EquipmentSlot.class, (slot) -> {
+            clientLastEquipmentSnapshot = Util.makeEnumMap(EquipmentSlot.class, (slot) -> {
                 return ItemStack.EMPTY;
             });
         }
@@ -59,7 +59,7 @@ public abstract class LivingEntityEvents extends Entity
     public void tickEquipment() {
         var map = getClientLastEquipmentSnapshot();
         for (var re : EquipmentSlot.values()) {
-            map.put(re, getEquippedStack(re));
+            map.put(re, getItemBySlot(re));
         }
     }
 
@@ -68,10 +68,10 @@ public abstract class LivingEntityEvents extends Entity
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/entity/LivingEntity;isRemoved()Z",
+                            target = "Lnet/minecraft/world/entity/LivingEntity;isRemoved()Z",
                             shift = At.Shift.BEFORE))
     public void onTickEquipment(CallbackInfo ci) {
-        if ((Entity) (Object) this instanceof PlayerEntity) {
+        if ((Entity) (Object) this instanceof Player) {
             tickEquipment();
         }
     }
@@ -80,29 +80,29 @@ public abstract class LivingEntityEvents extends Entity
     Integer nextJumpCooldown;
 
     @Shadow
-    private int jumpingCooldown;
+    private int noJumpDelay;
 
     @Shadow
-    protected int glidingTicks;
+    protected int fallFlyTicks;
 
     @Shadow
-    public abstract ItemStack getEquippedStack(EquipmentSlot slot);
+    public abstract ItemStack getItemBySlot(EquipmentSlot slot);
 
     @Shadow
-    public abstract boolean areItemsDifferent(ItemStack stack, ItemStack stack2);
+    public abstract boolean equipmentHasChanged(ItemStack stack, ItemStack stack2);
 
     @Shadow
-    public abstract AttributeContainer getAttributes();
+    public abstract AttributeMap getAttributes();
 
     @Shadow
-    protected abstract void onEquipmentRemoved(
-            ItemStack removedEquipment, EquipmentSlot slot, AttributeContainer container);
+    protected abstract void stopLocationBasedEffects(
+            ItemStack removedEquipment, EquipmentSlot slot, AttributeMap container);
 
     @WrapOperation(
-            method = "tickMovement",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;jump()V"))
+            method = "aiStep",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;jumpFromGround()V"))
     private void onJump(LivingEntity instance, Operation<Void> original) {
-        if ((Entity) this == ((Entity) MinecraftClient.getInstance().player)) {
+        if ((Entity) this == ((Entity) Minecraft.getInstance().player)) {
             // 10 sec
             Event<Integer> jumpEvent = new Event<>(10, true, true);
             Listener.getPlayerNotFlyJumpPoint().handleValue(jumpEvent);
@@ -116,8 +116,8 @@ public abstract class LivingEntityEvents extends Entity
     }
 
     @WrapOperation(
-            method = "tickMovement",
-            at = @At(value = "FIELD", target = "Lnet/minecraft/entity/LivingEntity;jumpingCooldown:I", ordinal = 4))
+            method = "aiStep",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;noJumpDelay:I", ordinal = 4))
     private void overrideJumpCooldown(LivingEntity instance, int value, Operation<Void> original) {
         if (nextJumpCooldown != null) {
             original.call(instance, nextJumpCooldown.intValue());
@@ -132,16 +132,16 @@ public abstract class LivingEntityEvents extends Entity
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/entity/LivingEntity;isFallFlying()Z",
+                            target = "Lnet/minecraft/world/entity/LivingEntity;isFallFlying()Z",
                             shift = At.Shift.BEFORE))
     private void onWriteFlyingTicks(CallbackInfo ci) {
         if (checkClientPlayer()) {
-            Event<Integer> fallFlyingEvent = new Event<>(this.glidingTicks + 1, true, true);
+            Event<Integer> fallFlyingEvent = new Event<>(this.fallFlyTicks + 1, true, true);
             Listener.getPlayerFallFlyingTick().handleValue(fallFlyingEvent);
             if (fallFlyingEvent.isCancelled()) {
-                this.glidingTicks -= 1;
+                this.fallFlyTicks -= 1;
             } else {
-                this.glidingTicks = fallFlyingEvent.context() - 1;
+                this.fallFlyTicks = fallFlyingEvent.context() - 1;
             }
         }
     }
@@ -155,16 +155,16 @@ public abstract class LivingEntityEvents extends Entity
         while (var2.hasNext()) {
             EquipmentSlot equipmentSlot = (EquipmentSlot) var2.next();
             ItemStack itemStack = (ItemStack) clientLastEquipmentSnapshot.get(equipmentSlot);
-            itemStack2 = this.getEquippedStack(equipmentSlot);
-            if (this.areItemsDifferent(itemStack, itemStack2)) {
+            itemStack2 = this.getItemBySlot(equipmentSlot);
+            if (this.equipmentHasChanged(itemStack, itemStack2)) {
                 if (map == null) {
                     map = Maps.newEnumMap(EquipmentSlot.class);
                 }
 
                 map.put(equipmentSlot, itemStack2);
-                AttributeContainer attributeContainer = this.getAttributes();
+                AttributeMap attributeContainer = this.getAttributes();
                 if (!itemStack.isEmpty()) {
-                    this.onEquipmentRemoved(itemStack, equipmentSlot, attributeContainer);
+                    this.stopLocationBasedEffects(itemStack, equipmentSlot, attributeContainer);
                 }
             }
         }
@@ -176,13 +176,13 @@ public abstract class LivingEntityEvents extends Entity
                 Map.Entry<EquipmentSlot, ItemStack> entry = (Map.Entry) var2.next();
                 EquipmentSlot equipmentSlot2 = (EquipmentSlot) entry.getKey();
                 itemStack2 = (ItemStack) entry.getValue();
-                if (!itemStack2.isEmpty() && !itemStack2.shouldBreak()) {
-                    itemStack2.applyAttributeModifiers(equipmentSlot2, (attribute, modifier) -> {
-                        EntityAttributeInstance entityAttributeInstance =
-                                this.getAttributes().getCustomInstance(attribute);
+                if (!itemStack2.isEmpty() && !itemStack2.isBroken()) {
+                    itemStack2.forEachModifier(equipmentSlot2, (attribute, modifier) -> {
+                        AttributeInstance entityAttributeInstance =
+                                this.getAttributes().getInstance(attribute);
                         if (entityAttributeInstance != null) {
                             entityAttributeInstance.removeModifier(modifier.id());
-                            entityAttributeInstance.addTemporaryModifier(modifier);
+                            entityAttributeInstance.addTransientModifier(modifier);
                         }
                     });
                 }
@@ -198,11 +198,11 @@ public abstract class LivingEntityEvents extends Entity
 
     @Shadow
     @Final
-    public static TrackedData<Byte> LIVING_FLAGS;
+    public static EntityDataAccessor<Byte> DATA_LIVING_ENTITY_FLAGS;
 
     @Unique
     @Override
     public boolean isTrackedUsingItem() {
-        return ((Byte) this.dataTracker.get(LIVING_FLAGS) & 1) > 0;
+        return ((Byte) this.entityData.get(DATA_LIVING_ENTITY_FLAGS) & 1) > 0;
     }
 }

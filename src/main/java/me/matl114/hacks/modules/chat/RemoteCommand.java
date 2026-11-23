@@ -46,9 +46,9 @@ import me.matl114.utils.commands.params.ArgumentReader;
 import me.matl114.utils.commands.params.SimpleCommandArgs;
 import me.matl114.utils.commands.params.api.CommandExecution;
 import me.matl114.versioned.api.VRecord;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
 
 public class RemoteCommand extends BaseModule {
     public static RemoteCommand INSTANCE;
@@ -202,7 +202,7 @@ public class RemoteCommand extends BaseModule {
         if (senderName != null && senderName.equalsIgnoreCase(VRecord.getName(mc.player.getGameProfile()))) {
             return null;
         }
-        if (senderId != null && senderId.equalsIgnoreCase(mc.player.getUuid().toString())) {
+        if (senderId != null && senderId.equalsIgnoreCase(mc.player.getUUID().toString())) {
             return null;
         }
 
@@ -312,12 +312,12 @@ public class RemoteCommand extends BaseModule {
         if (senderName == null || senderName.isBlank()) {
             return false;
         }
-        Text prompt = Text.translatable("message.remote-command.cooperator-request", senderName)
+        Component prompt = Component.translatable("message.remote-command.cooperator-request", senderName)
                 .append(" ")
                 .append(ChatTasks.createCallbackText(() -> {
                     addCooperator(senderName);
                     sendSessionAck(sender, sessionId, 1);
-                    Debug.chat(Text.translatable("message.remote-command.cooperator-added", senderName));
+                    Debug.chat(Component.translatable("message.remote-command.cooperator-added", senderName));
                 }));
         Debug.chat(prompt);
         return true;
@@ -334,7 +334,7 @@ public class RemoteCommand extends BaseModule {
         boolean removed = removeCooperator(senderName);
         sendSessionAck(sender, sessionId, removed ? 1 : 0);
         if (removed) {
-            Debug.chat(Text.translatable("message.remote-command.cooperator-removed", senderName));
+            Debug.chat(Component.translatable("message.remote-command.cooperator-removed", senderName));
         }
         return true;
     }
@@ -432,8 +432,8 @@ public class RemoteCommand extends BaseModule {
                         int sessionId = createSessionId();
                         addSessionCallback(sessionId, retVal -> {
                             if (retVal > 0) {
-                                sender.sendMessage(
-                                        Text.translatable("message.remote-command.cooperator-removed", playerName));
+                                sender.sendMessage(Component.translatable(
+                                        "message.remote-command.cooperator-removed", playerName));
                             } else {
                                 sender.sendMessage("&eThe remote player had no matching cooperator.");
                             }
@@ -480,20 +480,20 @@ public class RemoteCommand extends BaseModule {
         addSessionCallback(sessionId, retVal -> {
             if (retVal > 0) {
                 addCooperator(playerName);
-                sender.sendMessage(Text.translatable("message.remote-command.cooperator-added", playerName));
+                sender.sendMessage(Component.translatable("message.remote-command.cooperator-added", playerName));
             } else {
                 sender.sendMessage("&cThe cooperator request was not accepted.");
             }
         });
         if (sendFormattedMessage(playerName, "addcoop " + sessionId)) {
-            sender.sendMessage(Text.translatable("message.remote-command.cooperator-request-sent", playerName));
+            sender.sendMessage(Component.translatable("message.remote-command.cooperator-request-sent", playerName));
         } else {
             cancelSessionCallback(sessionId);
             sender.sendMessage("&cCould not send the cooperator request.");
         }
     }
 
-    private String extractCommandText(Text text) {
+    private String extractCommandText(Component text) {
         String prefix = commandPrefix.get();
         if (prefix == null || prefix.isEmpty()) {
             return null;
@@ -505,7 +505,7 @@ public class RemoteCommand extends BaseModule {
                 : message.substring(prefixIndex + prefix.length()).trim();
     }
 
-    private boolean executeCommand(Text text, CommandExecution execution) {
+    private boolean executeCommand(Component text, CommandExecution execution) {
         String commandText = extractCommandText(text);
         if (commandText == null || commandText.isBlank()) {
             return false;
@@ -529,7 +529,7 @@ public class RemoteCommand extends BaseModule {
     public boolean sendRemoteCommand(String commandText) {
         if (!data.autoControl()
                 || mc.player == null
-                || mc.getNetworkHandler() == null
+                || mc.getConnection() == null
                 || commandText == null
                 || commandText.isBlank()) {
             return false;
@@ -539,12 +539,12 @@ public class RemoteCommand extends BaseModule {
             if (controlledId == null || controlledId.isBlank()) {
                 continue;
             }
-            PlayerListEntry target = findOnlinePlayer(controlledId);
+            PlayerInfo target = findOnlinePlayer(controlledId);
             if (target == null) {
                 continue;
             }
             String targetName = VRecord.getName(target.getProfile());
-            if (mc.player.getUuid().equals(VRecord.getId(target.getProfile()))) {
+            if (mc.player.getUUID().equals(VRecord.getId(target.getProfile()))) {
                 continue;
             }
             return sendFormattedMessage(targetName, commandText);
@@ -556,7 +556,7 @@ public class RemoteCommand extends BaseModule {
         return commandText != null && !commandText.isBlank() && sendFormattedMessage(targetName, commandText);
     }
 
-    private void sendFeedback(String targetName, Text message) {
+    private void sendFeedback(String targetName, Component message) {
         if (targetName == null || targetName.isBlank() || message == null) {
             return;
         }
@@ -566,8 +566,8 @@ public class RemoteCommand extends BaseModule {
         }
         String commandText = "feedback " + encoded;
         if (commandText.length() > MAX_FEEDBACK_COMMAND_LENGTH) {
-            encoded = encodeFeedback(Text.translatable("message.remote-command.feedback-too-lang")
-                    .formatted(Formatting.RED));
+            encoded = encodeFeedback(Component.translatable("message.remote-command.feedback-too-lang")
+                    .withStyle(ChatFormatting.RED));
             if (encoded == null) {
                 return;
             }
@@ -579,14 +579,14 @@ public class RemoteCommand extends BaseModule {
         sendFormattedMessage(targetName, commandText);
     }
 
-    private String encodeFeedback(Text message) {
+    private String encodeFeedback(Component message) {
         String json = ChatUtils.textToJsonString(message);
         return json == null
                 ? null
                 : Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
     }
 
-    private Text decodeFeedback(String encoded) {
+    private Component decodeFeedback(String encoded) {
         byte[] json;
         try {
             json = Base64.getUrlDecoder().decode(encoded);
@@ -611,7 +611,7 @@ public class RemoteCommand extends BaseModule {
                         ? format + commandText.substring(format.length() - 1)
                         : format + commandText;
         String message = sendFormat.get().format(Map.of("target", targetName, "command", command));
-        if (mc.player == null || mc.getNetworkHandler() == null) {
+        if (mc.player == null || mc.getConnection() == null) {
             return false;
         }
         queuedRemoteMessages.addLast(message);
@@ -686,7 +686,7 @@ public class RemoteCommand extends BaseModule {
                     if (values.length != 1 || !data.autoControl()) {
                         return true;
                     }
-                    Text feedback = decodeFeedback(values[0]);
+                    Component feedback = decodeFeedback(values[0]);
                     if (feedback != null) {
                         logSub("Remote", feedback);
                     }
@@ -699,8 +699,8 @@ public class RemoteCommand extends BaseModule {
         if (playerName != null && !playerName.isBlank()) {
             return playerName;
         }
-        if (playerId != null && mc.getNetworkHandler() != null) {
-            PlayerListEntry entry = findOnlinePlayer(playerId);
+        if (playerId != null && mc.getConnection() != null) {
+            PlayerInfo entry = findOnlinePlayer(playerId);
             if (entry != null) {
                 return VRecord.getName(entry.getProfile());
             }
@@ -710,8 +710,8 @@ public class RemoteCommand extends BaseModule {
 
     private boolean matchesConfiguredId(List<String> configuredIds, String playerName, String playerId) {
         String resolvedId = playerId;
-        if (resolvedId == null && playerName != null && mc.getNetworkHandler() != null) {
-            PlayerListEntry entry = findOnlinePlayer(playerName);
+        if (resolvedId == null && playerName != null && mc.getConnection() != null) {
+            PlayerInfo entry = findOnlinePlayer(playerName);
             if (entry != null) {
                 UUID id = VRecord.getId(entry.getProfile());
                 resolvedId = id == null ? null : id.toString();
@@ -727,11 +727,11 @@ public class RemoteCommand extends BaseModule {
         return false;
     }
 
-    private PlayerListEntry findOnlinePlayer(String id) {
-        if (mc.getNetworkHandler() == null) {
+    private PlayerInfo findOnlinePlayer(String id) {
+        if (mc.getConnection() == null) {
             return null;
         }
-        for (PlayerListEntry entry : mc.getNetworkHandler().getPlayerList()) {
+        for (PlayerInfo entry : mc.getConnection().getOnlinePlayers()) {
             String playerName = VRecord.getName(entry.getProfile());
             Optional<UUID> playerId = Optional.ofNullable(VRecord.getId(entry.getProfile()));
             if ((playerName != null && playerName.equalsIgnoreCase(id))

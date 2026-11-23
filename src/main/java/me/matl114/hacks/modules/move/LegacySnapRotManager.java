@@ -12,10 +12,10 @@ import me.matl114.hacks.utils.entity.LegalMovementManager;
 import me.matl114.hacks.utils.move.Rotation;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.versioned.api.VPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class LegacySnapRotManager extends BaseModule implements LegalMovementManager.MovementModifier {
     public static LegacySnapRotManager INSTANCE;
@@ -35,7 +35,7 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerMoveC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundMovePlayerPacket.class),
                 this::onSendPlayerPosRotPacket,
                 Integer.MIN_VALUE);
     }
@@ -52,7 +52,7 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
         postPitchYaw = postPitchYaw.withPitch(pitch);
     }
 
-    Vec2f lastSnapPitchYaw;
+    Vec2 lastSnapPitchYaw;
     Rotation postPitchYaw = Rotation.EMPTY;
 
     @Override
@@ -68,9 +68,9 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
     @Override
     public boolean postTick(Event<LegalMovementManager> movementManagerEvent, boolean enabledThisTick) {
         if (postPitchYaw.hasRotate()) {
-            Vec2f rotate = postPitchYaw.toPitchYaw();
+            Vec2 rotate = postPitchYaw.toPitchYaw();
             if (rotate != null) {
-                InteractionTasks.interactItem(Hand.OFF_HAND, rotate.x, rotate.y, false, false);
+                InteractionTasks.interactItem(InteractionHand.OFF_HAND, rotate.x, rotate.y, false, false);
             }
         }
         postPitchYaw = Rotation.EMPTY;
@@ -79,15 +79,15 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
 
     public boolean betweenViaPacket;
 
-    public void onSendPlayerPosRotPacket(Event<PlayerMoveC2SPacket> event) {
+    public void onSendPlayerPosRotPacket(Event<ServerboundMovePlayerPacket> event) {
         if (betweenViaPacket
                 && ViaFabricPlusHooks.isSupportDupRot()
-                && event.context instanceof PlayerMoveC2SPacket.Full move
+                && event.context instanceof ServerboundMovePlayerPacket.PosRot move
                 && move instanceof PlayerMoveC2SPacketAccess acc) {
             acc.setCause(PlayerMoveC2SPacketAccess.Cause.LEGACY_SNAP);
         }
         // reset snap packets because there are other rot packets
-        if (event.context.changesLook()) {
+        if (event.context.hasRotation()) {
             lastSnapPitchYaw = null;
         }
     }
@@ -100,29 +100,29 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
         lastSnapPitchYaw = null;
     }
 
-    public void snapAt(Vec3d look, boolean force) {
-        Vec2f py = EntityUtils.rotationToPitchYaw(look.normalize());
+    public void snapAt(Vec3 look, boolean force) {
+        Vec2 py = EntityUtils.rotationToPitchYaw(look.normalize());
         snapAt(py.x, py.y, force);
     }
 
     public void snapAt(float pitch, float yaw, boolean force) {
         if (force || PlayerStateManager.INSTANCE.isRotationDifferent(pitch, yaw)) {
-            mc.getNetworkHandler().sendPacket(createSnapAt(pitch, yaw));
+            mc.getConnection().send(createSnapAt(pitch, yaw));
         }
-        lastSnapPitchYaw = new Vec2f(pitch, yaw);
+        lastSnapPitchYaw = new Vec2(pitch, yaw);
     }
 
-    public PlayerMoveC2SPacket createSnapAt(Vec3d look) {
-        Vec2f py = EntityUtils.rotationToPitchYaw(look.normalize());
+    public ServerboundMovePlayerPacket createSnapAt(Vec3 look) {
+        Vec2 py = EntityUtils.rotationToPitchYaw(look.normalize());
         return createSnapAt(py.x, py.y);
     }
 
-    public PlayerMoveC2SPacket createSnapAt(Vec3d look, boolean onGroundOverride) {
-        Vec2f py = EntityUtils.rotationToPitchYaw(look.normalize());
+    public ServerboundMovePlayerPacket createSnapAt(Vec3 look, boolean onGroundOverride) {
+        Vec2 py = EntityUtils.rotationToPitchYaw(look.normalize());
         return createSnapAt(py.x, py.y, onGroundOverride);
     }
 
-    public PlayerMoveC2SPacket createSnapAt(float pitch, float yaw) {
+    public ServerboundMovePlayerPacket createSnapAt(float pitch, float yaw) {
         float lastYaw = PlayerStateManager.INSTANCE.lastYaw;
         return PlayerMoveC2SPacketAccess.setCause(
                 VPacket.newFull(
@@ -136,7 +136,7 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
                 PlayerMoveC2SPacketAccess.Cause.LEGACY_SNAP);
     }
 
-    public PlayerMoveC2SPacket createSnapAt(float pitch, float yaw, boolean onGroundOverride) {
+    public ServerboundMovePlayerPacket createSnapAt(float pitch, float yaw, boolean onGroundOverride) {
         float lastYaw = PlayerStateManager.INSTANCE.lastYaw;
         return PlayerMoveC2SPacketAccess.setCause(
                 VPacket.newFull(
@@ -150,21 +150,21 @@ public class LegacySnapRotManager extends BaseModule implements LegalMovementMan
                 PlayerMoveC2SPacketAccess.Cause.LEGACY_SNAP);
     }
 
-    public PlayerMoveC2SPacket createAsSnap(PlayerMoveC2SPacket full) {
+    public ServerboundMovePlayerPacket createAsSnap(ServerboundMovePlayerPacket full) {
         var pkt = VPacket.newFull(
                 full.getX(PlayerStateManager.INSTANCE.lastX),
                 full.getY(PlayerStateManager.INSTANCE.lastY),
                 full.getZ(PlayerStateManager.INSTANCE.lastZ),
-                full.getYaw(PlayerStateManager.INSTANCE.lastYaw),
-                full.getPitch(PlayerStateManager.INSTANCE.lastPitch),
+                full.getYRot(PlayerStateManager.INSTANCE.lastYaw),
+                full.getXRot(PlayerStateManager.INSTANCE.lastPitch),
                 full.isOnGround(),
                 VPacket.getCollisionFlag(full));
         PlayerMoveC2SPacketAccess.of(pkt).setCause(PlayerMoveC2SPacketAccess.Cause.LEGACY_SNAP);
         return pkt;
     }
 
-    public void sendAsSnap(PlayerMoveC2SPacket full) {
-        PlayerMoveC2SPacket recreateFull = createAsSnap(full);
-        mc.getNetworkHandler().sendPacket(recreateFull);
+    public void sendAsSnap(ServerboundMovePlayerPacket full) {
+        ServerboundMovePlayerPacket recreateFull = createAsSnap(full);
+        mc.getConnection().send(recreateFull);
     }
 }

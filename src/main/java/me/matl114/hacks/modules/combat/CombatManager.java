@@ -32,32 +32,41 @@ import me.matl114.managers.Tasks;
 import me.matl114.utils.algorithms.SerialExecutor;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.collections.MetaData;
-import net.minecraft.block.*;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageType;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.EndCrystalItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.MaceItem;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.function.BooleanBiFunction;
-import net.minecraft.util.math.*;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.PalettedContainer;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.EndCrystalItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class CombatManager extends BaseModule {
@@ -74,8 +83,8 @@ public class CombatManager extends BaseModule {
 
     static {
         Set<Block> blocks = new LinkedHashSet<>();
-        for (Block block : Registries.BLOCK) {
-            if (block.getBlastResistance() >= BLAST_RESISTANCE_THRESHOLD && block.getHardness() >= 0.0F) {
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block.getExplosionResistance() >= BLAST_RESISTANCE_THRESHOLD && block.defaultDestroyTime() >= 0.0F) {
                 blocks.add(block);
             }
         }
@@ -84,23 +93,23 @@ public class CombatManager extends BaseModule {
 
     private enum TrackedDamageCategory {
         PLAYER_ATTACK(DamageTypes.PLAYER_ATTACK),
-        SMASH(RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.ofVanilla("mace_smash"))),
-        SPEAR(RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.ofVanilla("spear"))),
+        SMASH(ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.withDefaultNamespace("mace_smash"))),
+        SPEAR(ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.withDefaultNamespace("spear"))),
         BAD_RESPAWN_POINT(DamageTypes.BAD_RESPAWN_POINT),
         PLAYER_EXPLOSION(DamageTypes.PLAYER_EXPLOSION),
         EXPLOSION(DamageTypes.EXPLOSION);
 
-        TrackedDamageCategory(RegistryKey<DamageType> world) {
+        TrackedDamageCategory(ResourceKey<DamageType> world) {
             this.damageTypeKey = world;
         }
 
-        RegistryKey<DamageType> damageTypeKey;
+        ResourceKey<DamageType> damageTypeKey;
     }
 
     static {
         Set<Block> blocks = new LinkedHashSet<>();
-        for (Block block : Registries.BLOCK) {
-            if (block.getBlastResistance() >= BLAST_RESISTANCE_THRESHOLD && block.getHardness() < 0.0F) {
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block.getExplosionResistance() >= BLAST_RESISTANCE_THRESHOLD && block.defaultDestroyTime() < 0.0F) {
                 blocks.add(block);
             }
         }
@@ -124,17 +133,18 @@ public class CombatManager extends BaseModule {
                 SequencedActionManager.getSequencedActionResponse().getChannel(UseItemOnBlock.class),
                 this::onUseOnBlockAck);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class),
                 this::onPlayerAttackCrystal,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class),
                 this::onTrackPlayerAttack,
                 Integer.MAX_VALUE - 1);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(EntityDamageS2CPacket.class), this::onDamagePacket);
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundDamageEventPacket.class),
+                this::onDamagePacket);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(ExplosionS2CPacket.class), this::onExplosionPacket);
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundExplodePacket.class), this::onExplosionPacket);
         registerListener(Listener.getEntityRemoveListener().getChannel(EntityType.END_CRYSTAL), this::onEntityRemoval);
         registerListener(Listener.getPostPlayerUseItemOnBlock(), this::onPlayerPlaceCrystalOnBlock);
     }
@@ -144,15 +154,15 @@ public class CombatManager extends BaseModule {
     private static final EventChannel<Service> requestEnableEvent = new EventChannel<>();
 
     private final Executor executor = new SerialExecutor(CompletableFuture::runAsync);
-    private Map<ChunkSectionPos, SectionSnapshot> sectionSnapshots = new ConcurrentHashMap<>();
+    private Map<SectionPos, SectionSnapshot> sectionSnapshots = new ConcurrentHashMap<>();
 
     public volatile Map<BlockPos, BlockState> trackedObsidianLike = new ConcurrentHashMap<>();
     public volatile Map<BlockPos, BlockState> trackedBedrockLike = new ConcurrentHashMap<>();
     public volatile Map<BlockPos, BlockState> trackedExplosives = new ConcurrentHashMap<>();
     public volatile Set<BlockPos> trackedHoles = ConcurrentHashMap.newKeySet();
-    private Set<ChunkSectionPos> dirtySections = new HashSet<>();
-    private ChunkSectionPos lastSectionPos = ChunkSectionPos.from(0, 0, 0);
-    public final Set<EndCrystalEntity> trackedEndCrystals = new HashSet<>();
+    private Set<SectionPos> dirtySections = new HashSet<>();
+    private SectionPos lastSectionPos = SectionPos.of(0, 0, 0);
+    public final Set<EndCrystal> trackedEndCrystals = new HashSet<>();
 
     private void clearTrackedCaches() {
         trackedObsidianLike.clear();
@@ -188,30 +198,30 @@ public class CombatManager extends BaseModule {
                 entry -> Objects.equals(entry.val(), action.hitResult().getBlockPos()));
     }
 
-    private void onPlayerAttackCrystal(Event<PlayerInteractEntityC2SPacket> event) {
+    private void onPlayerAttackCrystal(Event<ServerboundInteractPacket> event) {
         if (checkNull()) return;
         if (event.isCancelled()) return;
         if (PlayerInteractEntityC2SPacketAccess.of(event.context).isAttack()
-                && mc.world.getEntityById(event.context.entityId) instanceof EndCrystalEntity crystal) {
+                && mc.level.getEntity(event.context.entityId) instanceof EndCrystal crystal) {
             pendingCrystalRemovals.put(crystal, Tasks.getTick());
         }
     }
 
     private void onPlayerPlaceCrystalOnBlock(Event<UseItemOnBlock> eventUse) {
         if (checkNull()) return;
-        if (eventUse.context().actionResult().isAccepted()
+        if (eventUse.context().actionResult().consumesAction()
                 && eventUse.context().handItem().getItem() instanceof EndCrystalItem
                 && !eventUse.context().blockPlace()) {
             BlockPos hitResult = eventUse.context.hitResult().getBlockPos();
-            BlockState state = mc.world.getBlockState(hitResult);
-            if ((state.isOf(Blocks.OBSIDIAN) || state.isOf(Blocks.BEDROCK)) && mc.world.isAir(hitResult.up())) {
+            BlockState state = mc.level.getBlockState(hitResult);
+            if ((state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK)) && mc.level.isEmptyBlock(hitResult.above())) {
                 pendingCrystalSummons.add(new IndexEntry<>(Tasks.getTick(), hitResult));
             }
         }
     }
 
     private void onEntityRemoval(Event<Entity> entityEvent) {
-        if (entityEvent.context instanceof EndCrystalEntity end) {
+        if (entityEvent.context instanceof EndCrystal end) {
             pendingCrystalRemovals.remove(end);
         }
     }
@@ -241,68 +251,67 @@ public class CombatManager extends BaseModule {
     }
 
     private List<Entity> currentTickCache = List.of();
-    private Box currentTickCacheBox = null;
+    private AABB currentTickCacheBox = null;
 
-    public List<Entity> getNearbyEntities(Box queryBox) {
+    public List<Entity> getNearbyEntities(AABB queryBox) {
         if (contains(currentTickCacheBox, queryBox)) {
             return currentTickCache.stream()
                     .filter(s -> s.getBoundingBox().intersects(queryBox))
                     .filter(this::isNotPendingRemove)
                     .toList();
         }
-        return mc.world.getOtherEntities(null, queryBox, this::isNotPendingRemove);
+        return mc.level.getEntities((Entity) null, queryBox, this::isNotPendingRemove);
     }
 
     private boolean isNotPendingRemove(Entity s) {
-        if (s instanceof EndCrystalEntity) {
+        if (s instanceof EndCrystal) {
             return !pendingCrystalRemovals.containsKey(s);
         } else {
             return true;
         }
     }
 
-    public boolean canCubePlace(PlayerEntity player, BlockPos pos) {
-        return canBlockPlace(player, pos, Blocks.OBSIDIAN.getDefaultState());
+    public boolean canCubePlace(Player player, BlockPos pos) {
+        return canBlockPlace(player, pos, Blocks.OBSIDIAN.defaultBlockState());
     }
 
-    public boolean canBlockPlace(PlayerEntity player, BlockPos pos, BlockState state) {
-        World world = player.getEntityWorld();
-        if (!state.canPlaceAt(world, pos)) {
+    public boolean canBlockPlace(Player player, BlockPos pos, BlockState state) {
+        Level world = player.level();
+        if (!state.canSurvive(world, pos)) {
             return false;
         }
-        ShapeContext context = ShapeContext.of(player);
+        CollisionContext context = CollisionContext.of(player);
         VoxelShape shape = state.getCollisionShape(world, pos, context);
         if (shape.isEmpty()) {
             return true;
         }
-        VoxelShape worldShape = shape.offset(pos.getX(), pos.getY(), pos.getZ());
+        VoxelShape worldShape = shape.move(pos.getX(), pos.getY(), pos.getZ());
         return doesNotIntersectPendingCrystals(worldShape) && doesNotIntersectCachedEntities(worldShape);
     }
 
     private boolean doesNotIntersectCachedEntities(VoxelShape shape) {
         if (shape.isEmpty()) return true;
-        Box box = shape.getBoundingBox();
+        AABB box = shape.bounds();
         if (contains(currentTickCacheBox, box)) {
             return doesNotIntersectEntities(currentTickCache, shape);
         }
-        return mc.world.doesNotIntersectEntities(null, shape);
+        return mc.level.isUnobstructed(null, shape);
     }
 
     private boolean doesNotIntersectEntities(List<Entity> entities, VoxelShape shape) {
         if (shape.isEmpty()) {
             return true;
         }
-        Box shapeBox = shape.getBoundingBox();
+        AABB shapeBox = shape.bounds();
         for (Entity entity : entities) {
             if (entity.isRemoved()
                     || entity.isSpectator()
-                    || !entity.intersectionChecked
+                    || !entity.blocksBuilding
                     || !entity.getBoundingBox().intersects(shapeBox)
                     || isPendingCrystalRemoval(entity)) {
                 continue;
             }
-            if (VoxelShapes.matchesAnywhere(
-                    shape, VoxelShapes.cuboid(entity.getBoundingBox()), BooleanBiFunction.AND)) {
+            if (Shapes.joinIsNotEmpty(shape, Shapes.create(entity.getBoundingBox()), BooleanOp.AND)) {
                 return false;
             }
         }
@@ -312,10 +321,10 @@ public class CombatManager extends BaseModule {
 
     private boolean doesNotIntersectPendingCrystals(VoxelShape shape) {
         if (shape.isEmpty()) return true;
-        Box shapeBox = shape.getBoundingBox();
+        AABB shapeBox = shape.bounds();
         for (var pending : pendingCrystalSummons) {
-            Vec3d crystalBottom = pending.val().toBottomCenterPos().add(0, 1, 0);
-            Box expectingBox = new Box(
+            Vec3 crystalBottom = pending.val().getBottomCenter().add(0, 1, 0);
+            AABB expectingBox = new AABB(
                     crystalBottom.x - 1,
                     crystalBottom.y,
                     crystalBottom.z - 1,
@@ -325,7 +334,7 @@ public class CombatManager extends BaseModule {
             if (!expectingBox.intersects(shapeBox)) {
                 continue;
             }
-            if (VoxelShapes.matchesAnywhere(shape, VoxelShapes.cuboid(expectingBox), BooleanBiFunction.AND)) {
+            if (Shapes.joinIsNotEmpty(shape, Shapes.create(expectingBox), BooleanOp.AND)) {
                 return false;
             }
         }
@@ -348,7 +357,7 @@ public class CombatManager extends BaseModule {
                 }
             }
             if (result instanceof PendingItemDrop drop
-                    && drop.dropState().getBlock().getBlastResistance() < 600) {
+                    && drop.dropState().getBlock().getExplosionResistance() < 600) {
                 // only obsidian like, other block will be destroyed by explosion and we dont have to consider about
                 // dropping
                 return false;
@@ -361,7 +370,7 @@ public class CombatManager extends BaseModule {
     @Nonnull
     public CrystalResult isCrystalBlockedByEntity(
             BlockPos crystalPos, @Nonnull Predicate<CrystalResult> acceptingCondition) {
-        Box crystalEntityBox = new Box(crystalPos).stretch(0, 1, 0);
+        AABB crystalEntityBox = new AABB(crystalPos).expandTowards(0, 1, 0);
         var result = getNearbyEntities(crystalEntityBox).stream()
                 .filter(s -> EntityUtils.isEntityValid(s) && !isPendingCrystalRemoval(s))
                 .map(EntityBlock::new)
@@ -371,8 +380,8 @@ public class CombatManager extends BaseModule {
             return result.get();
         }
         for (var re : pendingCrystalSummons) {
-            Vec3d center = re.val().toBottomCenterPos().add(0, 1, 0);
-            Box summonBox = new Box(center.x - 1, center.y, center.z - 1, center.x + 1, center.y + 2, center.z + 1);
+            Vec3 center = re.val().getBottomCenter().add(0, 1, 0);
+            AABB summonBox = new AABB(center.x - 1, center.y, center.z - 1, center.x + 1, center.y + 2, center.z + 1);
             if (summonBox.intersects(crystalEntityBox)) {
                 CrystalResult result2 = new PendingCrystal(re.val());
                 if (acceptingCondition.test(result2)) {
@@ -381,7 +390,7 @@ public class CombatManager extends BaseModule {
             }
         }
         BlockPos currentPos = crystalPos;
-        BlockPos upPos = crystalPos.up();
+        BlockPos upPos = crystalPos.above();
         var lastBreak = SequencedActionManager.INSTANCE.getBeforeBreakPredictionState(currentPos);
         if (lastBreak.isPresent()) {
             BlockState state = lastBreak.get();
@@ -406,7 +415,7 @@ public class CombatManager extends BaseModule {
         currentTickCacheBox = null;
     }
 
-    private static boolean contains(Box outer, Box inner) {
+    private static boolean contains(AABB outer, AABB inner) {
         return outer != null
                 && outer.minX <= inner.minX
                 && outer.minY <= inner.minY
@@ -431,7 +440,7 @@ public class CombatManager extends BaseModule {
     }
 
     private synchronized void updateTrackedMaps(
-            Map<ChunkSectionPos, SectionSnapshot> updateMap, boolean trust, Service service) {
+            Map<SectionPos, SectionSnapshot> updateMap, boolean trust, Service service) {
         Map<BlockPos, BlockState> obsidianLike = new ConcurrentHashMap<>();
         Map<BlockPos, BlockState> explosives = new ConcurrentHashMap<>();
         Map<BlockPos, BlockState> bedrockLike = new ConcurrentHashMap<>();
@@ -439,13 +448,13 @@ public class CombatManager extends BaseModule {
         for (var re : updateMap.values()) {
             if (service.enableBlockSearch()) {
                 for (var pos : re.mineableBlastResistantPositions) {
-                    BlockState state = mc.world.getBlockState(pos);
+                    BlockState state = mc.level.getBlockState(pos);
                     if (trust || MINEABLE_BLAST_RESISTANT_BLOCKS.contains(state.getBlock())) {
                         obsidianLike.put(pos, state);
                     }
                 }
                 for (var pos : re.unbreakableBlastResistantPositions) {
-                    BlockState state = mc.world.getBlockState(pos);
+                    BlockState state = mc.level.getBlockState(pos);
                     if (trust || UNBREAKABLE_BLAST_RESISTANT_BLOCKS.contains(state.getBlock())) {
                         bedrockLike.put(pos, state);
                     }
@@ -453,7 +462,7 @@ public class CombatManager extends BaseModule {
             }
             if (service.enableExplosiveSearch()) {
                 for (var pos : re.respawnAnchorPositions) {
-                    BlockState state = mc.world.getBlockState(pos);
+                    BlockState state = mc.level.getBlockState(pos);
                     if (trust || state.getBlock() instanceof RespawnAnchorBlock) {
                         explosives.put(pos, state);
                     }
@@ -461,7 +470,7 @@ public class CombatManager extends BaseModule {
             }
             if (service.enableHoleSearch()) {
                 for (var pos : re.holesPositions) {
-                    if (trust || isHole(mc.world, pos)) {
+                    if (trust || isHole(mc.level, pos)) {
                         holes.add(pos);
                     }
                 }
@@ -488,8 +497,8 @@ public class CombatManager extends BaseModule {
                 .removeIf(
                         entry -> !EntityUtils.isEntityValid(entry.getKey()) || Tasks.getTick() >= entry.getValue() + 3);
         pendingCrystalSummons.removeIf(entry -> Tasks.getTick() >= entry.index() + 3);
-        currentTickCacheBox = mc.player.getBoundingBox().expand(16, 16, 16);
-        currentTickCache = mc.world.getOtherEntities(null, currentTickCacheBox);
+        currentTickCacheBox = mc.player.getBoundingBox().inflate(16, 16, 16);
+        currentTickCache = mc.level.getEntities((Entity) null, currentTickCacheBox);
         Service lastService = currentService;
         currentService = new Service();
         requestEnableEvent.broadcast(currentService);
@@ -505,10 +514,10 @@ public class CombatManager extends BaseModule {
         Service service = currentService;
         clearUnusedTrackedCaches(service);
         updateTrackedMaps(sectionSnapshots, false, service);
-        Set<ChunkSectionPos> sections = dirtySections;
+        Set<SectionPos> sections = dirtySections;
         dirtySections = new HashSet<>();
-        ClientWorld world = mc.world;
-        Map<ChunkSectionPos, SectionSnapshot> sectionRef = new ConcurrentHashMap<>();
+        ClientLevel world = mc.level;
+        Map<SectionPos, SectionSnapshot> sectionRef = new ConcurrentHashMap<>();
         executor.execute(() -> {
             for (var re : sections) {
                 sectionRef.put(re, scanSection(world, re, service));
@@ -525,19 +534,19 @@ public class CombatManager extends BaseModule {
         }
     }
 
-    private void onTrackPlayerAttack(Event<PlayerInteractEntityC2SPacket> event) {
+    private void onTrackPlayerAttack(Event<ServerboundInteractPacket> event) {
         if (event.isCancelled()
                 || checkNull()
                 || !PlayerInteractEntityC2SPacketAccess.of(event.context).isAttack()) {
             return;
         }
-        Entity target = mc.world.getEntityById(
+        Entity target = mc.level.getEntity(
                 PlayerInteractEntityC2SPacketAccess.of(event.context).getEntityId());
-        if (!(target instanceof PlayerEntity player)) return;
-        ItemStack weapon = mc.player.getMainHandStack();
+        if (!(target instanceof Player player)) return;
+        ItemStack weapon = mc.player.getMainHandItem();
         cacheDamageEstimate(
                 player, TrackedDamageCategory.PLAYER_ATTACK, getMaximumWeaponDamage(mc.player, player, weapon));
-        String weaponPath = Registries.ITEM.getId(weapon.getItem()).getPath();
+        String weaponPath = BuiltInRegistries.ITEM.getKey(weapon.getItem()).getPath();
         if (weapon.getItem() instanceof MaceItem) {
             cacheDamageEstimate(player, TrackedDamageCategory.SMASH, getMaximumWeaponDamage(mc.player, player, weapon));
         }
@@ -546,11 +555,11 @@ public class CombatManager extends BaseModule {
         }
     }
 
-    private void onExplosionPacket(Event<ExplosionS2CPacket> event) {
+    private void onExplosionPacket(Event<ClientboundExplodePacket> event) {
         if (checkNull()) return;
-        BlockPos explosionBlock = BlockPos.ofFloored(event.context.center());
-        BlockState explosionState = mc.world.getBlockState(explosionBlock);
-        boolean centeredExplosion = Objects.equals(event.context.center(), explosionBlock.toCenterPos());
+        BlockPos explosionBlock = BlockPos.containing(event.context.center());
+        BlockState explosionState = mc.level.getBlockState(explosionBlock);
+        boolean centeredExplosion = Objects.equals(event.context.center(), explosionBlock.getCenter());
         boolean respawnAnchor = centeredExplosion && explosionState.getBlock() instanceof RespawnAnchorBlock;
         boolean bed = centeredExplosion && explosionState.getBlock() instanceof BedBlock;
         float radius = event.context.radius();
@@ -560,18 +569,18 @@ public class CombatManager extends BaseModule {
                     : bed ? ExplosionUtils.BED_POWER : ExplosionUtils.END_CRYSTAL_POWER;
         }
         ExplosionUtils.BlockStateAccess blockAccess =
-                ExplosionUtils.fromWorldWithAutomaticOverrides(mc.world, event.context.center());
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            Box targetBox = player.getBoundingBox();
+                ExplosionUtils.fromWorldWithAutomaticOverrides(mc.level, event.context.center());
+        for (Player player : mc.level.players()) {
+            AABB targetBox = player.getBoundingBox();
             if (player != mc.player) {
-                Vec3d syncedPos = PositionPredict.INSTANCE.getPredictor(player).getCurrentSyncedPos();
+                Vec3 syncedPos = PositionPredict.INSTANCE.getPredictor(player).getCurrentSyncedPos();
                 if (syncedPos != null) {
-                    targetBox = targetBox.offset(syncedPos.subtract(player.getPos()));
+                    targetBox = targetBox.move(syncedPos.subtract(player.position()));
                 }
             }
             float rawDamage = ExplosionUtils.calculateExplosionRawDamage(
                     radius, event.context.center(), targetBox, blockAccess, ExplosionUtils.ALL_TERRAIN);
-            float damage = DamageUtils.getMultipliedDamageByDifficulty(mc.world, rawDamage);
+            float damage = DamageUtils.getMultipliedDamageByDifficulty(mc.level, rawDamage);
             DamageTracker tracker = getDamageTracker(player);
             if (tracker != null) {
                 tracker.onExplosionDamage(damage);
@@ -579,22 +588,23 @@ public class CombatManager extends BaseModule {
         }
     }
 
-    private void onDamagePacket(Event<EntityDamageS2CPacket> event) {
+    private void onDamagePacket(Event<ClientboundDamageEventPacket> event) {
         if (checkNull()) return;
-        Entity entity = mc.world.getEntityById(event.context.entityId());
-        if (!(entity instanceof PlayerEntity player)) return;
+        Entity entity = mc.level.getEntity(event.context.entityId());
+        if (!(entity instanceof Player player)) return;
 
         DamageTracker tracker = getOrCreateDamageTracker(player);
-        RegistryKey<DamageType> damageType = event.context.sourceType().getKey().orElse(null);
-        Entity source = mc.world.getEntityById(event.context.sourceCauseId());
+        ResourceKey<DamageType> damageType =
+                event.context.sourceType().unwrapKey().orElse(null);
+        Entity source = mc.level.getEntity(event.context.sourceCauseId());
         TrackedDamageCategory category = getDamageCategory(damageType);
         float damage = UNKNOWN_DAMAGE_ESTIMATE;
         if (isExplosionDamageCategory(category)) {
             damage = UNKNOWN_DAMAGE_ESTIMATE;
-        } else if (source instanceof PlayerEntity attacker) {
+        } else if (source instanceof Player attacker) {
             damage = tracker.takeEstimate(category, Tasks.getTick());
             if (damage <= 0.0F) {
-                ItemStack weapon = attacker.getMainHandStack();
+                ItemStack weapon = attacker.getMainHandItem();
                 damage = getMaximumWeaponDamage(attacker, player, weapon);
             }
         }
@@ -602,19 +612,19 @@ public class CombatManager extends BaseModule {
         tracker.onDamage(damage, Tasks.getTick(), 0);
     }
 
-    public void cacheDamageEstimate(PlayerEntity player, RegistryKey<DamageType> damageType, float damage) {
+    public void cacheDamageEstimate(Player player, ResourceKey<DamageType> damageType, float damage) {
         if (damageType == null || !Float.isFinite(damage) || damage < 0.0F) return;
         cacheDamageEstimate(player, getDamageCategory(damageType), damage);
     }
 
-    private void cacheDamageEstimate(PlayerEntity player, TrackedDamageCategory category, float damage) {
+    private void cacheDamageEstimate(Player player, TrackedDamageCategory category, float damage) {
         if (!Float.isFinite(damage) || damage < 0.0F) return;
         DamageTracker tracker = getOrCreateDamageTracker(player);
         tracker.cacheEstimate(category, damage, Tasks.getTick());
         tracker.considerEstimatedDamage(damage);
     }
 
-    private float getMaximumWeaponDamage(PlayerEntity attacker, PlayerEntity target, ItemStack weapon) {
+    private float getMaximumWeaponDamage(Player attacker, Player target, ItemStack weapon) {
         double baseDamage = DamageUtils.getMaxRealAttackDamage(
                 attacker,
                 target,
@@ -624,7 +634,7 @@ public class CombatManager extends BaseModule {
         return (float) (baseDamage * 1.5D);
     }
 
-    private static TrackedDamageCategory getDamageCategory(RegistryKey<DamageType> type) {
+    private static TrackedDamageCategory getDamageCategory(ResourceKey<DamageType> type) {
         if (DamageUtils.isType(type, "mace_smash")) return TrackedDamageCategory.SMASH;
         if (DamageUtils.isType(type, "spear")) return TrackedDamageCategory.SPEAR;
         if (DamageUtils.isType(type, "bad_respawn_point")) return TrackedDamageCategory.BAD_RESPAWN_POINT;
@@ -640,12 +650,12 @@ public class CombatManager extends BaseModule {
     }
 
     @Nullable
-    public DamageTracker getDamageTracker(PlayerEntity player) {
+    public DamageTracker getDamageTracker(Player player) {
         if (!(player instanceof MetadataHolder holder) || holder.isMetaEmpty()) return null;
         return holder.getMetadata().get(this, KEY_DAMAGE_TRACKER);
     }
 
-    private DamageTracker getOrCreateDamageTracker(PlayerEntity player) {
+    private DamageTracker getOrCreateDamageTracker(Player player) {
         MetaData metadata = ((MetadataHolder) player).getMetadata();
         return metadata.getOrPut(this, KEY_DAMAGE_TRACKER, DamageTracker::new);
     }
@@ -709,7 +719,7 @@ public class CombatManager extends BaseModule {
     private record DamageEstimate(float damage, int expiresAt) {}
 
     public void onUpdatePlayerPosition() {
-        ChunkSectionPos currentPos = ChunkSectionPos.from(mc.player);
+        SectionPos currentPos = SectionPos.of(mc.player);
         sectionSnapshots
                 .entrySet()
                 .removeIf(re -> Math.abs(re.getKey().getX() - currentPos.getX()) > SECTION_RADIUS
@@ -721,8 +731,7 @@ public class CombatManager extends BaseModule {
         for (var i = -SECTION_RADIUS; i <= SECTION_RADIUS; ++i) {
             for (var j = -SECTION_RADIUS; j <= SECTION_RADIUS; ++j) {
                 for (var k = -SECTION_RADIUS; k <= SECTION_RADIUS; ++k) {
-                    ChunkSectionPos pos =
-                            ChunkSectionPos.from(currentPos.getX() + i, currentPos.getY() + j, currentPos.getZ() + k);
+                    SectionPos pos = SectionPos.of(currentPos.getX() + i, currentPos.getY() + j, currentPos.getZ() + k);
                     if (!sectionSnapshots.containsKey(pos)) {
                         dirtySections.add(pos);
                     }
@@ -734,8 +743,8 @@ public class CombatManager extends BaseModule {
     }
 
     public void updateTrackedEntities() {
-        BlockPos minPos = lastSectionPos.getMinPos();
-        Box currentTrackedBox = new Box(
+        BlockPos minPos = lastSectionPos.origin();
+        AABB currentTrackedBox = new AABB(
                 minPos.getX() - 16,
                 minPos.getY() - 16,
                 minPos.getZ() - 16,
@@ -744,7 +753,7 @@ public class CombatManager extends BaseModule {
                 minPos.getZ() + 32);
         trackedEndCrystals.clear();
         trackedEndCrystals.addAll(
-                mc.world.getEntitiesByType(EntityType.END_CRYSTAL, currentTrackedBox, Predicates.alwaysTrue()));
+                mc.level.getEntities(EntityType.END_CRYSTAL, currentTrackedBox, Predicates.alwaysTrue()));
     }
 
     public void onChunkData(Event<ChunkPos> event) {
@@ -756,14 +765,14 @@ public class CombatManager extends BaseModule {
     }
 
     public void onBlockUpdate(Event<BlockUpdate> event) {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             return;
         }
         onPosUpdate(event.context.pos(), event.context.newState());
     }
 
     public void onPosUpdate(BlockPos pos, BlockState state) {
-        ChunkSectionPos sectionPos = ChunkSectionPos.from(pos);
+        SectionPos sectionPos = SectionPos.of(pos);
         if (isTrackedSection(sectionPos)) {
             SectionSnapshot snapshot = sectionSnapshots.get(sectionPos);
             if (snapshot != null) {
@@ -795,28 +804,28 @@ public class CombatManager extends BaseModule {
     private void scheduleDirtyChunks(int chunkX, int chunkZ) {
         if (Math.abs(chunkX - lastSectionPos.getX()) <= 1 && Math.abs(chunkZ - lastSectionPos.getZ()) <= 1) {
             for (var i = -1; i <= 1; ++i) {
-                dirtySections.add(ChunkSectionPos.from(chunkX, lastSectionPos.getY() + i, chunkZ));
+                dirtySections.add(SectionPos.of(chunkX, lastSectionPos.getY() + i, chunkZ));
             }
         }
     }
 
-    private SectionSnapshot scanSection(ClientWorld world, ChunkSectionPos key, Service service) {
-        WorldChunk chunk = world.getChunkManager().getWorldChunk(key.getX(), key.getZ());
+    private SectionSnapshot scanSection(ClientLevel world, SectionPos key, Service service) {
+        LevelChunk chunk = world.getChunkSource().getChunkNow(key.getX(), key.getZ());
         if (chunk == null) {
             return SectionSnapshot.empty();
         }
 
-        int sectionIndex = key.getY() - world.getBottomSectionCoord();
-        ChunkSection[] sections = chunk.getSectionArray();
+        int sectionIndex = key.getY() - world.getMinSectionY();
+        LevelChunkSection[] sections = chunk.getSections();
         if (sectionIndex < 0 || sectionIndex >= sections.length) {
             return SectionSnapshot.empty();
         }
-        ChunkSection section = sections[sectionIndex];
-        if (section == null || section.isEmpty()) {
+        LevelChunkSection section = sections[sectionIndex];
+        if (section == null || section.hasOnlyAir()) {
             return SectionSnapshot.empty();
         }
 
-        PalettedContainer<BlockState> states = section.getBlockStateContainer();
+        PalettedContainer<BlockState> states = section.getStates();
         Set<BlockPos> mineableBlastResistantPositions = ConcurrentHashMap.newKeySet();
         Set<BlockPos> unbreakableBlastResistantPositions = ConcurrentHashMap.newKeySet();
         Set<BlockPos> respawnAnchorPositions = ConcurrentHashMap.newKeySet();
@@ -854,7 +863,7 @@ public class CombatManager extends BaseModule {
                 holesPositions);
     }
 
-    private boolean isTrackedSection(ChunkSectionPos sectionPos) {
+    private boolean isTrackedSection(SectionPos sectionPos) {
         return Math.abs(sectionPos.getX() - lastSectionPos.getX()) <= SECTION_RADIUS
                 && Math.abs(sectionPos.getZ() - lastSectionPos.getZ()) <= SECTION_RADIUS
                 && Math.abs(sectionPos.getY() - lastSectionPos.getY()) <= SECTION_RADIUS;
@@ -869,7 +878,7 @@ public class CombatManager extends BaseModule {
     }
 
     private void updateHoleState(BlockPos pos) {
-        ChunkSectionPos sectionPos = ChunkSectionPos.from(pos);
+        SectionPos sectionPos = SectionPos.of(pos);
         if (!isTrackedSection(sectionPos)) {
             return;
         }
@@ -878,14 +887,14 @@ public class CombatManager extends BaseModule {
             dirtySections.add(sectionPos);
             return;
         }
-        if (isHole(mc.world, pos)) {
+        if (isHole(mc.level, pos)) {
             snapshot.holesPositions.add(pos);
         } else {
             snapshot.holesPositions.remove(pos);
         }
     }
 
-    private boolean isHole(ClientWorld world, BlockPos pos) {
+    private boolean isHole(ClientLevel world, BlockPos pos) {
         if (!world.getBlockState(pos).isAir()) {
             return false;
         }
@@ -909,7 +918,7 @@ public class CombatManager extends BaseModule {
         }
     }
 
-    public record ExplosiveContext(BlockState state, Map<PlayerEntity, Double> damageCache) {}
+    public record ExplosiveContext(BlockState state, Map<Player, Double> damageCache) {}
 
     @Data
     @Getter

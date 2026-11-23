@@ -6,26 +6,26 @@ import java.util.List;
 import me.matl114.events.RenderListener;
 import me.matl114.events.impl.TooltipsRender;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.gui.tooltip.TooltipPositioner;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(DrawContext.class)
+@Mixin(GuiGraphics.class)
 public abstract class DrawContextEvents {
-    @WrapMethod(method = "drawTooltipImmediately")
+    @WrapMethod(method = "renderTooltip")
     private void onRenderTooltip(
-            TextRenderer textRenderer,
-            List<TooltipComponent> components,
+            Font textRenderer,
+            List<ClientTooltipComponent> components,
             int x,
             int y,
-            TooltipPositioner positioner,
+            ClientTooltipPositioner positioner,
             @org.jspecify.annotations.Nullable Identifier texture,
             Operation<Void> original) {
         TooltipsRender tooltipRender =
-                new TooltipsRender(VDrawContext.of((DrawContext) (Object) this), components, x, y, positioner, texture);
+                new TooltipsRender(VDrawContext.of((GuiGraphics) (Object) this), components, x, y, positioner, texture);
         RenderListener.getRenderTooltipEvent().broadcast(tooltipRender);
         original.call(textRenderer, components, tooltipRender.x, tooltipRender.y, positioner, texture);
     }

@@ -8,7 +8,7 @@ import me.matl114.managers.config.NBTType;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.PairLikeFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public record TracingOption(boolean box, boolean line) implements NBTParsable<TracingOption> {
     public static final PairLikeFactory<Boolean, Boolean, TracingOption> PAIR_FACTORY =
@@ -24,7 +24,8 @@ public record TracingOption(boolean box, boolean line) implements NBTParsable<Tr
                 SubScreenWidget subScreenWidget = SubScreenWidget.instance(x, y, dx, dy);
                 return subScreenWidget
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback("widget.nbt-parsable.tracing-option.box", "Box:"),
+                                () -> Component.translatableWithFallback(
+                                        "widget.nbt-parsable.tracing-option.box", "Box:"),
                                 () -> ChatUtils.parseTooltipsTranslation(
                                         "widget.nbt-parsable.tracing-option.box.tooltips", ""),
                                 0,
@@ -35,7 +36,8 @@ public record TracingOption(boolean box, boolean line) implements NBTParsable<Tr
                                         s, PAIR_FACTORY.asFirstWrapper(s::get), NBTTypes.BOOLEAN_TYPE)
                                 .generateValueWidget(factory, 2 * dy, 0, dy, dy))
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback("widget.nbt-parsable.tracing-option.line", "Line:"),
+                                () -> Component.translatableWithFallback(
+                                        "widget.nbt-parsable.tracing-option.line", "Line:"),
                                 () -> ChatUtils.parseTooltipsTranslation(
                                         "widget.nbt-parsable.tracing-option.line.tooltips", ""),
                                 3 * dy,

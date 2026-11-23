@@ -29,24 +29,27 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
 import me.matl114.utils.ChatUtils;
 import me.matl114.versioned.api.VDataFlag;
-import net.minecraft.entity.*;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class SoundNotify extends BaseModule {
     private static final String MOD_ID = "slimefunhelper";
@@ -81,9 +84,9 @@ public class SoundNotify extends BaseModule {
 
     private final ModulePath effectWarnPath = path.add("effect-warn");
     public final FlagRef effectWarn = flagBuilder(effectWarnPath.addEnable()).build();
-    public final NBTRef<EntrySet<StatusEffect>> warnedEffects = builder(
-                    effectWarnPath.add("effects"), EntrySet.<StatusEffect>parameter())
-            .defaultValue(new EntrySet<>(Registries.STATUS_EFFECT, List.of()))
+    public final NBTRef<EntrySet<MobEffect>> warnedEffects = builder(
+                    effectWarnPath.add("effects"), EntrySet.<MobEffect>parameter())
+            .defaultValue(new EntrySet<>(BuiltInRegistries.MOB_EFFECT, List.of()))
             .build();
     public final IntRef effectWarnDuration = intBuilder(effectWarnPath.add("duration-ticks"))
             .defaultValue(200)
@@ -109,7 +112,7 @@ public class SoundNotify extends BaseModule {
             .defaultValue(new EntrySet<>(
                     new Regex(
                             "^(.*ton_skull|netherite.*|.*_star|.*_apple|.*potion|tot.*|end_c.*l|obsi.*|.*anchor|expe.*|mace|ely.*|.*shulker.*|trident)$"),
-                    Registries.ITEM))
+                    BuiltInRegistries.ITEM))
             .build();
     public final NBTRef<Holder<SoundEvent>> itemSearchSound = soundBuilder(itemSearchPath, ITEM_SEARCH_SOUND);
 
@@ -139,36 +142,42 @@ public class SoundNotify extends BaseModule {
             flagBuilder(attackPath.add("server-mace")).build();
     public final NBTRef<Holder<SoundEvent>> attackSound = soundBuilder(attackPath, ATTACK_SOUND);
 
-    public static final Optional<RegistryEntry<SoundEvent>> ENTITY_LOG_SOUND = registerSound("event.entity-log.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> TOTEM_SOUND = registerSound("event.totem.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> EFFECT_WARN_SOUND =
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ENTITY_LOG_SOUND =
+            registerSound("event.entity-log.notify");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> TOTEM_SOUND =
+            registerSound("event.totem.notify");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> EFFECT_WARN_SOUND =
             registerSound("event.effect-warn.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> MESSAGE_DETECTION_SOUND =
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> MESSAGE_DETECTION_SOUND =
             registerSound("event.message-detection.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> ITEM_SEARCH_SOUND =
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ITEM_SEARCH_SOUND =
             registerSound("event.item-search.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> DURABILITY_SOUND = registerSound("event.durability.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> BARITONE_SOUND = registerSound("event.baritone.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> ATTACK_SOUND = registerSound("event.attack.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> SEARCH_LABEL_SOUND =
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> DURABILITY_SOUND =
+            registerSound("event.durability.notify");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> BARITONE_SOUND =
+            registerSound("event.baritone.notify");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ATTACK_SOUND =
+            registerSound("event.attack.notify");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> SEARCH_LABEL_SOUND =
             registerSound("event.search-label.notify");
-    public static final Optional<RegistryEntry<SoundEvent>> TEST_SOUND = registerSound("event.test");
+    public static final Optional<net.minecraft.core.Holder<SoundEvent>> TEST_SOUND = registerSound("event.test");
 
-    private static Optional<RegistryEntry<SoundEvent>> registerSound(String path) {
-        Identifier id = Identifier.of(MOD_ID, path);
+    private static Optional<net.minecraft.core.Holder<SoundEvent>> registerSound(String path) {
+        Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, path);
         try {
-            return Optional.of(Registry.registerReference(Registries.SOUND_EVENT, id, SoundEvent.of(id)));
+            return Optional.of(Registry.registerForHolder(
+                    BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id)));
         } catch (Exception ignored) {
             return Optional.empty();
         }
     }
 
     private NBTRef<Holder<SoundEvent>> soundBuilder(
-            ModulePath soundPath, Optional<RegistryEntry<SoundEvent>> defaultSound) {
+            ModulePath soundPath, Optional<net.minecraft.core.Holder<SoundEvent>> defaultSound) {
         return builder(soundPath.add("sound"), Holder.<SoundEvent>parameter())
                 .defaultValue(Holder.of(
-                        Registries.SOUND_EVENT,
-                        defaultSound.map(RegistryEntry::value).orElse(null)))
+                        BuiltInRegistries.SOUND_EVENT,
+                        defaultSound.map(net.minecraft.core.Holder::value).orElse(null)))
                 .build();
     }
 
@@ -193,7 +202,7 @@ public class SoundNotify extends BaseModule {
         soundTimers = timers;
     }
 
-    private final Set<RegistryEntry<StatusEffect>> alertedEffects = new HashSet<>();
+    private final Set<net.minecraft.core.Holder<MobEffect>> alertedEffects = new HashSet<>();
     private final Set<EquipmentSlot> lowDurabilitySlots = new HashSet<>();
     private boolean durabilityInitialized;
 
@@ -201,14 +210,16 @@ public class SoundNotify extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(EntitySpawnS2CPacket.class), this::onEntitySpawn);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundAddEntityPacket.class), this::onEntitySpawn);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(EntitiesDestroyS2CPacket.class), this::onEntityDestroy);
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundRemoveEntitiesPacket.class),
+                this::onEntityDestroy);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(EntityStatusS2CPacket.class), this::onEntityStatus);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundEntityEventPacket.class),
+                this::onEntityStatus);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onClientAttack);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class), this::onClientAttack);
-        registerListener(Listener.getPacketPoint().getChannel(EntityDamageS2CPacket.class), this::onServerAttack);
+                Listener.getPacketPoint().getChannel(ClientboundDamageEventPacket.class), this::onServerAttack);
         registerListener(
                 Listener.getEntityTrackDataUpdate().getChannel(EntityType.ITEM), this::handleItemEntityItemData);
         registerListener(
@@ -219,37 +230,37 @@ public class SoundNotify extends BaseModule {
         registerListener(BaritoneHooks.getLandingEvent(), this::onBaritoneLanding);
     }
 
-    public void onEntitySpawn(Event<EntitySpawnS2CPacket> event) {
+    public void onEntitySpawn(Event<ClientboundAddEntityPacket> event) {
         if (!enable.get() || !playerEnter.get() || checkNull() || loginServerCheck()) return;
-        EntitySpawnS2CPacket packet = event.context();
-        if (packet.getEntityType() == EntityType.PLAYER && !packet.getUuid().equals(mc.player.getUuid())) {
+        ClientboundAddEntityPacket packet = event.context();
+        if (packet.getType() == EntityType.PLAYER && !packet.getUUID().equals(mc.player.getUUID())) {
             play(Cue.ENTITY_LOG);
         }
     }
 
-    public void onEntityDestroy(Event<EntitiesDestroyS2CPacket> event) {
+    public void onEntityDestroy(Event<ClientboundRemoveEntitiesPacket> event) {
         if (!enable.get() || !playerLeave.get() || checkNull() || loginServerCheck()) return;
         for (int entityId : event.context().getEntityIds()) {
-            if (mc.world.getEntityById(entityId) instanceof PlayerEntity player && player != mc.player) {
+            if (mc.level.getEntity(entityId) instanceof Player player && player != mc.player) {
                 play(Cue.ENTITY_LOG);
                 return;
             }
         }
     }
 
-    public void onEntityStatus(Event<EntityStatusS2CPacket> event) {
-        if (!enable.get() || checkNull() || event.context().getStatus() != EntityStatuses.USE_TOTEM_OF_UNDYING) {
+    public void onEntityStatus(Event<ClientboundEntityEventPacket> event) {
+        if (!enable.get() || checkNull() || event.context().getEventId() != EntityEvent.PROTECTED_FROM_DEATH) {
             return;
         }
-        Entity entity = event.context().getEntity(mc.world);
+        Entity entity = event.context().getEntity(mc.level);
         if (entity == mc.player && selfTotem.get()) {
             play(Cue.TOTEM);
-        } else if (entity instanceof PlayerEntity && entity != mc.player && otherTotem.get()) {
+        } else if (entity instanceof Player && entity != mc.player && otherTotem.get()) {
             play(Cue.TOTEM);
         }
     }
 
-    public void onClientAttack(Event<PlayerInteractEntityC2SPacket> event) {
+    public void onClientAttack(Event<ServerboundInteractPacket> event) {
         if (!enable.get()
                 || !clientMaceAttack.get()
                 || checkNull()
@@ -257,17 +268,17 @@ public class SoundNotify extends BaseModule {
                 || !PlayerInteractEntityC2SPacketAccess.of(event.context()).isAttack()) {
             return;
         }
-        if (mc.player.getMainHandStack().isOf(Items.MACE) && PlayerStateManager.INSTANCE.fallDistance > 1.5D) {
+        if (mc.player.getMainHandItem().is(Items.MACE) && PlayerStateManager.INSTANCE.fallDistance > 1.5D) {
             play(Cue.ATTACK);
         }
     }
 
-    public void onServerAttack(Event<EntityDamageS2CPacket> event) {
+    public void onServerAttack(Event<ClientboundDamageEventPacket> event) {
         if (!enable.get() || !serverMaceAttack.get() || checkNull()) return;
-        EntityDamageS2CPacket packet = event.context();
+        ClientboundDamageEventPacket packet = event.context();
         if (packet.sourceCauseId() == mc.player.getId()
-                && mc.world.getEntityById(packet.entityId()) instanceof PlayerEntity
-                && DamageUtils.isType(packet.sourceType().getKey().orElse(null), "mace_smash")) {
+                && mc.level.getEntity(packet.entityId()) instanceof Player
+                && DamageUtils.isType(packet.sourceType().unwrapKey().orElse(null), "mace_smash")) {
             play(Cue.ATTACK);
         }
     }
@@ -288,10 +299,10 @@ public class SoundNotify extends BaseModule {
             alertedEffects.clear();
             return;
         }
-        Set<RegistryEntry<StatusEffect>> activeConfiguredEffects = new HashSet<>();
+        Set<net.minecraft.core.Holder<MobEffect>> activeConfiguredEffects = new HashSet<>();
         int threshold = Math.max(0, effectWarnDuration.get());
-        for (StatusEffectInstance instance : mc.player.getStatusEffects()) {
-            RegistryEntry<StatusEffect> effect = instance.getEffectType();
+        for (MobEffectInstance instance : mc.player.getActiveEffects()) {
+            net.minecraft.core.Holder<MobEffect> effect = instance.getEffect();
             if (!warnedEffects.get().test(effect.value())) continue;
             activeConfiguredEffects.add(effect);
             int duration = instance.getDuration();
@@ -310,7 +321,7 @@ public class SoundNotify extends BaseModule {
             if (entry.id() == VDataFlag.ID_ITEM_ITEMSTACK
                     && (entry.value()) instanceof ItemStack stack
                     && entryUpdateEvent.context.entity() instanceof ItemEntity item) {
-                onItemEntity(item, item.getStack(), stack);
+                onItemEntity(item, item.getItem(), stack);
             }
         }
     }
@@ -320,8 +331,8 @@ public class SoundNotify extends BaseModule {
             var entry = entryUpdateEvent.context().metadata();
             if (entry.id() == VDataFlag.ID_ITEM_FRAME_ITEMSTACK
                     && entry.value() instanceof ItemStack stack
-                    && entryUpdateEvent.context.entity() instanceof ItemFrameEntity item) {
-                onItemEntity(item, item.getHeldItemStack(), stack);
+                    && entryUpdateEvent.context.entity() instanceof ItemFrame item) {
+                onItemEntity(item, item.getItem(), stack);
             }
         }
     }
@@ -343,14 +354,14 @@ public class SoundNotify extends BaseModule {
         int thresholdValue = Math.max(0, durabilityThresholdValue.get());
         for (EquipmentSlot slot :
                 new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.BODY, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            ItemStack stack = mc.player.getEquippedStack(slot);
-            if (stack.isEmpty() || !stack.isDamageable()) {
+            ItemStack stack = mc.player.getItemBySlot(slot);
+            if (stack.isEmpty() || !stack.isDamageableItem()) {
                 lowDurabilitySlots.remove(slot);
                 continue;
             }
             ItemStack identity = stack.copy();
-            identity.setDamage(0);
-            int left = stack.getMaxDamage() - stack.getDamage();
+            identity.setDamageValue(0);
+            int left = stack.getMaxDamage() - stack.getDamageValue();
             double remainingPercent = (double) (left) / stack.getMaxDamage();
             if (remainingPercent >= per && left >= thresholdValue) {
                 lowDurabilitySlots.remove(slot);
@@ -422,24 +433,24 @@ public class SoundNotify extends BaseModule {
         soundTimers.get(cue).run(SOUND_COOLDOWN_TICKS, () -> playSound(soundFor(cue)));
     }
 
-    public void playSound(Optional<RegistryEntry<SoundEvent>> sound) {
+    public void playSound(Optional<net.minecraft.core.Holder<SoundEvent>> sound) {
         if (checkNull()) return;
-        sound.ifPresent(soundEvent -> mc.world.playSound(
+        sound.ifPresent(soundEvent -> mc.level.playSound(
                 mc.player,
                 mc.player.getX(),
                 mc.player.getY(),
                 mc.player.getZ(),
                 soundEvent,
-                mc.player.getSoundCategory(),
+                mc.player.getSoundSource(),
                 1.0F,
                 1.0F));
     }
 
     private boolean loginServerCheck() {
-        return mc.world.getWorldBorder().getSize() < 100;
+        return mc.level.getWorldBorder().getSize() < 100;
     }
 
-    private Optional<RegistryEntry<SoundEvent>> soundFor(Cue cue) {
+    private Optional<net.minecraft.core.Holder<SoundEvent>> soundFor(Cue cue) {
         return switch (cue) {
             case ENTITY_LOG -> configuredSound(entityLogSound);
             case TOTEM -> configuredSound(totemSound);
@@ -452,11 +463,11 @@ public class SoundNotify extends BaseModule {
         };
     }
 
-    private Optional<RegistryEntry<SoundEvent>> configuredSound(NBTRef<Holder<SoundEvent>> soundRef) {
+    private Optional<net.minecraft.core.Holder<SoundEvent>> configuredSound(NBTRef<Holder<SoundEvent>> soundRef) {
         Holder<SoundEvent> holder = soundRef.get();
         if (holder == null || holder.entry() == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(holder.registry().getEntry(holder.entry()));
+        return Optional.ofNullable(holder.registry().wrapAsHolder(holder.entry()));
     }
 }

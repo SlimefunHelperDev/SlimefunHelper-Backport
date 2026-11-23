@@ -37,16 +37,16 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
 
 public class AutoMine extends BaseModule {
     private static final int DEFAULT_MAX_INSTANT_MINE = 30;
@@ -78,7 +78,8 @@ public class AutoMine extends BaseModule {
             flagBuilder(root.add("enable-baritone")).defaultValue(true).build();
 
     public final NBTRef<EntrySet<Block>> blockWhitelist = builder(root.add("whitelist"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(sand|red_sand|gravel|clay|dirt|grass_block)$"), Registries.BLOCK))
+            .defaultValue(new EntrySet<>(
+                    new Regex("^(sand|red_sand|gravel|clay|dirt|grass_block)$"), BuiltInRegistries.BLOCK))
             .build();
 
     public final IntRef startDownOffset = intBuilder(root.add("start-down-offset"))
@@ -202,7 +203,7 @@ public class AutoMine extends BaseModule {
         if (anchorStandPos != null) {
             return;
         }
-        BlockPos currentStandPos = mc.player.getSteppingPos().add(0, 1, 0);
+        BlockPos currentStandPos = mc.player.getOnPos().offset(0, 1, 0);
         anchorStandPos =
                 new BlockPos(currentStandPos.getX(), resolveTargetStandY(currentStandPos), currentStandPos.getZ());
         route = buildBatchRoute(anchorStandPos);
@@ -212,11 +213,11 @@ public class AutoMine extends BaseModule {
     }
 
     private int resolveTargetStandY(BlockPos currentStandPos) {
-        int fixedY = Math.max(mc.world.getBottomY() + 1, currentStandPos.getY() - startDownOffset.get());
-        int minY = Math.max(mc.world.getBottomY(), fixedY - heightSearchLimit.get());
+        int fixedY = Math.max(mc.level.getMinY() + 1, currentStandPos.getY() - startDownOffset.get());
+        int minY = Math.max(mc.level.getMinY(), fixedY - heightSearchLimit.get());
         for (int y = fixedY - 1; y >= minY; --y) {
             BlockPos sample = new BlockPos(currentStandPos.getX(), y, currentStandPos.getZ());
-            if (!isMineable(mc.world.getBlockState(sample))) {
+            if (!isMineable(mc.level.getBlockState(sample))) {
                 return y + 1;
             }
         }
@@ -331,7 +332,7 @@ public class AutoMine extends BaseModule {
         if (routeIndex >= route.size()) {
             return true;
         }
-        return mc.player.getPos().squaredDistanceTo(route.get(routeIndex).toCenterPos())
+        return mc.player.position().distanceToSqr(route.get(routeIndex).getCenter())
                 > MathUtils.s2(collectEnterDistance.get());
     }
 
@@ -340,11 +341,11 @@ public class AutoMine extends BaseModule {
         collectRouteIndex = Math.min(route.size() - 1, Math.max(routeIndex - 1, 0));
         lockedCollectDrops.clear();
         if (!refreshCollectDrops.get()) {
-            Box box = mc.player
+            AABB box = mc.player
                     .getBoundingBox()
-                    .expand(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
-            for (ItemEntity item : mc.world.getEntitiesByType(EntityType.ITEM, box, this::isCollectibleDrop)) {
-                lockedCollectDrops.add(item.getUuid());
+                    .inflate(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
+            for (ItemEntity item : mc.level.getEntities(EntityType.ITEM, box, this::isCollectibleDrop)) {
+                lockedCollectDrops.add(item.getUUID());
             }
         }
     }
@@ -383,7 +384,7 @@ public class AutoMine extends BaseModule {
     private IPathGoal processCollectGoal() {
         ItemEntity target = findCollectTarget(refreshCollectDrops.get());
         if (target != null) {
-            return new GoalNear(target.getPos(), 1.25);
+            return new GoalNear(target.position(), 1.25);
         }
         while (collectRouteIndex >= 0) {
             BlockPos targetPos = route.get(collectRouteIndex);
@@ -403,7 +404,7 @@ public class AutoMine extends BaseModule {
     private int countEmptyInventorySlots() {
         int count = 0;
         for (int i = 0; i < 36; ++i) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) {
+            if (mc.player.getInventory().getItem(i).isEmpty()) {
                 count++;
             }
         }
@@ -420,7 +421,7 @@ public class AutoMine extends BaseModule {
     private boolean isCollectibleDrop(ItemEntity itemEntity) {
         return itemEntity != null
                 && !itemEntity.isRemoved()
-                && !itemEntity.getStack().isEmpty();
+                && !itemEntity.getItem().isEmpty();
     }
 
     private boolean hasCollectTarget(boolean dynamic) {
@@ -428,19 +429,19 @@ public class AutoMine extends BaseModule {
     }
 
     private ItemEntity findCollectTarget(boolean dynamic) {
-        Box box = mc.player
+        AABB box = mc.player
                 .getBoundingBox()
-                .expand(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
+                .inflate(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
         return mc
-                .world
-                .getEntitiesByType(EntityType.ITEM, box, item -> {
+                .level
+                .getEntities(EntityType.ITEM, box, item -> {
                     if (!isCollectibleDrop(item)) {
                         return false;
                     }
-                    return dynamic || lockedCollectDrops.contains(item.getUuid());
+                    return dynamic || lockedCollectDrops.contains(item.getUUID());
                 })
                 .stream()
-                .min(Comparator.comparingDouble(item -> item.getPos().squaredDistanceTo(mc.player.getPos())))
+                .min(Comparator.comparingDouble(item -> item.position().distanceToSqr(mc.player.position())))
                 .orElse(null);
     }
 
@@ -459,7 +460,7 @@ public class AutoMine extends BaseModule {
     private BlockPos findMinePosAround(BlockPos standPos, boolean requireReachable) {
         for (int y = mineHeight.get() - 1; y >= 0; --y) {
             for (var plate : InteractExtra.INSTANCE.getPlatesAround()) {
-                BlockPos targetPos = standPos.add(plate.x, y, plate.y);
+                BlockPos targetPos = standPos.offset(plate.x, y, plate.y);
                 if (!isInsidePlan(targetPos)) {
                     continue;
                 }
@@ -467,7 +468,7 @@ public class AutoMine extends BaseModule {
                     if (!checkDistanceAndCondition(targetPos)) {
                         continue;
                     }
-                } else if (!isMineable(mc.world.getBlockState(targetPos))) {
+                } else if (!isMineable(mc.level.getBlockState(targetPos))) {
                     continue;
                 }
                 return targetPos;
@@ -487,33 +488,33 @@ public class AutoMine extends BaseModule {
     }
 
     private boolean isMineable(BlockState state) {
-        if (state == null || state.isAir() || state.isLiquid()) {
+        if (state == null || state.isAir() || state.liquid()) {
             return false;
         }
         Block block = state.getBlock();
-        return block.getHardness() >= 0.0F && blockWhitelist.get().test(block);
+        return block.defaultDestroyTime() >= 0.0F && blockWhitelist.get().test(block);
     }
 
     private boolean checkDistanceAndCondition(BlockPos newPos) {
         if (newPos == null) {
             return false;
         }
-        var access = PlayerInteractionAccess.of(mc.interactionManager);
+        var access = PlayerInteractionAccess.of(mc.gameMode);
         if (Objects.equals(access.getCurrentFailBreakPos(), newPos)) {
             return false;
         }
         if (!isInsidePlan(newPos)) {
             return false;
         }
-        if (!isMineable(mc.world.getBlockState(newPos))) {
+        if (!isMineable(mc.level.getBlockState(newPos))) {
             return false;
         }
-        return !MineTasks.distanceOutOfReach(newPos, mc.player.getEyePos());
+        return !MineTasks.distanceOutOfReach(newPos, mc.player.getEyePosition());
     }
 
     private int onMineCommon(Supplier<BlockPos> posFinder) {
         int tryMine = 0;
-        Vec2f originPy = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+        Vec2 originPy = new Vec2(mc.player.getXRot(), mc.player.getYRot());
         MineBot.MiningSettings settings = new MineBot.MiningSettings(
                 considerCooldown.get(),
                 toolProtect.get(),
@@ -546,16 +547,16 @@ public class AutoMine extends BaseModule {
                 break;
             }
         }
-        if (mc.player.getPitch() != originPy.x || mc.player.getYaw() != originPy.y) {
-            mc.player.setPitch(originPy.x);
-            mc.player.setYaw(originPy.y);
+        if (mc.player.getXRot() != originPy.x || mc.player.getYRot() != originPy.y) {
+            mc.player.setXRot(originPy.x);
+            mc.player.setYRot(originPy.y);
             ClientPlayerAccess.of(mc.player).resyncRot();
         }
         return tryMine;
     }
 
     private boolean isNear(BlockPos pos, double distance) {
-        return pos != null && mc.player.getPos().squaredDistanceTo(pos.toCenterPos()) <= MathUtils.s2(distance);
+        return pos != null && mc.player.position().distanceToSqr(pos.getCenter()) <= MathUtils.s2(distance);
     }
 
     {

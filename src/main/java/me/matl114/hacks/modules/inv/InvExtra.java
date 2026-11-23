@@ -31,21 +31,21 @@ import me.matl114.utils.Debug;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.collections.Point;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class InvExtra extends BaseModule {
     private static final int HOTBAR_ITEM_USAGE_WINDOW_SIZE = 27;
@@ -89,7 +89,8 @@ public class InvExtra extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(Listener.getPreClickSlot(), this::onClickSlot);
-        registerListener(Listener.getPacketPoint().getChannel(CloseHandledScreenC2SPacket.class), this::onCloseScreen);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ServerboundContainerClosePacket.class), this::onCloseScreen);
         registerListener(Listener.getPostGameTick(), this::onClientTickEnd, Integer.MAX_VALUE);
         registerListener(Listener.getPostTick(), this::onClientPostTickEnd, Integer.MIN_VALUE);
         registerListener(Listener.getPreTick(), this::onNewTick, Integer.MIN_VALUE + 11);
@@ -110,7 +111,7 @@ public class InvExtra extends BaseModule {
 
     public void onInvClick(int syncId) {
         // check if it is manually clicked
-        if (mc.currentScreen instanceof HandledScreen<?> handled && handled.getScreenHandler().syncId == syncId) {
+        if (mc.screen instanceof AbstractContainerScreen<?> handled && handled.getMenu().containerId == syncId) {
             // do not fix all of them
             // some module may use MultiAction to gain advantage
             if (invSprintGrimFix.get()) {
@@ -126,20 +127,20 @@ public class InvExtra extends BaseModule {
         }
     }
 
-    public void onCloseScreen(Event<CloseHandledScreenC2SPacket> closeS2C) {
-        if (expandInventory.get() && closeS2C.context.getSyncId() == mc.player.playerScreenHandler.syncId) {
+    public void onCloseScreen(Event<ServerboundContainerClosePacket> closeS2C) {
+        if (expandInventory.get() && closeS2C.context.getContainerId() == mc.player.inventoryMenu.containerId) {
             closeS2C.cancel();
         }
     }
 
     public void clearKeepedInventory() {
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (player == null) {
             return;
         }
-        int syncId = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player).syncId;
-        mc.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(syncId));
-        player.closeScreen();
+        int syncId = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player).containerId;
+        mc.getConnection().send(new ServerboundContainerClosePacket(syncId));
+        player.clientSideCloseContainer();
     }
 
     List<Runnable> inventoryCallbacks = new ArrayList<>();
@@ -168,7 +169,7 @@ public class InvExtra extends BaseModule {
                 int lastSelected = hotBarCallbacks.getLast();
                 InventoryUtils.setSelectedSlot(lastSelected);
                 PostManager.INSTANCE.addNextTransactionAction((ch2) -> {
-                    PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(lastSelected);
+                    PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(lastSelected);
                 });
             } finally {
                 hotBarCallbacks.clear();
@@ -215,7 +216,7 @@ public class InvExtra extends BaseModule {
         if (hotbarSlot < 0 || hotbarSlot >= 9) return;
         pushPostTickGhostHandCallback(() -> {
             if (mc.player != null) {
-                PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(hotbarSlot);
+                PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(hotbarSlot);
             }
         });
     }
@@ -255,24 +256,25 @@ public class InvExtra extends BaseModule {
         int selected = InventoryUtils.getSelectedSlot();
         if (selected != hand) {
             if (hand < 9) {
-                PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(hand);
+                PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(hand);
                 return wrapHotbarTask(selected);
             } else {
-                ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-                OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), hand);
+                AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+                OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), hand);
                 if (slotIndex.isPresent()) {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovExtra.INSTANCE.sendPacketsForInventoryAction();
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, swapped, selected, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, swapped, selected, ClickType.SWAP, mc.player);
                         return wrapInvTask(() -> {
-                            ScreenHandler handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-                            OptionalInt slotIndex2 = handler2.getSlotIndex(mc.player.getInventory(), hand);
+                            AbstractContainerMenu handler2 =
+                                    InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+                            OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.interactionManager.clickSlot(
-                                        handler2.syncId, swapped2, selected, SlotActionType.SWAP, mc.player);
+                                mc.gameMode.handleInventoryMouseClick(
+                                        handler2.containerId, swapped2, selected, ClickType.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -289,8 +291,8 @@ public class InvExtra extends BaseModule {
     public boolean canSwapItemToHand(int hand, boolean offhand, GhostHandMode mode) {
         if (mc.player == null || hand < 0 || hand >= InventoryUtils.getPlayerInvSize()) return false;
         if (mode == GhostHandMode.HOT_BAR_ONLY && !offhand && hand != 40) return hand < 9;
-        ScreenHandler handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-        return handler2.getSlotIndex(mc.player.getInventory(), hand).isPresent();
+        AbstractContainerMenu handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        return handler2.findSlot(mc.player.getInventory(), hand).isPresent();
     }
 
     public Runnable swapItemToHand(int hand, boolean offhand) {
@@ -344,17 +346,17 @@ public class InvExtra extends BaseModule {
     }
 
     private int findHotbarCacheSlot() {
-        PlayerInventory playerInventory = mc.player.getInventory();
+        Inventory playerInventory = mc.player.getInventory();
         for (int slot = 0; slot < 9; slot++) {
-            if (playerInventory.getStack(slot).isEmpty()) {
+            if (playerInventory.getItem(slot).isEmpty()) {
                 return slot;
             }
         }
         int leastUsedSlot = -1;
         int leastUsage = Integer.MAX_VALUE;
         for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = playerInventory.getStack(slot);
-            if (stack.get(DataComponentTypes.MAX_DAMAGE) != null || stack.isOf(Items.TOTEM_OF_UNDYING)) {
+            ItemStack stack = playerInventory.getItem(slot);
+            if (stack.get(DataComponents.MAX_DAMAGE) != null || stack.is(Items.TOTEM_OF_UNDYING)) {
                 continue;
             }
             int usage = hotbarItemUsageCounts.getOrDefault(stack.getItem(), 0);
@@ -374,8 +376,8 @@ public class InvExtra extends BaseModule {
         recordMainHandUse(event.context.hand(), event.context.handItem());
     }
 
-    private void recordMainHandUse(Hand hand, ItemStack stack) {
-        if (mc.player == null || hand != Hand.MAIN_HAND || stack.isEmpty()) return;
+    private void recordMainHandUse(InteractionHand hand, ItemStack stack) {
+        if (mc.player == null || hand != InteractionHand.MAIN_HAND || stack.isEmpty()) return;
         Item item = stack.getItem();
         if (hotbarItemUsageWindow.size() == HOTBAR_ITEM_USAGE_WINDOW_SIZE) {
             Item evicted = hotbarItemUsageWindow.removeFirst();
@@ -394,27 +396,29 @@ public class InvExtra extends BaseModule {
         int selected = InventoryUtils.getSelectedSlot();
         if (selected != hand) {
             //            if (hand < 9) {
-            //                PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(hand);
+            //                PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(hand);
             //                return () -> {
-            //                    PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(selected);
+            //                    PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(selected);
             //                };
             //            } else {
-            ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+            AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
             // optimize: can swap with 40 even when open other screen
             if (hand == 40) {
-                OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), selected);
+                OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), selected);
                 if (slotIndex.isPresent()) {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                        mc.interactionManager.clickSlot(handler.syncId, swapped, hand, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, swapped, hand, ClickType.SWAP, mc.player);
                         return wrapInvTask(() -> {
-                            ScreenHandler handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-                            OptionalInt slotIndex2 = handler2.getSlotIndex(mc.player.getInventory(), selected);
+                            AbstractContainerMenu handler2 =
+                                    InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+                            OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), selected);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.interactionManager.clickSlot(
-                                        handler2.syncId, swapped2, hand, SlotActionType.SWAP, mc.player);
+                                mc.gameMode.handleInventoryMouseClick(
+                                        handler2.containerId, swapped2, hand, ClickType.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -424,20 +428,21 @@ public class InvExtra extends BaseModule {
                     return null;
                 }
             } else {
-                OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), hand);
+                OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), hand);
                 if (slotIndex.isPresent()) {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                        mc.interactionManager.clickSlot(
-                                handler.syncId, swapped, selected, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler.containerId, swapped, selected, ClickType.SWAP, mc.player);
                         return wrapInvTask(() -> {
-                            ScreenHandler handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-                            OptionalInt slotIndex2 = handler2.getSlotIndex(mc.player.getInventory(), hand);
+                            AbstractContainerMenu handler2 =
+                                    InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+                            OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.interactionManager.clickSlot(
-                                        handler2.syncId, swapped2, selected, SlotActionType.SWAP, mc.player);
+                                mc.gameMode.handleInventoryMouseClick(
+                                        handler2.containerId, swapped2, selected, ClickType.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -455,20 +460,21 @@ public class InvExtra extends BaseModule {
 
     private Runnable swapInventoryIndexToOffhand(int hand) {
         if (hand == 40) return Runnables.doNothing();
-        ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-        OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), hand);
+        AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), hand);
         if (slotIndex.isPresent()) {
             int swapped = slotIndex.getAsInt();
             if (swapped >= 0) {
                 MovTasks.getMovExtra().sendPacketsForInventoryAction();
 
-                mc.interactionManager.clickSlot(handler.syncId, swapped, 40, SlotActionType.SWAP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, swapped, 40, ClickType.SWAP, mc.player);
                 return wrapInvTask(() -> {
-                    ScreenHandler handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-                    OptionalInt slotIndex2 = handler2.getSlotIndex(mc.player.getInventory(), hand);
+                    AbstractContainerMenu handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+                    OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                     if (slotIndex2.isPresent()) {
                         int swapped2 = slotIndex2.getAsInt();
-                        mc.interactionManager.clickSlot(handler2.syncId, swapped2, 40, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleInventoryMouseClick(
+                                handler2.containerId, swapped2, 40, ClickType.SWAP, mc.player);
                     }
                 });
             } else {
@@ -485,7 +491,7 @@ public class InvExtra extends BaseModule {
         if (selected == hand) {
             return Runnables.doNothing();
         }
-        PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(hand);
+        PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(hand);
         return wrapHotbarTask(selected);
     }
 
@@ -495,8 +501,8 @@ public class InvExtra extends BaseModule {
 
     public Runnable swapInventorySlotToHand(int slot) {
         int selected = InventoryUtils.getSelectedSlot();
-        ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-        OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), selected);
+        AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), selected);
         if (slotIndex.isPresent()) {
             return swapScreenSlots(slot, slotIndex.getAsInt());
         } else {
@@ -506,8 +512,8 @@ public class InvExtra extends BaseModule {
 
     public Runnable swapInventorySlotToOffhand(int slot) {
         int selected = 40;
-        ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-        OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), selected);
+        AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), selected);
         if (slotIndex.isPresent()) {
             return swapScreenSlots(slot, slotIndex.getAsInt());
         } else {
@@ -517,9 +523,9 @@ public class InvExtra extends BaseModule {
 
     public Runnable swapInventoryIndexes(int slot1, int slot2) {
         ;
-        ScreenHandler handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
-        OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), slot1);
-        OptionalInt slotIndex2 = handler.getSlotIndex(mc.player.getInventory(), slot2);
+        AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), slot1);
+        OptionalInt slotIndex2 = handler.findSlot(mc.player.getInventory(), slot2);
         if (slotIndex.isPresent() && slotIndex2.isPresent()) {
             return swapScreenSlots(slotIndex.getAsInt(), slotIndex2.getAsInt());
         } else {
@@ -536,22 +542,25 @@ public class InvExtra extends BaseModule {
         }
         MovTasks.getMovExtra().sendPacketsForInventoryAction();
         var targetSlotInstance = handler.slots.get(targetSlot);
-        if (targetSlotInstance.inventory instanceof PlayerInventory
-                && (targetSlotInstance.getIndex() < 9 || targetSlotInstance.getIndex() == 40)) {
+        if (targetSlotInstance.container instanceof Inventory
+                && (targetSlotInstance.getContainerSlot() < 9 || targetSlotInstance.getContainerSlot() == 40)) {
             // use number operation
-            int target = targetSlotInstance.getIndex();
-            mc.interactionManager.clickSlot(handler.syncId, armorSlot, target, SlotActionType.SWAP, mc.player);
+            int target = targetSlotInstance.getContainerSlot();
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, armorSlot, target, ClickType.SWAP, mc.player);
             return wrapInvTask(() -> {
-                mc.interactionManager.clickSlot(handler.syncId, armorSlot, target, SlotActionType.SWAP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(
+                        handler.containerId, armorSlot, target, ClickType.SWAP, mc.player);
             });
         } else {
             var armorSlotInstance = handler.slots.get(armorSlot);
-            if (armorSlotInstance.inventory instanceof PlayerInventory
-                    && (armorSlotInstance.getIndex() < 9 || armorSlotInstance.getIndex() == 40)) {
-                int target = armorSlotInstance.getIndex();
-                mc.interactionManager.clickSlot(handler.syncId, targetSlot, target, SlotActionType.SWAP, mc.player);
+            if (armorSlotInstance.container instanceof Inventory
+                    && (armorSlotInstance.getContainerSlot() < 9 || armorSlotInstance.getContainerSlot() == 40)) {
+                int target = armorSlotInstance.getContainerSlot();
+                mc.gameMode.handleInventoryMouseClick(
+                        handler.containerId, targetSlot, target, ClickType.SWAP, mc.player);
                 return wrapInvTask(() -> {
-                    mc.interactionManager.clickSlot(handler.syncId, targetSlot, target, SlotActionType.SWAP, mc.player);
+                    mc.gameMode.handleInventoryMouseClick(
+                            handler.containerId, targetSlot, target, ClickType.SWAP, mc.player);
                 });
             } else {
                 // fuck, do not kick me.
@@ -573,40 +582,41 @@ public class InvExtra extends BaseModule {
         MovTasks.getMovExtra().sendPacketsForInventoryAction();
         var fromSlotInstance = handler.slots.get(from);
         var toSlotInstance = handler.slots.get(to);
-        ItemStack fromStack = fromSlotInstance.getStack();
+        ItemStack fromStack = fromSlotInstance.getItem();
         if (fromStack.isEmpty()) {
             return;
         }
-        if (!toSlotInstance.canInsert(fromStack)) {
+        if (!toSlotInstance.mayPlace(fromStack)) {
             return;
         }
 
-        if (toSlotInstance.getStack().isEmpty()
-                || !ItemStack.areItemsAndComponentsEqual(fromStack, toSlotInstance.getStack())) {
+        if (toSlotInstance.getItem().isEmpty()
+                || !ItemStack.isSameItemSameComponents(fromStack, toSlotInstance.getItem())) {
             swapScreenSlots(from, to);
         } else {
-            ItemStack toStack = toSlotInstance.getStack();
-            int maxSize = toStack.getMaxCount();
+            ItemStack toStack = toSlotInstance.getItem();
+            int maxSize = toStack.getMaxStackSize();
             boolean overStack = fromStack.getCount() + toStack.getCount() > maxSize;
-            ItemStack stackInCursor = handler.getCursorStack();
-            mc.interactionManager.clickSlot(handler.syncId, from, 0, SlotActionType.PICKUP, mc.player);
-            mc.interactionManager.clickSlot(handler.syncId, to, 0, SlotActionType.PICKUP, mc.player);
+            ItemStack stackInCursor = handler.getCarried();
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, from, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, to, 0, ClickType.PICKUP, mc.player);
             if (overStack) {
-                mc.interactionManager.clickSlot(handler.syncId, from, 0, SlotActionType.PICKUP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, from, 0, ClickType.PICKUP, mc.player);
             }
         }
     }
 
-    private void swapTwoIdiotSlot(ScreenHandler handler, int targetSlot, int armorSlot) {
+    private void swapTwoIdiotSlot(AbstractContainerMenu handler, int targetSlot, int armorSlot) {
         int fuckingHotbar114514 = InventoryUtils.getSelectedSlot() == 8 ? 7 : 8;
         // swap target to hotbar, hotbar to target
-        mc.interactionManager.clickSlot(
-                handler.syncId, targetSlot, fuckingHotbar114514, SlotActionType.SWAP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(
+                handler.containerId, targetSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
         // swap hotbar to armor, armor to hotbar
-        mc.interactionManager.clickSlot(handler.syncId, armorSlot, fuckingHotbar114514, SlotActionType.SWAP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(
+                handler.containerId, armorSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
         // swap the rest
-        mc.interactionManager.clickSlot(
-                handler.syncId, targetSlot, fuckingHotbar114514, SlotActionType.SWAP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(
+                handler.containerId, targetSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
     }
 
     boolean duringCallback = false;
@@ -627,7 +637,7 @@ public class InvExtra extends BaseModule {
             if (duringCallback) {
                 hotBarCallbacks.add(swap);
             } else {
-                PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(swap);
+                PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(swap);
             }
         };
     }
@@ -636,13 +646,13 @@ public class InvExtra extends BaseModule {
 
         if (mc.player == null) return false;
         Screen nowScreen = InvTasks.getCurrentServerScreen(mc.player);
-        if (!mc.player.isCreative() && nowScreen instanceof HandledScreen<?> handled) {
+        if (!mc.player.isCreative() && nowScreen instanceof AbstractContainerScreen<?> handled) {
             Point mouseCoord = ScreenUtils.getMouseCoord(mc);
             Slot slot = HandledScreenAccess.of(handled).reallyGetSlotAt(mouseCoord.x, mouseCoord.y);
             if (slot != null) {
-                if (slot.inventory instanceof PlayerInventory) {
-                    if (slot.getIndex() >= 36) {
-                        Debug.chat("Invalid slot for player Inventory", slot.getIndex());
+                if (slot.container instanceof Inventory) {
+                    if (slot.getContainerSlot() >= 36) {
+                        Debug.chat("Invalid slot for player Inventory", slot.getContainerSlot());
                     } else {
                         if (ViaFabricPlusHooks.getInstance().isViaEnabled()
                                 && ViaFabricPlusHooks.getInstance()
@@ -652,14 +662,14 @@ public class InvExtra extends BaseModule {
                             var wrapper = ViaFabricPlusHooks.getInstance().createViaPacket();
                             wrapper.writePacketType(
                                     ViaProtocols.V1_21_2_TO_1_21_4, "pick_item".toUpperCase(Locale.ROOT));
-                            wrapper.write("VAR_INT", slot.getIndex());
+                            wrapper.write("VAR_INT", slot.getContainerSlot());
                             wrapper.scheduleSendToServer(ViaProtocols.V1_21_2_TO_1_21_4, true);
                             Debug.chat("run pickup");
                         } else {
                             Debug.chat("No Longer support this feat in version "
                                     + ViaFabricPlusHooks.getInstance().getCurrentVersion());
                         }
-                        // mc.interactionManager.pickFromInventory(slot.getIndex());
+                        // mc.gameMode.pickFromInventory(slot.getIndex());
                     }
                     return true;
                 } else {
@@ -671,10 +681,10 @@ public class InvExtra extends BaseModule {
     }
 
     public void clearKeep() {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             clearKeepedInventory();
-            Debug.chat(Text.literal("已清除界面历史记录"));
+            Debug.chat(Component.literal("已清除界面历史记录"));
         }
     }
 

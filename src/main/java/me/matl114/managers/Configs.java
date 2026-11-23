@@ -10,7 +10,7 @@ import me.matl114.managers.config.Config;
 import me.matl114.managers.config.ConfigLoader;
 import me.matl114.plugins.SlimefunHelperPlugin;
 import me.matl114.utils.config.NumberClamp;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 public class Configs {
 

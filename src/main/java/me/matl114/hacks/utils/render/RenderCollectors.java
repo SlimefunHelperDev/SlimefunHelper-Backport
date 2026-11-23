@@ -2,6 +2,7 @@ package me.matl114.hacks.utils.render;
 
 import static me.matl114.hacks.utils.RenderUtils.*;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.*;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,35 +17,34 @@ import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VDrawContext;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 
 public class RenderCollectors {
-    public static RenderCollector<Box> createBoxCollector(
+    public static RenderCollector<AABB> createBoxCollector(
             boolean drawOutline, boolean drawSolid, boolean drawTraceLine) {
-        return new RenderCollector.Impl<Box>() {
+        return new RenderCollector.Impl<AABB>() {
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (entries.isEmpty()) return;
-                Vec3d cameraPos = getCameraPos().negate();
+                Vec3 cameraPos = getCameraPos().reverse();
                 if (drawSolid) {
                     VRender.getInstance()
                             .createQuadsLayer(
                                     (operation, vertexConsumer) -> {
                                         if (!entries.isEmpty()) {
-                                            for (IndexEntry<Box> boxEntry : entries) {
-                                                var box = boxEntry.val().offset(cameraPos);
+                                            for (IndexEntry<AABB> boxEntry : entries) {
+                                                var box = boxEntry.val().move(cameraPos);
                                                 operation.drawSolidBoxQuad(
                                                         matrices,
                                                         vertexConsumer,
-                                                        box.getMinPos(),
-                                                        box.getMaxPos(),
+                                                        box.getMinPosition(),
+                                                        box.getMaxPosition(),
                                                         boxEntry.index());
                                             }
                                         }
@@ -55,12 +55,13 @@ public class RenderCollectors {
                     VRender.getInstance().createLinesLayer((op, vtx) -> {
                         if (drawOutline) {
                             for (var re : entries) {
-                                var box = re.val().offset(cameraPos);
-                                op.drawOutlinedBox(matrices, vtx, box.getMinPos(), box.getMaxPos(), re.index());
+                                var box = re.val().move(cameraPos);
+                                op.drawOutlinedBox(
+                                        matrices, vtx, box.getMinPosition(), box.getMaxPosition(), re.index());
                             }
                         }
                         if (drawTraceLine) {
-                            Vec3d traceOrigin = RenderUtils.getTracerOrigin(partialTick);
+                            Vec3 traceOrigin = RenderUtils.getTracerOrigin(partialTick);
                             for (var re : entries) {
                                 var box = re.val().getCenter().add(cameraPos);
                                 op.drawLine(matrices, vtx, traceOrigin, box, re.index());
@@ -77,12 +78,12 @@ public class RenderCollectors {
                 Matrix4f projMatrix = RenderListener.getWorldBasicProjectionMatrix();
                 if (drawOutline || drawSolid) {
 
-                    Function<Vec3d, Vector2d> projector = RenderUtils.createProjector(camMatrix, projMatrix, true);
+                    Function<Vec3, Vector2d> projector = RenderUtils.createProjector(camMatrix, projMatrix, true);
 
-                    for (IndexEntry<Box> entry : entries) {
-                        Box box = entry.val();
-                        Vec3d min = box.getMinPos();
-                        Vec3d max = box.getMaxPos();
+                    for (IndexEntry<AABB> entry : entries) {
+                        AABB box = entry.val();
+                        Vec3 min = box.getMinPosition();
+                        Vec3 max = box.getMaxPosition();
 
                         // 8 个顶点的局部偏移（在 Box 坐标系中）
                         double[] xs = {min.x, max.x};
@@ -98,7 +99,7 @@ public class RenderCollectors {
                         for (double x : xs) {
                             for (double y : ys) {
                                 for (double z : zs) {
-                                    Vec3d worldPos = new Vec3d(x, y, z);
+                                    Vec3 worldPos = new Vec3(x, y, z);
                                     Vector2d screen = projector.apply(worldPos);
                                     if (screen != null) {
                                         if (screen.x < minX) minX = screen.x;
@@ -135,13 +136,13 @@ public class RenderCollectors {
                     }
                 }
                 if (drawTraceLine) {
-                    Function<Vec3d, Vector2d> projector = RenderUtils.createProjector(camMatrix, projMatrix, false);
+                    Function<Vec3, Vector2d> projector = RenderUtils.createProjector(camMatrix, projMatrix, false);
                     Vector2d screenCenter = RenderUtils.getScreenSize().mul(0.5D, 0.5D);
                     vdraw.getMatrices().pushMatrix();
                     try {
                         vdraw.getMatrices().translate((float) screenCenter.x, (float) screenCenter.y);
                         for (var entry : entries) {
-                            Vec3d pos = entry.val().getCenter();
+                            Vec3 pos = entry.val().getCenter();
                             int color = entry.index();
                             Vector2d screenPos = projector.apply(pos);
                             if (screenPos != null) {
@@ -163,8 +164,8 @@ public class RenderCollectors {
         };
     }
 
-    public static RenderCollector<Box> createOutlineCollector() {
-        return new RenderCollector<Box>() {
+    public static RenderCollector<AABB> createOutlineCollector() {
+        return new RenderCollector<AABB>() {
             private final Map<RenderElements.Line, Integer> lines = new LinkedHashMap<>();
 
             private void addInternal(RenderElements.Line line, int color) {
@@ -176,7 +177,7 @@ public class RenderCollectors {
             }
 
             @Override
-            public void submit(Box val, int color) {
+            public void submit(AABB val, int color) {
                 for (RenderElements.Line line : RenderElements.boxOutline(val)) {
                     addInternal(line, color);
                 }
@@ -188,17 +189,17 @@ public class RenderCollectors {
             }
 
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (lines.isEmpty()) return;
-                Vec3d cameraPos = getCameraPos().negate();
+                Vec3 cameraPos = getCameraPos().reverse();
                 VRender.getInstance().createLinesLayer((op, vtx) -> {
                     for (var entry : lines.entrySet()) {
                         var line = entry.getKey().offset(cameraPos);
                         op.drawLine(
                                 matrices,
                                 vtx,
-                                new Vec3d(line.x0(), line.y0(), line.z0()),
-                                new Vec3d(line.x1(), line.y1(), line.z1()),
+                                new Vec3(line.x0(), line.y0(), line.z0()),
+                                new Vec3(line.x1(), line.y1(), line.z1()),
                                 entry.getValue());
                     }
                 });
@@ -209,8 +210,8 @@ public class RenderCollectors {
         };
     }
 
-    public static RenderCollector<Box> createFaceCollector() {
-        return new RenderCollector<Box>() {
+    public static RenderCollector<AABB> createFaceCollector() {
+        return new RenderCollector<AABB>() {
             private final Map<RenderElements.Quad, Integer> quads = new LinkedHashMap<>();
 
             private void addInternal(RenderElements.Quad quad, int color) {
@@ -222,7 +223,7 @@ public class RenderCollectors {
             }
 
             @Override
-            public void submit(Box val, int color) {
+            public void submit(AABB val, int color) {
                 for (RenderElements.Quad quad : RenderElements.boxFaces(val)) {
                     addInternal(quad, color);
                 }
@@ -234,9 +235,9 @@ public class RenderCollectors {
             }
 
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (quads.isEmpty()) return;
-                Vec3d cameraPos = getCameraPos().negate();
+                Vec3 cameraPos = getCameraPos().reverse();
                 VRender.getInstance()
                         .createQuadsLayer(
                                 (op, vtx) -> {
@@ -279,13 +280,13 @@ public class RenderCollectors {
         return new EntityBoxCollector(drawOutline, drawSolid, drawTraceLine);
     }
 
-    public static RenderCollector<Vec3d> createTracerCollector() {
-        return new RenderCollector.Impl<Vec3d>() {
+    public static RenderCollector<Vec3> createTracerCollector() {
+        return new RenderCollector.Impl<Vec3>() {
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (entries.isEmpty()) return;
-                Vec3d cameraPos = getCameraPos().negate();
-                Vec3d traceOrigin = RenderUtils.getTracerOrigin(partialTick);
+                Vec3 cameraPos = getCameraPos().reverse();
+                Vec3 traceOrigin = RenderUtils.getTracerOrigin(partialTick);
                 VRender.getInstance().createLinesLayer((op, vtx) -> {
                     for (var re : entries) {
                         var box = re.val().add(cameraPos);
@@ -299,13 +300,13 @@ public class RenderCollectors {
                 if (entries.isEmpty()) return;
                 Matrix4f cam = RenderListener.getWorldModelViewMatrix();
                 Matrix4f proj = RenderListener.getWorldBasicProjectionMatrix();
-                Function<Vec3d, Vector2d> projector = RenderUtils.createProjector(cam, proj, false);
+                Function<Vec3, Vector2d> projector = RenderUtils.createProjector(cam, proj, false);
                 Vector2d screenCenter = RenderUtils.getScreenSize().mul(0.5D, 0.5D);
                 vdraw.getMatrices().pushMatrix();
                 try {
                     vdraw.getMatrices().translate((float) screenCenter.x, (float) screenCenter.y);
                     for (var entry : entries) {
-                        Vec3d pos = entry.val();
+                        Vec3 pos = entry.val();
                         int color = entry.index();
                         Vector2d screenPos = projector.apply(pos);
                         if (screenPos != null) {
@@ -328,10 +329,10 @@ public class RenderCollectors {
 
     public static RenderCollector<Entity> createEntityTracerCollector() {
         return new RenderCollector.Impl<Entity>() {
-            private final RenderCollector<Vec3d> tracerCollector = createTracerCollector();
+            private final RenderCollector<Vec3> tracerCollector = createTracerCollector();
 
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (entries.isEmpty()) return;
                 try {
                     for (var entry : entries) {
@@ -364,13 +365,13 @@ public class RenderCollectors {
         };
     }
 
-    public static RenderCollector<List<Vec3d>> createLinesCollector() {
-        return new RenderCollector.Impl<List<Vec3d>>() {
+    public static RenderCollector<List<Vec3>> createLinesCollector() {
+        return new RenderCollector.Impl<List<Vec3>>() {
 
             @Override
-            public void render3D(MatrixStack matrices, float partialTick) {
+            public void render3D(PoseStack matrices, float partialTick) {
                 if (entries.isEmpty()) return;
-                Vec3d cameraPos = getCameraPos().negate();
+                Vec3 cameraPos = getCameraPos().reverse();
                 VRender.getInstance().createLinesLayer((op, vtx) -> {
                     for (var re : entries) {
                         var lines = re.val().stream().map(s -> s.add(cameraPos)).toList();
@@ -389,9 +390,9 @@ public class RenderCollectors {
     public static RenderCollector<RenderElements.Text> createTextCollector() {
         return new RenderCollector.Impl<>() {
             @Override
-            public void render3D(MatrixStack stack, float partialTick) {
+            public void render3D(PoseStack stack, float partialTick) {
                 if (entries.isEmpty()) return;
-                Vec3d cameraNeg = getCameraPos().negate();
+                Vec3 cameraNeg = getCameraPos().reverse();
                 double textHeight = TextRenderers.get().getTextHeight();
                 for (IndexEntry<RenderElements.Text> entry : entries) {
                     var col = entry.index();
@@ -400,27 +401,27 @@ public class RenderCollectors {
                     var delta = vec3d.add(cameraNeg);
                     float scale = entry.val().scale();
                     double renderDistance = 256.0 * scale;
-                    if (delta.lengthSquared() > renderDistance * renderDistance) continue;
-                    stack.push();
+                    if (delta.lengthSqr() > renderDistance * renderDistance) continue;
+                    stack.pushPose();
                     try {
                         stack.translate(delta.x, delta.y, delta.z);
-                        stack.multiply(RenderUtils.getBillboardRotation(DisplayEntity.BillboardMode.CENTER, 0, 0));
+                        stack.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0));
                         stack.scale(0.03125F * scale, 0.03125F * scale, 1);
-                        List<Text> listText = ChatUtils.splitToMultiLineText(text, Integer.MAX_VALUE);
+                        List<Component> listText = ChatUtils.splitToMultiLineText(text, Integer.MAX_VALUE);
                         int index = 0;
                         for (var re : listText) {
                             VRender.getInstance()
                                     .drawTextCameraCoord(
-                                            re.asOrderedText(),
+                                            re.getVisualOrderText(),
                                             stack,
-                                            Vec3d.ZERO.add(0, -index * textHeight, 0),
+                                            Vec3.ZERO.add(0, -index * textHeight, 0),
                                             entry.val().offSetFlag(),
                                             new Color(col),
                                             VRender.DEFAULT_TEXT);
                             index += 1;
                         }
                     } finally {
-                        stack.pop();
+                        stack.popPose();
                     }
                 }
             }
@@ -430,11 +431,11 @@ public class RenderCollectors {
                 if (entries.isEmpty()) return;
                 Matrix4f cam = RenderListener.getWorldModelViewMatrix();
                 Matrix4f proj = RenderListener.getWorldBasicProjectionMatrix();
-                Function<Vec3d, Vector2d> projector = RenderUtils.createProjector(cam, proj);
+                Function<Vec3, Vector2d> projector = RenderUtils.createProjector(cam, proj);
                 float textHeight = vdraw.getTextDrawer().getTextHeight();
                 for (var entry : entries) {
                     var pair = entry.val();
-                    Vec3d pos = pair.position();
+                    Vec3 pos = pair.position();
                     int color = entry.index();
                     Vector2d screenPos = projector.apply(pos);
                     if (screenPos != null) {
@@ -443,11 +444,11 @@ public class RenderCollectors {
                             vdraw.getMatrices().translate((float) screenPos.x, (float) screenPos.y);
                             float scale = entry.val().scale();
                             vdraw.getMatrices().scale(scale, scale);
-                            Text text = pair.text();
+                            Component text = pair.text();
                             int offsetFlag = pair.offSetFlag();
                             int xAlign = offsetFlag % 3;
                             int yAlign = offsetFlag / 3;
-                            List<Text> listText = ChatUtils.splitToMultiLineText(text, Integer.MAX_VALUE);
+                            List<Component> listText = ChatUtils.splitToMultiLineText(text, Integer.MAX_VALUE);
                             int index = 0;
                             for (var re : listText) {
                                 double dd = vdraw.getTextDrawer().getWidth(re);
@@ -457,7 +458,7 @@ public class RenderCollectors {
                                             .translate(
                                                     (float) (-((dd * xAlign) / 2.0D)),
                                                     (float) (-((textHeight * yAlign) / 2.0D)) + index * textHeight);
-                                    vdraw.drawText(vdraw.getTextDrawer(), re.asOrderedText(), 0, 0, color, false);
+                                    vdraw.drawText(vdraw.getTextDrawer(), re.getVisualOrderText(), 0, 0, color, false);
                                 } finally {
                                     vdraw.getMatrices().popMatrix();
                                 }

@@ -7,8 +7,8 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import me.matl114.gui.basic.*;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.Nullable;
 
 @Accessors(chain = true)
@@ -118,7 +118,7 @@ public abstract class IconElement extends BoxElement {
         withRenderer(new FrameElement((element, highlight) -> {
             ColorProvider provider = highLightColor;
             return provider == null
-                    ? (highlight ? Integer.valueOf(Colors.WHITE) : null)
+                    ? (highlight ? Integer.valueOf(CommonColors.WHITE) : null)
                     : provider.provideTextColor(element, highlight);
         }));
     }

@@ -4,24 +4,24 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.structure.PoolStructurePiece;
-import net.minecraft.structure.StructurePiecesCollector;
-import net.minecraft.structure.StructureTemplateManager;
-import net.minecraft.structure.pool.SinglePoolElement;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.HeightLimitView;
-import net.minecraft.world.gen.structure.JigsawStructure;
-import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /** Runs Minecraft's 1.21.11 jigsaw expansion for a seed-derived Ancient City candidate. */
 public final class AncientCityStructureGenerator {
-    private static final Identifier ANCIENT_CITY = Identifier.ofVanilla("ancient_city");
+    private static final Identifier ANCIENT_CITY = Identifier.withDefaultNamespace("ancient_city");
 
     private AncientCityStructureGenerator() {}
 
@@ -36,17 +36,17 @@ public final class AncientCityStructureGenerator {
             return Optional.empty();
         }
 
-        DynamicRegistryManager registries = DefaultWorldgenRegistryManager.registry();
-        Registry<Structure> structures = registries.getWrapperOrThrow(RegistryKeys.STRUCTURE);
-        Structure structure = structures.get(ANCIENT_CITY);
+        RegistryAccess registries = DefaultWorldgenRegistryManager.registry();
+        Registry<Structure> structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        Structure structure = structures.getValue(ANCIENT_CITY);
         if (!(structure instanceof JigsawStructure jigsaw)) {
             return Optional.empty();
         }
 
         StructureTemplateManager templates = DefaultStructureTemplateResources.templates();
-        HeightLimitView heightLimit = sampler.heightLimitView();
+        LevelHeightAccessor heightLimit = sampler.heightLimitView();
         ChunkPos chunk = new ChunkPos(Math.toIntExact(candidate.chunkX()), Math.toIntExact(candidate.chunkZ()));
-        Structure.Context context = new Structure.Context(
+        Structure.GenerationContext context = new Structure.GenerationContext(
                 registries,
                 sampler.terrainGenerator(),
                 sampler.biomeSource(),
@@ -55,15 +55,15 @@ public final class AncientCityStructureGenerator {
                 seed,
                 chunk,
                 heightLimit,
-                biome -> BiomeValidity.contains(jigsaw.getValidBiomes(), biome));
-        Optional<Structure.StructurePosition> generated = jigsaw.getValidStructurePosition(context);
+                biome -> BiomeValidity.contains(jigsaw.biomes(), biome));
+        Optional<Structure.GenerationStub> generated = jigsaw.findValidGenerationPoint(context);
         if (generated.isEmpty()) {
             return Optional.empty();
         }
 
-        StructurePiecesCollector collector = generated.get().generate();
-        List<net.minecraft.structure.StructurePiece> generatedPieces =
-                collector.toList().pieces();
+        StructurePiecesBuilder collector = generated.get().getPiecesBuilder();
+        List<net.minecraft.world.level.levelgen.structure.StructurePiece> generatedPieces =
+                collector.build().pieces();
         if (generatedPieces.isEmpty()) {
             return Optional.empty();
         }
@@ -71,21 +71,21 @@ public final class AncientCityStructureGenerator {
         int minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
         int maxZ = Integer.MIN_VALUE;
-        for (net.minecraft.structure.StructurePiece piece : generatedPieces) {
-            minX = Math.min(minX, piece.getBoundingBox().getMinX());
-            minZ = Math.min(minZ, piece.getBoundingBox().getMinZ());
-            maxX = Math.max(maxX, piece.getBoundingBox().getMaxX());
-            maxZ = Math.max(maxZ, piece.getBoundingBox().getMaxZ());
+        for (net.minecraft.world.level.levelgen.structure.StructurePiece piece : generatedPieces) {
+            minX = Math.min(minX, piece.getBoundingBox().minX());
+            minZ = Math.min(minZ, piece.getBoundingBox().minZ());
+            maxX = Math.max(maxX, piece.getBoundingBox().maxX());
+            maxZ = Math.max(maxZ, piece.getBoundingBox().maxZ());
         }
         List<Piece> pieces = generatedPieces.stream()
-                .filter(PoolStructurePiece.class::isInstance)
-                .map(PoolStructurePiece.class::cast)
-                .filter(piece -> piece.getPoolElement() instanceof SinglePoolElement)
+                .filter(PoolElementStructurePiece.class::isInstance)
+                .map(PoolElementStructurePiece.class::cast)
+                .filter(piece -> piece.getElement() instanceof SinglePoolElement)
                 .map(piece -> {
-                    SinglePoolElement element = (SinglePoolElement) piece.getPoolElement();
-                    Identifier template = element.getIdOrThrow();
-                    BlockPos origin = piece.getPos().toImmutable();
-                    BlockRotation rotation = piece.getRotation();
+                    SinglePoolElement element = (SinglePoolElement) piece.getElement();
+                    Identifier template = element.getTemplateLocation();
+                    BlockPos origin = piece.getPosition().immutable();
+                    Rotation rotation = piece.getRotation();
                     return new Piece(
                             template,
                             origin,
@@ -99,7 +99,7 @@ public final class AncientCityStructureGenerator {
     public record Result(
             StructurePosition candidate, BlockPos origin, int minX, int minZ, int maxX, int maxZ, List<Piece> pieces) {
         public Result {
-            origin = origin.toImmutable();
+            origin = origin.immutable();
             pieces = List.copyOf(pieces);
         }
 
@@ -115,10 +115,10 @@ public final class AncientCityStructureGenerator {
     public record Piece(
             Identifier template,
             BlockPos origin,
-            BlockRotation rotation,
+            Rotation rotation,
             List<AncientCityChestTemplateData.WorldChest> chests) {
         public Piece {
-            origin = origin.toImmutable();
+            origin = origin.immutable();
             chests = List.copyOf(chests);
         }
     }

@@ -18,14 +18,14 @@ import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.world.ContainerPosition;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public class InventorySelectScreen extends GenericBackGroundScreen {
-    private static final Text TITLE = Text.translatable("widget.gui.inventory-select-screen.title");
+    private static final Component TITLE = Component.translatable("widget.gui.inventory-select-screen.title");
 
     private final GridSelectSubScreen<ChestHistory.Entry> grid;
 
@@ -53,11 +53,11 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
 
     private boolean filterVirtual = true;
 
-    protected List<Text> provideTitleTooltips(DrawableWidget widget) {
+    protected List<Component> provideTitleTooltips(DrawableWidget widget) {
         return List.of(
-                Text.translatable("widget.gui.inventory-select-screen.filter-rule.toggle"),
-                Text.empty(),
-                Text.translatable(
+                Component.translatable("widget.gui.inventory-select-screen.filter-rule.toggle"),
+                Component.empty(),
+                Component.translatable(
                         filterVirtual
                                 ? "widget.gui.inventory-select-screen.filter-rule.reject-virtual"
                                 : "widget.gui.inventory-select-screen.filter-rule.accept-virtual"));
@@ -69,13 +69,13 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
     }
 
     protected DrawableWidget makeIcon(ChestHistory.Entry screen) {
-        List<Text> description = new ArrayList<>();
-        description.add(Text.translatable(
+        List<Component> description = new ArrayList<>();
+        description.add(Component.translatable(
                 "widget.gui.inventory-select-screen.container-title",
-                screen.getTitle().orElse(Text.empty())));
-        description.add(Text.translatable("widget.gui.inventory-select-screen.preview"));
-        description.add(Text.translatable("widget.gui.inventory-select-screen.render-position"));
-        description.add(Text.empty());
+                screen.getTitle().orElse(Component.empty())));
+        description.add(Component.translatable("widget.gui.inventory-select-screen.preview"));
+        description.add(Component.translatable("widget.gui.inventory-select-screen.render-position"));
+        description.add(Component.empty());
         final ItemStack icon = screen.getChestType().map(ItemStack::new).orElse(InvTasks.INV_ICON_UNKNOWN);
 
         return ExecutableWidget.instance(0, 0, 16, 16)
@@ -86,7 +86,7 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
                                 openInventoryViewScreen(screen);
                             } else if (screen.getContainerPosition().isPresent()
                                     && Objects.equals(
-                                            MinecraftClient.getInstance().world.getRegistryKey(),
+                                            Minecraft.getInstance().level.dimension(),
                                             screen.getContainerPosition().get().world())) {
                                 ContainerPosition pos =
                                         screen.getContainerPosition().get();
@@ -94,27 +94,29 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
                                         120,
                                         new RenderTasks.BoxObject(pos.getBoundingBox(), Color.GREEN),
                                         new RenderTasks.LineToTargetObject(pos.getCenterPosition(), Color.RED)));
-                                this.close();
+                                this.onClose();
                             }
                         }))
                         .withTooltips(TooltipHandler.of(() -> {
-                            List<Text> tooltips = new ArrayList<>(description);
+                            List<Component> tooltips = new ArrayList<>(description);
                             if (screen.getContainerPosition().isPresent()) {
                                 ContainerPosition containerPosition =
                                         screen.getContainerPosition().get();
                                 BlockPos pos = containerPosition.getFirst().getPos();
-                                Text position = ScreenUtils.hasCtrlDown()
-                                        ? Text.literal("[%d, %d, %d]".formatted(pos.getX(), pos.getY(), pos.getZ()))
-                                                .formatted(Formatting.GREEN)
-                                        : Text.translatable("widget.gui.inventory-view-screen.press-ctrl-to-show");
-                                tooltips.add(Text.translatable(
+                                Component position = ScreenUtils.hasCtrlDown()
+                                        ? Component.literal(
+                                                        "[%d, %d, %d]".formatted(pos.getX(), pos.getY(), pos.getZ()))
+                                                .withStyle(ChatFormatting.GREEN)
+                                        : Component.translatable("widget.gui.inventory-view-screen.press-ctrl-to-show");
+                                tooltips.add(Component.translatable(
                                         "widget.gui.inventory-select-screen.recorded-position", position));
-                                tooltips.add(Text.translatable(
+                                tooltips.add(Component.translatable(
                                         "widget.gui.inventory-select-screen.recorded-world",
-                                        containerPosition.world().getValue().toString()));
+                                        containerPosition.world().identifier().toString()));
                             } else {
-                                tooltips.add(Text.translatable("widget.gui.inventory-select-screen.virtual-container")
-                                        .formatted(Formatting.YELLOW));
+                                tooltips.add(
+                                        Component.translatable("widget.gui.inventory-select-screen.virtual-container")
+                                                .withStyle(ChatFormatting.YELLOW));
                             }
                             return tooltips;
                         })));
@@ -127,7 +129,7 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
         } else {
             viewScreen = new InventoryViewScreen(
                     screen.getInventory(),
-                    screen.getTitle().orElse(Text.empty()),
+                    screen.getTitle().orElse(Component.empty()),
                     screen.getChestType().map(ItemStack::new).orElse(InvTasks.INV_ICON_UNKNOWN));
         }
         screen.getContainerPosition().ifPresent(viewScreen::withContainerPosition);
@@ -138,13 +140,13 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
         return (!filterVirtual || (screen.getContainerPosition().isPresent()))
                 && (FilterService.nameMatch(
                                 screen.getTitle()
-                                        .orElse(Text.empty())
+                                        .orElse(Component.empty())
                                         .getString()
                                         .replace("§.", ""),
                                 value)
                         || InventoryUtils.streamInventory(screen.getInventory())
                                 .filter(i -> !i.isEmpty())
-                                .map(i -> i.getName().getString().replace("§.", ""))
+                                .map(i -> i.getHoverName().getString().replace("§.", ""))
                                 .anyMatch(i -> FilterService.nameMatch(i, value)));
     }
 

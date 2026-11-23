@@ -10,8 +10,8 @@ import me.matl114.hacks.modules.mine.MineExtra;
 import me.matl114.hacks.modules.survival.BaritoneFix;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.Hand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -41,12 +41,12 @@ public abstract class BaritoneMiningHelperMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/network/ClientPlayerEntity;swingHand(Lnet/minecraft/util/Hand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
                             ordinal = 0),
             require = 0,
             expect = 0,
             remap = false)
-    private boolean onStopSwingHand1(ClientPlayerEntity instance, Hand hand) {
+    private boolean onStopSwingHand1(LocalPlayer instance, InteractionHand hand) {
         if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }
@@ -59,12 +59,12 @@ public abstract class BaritoneMiningHelperMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/network/ClientPlayerEntity;swingHand(Lnet/minecraft/util/Hand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
                             ordinal = 1),
             require = 0,
             expect = 0,
             remap = false)
-    private boolean onStopSwingHand2(ClientPlayerEntity instance, Hand hand) {
+    private boolean onStopSwingHand2(LocalPlayer instance, InteractionHand hand) {
         if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }

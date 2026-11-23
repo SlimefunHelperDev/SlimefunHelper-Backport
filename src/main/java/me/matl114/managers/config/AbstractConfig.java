@@ -6,8 +6,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import lombok.Getter;
 import me.matl114.plugins.SlimefunHelperPlugin;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import org.lwjgl.system.NonnullDefault;
 
 public abstract class AbstractConfig implements Config {
@@ -16,7 +16,7 @@ public abstract class AbstractConfig implements Config {
 
     @Getter
     @Nullable
-    RegistryKey<Config> registryKey;
+    ResourceKey<Config> registryKey;
 
     @Getter
     protected final String configName;
@@ -25,14 +25,14 @@ public abstract class AbstractConfig implements Config {
         if (getRegistryKey() == null) {
             return "config.index." + configName.toLowerCase(Locale.ROOT).replace(" ", "_");
         }
-        return "config.index." + this.registryKey.getValue().getPath();
+        return "config.index." + this.registryKey.identifier().getPath();
     }
 
     public void registerGlobal(SlimefunHelperPlugin plugin) {
         if (registryKey == null) {
-            this.registryKey = RegistryKey.of(
-                    REGISTRY.getKey(),
-                    Identifier.of(
+            this.registryKey = ResourceKey.create(
+                    REGISTRY.key(),
+                    Identifier.fromNamespaceAndPath(
                             plugin.getId(), configName.toLowerCase(Locale.ROOT).replace(" ", "_")));
         }
         Config.super.registerGlobal(plugin);

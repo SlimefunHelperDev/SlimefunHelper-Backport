@@ -7,9 +7,9 @@ import me.matl114.gui.interfaces.DefaultElementFactory;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.ColorUtils;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 
 public class ColorSelectScreen extends ConfirmingBigScreen {
     ValueAccessor<TextColor> source;
@@ -20,11 +20,11 @@ public class ColorSelectScreen extends ConfirmingBigScreen {
     }
 
     protected ColorSelectScreen(ValueAccessor<TextColor> color, ElementFactory elementFactory) {
-        super(Text.translatable("widget.gui.color-select-screen.title").formatted(Formatting.GREEN));
+        super(Component.translatable("widget.gui.color-select-screen.title").withStyle(ChatFormatting.GREEN));
         this.source = color;
         this.elementFactory = elementFactory;
         TextColor color1 = color.getValue();
-        Color color2 = new Color(color1.getRgb(), true);
+        Color color2 = new Color(color1.getValue(), true);
         this.rValue = color2.getRed();
         this.gValue = color2.getGreen();
         this.bValue = color2.getBlue();
@@ -90,7 +90,7 @@ public class ColorSelectScreen extends ConfirmingBigScreen {
                 .addToSub(subScreenWidget);
         ExecutableWidget.instance(370 - 60, 120, 120, 30)
                 .setElementHandler(elementFactory.createText(
-                        () -> Text.literal("R: %d, G: %d, B: %d".formatted(rValue, gValue, bValue)),
+                        () -> Component.literal("R: %d, G: %d, B: %d".formatted(rValue, gValue, bValue)),
                         java.util.List::of))
                 .addToSub(subScreenWidget);
         subScreenWidget.addTo(this);
@@ -99,21 +99,21 @@ public class ColorSelectScreen extends ConfirmingBigScreen {
     @Override
     protected boolean canConfirm(ElementHandler elementHandler) {
         return ColorUtils.getColorInt(rValue, gValue, bValue, 0)
-                != source.getValue().getRgb();
+                != source.getValue().getValue();
     }
 
     @Override
     protected void onConfirmButton() {
         int rgb = ColorUtils.getColorInt(rValue, gValue, bValue);
-        for (var format : Formatting.values()) {
-            if (format.isColor() && format.getColorValue() == rgb) {
-                TextColor color = TextColor.fromFormatting(format);
+        for (var format : ChatFormatting.values()) {
+            if (format.isColor() && format.getColor() == rgb) {
+                TextColor color = TextColor.fromLegacyFormat(format);
                 source.setValue(color);
-                close();
+                onClose();
                 return;
             }
         }
         source.setValue(TextColor.fromRgb(rgb));
-        close();
+        onClose();
     }
 }

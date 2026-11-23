@@ -1,5 +1,6 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,9 +9,8 @@ import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 
 public final class EntityFaceCollector extends EntityModelCollector {
     private final List<IndexEntry<CapturedQuad>> quads = new ArrayList<>();
@@ -26,7 +26,7 @@ public final class EntityFaceCollector extends EntityModelCollector {
     }
 
     @Override
-    protected void renderCollected(MatrixStack matrices) {
+    protected void renderCollected(PoseStack matrices) {
         if (!quads.isEmpty()) {
             Map<Identifier, List<IndexEntry<CapturedQuad>>> texturedQuads = new LinkedHashMap<>();
             List<IndexEntry<CapturedQuad>> solidQuads = new ArrayList<>();
@@ -44,7 +44,7 @@ public final class EntityFaceCollector extends EntityModelCollector {
                 VRender.getInstance().createEntityHighlightLayer(group.getKey(), (operation, vertexConsumer) -> {
                     for (IndexEntry<CapturedQuad> entry : group.getValue()) {
                         CapturedQuad capturedQuad = entry.val();
-                        Vec3d[] vertices = capturedQuad.vertices();
+                        Vec3[] vertices = capturedQuad.vertices();
                         Quad quad = new Quad(vertices[0], vertices[1], vertices[2], vertices[3]);
                         operation.drawTexturedQuad(
                                 matrices, vertexConsumer, quad, capturedQuad.uv(), ColorQuad.of(entry.index()));
@@ -58,7 +58,7 @@ public final class EntityFaceCollector extends EntityModelCollector {
                                 (operation, vertexConsumer) -> {
                                     for (IndexEntry<CapturedQuad> entry : solidQuads) {
                                         CapturedQuad capturedQuad = entry.val();
-                                        Vec3d[] vertices = capturedQuad.vertices();
+                                        Vec3[] vertices = capturedQuad.vertices();
                                         operation.drawQuad(
                                                 matrices,
                                                 vertexConsumer,

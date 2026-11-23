@@ -17,19 +17,19 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.utils.RegistryUtils;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.client.gui.screen.ingame.AnvilScreen;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.AnvilScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class AutoEnchant extends BaseModule {
     private static final int MAX_PENDING_FAILURES = 3;
@@ -96,10 +96,10 @@ public class AutoEnchant extends BaseModule {
             Consumer<DrawableWidget> acceptor, int dx, int dy, int dblank, ElementFactory factory) {
         super.addCustomWidgets(acceptor, dx, dy, dblank, factory);
         acceptor.accept(factory.createExecuteButton(
-                () -> Text.translatableWithFallback("widget.auto-enchant.set-best-enchantments", "一键设置最佳附魔"),
+                () -> Component.translatableWithFallback("widget.auto-enchant.set-best-enchantments", "一键设置最佳附魔"),
                 List::of,
                 ButtonAction.run(this::setBestEnchantments),
-                () -> mc.getNetworkHandler() != null,
+                () -> mc.getConnection() != null,
                 0,
                 dblank,
                 dx,
@@ -107,7 +107,7 @@ public class AutoEnchant extends BaseModule {
     }
 
     private void setBestEnchantments() {
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             return;
         }
         setTemplate(
@@ -163,22 +163,20 @@ public class AutoEnchant extends BaseModule {
         return result;
     }
 
-    private static EnchantmentLevel enchantment(RegistryKey<Enchantment> enchantment, int level) {
+    private static EnchantmentLevel enchantment(ResourceKey<Enchantment> enchantment, int level) {
         return new EnchantmentLevel(enchantment, level);
     }
 
     private static void setTemplate(NBTRef<ItemStackTemplate> ref, Item item, EnchantmentLevel... enchantments) {
         ItemStack stack = new ItemStack(item);
-        ItemEnchantmentsComponent.Builder builder =
-                new ItemEnchantmentsComponent.Builder(ItemEnchantmentsComponent.DEFAULT);
+        ItemEnchantments.Mutable builder = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         for (EnchantmentLevel enchantment : enchantments) {
-            RegistryEntry<Enchantment> entry =
-                    RegistryUtils.getRegistryEntry(ItemStackUtils.registry(), enchantment.key());
+            Holder<Enchantment> entry = RegistryUtils.getRegistryEntry(ItemStackUtils.registry(), enchantment.key());
             if (entry != null) {
-                builder.add(entry, enchantment.level());
+                builder.upgrade(entry, enchantment.level());
             }
         }
-        ItemStackUtils.applyItemEnchant(stack, builder.build());
+        ItemStackUtils.applyItemEnchant(stack, builder.toImmutable());
         ref.set(new ItemStackTemplate(VItem.getInstance().toNbt(stack, ItemStackUtils.registry())));
     }
 
@@ -194,8 +192,8 @@ public class AutoEnchant extends BaseModule {
             return;
         }
         if (!enable.get()
-                || !(mc.currentScreen instanceof AnvilScreen)
-                || !(mc.player.currentScreenHandler instanceof AnvilScreenHandler handler)) {
+                || !(mc.screen instanceof AnvilScreen)
+                || !(mc.player.containerMenu instanceof AnvilMenu handler)) {
             resetPending();
             return;
         }
@@ -204,17 +202,17 @@ public class AutoEnchant extends BaseModule {
             handlePending(handler, inventorySlots);
             return;
         }
-        if (!handler.getCursorStack().isEmpty()) {
+        if (!handler.getCarried().isEmpty()) {
             return;
         }
-        if (!handler.getSlot(0).getStack().isEmpty()
-                || !handler.getSlot(1).getStack().isEmpty()) {
+        if (!handler.getSlot(0).getItem().isEmpty()
+                || !handler.getSlot(1).getItem().isEmpty()) {
             return;
         }
         List<ItemStack> books = new ArrayList<>();
         for (int slotIndex : inventorySlots) {
-            ItemStack stack = handler.getSlot(slotIndex).getStack();
-            if (stack.isOf(Items.ENCHANTED_BOOK) && stack.getCount() == 1) {
+            ItemStack stack = handler.getSlot(slotIndex).getItem();
+            if (stack.is(Items.ENCHANTED_BOOK) && stack.getCount() == 1) {
                 books.add(stack.copy());
             }
         }
@@ -234,23 +232,23 @@ public class AutoEnchant extends BaseModule {
         }
     }
 
-    private void handlePending(AnvilScreenHandler handler, List<Integer> inventorySlots) {
+    private void handlePending(AnvilMenu handler, List<Integer> inventorySlots) {
         if (!pendingOutput.isEmpty()) {
-            ItemStack cursor = handler.getCursorStack();
+            ItemStack cursor = handler.getCarried();
             if (!cursor.isEmpty() && !sameStack(cursor, pendingOutput)) {
                 resetPending();
                 return;
             }
-            if (handler.getRevision() == pendingOutputRevision) {
+            if (handler.getStateId() == pendingOutputRevision) {
                 if (++pendingOutputWaitTicks >= MAX_OUTPUT_WAIT_TICKS) {
                     resetPending();
                 }
                 return;
             }
             boolean outputTaken = sameStack(cursor, pendingOutput)
-                    && handler.getSlot(0).getStack().isEmpty()
-                    && handler.getSlot(1).getStack().isEmpty()
-                    && handler.getSlot(2).getStack().isEmpty();
+                    && handler.getSlot(0).getItem().isEmpty()
+                    && handler.getSlot(1).getItem().isEmpty()
+                    && handler.getSlot(2).getItem().isEmpty();
             if (outputTaken) {
                 resetPending();
             } else {
@@ -261,19 +259,19 @@ public class AutoEnchant extends BaseModule {
 
         if (pendingMoveDestination >= 0) {
             ItemStack expected = pendingMoveDestination == 0 ? pendingFirst : pendingSecond;
-            if (!handler.getCursorStack().isEmpty()) {
+            if (!handler.getCarried().isEmpty()) {
                 resetPending();
                 return;
             }
-            if (handler.getRevision() == pendingMoveRevision) {
+            if (handler.getStateId() == pendingMoveRevision) {
                 if (++pendingMoveWaitTicks >= MAX_MOVE_WAIT_TICKS) {
                     resetPending();
                 }
                 return;
             }
             boolean moveConfirmed =
-                    sameStack(handler.getSlot(pendingMoveDestination).getStack(), expected)
-                            && handler.getSlot(pendingMoveSource).getStack().isEmpty();
+                    sameStack(handler.getSlot(pendingMoveDestination).getItem(), expected)
+                            && handler.getSlot(pendingMoveSource).getItem().isEmpty();
             clearPendingMove();
             if (moveConfirmed) {
                 pendingFailures = 0;
@@ -283,11 +281,11 @@ public class AutoEnchant extends BaseModule {
             }
         }
 
-        if (!handler.getCursorStack().isEmpty()) {
+        if (!handler.getCarried().isEmpty()) {
             return;
         }
-        ItemStack first = handler.getSlot(0).getStack();
-        ItemStack second = handler.getSlot(1).getStack();
+        ItemStack first = handler.getSlot(0).getItem();
+        ItemStack second = handler.getSlot(1).getItem();
         if ((!first.isEmpty() && !sameStack(first, pendingFirst))
                 || (!second.isEmpty() && !sameStack(second, pendingSecond))) {
             resetPending();
@@ -305,8 +303,8 @@ public class AutoEnchant extends BaseModule {
             }
             return;
         }
-        if (!handler.getSlot(2).getStack().isEmpty()) {
-            ItemStack output = handler.getSlot(2).getStack();
+        if (!handler.getSlot(2).getItem().isEmpty()) {
+            ItemStack output = handler.getSlot(2).getItem();
             if (output.getCount() == 1) {
                 takeAffordableOutput(handler);
             } else {
@@ -315,12 +313,12 @@ public class AutoEnchant extends BaseModule {
         }
     }
 
-    private void takeAffordableOutput(AnvilScreenHandler handler) {
-        if (!handler.getCursorStack().isEmpty()) {
+    private void takeAffordableOutput(AnvilMenu handler) {
+        if (!handler.getCarried().isEmpty()) {
             return;
         }
-        int cost = handler.getLevelCost();
-        boolean creative = mc.interactionManager.getCurrentGameMode().isCreative();
+        int cost = handler.getCost();
+        boolean creative = mc.gameMode.getPlayerMode().isCreative();
         if (cost <= 0 || (!creative && cost >= 40)) {
             recordPendingFailure();
             return;
@@ -328,10 +326,10 @@ public class AutoEnchant extends BaseModule {
         if (!creative && mc.player.experienceLevel < cost) {
             return;
         }
-        pendingOutput = handler.getSlot(2).getStack().copy();
-        pendingOutputRevision = handler.getRevision();
+        pendingOutput = handler.getSlot(2).getItem().copy();
+        pendingOutputRevision = handler.getStateId();
         pendingOutputWaitTicks = 0;
-        mc.interactionManager.clickSlot(handler.syncId, 2, 0, SlotActionType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ClickType.PICKUP, mc.player);
     }
 
     private void recordPendingFailure() {
@@ -361,10 +359,10 @@ public class AutoEnchant extends BaseModule {
     }
 
     private static boolean sameStack(ItemStack first, ItemStack second) {
-        return ItemStack.areItemsAndComponentsEqual(first, second) && first.getCount() == second.getCount();
+        return ItemStack.isSameItemSameComponents(first, second) && first.getCount() == second.getCount();
     }
 
-    private PlanChoice findPlan(List<Integer> inventorySlots, ScreenHandler handler, List<ItemStack> books) {
+    private PlanChoice findPlan(List<Integer> inventorySlots, AbstractContainerMenu handler, List<ItemStack> books) {
         for (NBTRef<ItemStackTemplate> ref : List.of(
                 swordTemplate,
                 axeTemplate,
@@ -375,7 +373,7 @@ public class AutoEnchant extends BaseModule {
                 bootsTemplate,
                 toolTemplate)) {
             ItemStack desired = ref.get().itemStack();
-            if (desired.isEmpty() || desired.isOf(Items.ENCHANTED_BOOK) || desired.isOf(Items.AIR)) {
+            if (desired.isEmpty() || desired.is(Items.ENCHANTED_BOOK) || desired.is(Items.AIR)) {
                 continue;
             }
             ToolCategory desiredCategory = ToolCategory.of(desired);
@@ -383,17 +381,17 @@ public class AutoEnchant extends BaseModule {
                 continue;
             }
             for (int slotIndex : inventorySlots) {
-                ItemStack target = handler.getSlot(slotIndex).getStack();
+                ItemStack target = handler.getSlot(slotIndex).getItem();
                 if (!target.isEmpty()
                         && target.getCount() == 1
-                        && !target.isOf(Items.ENCHANTED_BOOK)
+                        && !target.is(Items.ENCHANTED_BOOK)
                         && ToolCategory.of(target) == desiredCategory) {
                     AutoEnchantPlanner.Plan plan = AutoEnchantPlanner.plan(
                             target,
                             books,
                             desired,
                             mc.player.experienceLevel,
-                            mc.interactionManager.getCurrentGameMode().isCreative());
+                            mc.gameMode.getPlayerMode().isCreative());
                     if (plan != null && plan.firstStep() != null) {
                         return new PlanChoice(plan);
                     }
@@ -403,28 +401,28 @@ public class AutoEnchant extends BaseModule {
         return null;
     }
 
-    private List<Integer> inventorySlotIndexes(ScreenHandler handler) {
+    private List<Integer> inventorySlotIndexes(AbstractContainerMenu handler) {
         List<Integer> result = new ArrayList<>();
-        for (int inventoryIndex = 0; inventoryIndex < mc.player.getInventory().size(); inventoryIndex++) {
-            handler.getSlotIndex(mc.player.getInventory(), inventoryIndex).ifPresent(result::add);
+        for (int inventoryIndex = 0; inventoryIndex < mc.player.getInventory().getContainerSize(); inventoryIndex++) {
+            handler.findSlot(mc.player.getInventory(), inventoryIndex).ifPresent(result::add);
         }
         return result;
     }
 
     private boolean moveMatchingStack(
-            ScreenHandler handler, ItemStack expected, int destination, List<Integer> inventorySlots) {
-        if (!handler.getCursorStack().isEmpty()
-                || !handler.getSlot(destination).getStack().isEmpty()) {
+            AbstractContainerMenu handler, ItemStack expected, int destination, List<Integer> inventorySlots) {
+        if (!handler.getCarried().isEmpty()
+                || !handler.getSlot(destination).getItem().isEmpty()) {
             return false;
         }
         for (int source : inventorySlots) {
-            ItemStack stack = handler.getSlot(source).getStack();
+            ItemStack stack = handler.getSlot(source).getItem();
             if (sameStack(stack, expected)) {
                 pendingMoveSource = source;
-                pendingMoveRevision = handler.getRevision();
+                pendingMoveRevision = handler.getStateId();
                 pendingMoveDestination = destination;
                 pendingMoveWaitTicks = 0;
-                mc.interactionManager.clickSlot(handler.syncId, source, 0, SlotActionType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.QUICK_MOVE, mc.player);
                 return true;
             }
         }
@@ -433,5 +431,5 @@ public class AutoEnchant extends BaseModule {
 
     private record PlanChoice(AutoEnchantPlanner.Plan plan) {}
 
-    private record EnchantmentLevel(RegistryKey<Enchantment> key, int level) {}
+    private record EnchantmentLevel(ResourceKey<Enchantment> key, int level) {}
 }

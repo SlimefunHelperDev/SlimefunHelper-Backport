@@ -33,19 +33,19 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class SelfTrap extends BaseModule {
     public static SelfTrap INSTANCE;
@@ -99,7 +99,7 @@ public class SelfTrap extends BaseModule {
             flagBuilder(selfTrap.add("use-white-list")).build();
 
     public final NBTRef<EntrySet<Item>> whiteList = builder(selfTrap.add("white-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.OBSIDIAN)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.OBSIDIAN)))
             .build();
 
     public final FlagRef onlyBlastResistance = builder(selfTrap.add("only-blast-resistance"), Boolean.class)
@@ -150,11 +150,11 @@ public class SelfTrap extends BaseModule {
             return;
         }
         boolean triggerCenterFix = lastCenter != null;
-        boolean wasSneaking = mc.player.isSneaking();
+        boolean wasSneaking = mc.player.isShiftKeyDown();
         if (++delayTicks >= delay.get()) {
             if (!eatingAbort.get() || !mc.player.isUsingItem()) {
                 if (checkSelfTrap()) {
-                    if (autoCenter.get() && mc.player.getPose() != EntityPose.SWIMMING) {
+                    if (autoCenter.get() && mc.player.getPose() != Pose.SWIMMING) {
                         triggerCenterFix = true;
                     }
                     delayTicks = 0;
@@ -171,7 +171,7 @@ public class SelfTrap extends BaseModule {
             needSneak = false;
             if (autoSneak.get()) {
                 if (ViaFabricPlusHooks.isSupportInstaSneak()) {
-                    if (mc.player.isSneaking() != wasSneaking) {
+                    if (mc.player.isShiftKeyDown() != wasSneaking) {
                         PlayerInputUtils.of(mc.player)
                                 .sneak(wasSneaking)
                                 .sendPlayerSneakUpdatePacket()
@@ -182,8 +182,8 @@ public class SelfTrap extends BaseModule {
                 }
             }
         }
-        if (triggerCenterFix && mc.player.isOnGround() && !mc.player.isFallFlying()) {
-            if (lastCenter == null || !MathUtils.isInBox(lastCenter.toCenterPos(), mc.player.getPos(), 0.75)) {
+        if (triggerCenterFix && mc.player.onGround() && !mc.player.isFallFlying()) {
+            if (lastCenter == null || !MathUtils.isInBox(lastCenter.getCenter(), mc.player.position(), 0.75)) {
                 lastCenter = lastSurround == null ? PlayerStateManager.INSTANCE.lastVelocityAffectingPos : lastSurround;
             }
             var blockPos = lastCenter;
@@ -194,12 +194,12 @@ public class SelfTrap extends BaseModule {
             if (!fixed) {
                 PlayerInputUtils.Input inputUtils = PlayerInputUtils.of(mc.options);
                 if (!inputUtils.hasMovement()) {
-                    Vec3d lookHorizontal = blockPos.toCenterPos().subtract(mc.player.getPos());
+                    Vec3 lookHorizontal = blockPos.getCenter().subtract(mc.player.position());
                     float yaw = EntityUtils.rotationToYaw(lookHorizontal);
                     RotationManager.INSTANCE.push(RotationManager.ofDirection(Optional.empty(), Optional.of(yaw))
                             .preTick((rotation, player, matchRaycast) -> {
                                 PlayerInputUtils.Input movement = PlayerInputUtils.tryCorrectMovementInput(
-                                        new PlayerInputUtils.Input(true, false, false, false), yaw, player.getYaw());
+                                        new PlayerInputUtils.Input(true, false, false, false), yaw, player.getYRot());
                                 PlayerInputManager.INSTANCE.addInputModifier(
                                         PlayerInputManager.Modifier.empty(0)
                                                 .forward(movement.forward())
@@ -218,7 +218,7 @@ public class SelfTrap extends BaseModule {
     }
 
     public Set<BlockPos> getTargetingPos() {
-        Box playerBox = mc.player.getBoundingBox();
+        AABB playerBox = mc.player.getBoundingBox();
         int feetY = (int) Math.floor(playerBox.minY);
         Set<BlockPos> occupiedFeet = new LinkedHashSet<>();
 
@@ -235,23 +235,23 @@ public class SelfTrap extends BaseModule {
         Set<BlockPos> result = new LinkedHashSet<>();
         if (placeLower.get()) {
             for (BlockPos occupied : occupiedFeet) {
-                result.add(occupied.down());
+                result.add(occupied.below());
             }
         }
         Set<BlockPos> scaffoldPoses = new LinkedHashSet<>();
         for (Direction direction : MathUtils.HORIZONTALS) {
             for (BlockPos occupied : occupiedFeet) {
-                BlockPos candidate = occupied.offset(direction);
+                BlockPos candidate = occupied.relative(direction);
                 if (!occupiedFeet.contains(candidate)) {
                     result.add(candidate);
                     if (scaffold.get().isPresent()) {
-                        BlockState state = mc.world.getBlockState(candidate);
-                        if (state.isAir() || state.isLiquid()) {
+                        BlockState state = mc.level.getBlockState(candidate);
+                        if (state.isAir() || state.liquid()) {
                             for (var i = 1; i <= scaffold.get().getValue(); ++i) {
-                                BlockPos candidateDown = candidate.offset(Direction.DOWN, i);
-                                BlockState currentState = mc.world.getBlockState(candidateDown);
+                                BlockPos candidateDown = candidate.relative(Direction.DOWN, i);
+                                BlockState currentState = mc.level.getBlockState(candidateDown);
                                 if (!occupiedFeet.contains(candidateDown)) {
-                                    if (currentState.isAir() || currentState.isLiquid()) {
+                                    if (currentState.isAir() || currentState.liquid()) {
                                         scaffoldPoses.add(candidateDown);
                                     } else {
                                         break;
@@ -268,7 +268,7 @@ public class SelfTrap extends BaseModule {
     }
 
     public boolean checkSelfTrap() {
-        if (onlyGround.get() && !mc.player.isOnGround() && !CollisionUtil.isEntitySupported(mc.player, 1.5D)) {
+        if (onlyGround.get() && !mc.player.onGround() && !CollisionUtil.isEntitySupported(mc.player, 1.5D)) {
             return false;
         }
         lastSurround = PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
@@ -283,8 +283,8 @@ public class SelfTrap extends BaseModule {
         boolean offhandOk = offhand.get();
 
         for (BlockPos target : getTargetingPos()) {
-            BlockState state = mc.world.getBlockState(target);
-            if (!state.isAir() && !state.isReplaceable()) {
+            BlockState state = mc.level.getBlockState(target);
+            if (!state.isAir() && !state.canBeReplaced()) {
                 continue;
             }
 
@@ -297,7 +297,7 @@ public class SelfTrap extends BaseModule {
                 if (!needSneak
                         && autoSneak.get()
                         && ViaFabricPlusHooks.isSupportInstaSneak()
-                        && !mc.player.isSneaking()) {
+                        && !mc.player.isShiftKeyDown()) {
                     PlayerInputUtils.of(mc.player)
                             .sneak(true)
                             .sendPlayerSneakUpdatePacket()
@@ -326,7 +326,10 @@ public class SelfTrap extends BaseModule {
                 }
             }
             boolean completed = InteractionTasks.handlePlaceMode(
-                    mode.get(), hitResult.val(), offhandOk ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                    mode.get(),
+                    hitResult.val(),
+                    offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                    swingHand.get());
             placeCount++;
             if (!completed || placeCount >= maxPlace) {
                 break;
@@ -348,12 +351,12 @@ public class SelfTrap extends BaseModule {
                     if (useWhiteList.get() && !whiteList.get().test(blockItem)) {
                         return null;
                     }
-                    if (onlyBlastResistance.get() && blockItem.getBlock().getBlastResistance() < 600) {
+                    if (onlyBlastResistance.get() && blockItem.getBlock().getExplosionResistance() < 600) {
                         return null;
                     }
-                    return (double) blockItem.getBlock().getBlastResistance()
+                    return (double) blockItem.getBlock().getExplosionResistance()
                             + (blockItem == Items.OBSIDIAN ? 1E8 : 0)
-                            + (blockItem.getBlock() instanceof BlockWithEntity ? -1E8 : 0);
+                            + (blockItem.getBlock() instanceof BaseEntityBlock ? -1E8 : 0);
                 },
                 ghostHand.get().getSearchSize(offhand.get()),
                 false,

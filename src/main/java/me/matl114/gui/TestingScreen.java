@@ -1,8 +1,8 @@
 package me.matl114.gui;
 
 import me.matl114.gui.basic.*;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class TestingScreen extends Screen {
     protected int backgroundWidth = 220;
@@ -10,7 +10,7 @@ public class TestingScreen extends Screen {
     protected int x;
     protected int y;
 
-    public TestingScreen(Text title) {
+    public TestingScreen(Component title) {
         super(title);
     }
 

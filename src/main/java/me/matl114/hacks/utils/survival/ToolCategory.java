@@ -1,9 +1,9 @@
 package me.matl114.hacks.utils.survival;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.MaceItem;
-import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
 
 public enum ToolCategory {
     SWORD,
@@ -20,29 +20,29 @@ public enum ToolCategory {
             return null;
         }
         Item item = stack.getItem();
-        var entry = item.getRegistryEntry();
+        var entry = item.builtInRegistryHolder();
         if (item instanceof MaceItem) {
             return MACE;
         }
-        if (entry.isIn(ItemTags.SWORDS)) {
+        if (entry.is(ItemTags.SWORDS)) {
             return SWORD;
         }
-        if (entry.isIn(ItemTags.AXES)) {
+        if (entry.is(ItemTags.AXES)) {
             return AXE;
         }
-        if (entry.isIn(ItemTags.HEAD_ARMOR)) {
+        if (entry.is(ItemTags.HEAD_ARMOR)) {
             return HELMET;
         }
-        if (entry.isIn(ItemTags.CHEST_ARMOR)) {
+        if (entry.is(ItemTags.CHEST_ARMOR)) {
             return CHEST_PLATE;
         }
-        if (entry.isIn(ItemTags.LEG_ARMOR)) {
+        if (entry.is(ItemTags.LEG_ARMOR)) {
             return LEGGINGS;
         }
-        if (entry.isIn(ItemTags.FOOT_ARMOR)) {
+        if (entry.is(ItemTags.FOOT_ARMOR)) {
             return BOOTS;
         }
-        if (entry.isIn(ItemTags.PICKAXES) || entry.isIn(ItemTags.SHOVELS) || entry.isIn(ItemTags.HOES)) {
+        if (entry.is(ItemTags.PICKAXES) || entry.is(ItemTags.SHOVELS) || entry.is(ItemTags.HOES)) {
             return TOOL;
         }
         return null;

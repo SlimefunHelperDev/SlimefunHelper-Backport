@@ -5,7 +5,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import me.matl114.hacks.utils.config.GuiSetting;
 import me.matl114.hacks.utils.widgets.CustomGuiConfig;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /** A registered element style and its configuration policy. */
 public record ElementStyle(

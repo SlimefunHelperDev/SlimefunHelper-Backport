@@ -27,11 +27,11 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.CollisionUtil;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.network.packet.PacketType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 public class ElytraJump extends BaseModule implements LegalMovementManager.MovementModifier {
     public ElytraJump() {
@@ -87,17 +87,17 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
     private BlockPos routeSafeTarget;
     private boolean ownsRoadPath;
     private boolean climbingStep;
-    private final RenderCollector<List<Vec3d>> lineCollector = RenderCollectors.createLinesCollector();
+    private final RenderCollector<List<Vec3>> lineCollector = RenderCollectors.createLinesCollector();
 
-    private record Route(Vec3d origin, Vec3d direction) {
+    private record Route(Vec3 origin, Vec3 direction) {
         private Route {
-            origin = origin.withAxis(Direction.Axis.Y, Math.floor(origin.y));
-            direction = direction.withAxis(Direction.Axis.Y, 0.0D).normalize();
+            origin = origin.with(Direction.Axis.Y, Math.floor(origin.y));
+            direction = direction.with(Direction.Axis.Y, 0.0D).normalize();
         }
 
-        private Vec3d project(Vec3d position) {
-            double alongRoute = position.subtract(origin).dotProduct(direction);
-            return origin.add(direction.multiply(Math.max(0.0D, alongRoute)));
+        private Vec3 project(Vec3 position) {
+            double alongRoute = position.subtract(origin).dot(direction);
+            return origin.add(direction.scale(Math.max(0.0D, alongRoute)));
         }
     }
 
@@ -159,15 +159,15 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
         }
     }
 
-    private List<BlockPos> checkForObstacles(Vec3d horizontalDirection, double min, double max, int baseY, int height) {
-        Vec3d center = mc.player.getPos().withAxis(Direction.Axis.Y, baseY);
-        Vec3d velocity = horizontalDirection.withAxis(Direction.Axis.Y, 0);
-        center = center.add(velocity.multiply(min));
-        Vec3d checkCenter = center.add(velocity.multiply(max - min)).add(0, 1, 0);
-        Vec3d center1 = center.add(-0.4, 0.1, -0.4);
-        Vec3d center2 = center.add(0.4, 0.1, 0.4);
-        Vec3d checkCenter1 = checkCenter.add(-0.4, -0.1, -0.4);
-        Vec3d checkCenter2 = checkCenter.add(0.4, -0.1, 0.4);
+    private List<BlockPos> checkForObstacles(Vec3 horizontalDirection, double min, double max, int baseY, int height) {
+        Vec3 center = mc.player.position().with(Direction.Axis.Y, baseY);
+        Vec3 velocity = horizontalDirection.with(Direction.Axis.Y, 0);
+        center = center.add(velocity.scale(min));
+        Vec3 checkCenter = center.add(velocity.scale(max - min)).add(0, 1, 0);
+        Vec3 center1 = center.add(-0.4, 0.1, -0.4);
+        Vec3 center2 = center.add(0.4, 0.1, 0.4);
+        Vec3 checkCenter1 = checkCenter.add(-0.4, -0.1, -0.4);
+        Vec3 checkCenter2 = checkCenter.add(0.4, -0.1, 0.4);
         Set<BlockPos> basePoses = new HashSet<>();
         List<BlockPos> checkPoses = new ArrayList<>();
         for (var re : RaycastUtils.createRaycastBlockPoses(center1, checkCenter1)) {
@@ -178,12 +178,12 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
         }
         for (var re : basePoses) {
             for (var i = 0; i < height; ++i) {
-                BlockPos testPos = re.add(0, i, 0);
-                if (!mc.world
+                BlockPos testPos = re.offset(0, i, 0);
+                if (!mc.level
                         .getBlockState(testPos)
-                        .getCollisionShape(mc.world, testPos)
+                        .getCollisionShape(mc.level, testPos)
                         .isEmpty()) {
-                    checkPoses.add(re.add(0, i, 0));
+                    checkPoses.add(re.offset(0, i, 0));
                 }
             }
         }
@@ -191,8 +191,8 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
     }
 
     private int searchRayLength(float newYaw, int groundY) {
-        double currentSpeed = mc.player.getVelocity().horizontalLength();
-        Vec3d direction = EntityUtils.pitchYawToRotation(0, newYaw).normalize().multiply(currentSpeed);
+        double currentSpeed = mc.player.getDeltaMovement().horizontalDistance();
+        Vec3 direction = EntityUtils.pitchYawToRotation(0, newYaw).normalize().scale(currentSpeed);
         for (var i = 0; i < OBSTACLE_SEARCH_TICKS; ++i) {
             List<BlockPos> obs = checkForObstacles(direction, i, i + 1, groundY + 1, 3);
             if (!obs.isEmpty()) {
@@ -216,7 +216,7 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
         if (enable.get()) {
             // set the pitch first to avoid conflict with other mode
             List<BlockPos> groundings = CollisionUtil.getIntersectingBlockPositions(
-                    mc.world, mc.player.getBoundingBox().stretch(0, -groundHeight.get(), 0), false);
+                    mc.level, mc.player.getBoundingBox().expandTowards(0, -groundHeight.get(), 0), false);
             workThisTick = !groundings.isEmpty();
             if (workThisTick) {
                 currentLandingBlock = groundings.stream()
@@ -236,14 +236,14 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
         // 2 blocks lower
         if (workThisTick) {
             if (mc.player.isFallFlying() || lastFallFly) {
-                if (mc.player.getVelocity().y >= 0) {
-                    mc.player.setPitch((float) pitch.get());
+                if (mc.player.getDeltaMovement().y >= 0) {
+                    mc.player.setXRot((float) pitch.get());
                 } else {
-                    mc.player.setPitch((float) pitch.get());
+                    mc.player.setXRot((float) pitch.get());
                 }
             }
             if (axisStrict.get()) {
-                PlayerStateManager.setPlayerYawSafe(mc.player, axis(mc.player.getYaw()));
+                PlayerStateManager.setPlayerYawSafe(mc.player, axis(mc.player.getYRot()));
             }
             movementManagerEvent.context.markForResetRot();
         }
@@ -252,24 +252,24 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
             initializeRoute(currentLandingBlock, !baritonePathing);
         }
 
-        Vec3d routeProjection = null;
+        Vec3 routeProjection = null;
         boolean routeInRange = false;
         if (routeLock.get() && route != null) {
-            routeProjection = route.project(mc.player.getPos());
+            routeProjection = route.project(mc.player.position());
             double horizontalProjectionDistanceSquared =
-                    mc.player.getPos().subtract(routeProjection).horizontalLengthSquared();
+                    mc.player.position().subtract(routeProjection).horizontalDistanceSqr();
             routeInRange = horizontalProjectionDistanceSquared < 100.0D;
             if (horizontalProjectionDistanceSquared <= 256.0D * 256.0D) {
                 lineCollector.submit(
                         List.of(
                                 routeProjection,
-                                routeProjection.add(route.direction().multiply(256.0D))),
+                                routeProjection.add(route.direction().scale(256.0D))),
                         0xFF00FF00);
             }
         }
 
         if (routeInRange) {
-            if (hasReachedDestination(mc.player.getPos())) {
+            if (hasReachedDestination(mc.player.position())) {
                 if (enable.get()) enable.set(false);
                 routeLock.set(false);
                 workThisTick = false;
@@ -277,12 +277,12 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
                 return;
             }
             float routeYaw = EntityUtils.rotationToYaw(route.direction());
-            if (!baritonePathing) mc.player.setYaw(routeYaw);
+            if (!baritonePathing) mc.player.setYRot(routeYaw);
 
             if (climbingStep && mc.player.getY() > route.origin().y) {
                 climbingStep = false;
             }
-            boolean forwardBlocked = enable.get() && mc.player.isOnGround() && hasForwardObstacle();
+            boolean forwardBlocked = enable.get() && mc.player.onGround() && hasForwardObstacle();
             boolean blockedStep = false;
             if (!climbingStep && forwardBlocked && currentLandingBlock != null) {
                 int currentPlaneY = currentLandingBlock.getY() + 1;
@@ -326,7 +326,7 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
                         maxYaw = newYaw;
                     }
                 }
-                if (!baritonePathing) mc.player.setYaw(maxYaw);
+                if (!baritonePathing) mc.player.setYRot(maxYaw);
             }
             if (!baritonePathing) movementManagerEvent.context.markForResetRot();
             updateRouteRecovery(routeProjection, currentLandingBlock, forwardBlocked, blockedStep);
@@ -337,59 +337,57 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
     }
 
     private boolean hasForwardObstacle() {
-        Vec3d expected =
-                EntityUtils.pitchYawToRotation(0.0F, mc.player.getYaw()).multiply(0.2D);
-        Vec3d actual = MovTasks.simulateMovement(mc.player, mc.player.getPos(), expected, false);
-        return !MathHelper.approximatelyEquals(actual.x, expected.x)
-                || !MathHelper.approximatelyEquals(actual.y, expected.y)
-                || !MathHelper.approximatelyEquals(actual.z, expected.z);
+        Vec3 expected =
+                EntityUtils.pitchYawToRotation(0.0F, mc.player.getYRot()).scale(0.2D);
+        Vec3 actual = MovTasks.simulateMovement(mc.player, mc.player.position(), expected, false);
+        return !Mth.equal(actual.x, expected.x) || !Mth.equal(actual.y, expected.y) || !Mth.equal(actual.z, expected.z);
     }
 
     private boolean canStepForward(int currentPlaneY) {
-        Vec3d forward = EntityUtils.pitchYawToRotation(0.0F, mc.player.getYaw()).multiply(0.2D);
+        Vec3 forward = EntityUtils.pitchYawToRotation(0.0F, mc.player.getYRot()).scale(0.2D);
         var playerBox = mc.player.getBoundingBox();
-        var raisedBox = playerBox.offset(0.0D, currentPlaneY + 1.0D - playerBox.minY, 0.0D);
-        return mc.world.isSpaceEmpty(mc.player, raisedBox.offset(forward));
+        var raisedBox = playerBox.move(0.0D, currentPlaneY + 1.0D - playerBox.minY, 0.0D);
+        return mc.level.noCollision(mc.player, raisedBox.move(forward));
     }
 
     private void initializeRoute(BlockPos currentLandingBlock, boolean adjustYaw) {
         int groundY = currentLandingBlock != null
                 ? currentLandingBlock.getY()
-                : BlockPos.ofFloored(mc.player.getPos().add(0.0D, -0.1D, 0.0D)).getY();
-        float yaw = mc.player.getYaw();
+                : BlockPos.containing(mc.player.position().add(0.0D, -0.1D, 0.0D))
+                        .getY();
+        float yaw = mc.player.getYRot();
         if (axisStrict.get() && adjustYaw) {
             yaw = axis(yaw);
             PlayerStateManager.setPlayerYawSafe(mc.player, yaw);
         }
         route = new Route(
-                mc.player.getPos().withAxis(Direction.Axis.Y, groundY + 1.0D),
-                EntityUtils.pitchYawToRotation(0.0F, yaw));
+                mc.player.position().with(Direction.Axis.Y, groundY + 1.0D), EntityUtils.pitchYawToRotation(0.0F, yaw));
         routeSafeTarget = null;
     }
 
-    private boolean hasReachedDestination(Vec3d playerPosition) {
+    private boolean hasReachedDestination(Vec3 playerPosition) {
         OptionalPrimitive<Pos3> target = destination.get();
         if (!target.isPresent()) return false;
         Pos3 position = target.getValue();
-        Vec3d targetProjection = route.project(new Vec3d(position.x(), position.y(), position.z()));
-        return playerPosition.subtract(targetProjection).dotProduct(route.direction()) >= 0.0D;
+        Vec3 targetProjection = route.project(new Vec3(position.x(), position.y(), position.z()));
+        return playerPosition.subtract(targetProjection).dot(route.direction()) >= 0.0D;
     }
 
     private void updateRouteRecovery(
-            Vec3d routeProjection, BlockPos currentLandingBlock, boolean forwardBlocked, boolean blockedStep) {
+            Vec3 routeProjection, BlockPos currentLandingBlock, boolean forwardBlocked, boolean blockedStep) {
         if (blockedStep) workThisTick = false;
         if (!enable.get() || currentLandingBlock == null) {
             clearRoadPath();
             return;
         }
-        int routeGroundY = BlockPos.ofFloored(route.origin()).getY() - 1;
+        int routeGroundY = BlockPos.containing(route.origin()).getY() - 1;
         if (currentLandingBlock.getY() == routeGroundY && !blockedStep) {
             routeSafeTarget = null;
             clearRoadPath();
             return;
         }
 
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             if (!forwardBlocked) {
                 routeSafeTarget = null;
                 clearRoadPath();
@@ -402,8 +400,8 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
             return;
         }
         GoalNearBlockPos goal = new GoalNearBlockPos(
-                BlockPos.ofFloored(routeSafeTarget.toBottomCenterPos().add(route.direction())));
-        if (goal.isInGoal(mc.player.getPos())) {
+                BlockPos.containing(routeSafeTarget.getBottomCenter().add(route.direction())));
+        if (goal.isInGoal(mc.player.position())) {
             routeSafeTarget = null;
             clearRoadPath();
             return;
@@ -420,42 +418,41 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
         }
     }
 
-    private BlockPos findSafeRouteTarget(Vec3d routeProjection, double minimumDistance) {
+    private BlockPos findSafeRouteTarget(Vec3 routeProjection, double minimumDistance) {
         if (routeSafeTarget != null
-                && routeSafeTarget.toBottomCenterPos().subtract(routeProjection).dotProduct(route.direction())
-                        >= minimumDistance
-                && hasSafeRouteFloor(routeSafeTarget.toBottomCenterPos())) {
+                && routeSafeTarget.getBottomCenter().subtract(routeProjection).dot(route.direction()) >= minimumDistance
+                && hasSafeRouteFloor(routeSafeTarget.getBottomCenter())) {
             return routeSafeTarget;
         }
         for (double distance = minimumDistance; distance <= ROUTE_SEARCH_DISTANCE; distance += ROUTE_SEARCH_STEP) {
-            Vec3d candidate = routeProjection.add(route.direction().multiply(distance));
-            BlockPos candidateTarget = BlockPos.ofFloored(candidate);
-            if (hasSafeRouteFloor(candidateTarget.toBottomCenterPos())) {
+            Vec3 candidate = routeProjection.add(route.direction().scale(distance));
+            BlockPos candidateTarget = BlockPos.containing(candidate);
+            if (hasSafeRouteFloor(candidateTarget.getBottomCenter())) {
                 return candidateTarget;
             }
         }
         return null;
     }
 
-    private boolean hasSafeRouteFloor(Vec3d feetPosition) {
-        var playerBox = mc.player.dimensions.getBoxAt(feetPosition);
-        if (CollisionUtil.isBoxCollided(mc.world, mc.player, playerBox)) return false;
+    private boolean hasSafeRouteFloor(Vec3 feetPosition) {
+        var playerBox = mc.player.dimensions.makeBoundingBox(feetPosition);
+        if (CollisionUtil.isBoxCollided(mc.level, mc.player, playerBox)) return false;
 
-        int supportY = BlockPos.ofFloored(feetPosition).getY() - 1;
-        int minBlockX = BlockPos.ofFloored(playerBox.minX, feetPosition.y, feetPosition.z)
+        int supportY = BlockPos.containing(feetPosition).getY() - 1;
+        int minBlockX = BlockPos.containing(playerBox.minX, feetPosition.y, feetPosition.z)
                 .getX();
-        int maxBlockX = BlockPos.ofFloored(playerBox.maxX, feetPosition.y, feetPosition.z)
+        int maxBlockX = BlockPos.containing(playerBox.maxX, feetPosition.y, feetPosition.z)
                 .getX();
-        int minBlockZ = BlockPos.ofFloored(feetPosition.x, feetPosition.y, playerBox.minZ)
+        int minBlockZ = BlockPos.containing(feetPosition.x, feetPosition.y, playerBox.minZ)
                 .getZ();
-        int maxBlockZ = BlockPos.ofFloored(feetPosition.x, feetPosition.y, playerBox.maxZ)
+        int maxBlockZ = BlockPos.containing(feetPosition.x, feetPosition.y, playerBox.maxZ)
                 .getZ();
         for (int x = minBlockX; x <= maxBlockX; ++x) {
             for (int z = minBlockZ; z <= maxBlockZ; ++z) {
                 BlockPos supportPos = new BlockPos(x, supportY, z);
-                var shape = mc.world.getBlockState(supportPos).getCollisionShape(mc.world, supportPos);
-                for (var collisionBox : shape.getBoundingBoxes()) {
-                    var worldBox = collisionBox.offset(supportPos);
+                var shape = mc.level.getBlockState(supportPos).getCollisionShape(mc.level, supportPos);
+                for (var collisionBox : shape.toAabbs()) {
+                    var worldBox = collisionBox.move(supportPos);
                     if (Math.abs(worldBox.maxY - feetPosition.y) < 0.05D
                             && worldBox.maxX > playerBox.minX
                             && worldBox.minX < playerBox.maxX
@@ -508,12 +505,12 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
             re.jump(true).sprint(true).forward(true).sneak(false).applyInput(mc.player);
             mc.player.setSprinting(true);
         } else if (workThisTick) {
-            if (mc.player.isOnGround()) {
+            if (mc.player.onGround()) {
                 re.jump(true).sprint(true).forward(true).sneak(sneak.get()).applyInput(mc.player);
                 mc.player.setSprinting(true);
             } else {
                 if (!mc.player.isFallFlying()) {
-                    if (mc.player.checkGliding()) {
+                    if (mc.player.tryToStartFallFlying()) {
                         ElytraExtra.INSTANCE.tryStartFallFlying();
                     }
                 }
@@ -521,7 +518,7 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
             }
         }
         if (workThisTick && usePacketQueue.get()) {
-            if (mc.player.isOnGround()) {
+            if (mc.player.onGround()) {
                 flushImmediately();
             }
             if (re.jump()) {

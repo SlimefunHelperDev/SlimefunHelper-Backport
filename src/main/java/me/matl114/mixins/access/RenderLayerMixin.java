@@ -4,9 +4,9 @@ import java.util.Optional;
 import me.matl114.accessors.access.RenderLayerAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(RenderLayer.class)
+@Mixin(RenderType.class)
 public abstract class RenderLayerMixin implements RenderLayerAccess {
     @Shadow
     @Final
-    private RenderSetup renderSetup;
+    private RenderSetup state;
 
     @Unique
     Optional<Identifier> optionalRenderTexture;
@@ -28,7 +28,7 @@ public abstract class RenderLayerMixin implements RenderLayerAccess {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void onInit(CallbackInfo ci) {
         optionalRenderTexture =
-                this.renderSetup.textures.values().stream().findFirst().map(RenderSetup.TextureSpec::location);
+                this.state.textures.values().stream().findFirst().map(RenderSetup.TextureBinding::location);
     }
 
     public Optional<Identifier> getRenderTexture() {

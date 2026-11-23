@@ -29,12 +29,17 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class PearlFly extends BaseModule {
     public PearlFly() {
@@ -114,13 +119,13 @@ public class PearlFly extends BaseModule {
         registerListener(RenderListener.getRender3DEvent(), this::onRender3D);
     }
 
-    Vec2f pearlThrowRotation = null;
+    Vec2 pearlThrowRotation = null;
 
     public void onInputEvent() {
         if (checkNull()) return;
         if (enablePearlPhase.get()) {
             var pose = mc.player.getPose();
-            if (pose == EntityPose.SWIMMING) {
+            if (pose == Pose.SWIMMING) {
                 if (!enableCrawl.get()) {
                     return;
                 }
@@ -129,7 +134,7 @@ public class PearlFly extends BaseModule {
                     return;
                 }
             }
-            if (mc.player.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL))) {
+            if (mc.player.getCooldowns().isOnCooldown(new ItemStack(Items.ENDER_PEARL))) {
                 return;
             }
             if (useWASDControl.get()) {
@@ -137,33 +142,33 @@ public class PearlFly extends BaseModule {
                 if (!input.hasMovementControl()) {
                     return;
                 }
-                Vec3d facingDirection = EntityUtils.pitchYawToRotation(0, mc.player.getYaw());
-                Vec3d adAxis = new Vec3d(facingDirection.z, 0, -facingDirection.x);
-                Vec3d inputVec = facingDirection
-                        .multiply(input.forwardSpeed())
-                        .add(adAxis.multiply(input.sidewaysSpeed()))
+                Vec3 facingDirection = EntityUtils.pitchYawToRotation(0, mc.player.getYRot());
+                Vec3 adAxis = new Vec3(facingDirection.z, 0, -facingDirection.x);
+                Vec3 inputVec = facingDirection
+                        .scale(input.forwardSpeed())
+                        .add(adAxis.scale(input.sidewaysSpeed()))
                         .normalize()
-                        .multiply(wasdPearlActiveRange.get());
+                        .scale(wasdPearlActiveRange.get());
                 if (enableJump.get() && input.upwardSpeed() > 0) {
                     inputVec = inputVec.add(0, input.upwardSpeed(), 0);
                 }
                 boolean anySolid = false;
-                Vec3d targetPos = mc.player.getPos().add(inputVec);
-                Vec3d targetEyePos = mc.player.getEyePos().add(inputVec);
-                for (var re : RaycastUtils.createRaycastBlockPoses(mc.player.getPos(), targetPos)) {
-                    if (!mc.world
+                Vec3 targetPos = mc.player.position().add(inputVec);
+                Vec3 targetEyePos = mc.player.getEyePosition().add(inputVec);
+                for (var re : RaycastUtils.createRaycastBlockPoses(mc.player.position(), targetPos)) {
+                    if (!mc.level
                             .getBlockState(re)
-                            .getCollisionShape(mc.world, re)
+                            .getCollisionShape(mc.level, re)
                             .isEmpty()) {
                         anySolid = true;
                         break;
                     }
                 }
                 if (!anySolid) {
-                    for (var re : RaycastUtils.createRaycastBlockPoses(mc.player.getEyePos(), targetEyePos)) {
-                        if (!mc.world
+                    for (var re : RaycastUtils.createRaycastBlockPoses(mc.player.getEyePosition(), targetEyePos)) {
+                        if (!mc.level
                                 .getBlockState(re)
-                                .getCollisionShape(mc.world, re)
+                                .getCollisionShape(mc.level, re)
                                 .isEmpty()) {
                             anySolid = true;
                             break;
@@ -173,14 +178,14 @@ public class PearlFly extends BaseModule {
                 if (!anySolid) {
                     return;
                 }
-                BlockPos searchPos = BlockPos.ofFloored(mc.player.getPos().add(inputVec));
+                BlockPos searchPos = BlockPos.containing(mc.player.position().add(inputVec));
 
-                if (!Objects.equals(mc.player.getBlockPos(), searchPos) && doPearlUse(searchPos)) {
+                if (!Objects.equals(mc.player.blockPosition(), searchPos) && doPearlUse(searchPos)) {
                     enablePearlPhase.set(false);
                     return;
                 }
             } else {
-                Box playerBox = mc.player.getBoundingBox();
+                AABB playerBox = mc.player.getBoundingBox();
                 double extra = autoPearlActivateRange.get();
                 double minX = playerBox.minX;
                 double maxX = playerBox.maxX;
@@ -188,33 +193,33 @@ public class PearlFly extends BaseModule {
                 double maxY = playerBox.maxY;
                 double minZ = playerBox.minZ;
                 double maxZ = playerBox.maxZ;
-                List<Box> verticalSearchBoxes;
+                List<AABB> verticalSearchBoxes;
                 if (autoCrawl.get()) {
                     verticalSearchBoxes = new ArrayList<>();
-                    for (int y = MathHelper.floor(minY); y < Math.ceil(maxY); y++) {
+                    for (int y = Mth.floor(minY); y < Math.ceil(maxY); y++) {
                         double sliceMinY = Math.max(minY, y);
                         double sliceMaxY = Math.min(maxY, y + 1.0);
-                        verticalSearchBoxes.add(new Box(minX, sliceMinY, minZ, maxX, sliceMaxY, maxZ));
+                        verticalSearchBoxes.add(new AABB(minX, sliceMinY, minZ, maxX, sliceMaxY, maxZ));
                     }
                 } else {
                     verticalSearchBoxes = List.of(playerBox);
                 }
-                List<Box> cornerSearchBoxes = List.of(
-                        new Box(maxX, minY, maxZ, maxX + extra, maxY, maxZ + extra),
-                        new Box(minX - extra, minY, maxZ, minX, maxY, maxZ + extra),
-                        new Box(minX - extra, minY, minZ - extra, minX, maxY, minZ),
-                        new Box(maxX, minY, minZ - extra, maxX + extra, maxY, minZ));
-                List<Box> sideSearchBoxes = List.of(
-                        new Box(maxX, minY, minZ, maxX + extra, maxY, maxZ),
-                        new Box(minX - extra, minY, minZ, minX, maxY, maxZ),
-                        new Box(minX, minY, maxZ, maxX, maxY, maxZ + extra),
-                        new Box(minX, minY, minZ - extra, maxX, maxY, minZ));
+                List<AABB> cornerSearchBoxes = List.of(
+                        new AABB(maxX, minY, maxZ, maxX + extra, maxY, maxZ + extra),
+                        new AABB(minX - extra, minY, maxZ, minX, maxY, maxZ + extra),
+                        new AABB(minX - extra, minY, minZ - extra, minX, maxY, minZ),
+                        new AABB(maxX, minY, minZ - extra, maxX + extra, maxY, minZ));
+                List<AABB> sideSearchBoxes = List.of(
+                        new AABB(maxX, minY, minZ, maxX + extra, maxY, maxZ),
+                        new AABB(minX - extra, minY, minZ, minX, maxY, maxZ),
+                        new AABB(minX, minY, maxZ, maxX, maxY, maxZ + extra),
+                        new AABB(minX, minY, minZ - extra, maxX, maxY, minZ));
 
                 List<List<BlockPos>> collisionGroups = new ArrayList<>();
-                for (List<Box> searchBoxes : List.of(cornerSearchBoxes, sideSearchBoxes)) {
+                for (List<AABB> searchBoxes : List.of(cornerSearchBoxes, sideSearchBoxes)) {
                     collisionGroups.add(searchBoxes.stream()
                             .flatMap(searchBox -> verticalSearchBoxes.stream()
-                                    .map(verticalBox -> new Box(
+                                    .map(verticalBox -> new AABB(
                                             searchBox.minX,
                                             verticalBox.minY,
                                             searchBox.minZ,
@@ -222,24 +227,24 @@ public class PearlFly extends BaseModule {
                                             verticalBox.maxY,
                                             searchBox.maxZ)))
                             .flatMap(
-                                    searchBox -> CollisionUtil.getBoxCollision(mc.world, mc.player, searchBox).stream())
+                                    searchBox -> CollisionUtil.getBoxCollision(mc.level, mc.player, searchBox).stream())
                             .distinct()
                             .toList());
                 }
 
                 int blockY = mc.player.getBlockY();
-                Vec3d eyePos = mc.player.getEyePos();
+                Vec3 eyePos = mc.player.getEyePosition();
                 Comparator<BlockPos> horizontalDistance = Comparator.comparingDouble(pos ->
                         MathUtils.squareSum(pos.getX() + 0.5 - mc.player.getX(), pos.getZ() + 0.5 - mc.player.getZ()));
-                if (autoCrawl.get() && pose != EntityPose.SWIMMING && pose != EntityPose.FALL_FLYING) {
+                if (autoCrawl.get() && pose != Pose.SWIMMING && pose != Pose.FALL_FLYING) {
                     BlockPos crawlPos = collisionGroups.stream()
                             .flatMap(List::stream)
                             .filter(pos -> pos.getY() == blockY + 1)
                             .filter(pos -> {
-                                BlockPos crawlSpacePos = pos.down();
-                                return mc.world
+                                BlockPos crawlSpacePos = pos.below();
+                                return mc.level
                                         .getBlockState(crawlSpacePos)
-                                        .getCollisionShape(mc.world, crawlSpacePos)
+                                        .getCollisionShape(mc.level, crawlSpacePos)
                                         .isEmpty();
                             })
                             .filter(pos -> RaycastUtils.raycastOnlyBlockCollisions(
@@ -267,23 +272,22 @@ public class PearlFly extends BaseModule {
                 }
             }
         }
-        if (pearlThrowRotation != null
-                && !mc.player.getItemCooldownManager().isCoolingDown(new ItemStack(Items.ENDER_PEARL))) {
+        if (pearlThrowRotation != null && !mc.player.getCooldowns().isOnCooldown(new ItemStack(Items.ENDER_PEARL))) {
             usePearl(EntityUtils.pitchYawToRotation(pearlThrowRotation.x, pearlThrowRotation.y));
             pearlThrowRotation = null;
         }
         lineCollector.clear();
         hitBoxCollector.clear();
         if (pearlAimRender.get()) {
-            Vec2f direction;
-            Vec3d eye = mc.player.getEyePos();
+            Vec2 direction;
+            Vec3 eye = mc.player.getEyePosition();
             if (exactDirection.get()) {
-                Vec3d rayCastStart = RenderUtils.getCameraPos();
-                Vec3d look = RenderUtils.getCameraLookVec(0.0F);
-                var hit = RaycastUtils.raycastOnlyBlockCollisions(rayCastStart, rayCastStart.add(look.multiply(128)));
+                Vec3 rayCastStart = RenderUtils.getCameraPos();
+                Vec3 look = RenderUtils.getCameraLookVec(0.0F);
+                var hit = RaycastUtils.raycastOnlyBlockCollisions(rayCastStart, rayCastStart.add(look.scale(128)));
                 if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-                    Vec3d hitPoint = hit.getPos();
-                    var red = CombatTasks.calculatePitchYawPredict(1.48F, Vec3d.ZERO, hitPoint.subtract(eye));
+                    Vec3 hitPoint = hit.getLocation();
+                    var red = CombatTasks.calculatePitchYawPredict(1.48F, Vec3.ZERO, hitPoint.subtract(eye));
                     if (Float.isNaN(red.x)
                             || Float.isInfinite(red.x)
                             || Float.isNaN(red.y)
@@ -296,38 +300,38 @@ public class PearlFly extends BaseModule {
                     return;
                 }
             } else {
-                direction = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+                direction = new Vec2(mc.player.getXRot(), mc.player.getYRot());
             }
-            Vec3d rot = EntityUtils.pitchYawToRotation(direction.x, direction.y);
+            Vec3 rot = EntityUtils.pitchYawToRotation(direction.x, direction.y);
             var predictor = new ProjectileESP.ArrowPredictor(
-                    eye.subtract(0, 0.11, 0), rot.normalize().multiply(1.48F), mc.player);
+                    eye.subtract(0, 0.11, 0), rot.normalize().scale(1.48F), mc.player);
             var result = predictor.predictLineWithHitResult(400);
             if (result != null) {
                 lineCollector.submit(result.getFirst(), color.get().withAlpha(255));
                 HitResult hitPose = result.getSecond();
                 if (hitPose != null) {
-                    var hitPos = hitPose.getPos();
+                    var hitPos = hitPose.getLocation();
                     hitBoxCollector.submit(
-                            new Box(hitPos.add(RenderTasks.SMALL_FROM), hitPos.add(RenderTasks.SMALL_TO)),
+                            new AABB(hitPos.add(RenderTasks.SMALL_FROM), hitPos.add(RenderTasks.SMALL_TO)),
                             color.get().withAlpha(64));
                 }
             }
         }
     }
 
-    RenderCollector<List<Vec3d>> lineCollector = RenderCollectors.createLinesCollector();
-    RenderCollector<Box> hitBoxCollector = RenderCollectors.createBoxCollector(true, true, false);
+    RenderCollector<List<Vec3>> lineCollector = RenderCollectors.createLinesCollector();
+    RenderCollector<AABB> hitBoxCollector = RenderCollectors.createBoxCollector(true, true, false);
 
     public void doPearlThrow() {
         if (checkNull()) return;
         if (exactDirection.get()) {
-            Vec3d rayCastStart = RenderUtils.getCameraPos();
-            Vec3d look = RenderUtils.getCameraLookVec(0.0F);
-            var hit = RaycastUtils.raycastOnlyBlockCollisions(rayCastStart, rayCastStart.add(look.multiply(128)));
+            Vec3 rayCastStart = RenderUtils.getCameraPos();
+            Vec3 look = RenderUtils.getCameraLookVec(0.0F);
+            var hit = RaycastUtils.raycastOnlyBlockCollisions(rayCastStart, rayCastStart.add(look.scale(128)));
             if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-                Vec3d hitPoint = hit.getPos();
+                Vec3 hitPoint = hit.getLocation();
                 var red = CombatTasks.calculatePitchYawPredict(
-                        1.48F, Vec3d.ZERO, hitPoint.subtract(mc.player.getEyePos()));
+                        1.48F, Vec3.ZERO, hitPoint.subtract(mc.player.getEyePosition()));
                 if (Float.isNaN(red.x) || Float.isInfinite(red.x) || Float.isNaN(red.y) || Float.isInfinite(red.y)) {
                     logI18NSub("Pearl", "message.module.pearl-fly.can-not-reach-target");
                 } else {
@@ -337,21 +341,21 @@ public class PearlFly extends BaseModule {
                 logI18NSub("Pearl", "message.module.pearl-fly.no-target");
             }
         } else {
-            pearlThrowRotation = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+            pearlThrowRotation = new Vec2(mc.player.getXRot(), mc.player.getYRot());
         }
     }
 
     public boolean doPearlUse(BlockPos pos) {
-        Vec3d eyePos = mc.player.getEyePos();
+        Vec3 eyePos = mc.player.getEyePosition();
         return usePearl(getPearlTargetPoint(pos, mc.player.getBlockY() + 0.5).subtract(eyePos));
     }
 
-    private Vec3d getPearlTargetPoint(BlockPos pos, double y) {
-        Vec3d eyePos = mc.player.getEyePos();
-        return MathUtils.magnitudePoint(new Box(pos), eyePos).withAxis(Direction.Axis.Y, y);
+    private Vec3 getPearlTargetPoint(BlockPos pos, double y) {
+        Vec3 eyePos = mc.player.getEyePosition();
+        return MathUtils.magnitudePoint(new AABB(pos), eyePos).with(Direction.Axis.Y, y);
     }
 
-    public boolean usePearl(Vec3d look) {
+    public boolean usePearl(Vec3 look) {
         look = look.normalize();
         var re = InventoryUtils.findPlayerItem((ss) -> ss.getItem() == Items.ENDER_PEARL, false, false);
         if (re == null) {
@@ -362,7 +366,8 @@ public class PearlFly extends BaseModule {
         boolean offHand = offhand.get() || re.index() == 40;
         Runnable runnable = InvExtra.INSTANCE.swapItemToHand(re.index(), offHand, ghostHand.get());
         if (runnable == null) return false;
-        InteractionTasks.interactItem(offHand ? Hand.OFF_HAND : Hand.MAIN_HAND, look, true, swingHand.get());
+        InteractionTasks.interactItem(
+                offHand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, look, true, swingHand.get());
         runnable.run();
         return true;
     }

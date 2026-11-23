@@ -1,7 +1,8 @@
 package me.matl114.events.impl;
 
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
 
-public record RenderSlot(VDrawContext context, HandledScreen<?> screen, Slot slot, double mouseX, double mouseY) {}
+public record RenderSlot(
+        VDrawContext context, AbstractContainerScreen<?> screen, Slot slot, double mouseX, double mouseY) {}

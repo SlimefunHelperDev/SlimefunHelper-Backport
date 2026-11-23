@@ -2,87 +2,87 @@ package me.matl114.utils.worldgen.structures;
 
 import me.matl114.utils.RegistryUtils;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
-import net.minecraft.block.BlockState;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.HeightLimitView;
-import net.minecraft.world.Heightmap;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.source.BiomeSource;
-import net.minecraft.world.biome.source.MultiNoiseBiomeSource;
-import net.minecraft.world.biome.source.MultiNoiseBiomeSourceParameterList;
-import net.minecraft.world.biome.source.MultiNoiseBiomeSourceParameterLists;
-import net.minecraft.world.biome.source.util.MultiNoiseUtil.MultiNoiseSampler;
-import net.minecraft.world.gen.chunk.ChunkGeneratorSettings;
-import net.minecraft.world.gen.chunk.NoiseChunkGenerator;
-import net.minecraft.world.gen.chunk.VerticalBlockSample;
-import net.minecraft.world.gen.noise.NoiseConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate.Sampler;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
 
 /** Seeded Nether biome and raw-noise sampling for ruined portal generation. */
 public final class CubiomesNetherBiomeSampler {
     private final BiomeSource biomeSource;
-    private final MultiNoiseSampler biomeNoise;
-    private final NoiseConfig noiseConfig;
-    private final NoiseChunkGenerator terrainGenerator;
-    private final HeightLimitView heightLimitView;
+    private final Sampler biomeNoise;
+    private final RandomState noiseConfig;
+    private final NoiseBasedChunkGenerator terrainGenerator;
+    private final LevelHeightAccessor heightLimitView;
 
     private CubiomesNetherBiomeSampler(
             BiomeSource biomeSource,
-            MultiNoiseSampler biomeNoise,
-            NoiseConfig noiseConfig,
-            NoiseChunkGenerator terrainGenerator) {
+            Sampler biomeNoise,
+            RandomState noiseConfig,
+            NoiseBasedChunkGenerator terrainGenerator) {
         this.biomeSource = biomeSource;
         this.biomeNoise = biomeNoise;
         this.noiseConfig = noiseConfig;
         this.terrainGenerator = terrainGenerator;
-        this.heightLimitView = HeightLimitView.create(0, 128);
+        this.heightLimitView = LevelHeightAccessor.create(0, 128);
     }
 
     public static CubiomesNetherBiomeSampler create(long seed) {
-        RegistryWrapper.WrapperLookup registries = DefaultWorldgenRegistryManager.registry();
-        RegistryEntry<MultiNoiseBiomeSourceParameterList> biomeParameters =
+        HolderLookup.Provider registries = DefaultWorldgenRegistryManager.registry();
+        Holder<MultiNoiseBiomeSourceParameterList> biomeParameters =
                 RegistryUtils.getRegistryEntry(registries, MultiNoiseBiomeSourceParameterLists.NETHER);
-        RegistryEntry<ChunkGeneratorSettings> generatorSettings =
-                RegistryUtils.getRegistryEntry(registries, ChunkGeneratorSettings.NETHER);
+        Holder<NoiseGeneratorSettings> generatorSettings =
+                RegistryUtils.getRegistryEntry(registries, NoiseGeneratorSettings.NETHER);
         if (biomeParameters == null || generatorSettings == null) {
             throw new IllegalStateException("Vanilla Nether worldgen entries are unavailable");
         }
-        BiomeSource biomeSource = MultiNoiseBiomeSource.create(biomeParameters);
-        NoiseConfig noiseConfig = NoiseConfig.create(
-                generatorSettings.value(), registries.getWrapperOrThrow(RegistryKeys.NOISE_PARAMETERS), seed);
+        BiomeSource biomeSource = MultiNoiseBiomeSource.createFromPreset(biomeParameters);
+        RandomState noiseConfig =
+                RandomState.create(generatorSettings.value(), registries.lookupOrThrow(Registries.NOISE), seed);
         return new CubiomesNetherBiomeSampler(
                 biomeSource,
-                noiseConfig.getMultiNoiseSampler(),
+                noiseConfig.sampler(),
                 noiseConfig,
-                new NoiseChunkGenerator(biomeSource, generatorSettings));
+                new NoiseBasedChunkGenerator(biomeSource, generatorSettings));
     }
 
     /** Samples the candidate chunk center at quart Y=0, matching the viewer's biome lookup. */
-    public net.minecraft.util.Identifier getRuinedPortalBiomeId(StructurePosition structure) {
+    public net.minecraft.resources.Identifier getRuinedPortalBiomeId(StructurePosition structure) {
         int quartX = Math.toIntExact(structure.chunkX() * 4L + 2L);
         int quartZ = Math.toIntExact(structure.chunkZ() * 4L + 2L);
-        RegistryKey<Biome> biomeKey = biomeSource
-                .getBiome(quartX, 0, quartZ, biomeNoise)
-                .getKey()
+        ResourceKey<Biome> biomeKey = biomeSource
+                .getNoiseBiome(quartX, 0, quartZ, biomeNoise)
+                .unwrapKey()
                 .orElseThrow(() -> new IllegalStateException("Sampled biome has no registry key"));
-        return biomeKey.getValue();
+        return biomeKey.identifier();
     }
 
     /** Applies vanilla's final ruined-portal biome-tag check at the generated origin. */
     public boolean isRuinedPortalBiomeValid(
-            net.minecraft.util.Identifier structureId, net.minecraft.util.math.BlockPos origin) {
+            net.minecraft.resources.Identifier structureId, net.minecraft.core.BlockPos origin) {
         int quartX = origin.getX() >> 2;
         int quartY = origin.getY() >> 2;
         int quartZ = origin.getZ() >> 2;
-        RegistryEntry<Biome> biome = biomeSource.getBiome(quartX, quartY, quartZ, biomeNoise);
+        Holder<Biome> biome = biomeSource.getNoiseBiome(quartX, quartY, quartZ, biomeNoise);
         var structure = DefaultWorldgenRegistryManager.registry()
-                .getWrapperOrThrow(RegistryKeys.STRUCTURE)
-                .get(structureId);
-        return structure != null && BiomeValidity.contains(structure.getValidBiomes(), biome);
+                .lookupOrThrow(Registries.STRUCTURE)
+                .getValue(structureId);
+        return structure != null && BiomeValidity.contains(structure.biomes(), biome);
     }
 
     /** Reproduces RuinedPortalStructure.findSuitableY for the IN_NETHER placement. */
@@ -102,17 +102,17 @@ public final class CubiomesNetherBiomeSampler {
             y = betweenInclusive(random, 29, 100);
         }
 
-        VerticalBlockSample[] columns = {
-            terrainGenerator.getColumnSample(bounds.minX(), bounds.minZ(), heightLimitView, noiseConfig),
-            terrainGenerator.getColumnSample(bounds.maxX(), bounds.minZ(), heightLimitView, noiseConfig),
-            terrainGenerator.getColumnSample(bounds.minX(), bounds.maxZ(), heightLimitView, noiseConfig),
-            terrainGenerator.getColumnSample(bounds.maxX(), bounds.maxZ(), heightLimitView, noiseConfig)
+        NoiseColumn[] columns = {
+            terrainGenerator.getBaseColumn(bounds.minX(), bounds.minZ(), heightLimitView, noiseConfig),
+            terrainGenerator.getBaseColumn(bounds.maxX(), bounds.minZ(), heightLimitView, noiseConfig),
+            terrainGenerator.getBaseColumn(bounds.minX(), bounds.maxZ(), heightLimitView, noiseConfig),
+            terrainGenerator.getBaseColumn(bounds.maxX(), bounds.maxZ(), heightLimitView, noiseConfig)
         };
-        int minimumY = heightLimitView.getBottomY() + 15;
+        int minimumY = heightLimitView.getMinY() + 15;
         for (int candidateY = y; candidateY > minimumY; candidateY--) {
             int opaqueCorners = 0;
-            for (VerticalBlockSample column : columns) {
-                if (Heightmap.Type.WORLD_SURFACE_WG.getBlockPredicate().test(column.getState(candidateY))
+            for (NoiseColumn column : columns) {
+                if (Heightmap.Types.WORLD_SURFACE_WG.isOpaque().test(column.getBlock(candidateY))
                         && ++opaqueCorners == 3) {
                     return candidateY;
                 }
@@ -123,16 +123,16 @@ public final class CubiomesNetherBiomeSampler {
 
     /** Checks a vanilla structure processor's protected-block rule against default seeded terrain. */
     public boolean canPlaceGeneratedStructureBlock(BlockPos position) {
-        if (!heightLimitView.isInHeightLimit(position.getY())) {
+        if (!heightLimitView.isInsideBuildHeight(position.getY())) {
             return false;
         }
         BlockState terrainState = terrainGenerator
-                .getColumnSample(position.getX(), position.getZ(), heightLimitView, noiseConfig)
-                .getState(position.getY());
+                .getBaseColumn(position.getX(), position.getZ(), heightLimitView, noiseConfig)
+                .getBlock(position.getY());
         return !DefaultWorldgenRegistryManager.registry()
-                .getWrapperOrThrow(RegistryKeys.BLOCK)
-                .getEntry(terrainState.getBlock())
-                .isIn(BlockTags.FEATURES_CANNOT_REPLACE);
+                .lookupOrThrow(Registries.BLOCK)
+                .wrapAsHolder(terrainState.getBlock())
+                .is(BlockTags.FEATURES_CANNOT_REPLACE);
     }
 
     public boolean canPlaceRuinedPortalChest(BlockPos position) {

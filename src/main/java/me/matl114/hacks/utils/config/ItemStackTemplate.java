@@ -20,21 +20,21 @@ import me.matl114.utils.ItemStackUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.versioned.api.VItem;
 import me.matl114.versioned.api.VNbt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
-    private static final MinecraftClient MC = MinecraftClient.getInstance();
-    private static final Codec<NbtCompound> NBT_COMPOUND_CODEC = VNbt.CODEC.comapFlatMap(
-            element -> element instanceof NbtCompound compound
+    private static final Minecraft MC = Minecraft.getInstance();
+    private static final Codec<CompoundTag> NBT_COMPOUND_CODEC = VNbt.CODEC.comapFlatMap(
+            element -> element instanceof CompoundTag compound
                     ? DataResult.success(compound)
                     : DataResult.error(() -> "ItemStackTemplate source must be an NBT compound"),
             compound -> compound);
@@ -43,22 +43,22 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
             "itemstacktemplate",
             NBT_COMPOUND_CODEC.xmap(ItemStackTemplate::new, ItemStackTemplate::nbt),
             ItemStackTemplate::createWidget,
-            new ItemStackTemplate(new NbtCompound()));
+            new ItemStackTemplate(new CompoundTag()));
 
-    private NbtCompound nbt;
+    private CompoundTag nbt;
 
     @Nullable
-    private DynamicRegistryManager cachedRegistry;
+    private RegistryAccess cachedRegistry;
 
     @Nullable
     private ItemStack cachedItemStack;
 
-    public ItemStackTemplate(NbtCompound nbt) {
+    public ItemStackTemplate(CompoundTag nbt) {
         this.nbt = nbt.copy();
     }
 
     public ItemStackTemplate(Item item) {
-        this((NbtCompound) ItemStack.CODEC
+        this((CompoundTag) ItemStack.CODEC
                 .encodeStart(NbtOps.INSTANCE, new ItemStack(item))
                 .getOrThrow());
     }
@@ -67,17 +67,17 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
         this(VItem.getInstance().toNbt(itemStack, ItemStackUtils.registry()));
     }
 
-    public NbtCompound nbt() {
+    public CompoundTag nbt() {
         return nbt.copy();
     }
 
     public Identifier itemId() {
-        Identifier id = Identifier.tryParse(nbt.getString("id", "minecraft:air"));
-        return id != null && Registries.ITEM.containsId(id) ? id : Registries.ITEM.getId(Items.AIR);
+        Identifier id = Identifier.tryParse(nbt.getStringOr("id", "minecraft:air"));
+        return id != null && BuiltInRegistries.ITEM.containsKey(id) ? id : BuiltInRegistries.ITEM.getKey(Items.AIR);
     }
 
     public void setType(Identifier id) {
-        NbtCompound updated = new NbtCompound();
+        CompoundTag updated = new CompoundTag();
         updated.putString("id", id.toString());
         updated.putInt("count", 1);
         nbt = updated;
@@ -86,16 +86,18 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
     }
 
     @Nullable
-    private static DynamicRegistryManager getDynamicRegistryManager() {
-        return MC.getNetworkHandler() == null ? null : MC.getNetworkHandler().getRegistryManager();
+    private static RegistryAccess getDynamicRegistryManager() {
+        return MC.getConnection() == null ? null : MC.getConnection().registryAccess();
     }
 
     private ItemStack previewStack() {
-        return getDynamicRegistryManager() == null ? new ItemStack(Registries.ITEM.get(itemId())) : itemStack();
+        return getDynamicRegistryManager() == null
+                ? new ItemStack(BuiltInRegistries.ITEM.getValue(itemId()))
+                : itemStack();
     }
 
     public ItemStack itemStack() {
-        DynamicRegistryManager registry = ItemStackUtils.registry();
+        RegistryAccess registry = ItemStackUtils.registry();
         if (cachedItemStack == null || cachedRegistry != registry) {
             try {
                 ItemStack decoded = VItem.getInstance().fromNbt(nbt, registry);
@@ -109,7 +111,7 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
     }
 
     public void setItemStack(ItemStack itemStack) {
-        DynamicRegistryManager registry = ItemStackUtils.registry();
+        RegistryAccess registry = ItemStackUtils.registry();
         nbt = VItem.getInstance().toNbt(itemStack, registry);
         cachedRegistry = registry;
         cachedItemStack = itemStack.copy();
@@ -136,7 +138,7 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
                     ItemStackTemplate template = value.get();
                     if (template != null
                             && id != null
-                            && Registries.ITEM.containsId(id)
+                            && BuiltInRegistries.ITEM.containsKey(id)
                             && !id.equals(template.itemId())) {
                         template.setType(id);
                         value.accept(template);
@@ -154,7 +156,7 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
             InvTasks.openEditScreen(template.itemStack(), edited -> {
                 template.setItemStack(edited);
                 value.accept(template);
-                input.getDelegate().setText(template.itemId().toString());
+                input.getDelegate().setValue(template.itemId().toString());
             });
         });
 
@@ -189,16 +191,16 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
         }
         if (hasPlayer && iconSize > 0) {
             widget.addDrawableChild(factory.createExecuteButton(
-                    () -> Text.translatableWithFallback("widget.nbt-parsable.item-stack-template.import", "导入"),
+                    () -> Component.translatableWithFallback("widget.nbt-parsable.item-stack-template.import", "导入"),
                     List::of,
                     ButtonAction.run(() -> {
                         if (MC.player == null) {
                             return;
                         }
                         ItemStackTemplate imported = new ItemStackTemplate(
-                                MC.player.getMainHandStack().copy());
+                                MC.player.getMainHandItem().copy());
                         value.accept(imported);
-                        input.getDelegate().setText(imported.itemId().toString());
+                        input.getDelegate().setValue(imported.itemId().toString());
                     }),
                     2 * iconSize + inputWidth,
                     (dy - iconSize) / 2,

@@ -5,9 +5,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.gen.chunk.placement.SpreadType;
-import net.minecraft.world.gen.chunk.placement.StructurePlacement;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 public final class StructureConfig {
     private static final Map<Identifier, StructureConfig> VANILLA = createVanillaConfigs();
@@ -17,7 +17,7 @@ public final class StructureConfig {
     private final int salt;
     private final int spacing;
     private final int separation;
-    private final SpreadType spreadType;
+    private final RandomSpreadType spreadType;
     private final float frequency;
     private final StructurePlacement.FrequencyReductionMethod frequencyReductionMethod;
 
@@ -27,7 +27,7 @@ public final class StructureConfig {
             int salt,
             int spacing,
             int separation,
-            SpreadType spreadType,
+            RandomSpreadType spreadType,
             float frequency,
             StructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
         if (spacing <= separation || separation < 0) {
@@ -52,7 +52,7 @@ public final class StructureConfig {
             int salt,
             int spacing,
             int separation,
-            SpreadType spreadType) {
+            RandomSpreadType spreadType) {
         return of(
                 structureSetId,
                 structureIds,
@@ -70,7 +70,7 @@ public final class StructureConfig {
             int salt,
             int spacing,
             int separation,
-            SpreadType spreadType,
+            RandomSpreadType spreadType,
             float frequency,
             StructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
         return new StructureConfig(
@@ -91,66 +91,68 @@ public final class StructureConfig {
     private static Map<Identifier, StructureConfig> createVanillaConfigs() {
         Map<Identifier, StructureConfig> configs = new LinkedHashMap<>();
         configs.put(
-                Identifier.ofVanilla("end_cities"),
+                Identifier.withDefaultNamespace("end_cities"),
                 of(
-                        Identifier.ofVanilla("end_cities"),
-                        Set.of(Identifier.ofVanilla("end_city")),
+                        Identifier.withDefaultNamespace("end_cities"),
+                        Set.of(Identifier.withDefaultNamespace("end_city")),
                         10387313,
                         20,
                         11,
-                        SpreadType.TRIANGULAR));
+                        RandomSpreadType.TRIANGULAR));
         configs.put(
-                Identifier.ofVanilla("ancient_cities"),
+                Identifier.withDefaultNamespace("ancient_cities"),
                 of(
-                        Identifier.ofVanilla("ancient_cities"),
-                        Set.of(Identifier.ofVanilla("ancient_city")),
+                        Identifier.withDefaultNamespace("ancient_cities"),
+                        Set.of(Identifier.withDefaultNamespace("ancient_city")),
                         20083232,
                         24,
                         8,
-                        SpreadType.LINEAR));
+                        RandomSpreadType.LINEAR));
         configs.put(
-                Identifier.ofVanilla("trial_chambers"),
+                Identifier.withDefaultNamespace("trial_chambers"),
                 of(
-                        Identifier.ofVanilla("trial_chambers"),
-                        Set.of(Identifier.ofVanilla("trial_chambers")),
+                        Identifier.withDefaultNamespace("trial_chambers"),
+                        Set.of(Identifier.withDefaultNamespace("trial_chambers")),
                         94251327,
                         34,
                         12,
-                        SpreadType.LINEAR));
+                        RandomSpreadType.LINEAR));
         configs.put(
-                Identifier.ofVanilla("desert_pyramids"),
+                Identifier.withDefaultNamespace("desert_pyramids"),
                 of(
-                        Identifier.ofVanilla("desert_pyramids"),
-                        Set.of(Identifier.ofVanilla("desert_pyramid")),
+                        Identifier.withDefaultNamespace("desert_pyramids"),
+                        Set.of(Identifier.withDefaultNamespace("desert_pyramid")),
                         14357617,
                         32,
                         8,
-                        SpreadType.LINEAR));
+                        RandomSpreadType.LINEAR));
         configs.put(
-                Identifier.ofVanilla("ruined_portals"),
+                Identifier.withDefaultNamespace("ruined_portals"),
                 of(
-                        Identifier.ofVanilla("ruined_portals"),
+                        Identifier.withDefaultNamespace("ruined_portals"),
                         Set.of(
-                                Identifier.ofVanilla("ruined_portal"),
-                                Identifier.ofVanilla("ruined_portal_desert"),
-                                Identifier.ofVanilla("ruined_portal_jungle"),
-                                Identifier.ofVanilla("ruined_portal_swamp"),
-                                Identifier.ofVanilla("ruined_portal_mountain"),
-                                Identifier.ofVanilla("ruined_portal_ocean"),
-                                Identifier.ofVanilla("ruined_portal_nether")),
+                                Identifier.withDefaultNamespace("ruined_portal"),
+                                Identifier.withDefaultNamespace("ruined_portal_desert"),
+                                Identifier.withDefaultNamespace("ruined_portal_jungle"),
+                                Identifier.withDefaultNamespace("ruined_portal_swamp"),
+                                Identifier.withDefaultNamespace("ruined_portal_mountain"),
+                                Identifier.withDefaultNamespace("ruined_portal_ocean"),
+                                Identifier.withDefaultNamespace("ruined_portal_nether")),
                         34222645,
                         40,
                         15,
-                        SpreadType.LINEAR));
+                        RandomSpreadType.LINEAR));
         configs.put(
-                Identifier.ofVanilla("mineshafts"),
+                Identifier.withDefaultNamespace("mineshafts"),
                 of(
-                        Identifier.ofVanilla("mineshafts"),
-                        Set.of(Identifier.ofVanilla("mineshaft"), Identifier.ofVanilla("mineshaft_mesa")),
+                        Identifier.withDefaultNamespace("mineshafts"),
+                        Set.of(
+                                Identifier.withDefaultNamespace("mineshaft"),
+                                Identifier.withDefaultNamespace("mineshaft_mesa")),
                         0,
                         1,
                         0,
-                        SpreadType.LINEAR,
+                        RandomSpreadType.LINEAR,
                         0.004F,
                         StructurePlacement.FrequencyReductionMethod.LEGACY_TYPE_3));
         return Map.copyOf(configs);
@@ -176,7 +178,7 @@ public final class StructureConfig {
         return separation;
     }
 
-    public SpreadType spreadType() {
+    public RandomSpreadType spreadType() {
         return spreadType;
     }
 
@@ -209,7 +211,7 @@ public final class StructureConfig {
     }
 
     private int randomOffset(JavaLegacyRandom random, int range) {
-        if (spreadType == SpreadType.TRIANGULAR) {
+        if (spreadType == RandomSpreadType.TRIANGULAR) {
             return (random.nextInt(range) + random.nextInt(range)) / 2;
         }
         return random.nextInt(range);

@@ -11,7 +11,7 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.command.MainCommand;
 import me.matl114.managers.config.*;
 import me.matl114.utils.Debug;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class ModuleSettings extends BaseModule {
     public static ModuleSettings INSTANCE;
@@ -60,7 +60,7 @@ public class ModuleSettings extends BaseModule {
             .build();
 
     public boolean shouldNotExecuteConditionHotkey() {
-        if (mc.currentScreen != null) {
+        if (mc.screen != null) {
             if (hotkeyPolicy.getValue() == HotkeyPolicy.RUN_IN_ALL_SCREEN) {
                 return false;
             }
@@ -83,10 +83,10 @@ public class ModuleSettings extends BaseModule {
     }
 
     public boolean shouldNotExecuteInInput() {
-        if (mc.currentScreen instanceof ClassicClickGuiScreen clickGui) {
+        if (mc.screen instanceof ClassicClickGuiScreen clickGui) {
             return false;
         }
-        var focused = mc.currentScreen.getFocused();
+        var focused = mc.screen.getFocused();
 
         return WidgetUtils.isInputing(focused);
     }
@@ -97,13 +97,13 @@ public class ModuleSettings extends BaseModule {
         if (checkNull()) return;
         if (moduleToggleNotify.get()) {
             StringFormat format = result ? moduleOnNotifyFormat.get() : moduleOffNotify.get();
-            ChatHudAccess access = ChatHudAccess.of(mc.inGameHud.getChatHud());
+            ChatHudAccess access = ChatHudAccess.of(mc.gui.getChat());
             String uniqueId = TOGGLE_UNIQUE_ID + message;
             if (moduleToggleCompress.get()) {
                 access.clearUniqueMessages(uniqueId);
             }
             access.setUniqueMessageId(uniqueId);
-            Debug.chat(format.formatText(Text.translatableWithFallback(message, message)));
+            Debug.chat(format.formatText(Component.translatableWithFallback(message, message)));
             access.setUniqueMessageId(null);
         }
     }

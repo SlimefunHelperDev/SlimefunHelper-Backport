@@ -1,7 +1,7 @@
 package me.matl114.utils.worldgen.structures;
 
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record EndCityResult(
         StructurePosition structure,

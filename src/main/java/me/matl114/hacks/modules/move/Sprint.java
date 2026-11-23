@@ -16,7 +16,7 @@ import me.matl114.managers.config.EnumRef;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 
 public class Sprint extends BaseModule implements LegalMovementManager.MovementModifier {
     public final ModulePath moveSpeed = makePath(Configs.MOV_CONFIG, "move-speed");
@@ -84,15 +84,15 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
 
     public void onTick() {
         if (autoSprintLegal.get()) {
-            if (!mc.options.sprintKey.isPressed()
+            if (!mc.options.keySprint.isDown()
                     && PlayerInputUtils.of(mc.options).hasWASDMovement()) {
-                mc.options.sprintKey.setPressed(true);
+                mc.options.keySprint.setDown(true);
                 if (logSprint.get()) {
                     logI18N("message.module.sprint.toggle-on");
                 }
             }
         }
-        if (mc.player.isOnGround()
+        if (mc.player.onGround()
                 && PlayerInputUtils.of(mc.options).sprint()
                 && PlayerInputUtils.of(mc.options).forward()
                 && mayWorkSprint()
@@ -100,14 +100,14 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
             var input = PlayerInputUtils.of(mc.options);
             if (input.forwardSpeed() > 0 && input.sidewaysSpeed() == 0) {
                 RotationManager.INSTANCE.push(
-                        RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYaw() - 45))
+                        RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYRot() - 45))
                                 .applyMoveFix(true)
                                 .priority(0));
             }
         }
         if (directionalSprint.get()
                 && directionalSprintMode.getValue().hasAc()
-                && !mc.player.hasVehicle()
+                && !mc.player.isPassenger()
                 && mayWorkSprint()
                 && PlayerInputUtils.of(mc.options).sprint()) {
             var input = PlayerInputUtils.of(mc.options);
@@ -121,7 +121,7 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
                 }
                 if (yaw != 0.0F) {
                     RotationManager.INSTANCE.push(
-                            RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYaw() + yaw))
+                            RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYRot() + yaw))
                                     .applyMoveFix(true)
                                     .preTickTask(() -> {
                                         PlayerInputManager.INSTANCE.addSprintModifier(0, true, 0);
@@ -141,15 +141,15 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
     public boolean mayWorkSprint() {
         return !mc.player.isFallFlying()
                 && !mc.player.isSwimming()
-                && !mc.player.isClimbing()
-                && !mc.player.isTouchingWater()
-                && !mc.player.isSubmergedInWater()
-                && !(mc.player.horizontalCollision && !mc.player.collidedSoftly);
+                && !mc.player.onClimbable()
+                && !mc.player.isInWater()
+                && !mc.player.isUnderWater()
+                && !(mc.player.horizontalCollision && !mc.player.minorHorizontalCollision);
     }
 
     @Override
     public void applyAfterInputTick(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         //                if(player.getVelocity().horizontalLength() > 0.05)
         //                Debug.info("check vc", player.getVelocity().horizontalLength());
 
@@ -157,7 +157,7 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
         enableSprintDirectionalThisTick = false;
         if (directionalSprint.get()
                 && directionalSprintMode.getValue() == BypassMode.NO_BYPASS
-                && !player.hasVehicle()) {
+                && !player.isPassenger()) {
             PlayerInputUtils.Input input = PlayerInputUtils.of(player);
             if (mayWorkSprint() && input.hasWASDMovement() && !input.forward()) {
                 // there is no rotation here
@@ -170,7 +170,7 @@ public class Sprint extends BaseModule implements LegalMovementManager.MovementM
 
     @Override
     public void applyBeforeMovementPacketModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         if (player.isSprinting()) {
             if (fakeSprint.get()) {
                 if (!fakeSprintMode.get().hasAc()) {

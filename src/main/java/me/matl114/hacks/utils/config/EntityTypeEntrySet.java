@@ -27,27 +27,27 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.config.NBTType;
 import me.matl114.managers.config.Ref;
 import me.matl114.utils.config.AttrKeyValue;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import oshi.util.tuples.Triplet;
 
 /** A set of entity types assembled from spawn groups, additions, and removals. */
 public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Predicate<EntityType<?>> {
-    private static final Codec<List<SpawnGroup>> GROUP_CODEC = Codec.STRING
+    private static final Codec<List<MobCategory>> GROUP_CODEC = Codec.STRING
             .listOf()
             .xmap(
                     values -> {
-                        List<SpawnGroup> groups = new ArrayList<>();
+                        List<MobCategory> groups = new ArrayList<>();
                         for (String value : values) {
                             parseGroup(value).ifPresent(groups::add);
                         }
                         return groups;
                     },
-                    values -> values.stream().map(SpawnGroup::getName).toList());
+                    values -> values.stream().map(MobCategory::getName).toList());
 
-    private final Set<SpawnGroup> groups;
+    private final Set<MobCategory> groups;
     private final Set<EntityType<?>> additional;
     private final Set<EntityType<?>> excluded;
 
@@ -56,7 +56,7 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
     }
 
     public EntityTypeEntrySet(
-            Collection<SpawnGroup> groups, Collection<EntityType<?>> additional, Collection<EntityType<?>> excluded) {
+            Collection<MobCategory> groups, Collection<EntityType<?>> additional, Collection<EntityType<?>> excluded) {
         this.groups = new LinkedHashSet<>(groups);
         this.additional = new LinkedHashSet<>(additional);
         this.excluded = new LinkedHashSet<>(excluded);
@@ -71,13 +71,13 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
         this(selection.groups(), selection.additional(), selection.excluded());
     }
 
-    private EntityTypeEntrySet(List<SpawnGroup> groups, List<Identifier> additional, List<Identifier> excluded) {
+    private EntityTypeEntrySet(List<MobCategory> groups, List<Identifier> additional, List<Identifier> excluded) {
         this(groups, resolve(additional), resolve(excluded));
     }
 
-    private static Optional<SpawnGroup> parseGroup(String value) {
+    private static Optional<MobCategory> parseGroup(String value) {
         try {
-            return Optional.of(SpawnGroup.valueOf(value.toUpperCase(Locale.ROOT)));
+            return Optional.of(MobCategory.valueOf(value.toUpperCase(Locale.ROOT)));
         } catch (IllegalArgumentException ignored) {
             return Optional.empty();
         }
@@ -87,7 +87,7 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
         Set<EntityType<?>> resolved = new LinkedHashSet<>();
         for (Identifier id : ids) {
             if (id != null) {
-                Registries.ENTITY_TYPE.getOrEmpty(id).ifPresent(resolved::add);
+                BuiltInRegistries.ENTITY_TYPE.getOptional(id).ifPresent(resolved::add);
             }
         }
         return resolved;
@@ -101,29 +101,29 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
             return new LegacySelection(Set.of(), Set.of(), Set.of());
         }
 
-        Set<SpawnGroup> groups = new LinkedHashSet<>();
-        for (SpawnGroup group : SpawnGroup.values()) {
+        Set<MobCategory> groups = new LinkedHashSet<>();
+        for (MobCategory group : MobCategory.values()) {
             if (pattern.matcher(group.getName()).matches()) {
                 groups.add(group);
             }
         }
         if (pattern.matcher("animal").matches()) {
-            groups.add(SpawnGroup.CREATURE);
+            groups.add(MobCategory.CREATURE);
         }
         boolean includesLivingEntities = pattern.matcher("living_entity").matches();
         if (includesLivingEntities) {
-            for (SpawnGroup group : SpawnGroup.values()) {
-                if (group != SpawnGroup.MISC) {
+            for (MobCategory group : MobCategory.values()) {
+                if (group != MobCategory.MISC) {
                     groups.add(group);
                 }
             }
         }
 
-        boolean excludesMonsterExceptions = groups.contains(SpawnGroup.MONSTER) && !includesLivingEntities;
+        boolean excludesMonsterExceptions = groups.contains(MobCategory.MONSTER) && !includesLivingEntities;
         Set<EntityType<?>> additional = new LinkedHashSet<>();
         Set<EntityType<?>> excluded = new LinkedHashSet<>();
-        for (EntityType<?> entityType : Registries.ENTITY_TYPE) {
-            Identifier id = Registries.ENTITY_TYPE.getId(entityType);
+        for (EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
+            Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
             if (id == null) {
                 continue;
             }
@@ -131,10 +131,10 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
             boolean matchesEntity = pattern.matcher(path).matches();
             boolean monsterException = entityType == EntityType.ZOMBIFIED_PIGLIN || entityType == EntityType.ENDERMAN;
             boolean includedByGroup =
-                    groups.contains(entityType.getSpawnGroup()) && !(excludesMonsterExceptions && monsterException);
+                    groups.contains(entityType.getCategory()) && !(excludesMonsterExceptions && monsterException);
 
             if (matchesEntity
-                    && (!groups.contains(entityType.getSpawnGroup())
+                    && (!groups.contains(entityType.getCategory())
                             || (excludesMonsterExceptions && monsterException))) {
                 additional.add(entityType);
             }
@@ -150,9 +150,9 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
     }
 
     private record LegacySelection(
-            Set<SpawnGroup> groups, Set<EntityType<?>> additional, Set<EntityType<?>> excluded) {}
+            Set<MobCategory> groups, Set<EntityType<?>> additional, Set<EntityType<?>> excluded) {}
 
-    public Set<SpawnGroup> groups() {
+    public Set<MobCategory> groups() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(groups));
     }
 
@@ -166,8 +166,8 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
 
     public Set<EntityType<?>> set() {
         Set<EntityType<?>> result = new LinkedHashSet<>();
-        for (EntityType<?> entityType : Registries.ENTITY_TYPE) {
-            if (groups.contains(entityType.getSpawnGroup())) {
+        for (EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
+            if (groups.contains(entityType.getCategory())) {
                 result.add(entityType);
             }
         }
@@ -184,7 +184,7 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
         return set().stream().toList();
     }
 
-    public List<SpawnGroup> groupList() {
+    public List<MobCategory> groupList() {
         return groups.stream().toList();
     }
 
@@ -199,7 +199,7 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
     private static List<Identifier> identifiers(Collection<EntityType<?>> values) {
         List<Identifier> ids = new ArrayList<>(values.size());
         for (EntityType<?> value : values) {
-            Identifier id = Registries.ENTITY_TYPE.getId(value);
+            Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(value);
             if (id != null) {
                 ids.add(id);
             }

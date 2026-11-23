@@ -13,7 +13,7 @@ import me.matl114.gui.basic.TextProvider;
 import me.matl114.gui.basic.TooltipHandler;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.ChatUtils;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /** Main screen for the classic tabbed ClickGui layouts. */
 public final class ClassicClickGuiScreen extends GenericScreen {
@@ -25,7 +25,7 @@ public final class ClassicClickGuiScreen extends GenericScreen {
 
     public ClassicClickGuiScreen(
             Map<String, BiFunction<Integer, Integer, DrawableWidget>> widgets, ElementFactory elementFactory) {
-        super(Text.empty(), 0, 0);
+        super(Component.empty(), 0, 0);
         this.widgets = widgets;
         this.elementFactory = elementFactory;
         this.selecting = this.widgets.keySet().iterator().next();
@@ -69,7 +69,7 @@ public final class ClassicClickGuiScreen extends GenericScreen {
             String selection = entry;
             ElementHandler element = elementFactory.createButton(
                     TextProvider.of(
-                            Text.translatableWithFallback("widget.click-gui.selection." + selection, selection)),
+                            Component.translatableWithFallback("widget.click-gui.selection." + selection, selection)),
                     TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                             "widget.click-gui.selection." + selection + ".tooltips", "暂无介绍")),
                     ButtonAction.run(() -> this.setGlobal(selection)),
