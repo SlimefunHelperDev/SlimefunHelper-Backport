@@ -9,7 +9,7 @@ import me.matl114.gui.basic.ContentDelegateWidget;
 import me.matl114.gui.complex.other.ValueSyncTextFieldWidget;
 import me.matl114.utils.config.Value;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -94,7 +94,7 @@ public class McWidgetHelpers {
 
     public static void drawTextWidgetBox(
             Renderable drawable,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             int x,
             int y,
             int width,
@@ -106,7 +106,7 @@ public class McWidgetHelpers {
 
     public static void drawTextWidgetBox(
             Renderable drawable,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             int x,
             int y,
             int width,

@@ -21,7 +21,10 @@ public abstract class ScrollableWidgetMixin extends AbstractWidget implements Dr
     private boolean scrolling;
 
     @Shadow
-    protected abstract boolean scrollbarVisible();
+    protected abstract boolean scrollable();
+
+    @Shadow
+    protected abstract boolean isOverScrollbar(double mouseX, double mouseY);
 
     public boolean isDragging() {
         return scrolling;
@@ -32,11 +35,7 @@ public abstract class ScrollableWidgetMixin extends AbstractWidget implements Dr
     }
 
     public boolean startDrag(Screen screen, double mouseX, double mouseY) {
-        if (this.scrollbarVisible()
-                && mouseX >= (double) (this.getX() + this.width)
-                && mouseX <= (double) (this.getX() + this.width + 8)
-                && mouseY >= (double) this.getY()
-                && mouseY < (double) (this.getY() + this.height)) {
+        if (this.scrollable() && this.isOverScrollbar(mouseX, mouseY)) {
             this.scrolling = true;
             return true;
         }

@@ -7,7 +7,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,8 +27,8 @@ public abstract class XaeroInGameHudMixin {
     @Unique
     Screen cachedScreen;
 
-    @Inject(method = "render", at = @At("HEAD"), order = 1)
-    private void onTransparentGuiFix(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"), order = 1)
+    private void onTransparentGuiFix(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         if (XaeroHelper.INSTANCE.transparentGuiMapFix.get()
                 && XaeroHooks.getInstance().isXaeroPlusEnable()
                 && XaeroHooks.getInstance().isGuiMap(minecraft.screen)) {
@@ -37,8 +37,8 @@ public abstract class XaeroInGameHudMixin {
         }
     }
 
-    @Inject(method = "render", at = @At("HEAD"), order = 99999)
-    private void onTransparentGuiRestore(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"), order = 99999)
+    private void onTransparentGuiRestore(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         if (cachedScreen != null) {
             minecraft.screen = cachedScreen;
             cachedScreen = null;

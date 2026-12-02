@@ -32,7 +32,7 @@ import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -207,7 +207,7 @@ public class FastCraft extends BaseModule {
                 if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                     return false;
                 }
-                InvTasks.clickSlotAsync(slot, 1, ClickType.THROW);
+                InvTasks.clickSlotAsync(slot, 1, ContainerInput.THROW);
                 return true;
             });
         } else {
@@ -215,7 +215,7 @@ public class FastCraft extends BaseModule {
                 if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                     return false;
                 }
-                InvTasks.clickSlotAsync(slot, 1, ClickType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slot, 1, ContainerInput.QUICK_MOVE);
                 return true;
             });
         }

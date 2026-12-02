@@ -91,11 +91,12 @@ public class TextFont extends BaseModule {
     public TextDrawer getTextDrawer() {
         return switch (textStyle.get()) {
             case VANILLA -> new CustomFontTextDrawer();
-            case SYSTEM -> LocalFontTextDrawer.findFont(textFontType.get())
-                    .map(LocalFontTextDrawer.FontFile::path)
-                    .map(path -> new LocalFontTextDrawer(path, (float) fontSize.get()))
-                    .map(TextDrawer.class::cast)
-                    .orElseGet(VanillaTextDrawer::new);
+            case SYSTEM ->
+                LocalFontTextDrawer.findFont(textFontType.get())
+                        .map(LocalFontTextDrawer.FontFile::path)
+                        .map(path -> new LocalFontTextDrawer(path, (float) fontSize.get()))
+                        .map(TextDrawer.class::cast)
+                        .orElseGet(VanillaTextDrawer::new);
             case FONT -> {
                 Identifier fontId = Identifier.tryParse(resourceFontType.get());
                 yield fontId == null ? new VanillaTextDrawer() : new ResourceFontTextDrawer(fontId);

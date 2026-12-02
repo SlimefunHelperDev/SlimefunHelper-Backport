@@ -247,7 +247,7 @@ public class SeedOre extends BaseModule {
     public void onReloadFakeOreVisibleChunks() {
         if (mc.level == null) return;
         for (ChunkAccess chunk : CommonUtils.chunks(false)) {
-            long key = chunk.getPos().toLong();
+            long key = chunk.getPos().pack();
             var map = chunkSeedCache.get(key);
             if (map != null && !map.isEmpty()) {
                 updateOreClientSide(key, map);
@@ -258,7 +258,7 @@ public class SeedOre extends BaseModule {
     public void onRemoveFakeOreVisibleChunks() {
         if (mc.level == null) return;
         for (ChunkAccess chunk : CommonUtils.chunks(false)) {
-            long key = chunk.getPos().toLong();
+            long key = chunk.getPos().pack();
             var map = fakeOres.remove(key);
             if (map != null && !map.isEmpty()) {
                 removeChunkFakeOres(key, map);
@@ -306,7 +306,7 @@ public class SeedOre extends BaseModule {
         // remove async
         if (!chunkSeedCache.isEmpty() || !fakeOres.isEmpty()) {
             var packet = event.context;
-            long chunkKey = ChunkPos.asLong((packet).getPos());
+            long chunkKey = ChunkPos.pack((packet).getPos());
             var map = chunkSeedCache.get(chunkKey);
             Vec3 pos = Vec3.atLowerCornerOf(packet.getPos());
             if (map != null && !map.isEmpty()) {
@@ -330,8 +330,8 @@ public class SeedOre extends BaseModule {
         if (!checkCurrentSeedExistence()) return;
         RenderUtils.startDrawVirtual(stack);
         try {
-            int chunkX = mc.player.chunkPosition().x;
-            int chunkZ = mc.player.chunkPosition().z;
+            int chunkX = mc.player.chunkPosition().x();
+            int chunkZ = mc.player.chunkPosition().z();
 
             int rangeVal = chunkRadius.get();
             for (int range = 0; range <= rangeVal; range++) {
@@ -348,7 +348,7 @@ public class SeedOre extends BaseModule {
     }
 
     private void renderChunk(int x, int z, PoseStack event) {
-        long chunkKey = ChunkPos.asLong(x, z);
+        long chunkKey = ChunkPos.pack(x, z);
 
         if (chunkSeedCache.containsKey(chunkKey)) {
             Map<Ore, Set<Vec3>> chunk = chunkSeedCache.get(chunkKey);
@@ -372,7 +372,7 @@ public class SeedOre extends BaseModule {
     public Map<String, Set<Vec3>> getSeedOres(int x, int z) {
         Map<String, Set<Vec3>> map = new HashMap<>();
         for (var entry :
-                chunkSeedCache.getOrDefault(ChunkPos.asLong(x, z), Map.of()).entrySet()) {
+                chunkSeedCache.getOrDefault(ChunkPos.pack(x, z), Map.of()).entrySet()) {
             map.put(entry.getKey().active.getKeyName(), entry.getValue());
         }
         return map;
@@ -384,7 +384,7 @@ public class SeedOre extends BaseModule {
             return;
         }
         var chunkPos = chunk.getPos();
-        long chunkKey = chunkPos.toLong();
+        long chunkKey = chunkPos.pack();
         ClientLevel world = mc.level;
         // clear cache when switching world
         Map<Ore, Set<Vec3>> h;
@@ -394,7 +394,7 @@ public class SeedOre extends BaseModule {
         } else {
             Set<ResourceKey<Biome>> biomes = new HashSet<>();
             ChunkPos.rangeClosed(chunkPos, 1).forEach(chunkPosx -> {
-                ChunkAccess chunkxx = world.getChunk(chunkPosx.x, chunkPosx.z, ChunkStatus.BIOMES, false);
+                ChunkAccess chunkxx = world.getChunk(chunkPosx.x(), chunkPosx.z(), ChunkStatus.BIOMES, false);
                 if (chunkxx == null) return;
 
                 for (LevelChunkSection chunkSection : chunkxx.getSections()) {
@@ -406,8 +406,8 @@ public class SeedOre extends BaseModule {
             Set<Ore> oreSet =
                     biomes.stream().flatMap(b -> getDefaultOres(b).stream()).collect(Collectors.toSet());
 
-            int chunkX = chunkPos.x << 4;
-            int chunkZ = chunkPos.z << 4;
+            int chunkX = chunkPos.x() << 4;
+            int chunkZ = chunkPos.z() << 4;
             WorldgenRandom random = new WorldgenRandom(WorldgenRandom.Algorithm.XOROSHIRO.newInstance(0));
 
             long populationSeed = random.setDecorationSeed(getCurrentSeed(), chunkX, chunkZ);

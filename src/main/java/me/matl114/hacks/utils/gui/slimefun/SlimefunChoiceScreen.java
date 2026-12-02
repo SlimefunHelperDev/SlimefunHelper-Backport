@@ -236,7 +236,7 @@ public class SlimefunChoiceScreen<T> extends SlimefunScreen {
                             : Component.translatable("widget.gui.slimefun-choice-screen.item-type-filter.whitelist")));
             builder.add(Component.translatable("widget.gui.slimefun-choice-screen.item-type-filter.list-content"));
             for (var re : itemFilter.items) {
-                builder.add(re.getName());
+                builder.add(new ItemStack(re).getHoverName());
             }
             return builder.build();
         });

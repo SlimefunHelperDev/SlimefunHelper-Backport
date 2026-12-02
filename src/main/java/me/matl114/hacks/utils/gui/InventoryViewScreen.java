@@ -173,7 +173,6 @@ public class InventoryViewScreen extends GenericBackGroundScreen {
         ;
     }
 
-    protected static final ItemStack ICON_UNKNOWN = new ItemStack(Items.BARRIER);
     protected ItemStack cursorStack = ItemStack.EMPTY;
 
     protected DrawableWidget makeIcon(Slot screen) {

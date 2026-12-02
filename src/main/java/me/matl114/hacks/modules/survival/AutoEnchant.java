@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -329,7 +329,7 @@ public class AutoEnchant extends BaseModule {
         pendingOutput = handler.getSlot(2).getItem().copy();
         pendingOutputRevision = handler.getStateId();
         pendingOutputWaitTicks = 0;
-        mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(handler.containerId, 2, 0, ContainerInput.PICKUP, mc.player);
     }
 
     private void recordPendingFailure() {
@@ -422,7 +422,7 @@ public class AutoEnchant extends BaseModule {
                 pendingMoveRevision = handler.getStateId();
                 pendingMoveDestination = destination;
                 pendingMoveWaitTicks = 0;
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, source, 0, ContainerInput.QUICK_MOVE, mc.player);
                 return true;
             }
         }

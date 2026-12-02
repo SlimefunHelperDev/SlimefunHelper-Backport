@@ -79,7 +79,7 @@ public class InputHelper {
                 if (Character.charCount(codePoint) == 1) {
                     ScreenUtils.wrapScreenError(
                             () -> {
-                                element.charTyped(new CharacterEvent(codePoint, modifiers));
+                                element.charTyped(new CharacterEvent(codePoint));
                             },
                             "charTyped event handler",
                             element.getClass().getCanonicalName());
@@ -91,7 +91,7 @@ public class InputHelper {
                         char c = var6[var8];
                         ScreenUtils.wrapScreenError(
                                 () -> {
-                                    element.charTyped(new CharacterEvent(c, modifiers));
+                                    element.charTyped(new CharacterEvent(c));
                                 },
                                 "charTyped event handler",
                                 element.getClass().getCanonicalName());

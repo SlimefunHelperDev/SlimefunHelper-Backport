@@ -59,10 +59,11 @@ public class WidgetPos implements NBTParsable<WidgetPos> {
                 SubScreenWidget widget = new SubScreenWidget(x, y, dx, dy);
                 widget.addDrawableChild(factory.createExecuteButton(
                         () -> switch (w.get().getType()) {
-                            case 0 -> Component.translatableWithFallback(
-                                    "widget.nbt-parsable.widget-pos.percentage", "Per");
-                            case 1 -> Component.translatableWithFallback(
-                                    "widget.nbt-parsable.widget-pos.absolute-length", "Abs");
+                            case 0 ->
+                                Component.translatableWithFallback("widget.nbt-parsable.widget-pos.percentage", "Per");
+                            case 1 ->
+                                Component.translatableWithFallback(
+                                        "widget.nbt-parsable.widget-pos.absolute-length", "Abs");
                             default -> Component.empty();
                         },
                         List::of,

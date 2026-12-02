@@ -41,7 +41,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -140,8 +140,8 @@ public class InvTasks {
                 if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                     return false;
                 }
-                clickSlotAsync(index, 0, ClickType.PICKUP);
-                clickSlotAsync(index, 1, ClickType.PICKUP);
+                clickSlotAsync(index, 0, ContainerInput.PICKUP);
+                clickSlotAsync(index, 1, ContainerInput.PICKUP);
                 return true;
             });
             ItemStack sample = handler.getCarried();
@@ -163,7 +163,7 @@ public class InvTasks {
                         if (mc.gameMode == null || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                             return false;
                         }
-                        clickSlotAsync(fi, 0, ClickType.PICKUP);
+                        clickSlotAsync(fi, 0, ContainerInput.PICKUP);
                         return true;
                     });
                     if (handler.getCarried().isEmpty()) {
@@ -176,7 +176,7 @@ public class InvTasks {
                     return false;
                 }
                 if (!handler.getCarried().isEmpty()) {
-                    clickSlotAsync(index, 0, ClickType.PICKUP);
+                    clickSlotAsync(index, 0, ContainerInput.PICKUP);
                 }
                 return true;
             });
@@ -204,9 +204,9 @@ public class InvTasks {
                 }
                 if (!handler.getCarried().isEmpty()) {
 
-                    clickSlotAsync(-999, 0, ClickType.PICKUP);
+                    clickSlotAsync(-999, 0, ContainerInput.PICKUP);
                 }
-                clickSlotAsync(index, 0, ClickType.QUICK_MOVE);
+                clickSlotAsync(index, 0, ContainerInput.QUICK_MOVE);
                 return true;
             });
         }
@@ -376,11 +376,11 @@ public class InvTasks {
     public static void quickMoveSlotOrDrop(AbstractContainerMenu handler, int slot) {
         if (!isScreenHandlerValid(handler)) return;
         if (!handler.getCarried().isEmpty()) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, -999, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, -999, 0, ContainerInput.PICKUP, mc.player);
         }
         quickMoveSlot(handler, slot, true, false);
         if (!handler.getSlot(slot).getItem().isEmpty()) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 1, ClickType.THROW, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, slot, 1, ContainerInput.THROW, mc.player);
         }
     }
 
@@ -505,7 +505,7 @@ public class InvTasks {
         if (!isScreenHandlerValid(handler)) return;
         // 操作前先清空指针
         if (!handler.getCarried().isEmpty()) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, -999, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, -999, 0, ContainerInput.PICKUP, mc.player);
         }
         ItemStack stackAt = handler.getSlot(toSlot).getItem();
         int toAmount = toAmountAdd;
@@ -516,11 +516,11 @@ public class InvTasks {
                 // 不要动
                 if (!removeExist) return;
                 // remove stackAt
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, toSlot, 1, ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, toSlot, 1, ContainerInput.QUICK_MOVE, mc.player);
                 // 不是哥们怎么没取完啊
                 if (!handler.getSlot(toSlot).getItem().isEmpty()) {
                     // 看我给你丢出去
-                    mc.gameMode.handleInventoryMouseClick(handler.containerId, toSlot, 1, ClickType.THROW, mc.player);
+                    mc.gameMode.handleContainerInput(handler.containerId, toSlot, 1, ContainerInput.THROW, mc.player);
                 }
             }
         }
@@ -645,10 +645,10 @@ public class InvTasks {
 
     @ApiMethod
     public static void moveStackFromTo(AbstractContainerMenu handler, int fromIndex, int toSlot) {
-        clickSlotAsync(fromIndex, 0, ClickType.PICKUP);
-        clickSlotAsync(toSlot, 0, ClickType.PICKUP);
+        clickSlotAsync(fromIndex, 0, ContainerInput.PICKUP);
+        clickSlotAsync(toSlot, 0, ContainerInput.PICKUP);
         if (!handler.getCarried().isEmpty()) {
-            clickSlotAsync(fromIndex, 0, ClickType.PICKUP);
+            clickSlotAsync(fromIndex, 0, ContainerInput.PICKUP);
         }
     }
 
@@ -681,38 +681,38 @@ public class InvTasks {
                     int distanceToHalf = Math.abs(halfTrans - amount);
                     int minDelta = Math.min(Math.min(amount, currentFromAmount - amount), distanceToHalf);
                     if (minDelta == amount) {
-                        clickSlotAsync(fromIndex, 0, ClickType.PICKUP);
+                        clickSlotAsync(fromIndex, 0, ContainerInput.PICKUP);
                         for (var i = 0; i < amount; ++i) {
-                            clickSlotAsync(toSlot, 1, ClickType.PICKUP);
+                            clickSlotAsync(toSlot, 1, ContainerInput.PICKUP);
                         }
                         if (!handler.getCarried().isEmpty()) {
-                            clickSlotAsync(fromIndex, 0, ClickType.PICKUP);
+                            clickSlotAsync(fromIndex, 0, ContainerInput.PICKUP);
                         }
                         return;
                     } else if (minDelta == currentFromAmount - amount) {
-                        clickSlotAsync(fromIndex, 0, ClickType.PICKUP);
+                        clickSlotAsync(fromIndex, 0, ContainerInput.PICKUP);
                         for (int i = 0; i < minDelta; ++i) {
-                            clickSlotAsync(fromIndex, 1, ClickType.PICKUP);
+                            clickSlotAsync(fromIndex, 1, ContainerInput.PICKUP);
                         }
-                        clickSlotAsync(toSlot, 0, ClickType.PICKUP);
+                        clickSlotAsync(toSlot, 0, ContainerInput.PICKUP);
                         return;
                     } else {
                         //
                         if (halfTrans <= amount) {
-                            clickSlotAsync(fromIndex, 1, ClickType.PICKUP);
-                            clickSlotAsync(toSlot, 0, ClickType.PICKUP);
+                            clickSlotAsync(fromIndex, 1, ContainerInput.PICKUP);
+                            clickSlotAsync(toSlot, 0, ContainerInput.PICKUP);
                             // 通过计算currentTo增长了多少来更新amount
                             amount = amount - currentTo.getItem().getCount() + currentToAmount;
                             currentToAmount = currentTo.getItem().getCount();
                             currentFromAmount = currentFrom.getItem().getCount();
                             continue;
                         } else {
-                            clickSlotAsync(fromIndex, 1, ClickType.PICKUP);
+                            clickSlotAsync(fromIndex, 1, ContainerInput.PICKUP);
                             int trans = (currentFromAmount + 1) / 2 - amount;
                             for (int i = 0; i < trans; ++i) {
-                                clickSlotAsync(fromIndex, 1, ClickType.PICKUP);
+                                clickSlotAsync(fromIndex, 1, ContainerInput.PICKUP);
                             }
-                            clickSlotAsync(toSlot, 0, ClickType.PICKUP);
+                            clickSlotAsync(toSlot, 0, ContainerInput.PICKUP);
                             return;
                         }
                     }
@@ -727,8 +727,14 @@ public class InvTasks {
         getChestHistory().openInventoryCacheScreen();
     }
 
-    public static final ItemStack INV_ICON_UNKNOWN = new ItemStack(Items.BARRIER);
-    private static final ItemStack INV_ICON_NO_ITEM = new ItemStack(Items.BEDROCK);
+    private static class InventoryIconHolder {
+        private static final ItemStack UNKNOWN = new ItemStack(Items.BARRIER);
+        private static final ItemStack NO_ITEM = new ItemStack(Items.BEDROCK);
+    }
+
+    public static ItemStack getUnknownInventoryIcon() {
+        return InventoryIconHolder.UNKNOWN;
+    }
 
     public static ItemStack generateIconForScreen(AbstractContainerScreen<?> screen) {
         if (screen instanceof TileInventory tile && !tile.isVirtual()) {
@@ -739,14 +745,14 @@ public class InvTasks {
                     return new ItemStack(itemType);
                 }
             }
-            return INV_ICON_NO_ITEM;
+            return InventoryIconHolder.NO_ITEM;
         }
-        return INV_ICON_UNKNOWN;
+        return getUnknownInventoryIcon();
     }
     // suppress random source use when dropItem
     public static final ThreadLocal<Boolean> SUPPRESS_DROPITEM_SPAWN = ThreadLocal.withInitial(() -> false);
 
-    public static void clickSlotAsync(int slotId, int button, ClickType actionType) {
+    public static void clickSlotAsync(int slotId, int button, ContainerInput actionType) {
         if (mc.player == null) return;
         // handler or player inv
 
@@ -761,7 +767,7 @@ public class InvTasks {
                 // use fake screen handler
                 mc.player.containerMenu = screenHandler;
             }
-            mc.gameMode.handleInventoryMouseClick(syncId, slotId, button, actionType, mc.player);
+            mc.gameMode.handleContainerInput(syncId, slotId, button, actionType, mc.player);
         } finally {
             if (shouldReplace) {
                 mc.player.containerMenu = currentHandler;

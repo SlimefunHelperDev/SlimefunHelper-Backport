@@ -151,7 +151,7 @@ public final class Populator {
         List<PredictedChest> predicted = new ArrayList<>();
         for (ChunkPos chunk : targetChunks) {
             Optional<MinecraftWorldgenRandom> random =
-                    decorationRandom(chunk.x, chunk.z, Identifier.withDefaultNamespace("ancient_city"));
+                    decorationRandom(chunk.x(), chunk.z(), Identifier.withDefaultNamespace("ancient_city"));
             if (random.isEmpty()) {
                 continue;
             }
@@ -160,8 +160,8 @@ public final class Populator {
                 AncientCityStructureGenerator.Result start = reference.value();
                 for (AncientCityStructureGenerator.Piece piece : start.pieces()) {
                     for (AncientCityChestTemplateData.WorldChest chest : piece.chests()) {
-                        if (Math.floorDiv(chest.position().getX(), 16) != chunk.x
-                                || Math.floorDiv(chest.position().getZ(), 16) != chunk.z) {
+                        if (Math.floorDiv(chest.position().getX(), 16) != chunk.x()
+                                || Math.floorDiv(chest.position().getZ(), 16) != chunk.z()) {
                             continue;
                         }
                         if (!canPlaceAncientCityChest(chest, terrain, placeableChestCache)) {
@@ -284,7 +284,7 @@ public final class Populator {
             ChunkPos chunkKey = new ChunkPos(Math.floorDiv(position.getX(), 16), Math.floorDiv(position.getZ(), 16));
             MinecraftWorldgenRandom chestRandom = chestChunkRandoms.get(chunkKey);
             if (chestRandom == null) {
-                Optional<MinecraftWorldgenRandom> random = decorationRandom(chunkKey.x, chunkKey.z, DESERT_PYRAMID);
+                Optional<MinecraftWorldgenRandom> random = decorationRandom(chunkKey.x(), chunkKey.z(), DESERT_PYRAMID);
                 if (random.isEmpty()) {
                     return Optional.empty();
                 }
@@ -354,7 +354,7 @@ public final class Populator {
         Objects.requireNonNull(terrain);
         return generateRuinedPortal(structure, terrain).flatMap(variant -> {
             ChunkPos chunk = variant.templatePlacementChunk(structure);
-            return decorationRandom(chunk.x, chunk.z, variant.structureId());
+            return decorationRandom(chunk.x(), chunk.z(), variant.structureId());
         });
     }
 
@@ -363,7 +363,7 @@ public final class Populator {
         Objects.requireNonNull(terrain);
         return generateRuinedPortal(structure, terrain).flatMap(variant -> {
             ChunkPos chunk = variant.templatePlacementChunk(structure);
-            return decorationRandom(chunk.x, chunk.z, variant.structureId());
+            return decorationRandom(chunk.x(), chunk.z(), variant.structureId());
         });
     }
 
@@ -435,7 +435,7 @@ public final class Populator {
                 return List.of();
             }
             ChunkPos chunk = portal.templatePlacementChunk(structure);
-            Optional<MinecraftWorldgenRandom> random = decorationRandom(chunk.x, chunk.z, structureId);
+            Optional<MinecraftWorldgenRandom> random = decorationRandom(chunk.x(), chunk.z(), structureId);
             if (random.isEmpty()) {
                 return List.of();
             }
@@ -594,7 +594,7 @@ public final class Populator {
 
         List<PredictedChest> predicted = new ArrayList<>();
         for (ChunkPos chunk : targetChunks) {
-            Optional<MinecraftWorldgenRandom> chunkRandom = decorationRandom(chunk.x, chunk.z, END_CITY);
+            Optional<MinecraftWorldgenRandom> chunkRandom = decorationRandom(chunk.x(), chunk.z(), END_CITY);
             if (chunkRandom.isEmpty()) {
                 return Optional.empty();
             }
@@ -603,8 +603,8 @@ public final class Populator {
                 EndCityResult start = reference.value();
                 for (EndCityMarkerPosition marker : start.chests()) {
                     if (marker.generated()
-                            && Math.floorDiv(marker.position().getX(), 16) == chunk.x
-                            && Math.floorDiv(marker.position().getZ(), 16) == chunk.z) {
+                            && Math.floorDiv(marker.position().getX(), 16) == chunk.x()
+                            && Math.floorDiv(marker.position().getZ(), 16) == chunk.z()) {
                         predicted.add(new PredictedChest(
                                 marker.position(),
                                 END_CITY_LOOT,

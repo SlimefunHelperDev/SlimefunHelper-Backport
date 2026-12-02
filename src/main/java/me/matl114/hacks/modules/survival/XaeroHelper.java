@@ -158,7 +158,7 @@ public class XaeroHelper extends BaseModule {
             LongSet longs = new LongOpenHashSet(chunkPos.size());
             for (var re : chunkPos) {
                 for (var i = 0; i < 4; ++i) {
-                    long lv = packEdge(re.x, re.z, dx[i], dz[i]);
+                    long lv = packEdge(re.x(), re.z(), dx[i], dz[i]);
                     if (longs.contains(lv)) {
                         longs.remove(lv);
                     } else {

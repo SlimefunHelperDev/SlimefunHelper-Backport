@@ -5,7 +5,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 import net.minecraft.world.entity.Entity;
 
-public class Packet_v1_21_11 implements VPacket {
+public class Packet_v26_1 implements VPacket {
 
     @Override
     public ServerboundMovePlayerPacket createOnGroundOnly(boolean isOnGround, boolean collision) {

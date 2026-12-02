@@ -200,8 +200,10 @@ public class PacketDebugger extends BaseModule {
                     debug(
                             "Send",
                             simplifyId(type.type().id()),
-                            ((Enum) interact.action.getType()).name(),
-                            interact.entityId,
+                            interact.hand() == null
+                                    ? "ATTACK"
+                                    : interact.location() == null ? "INTERACT" : "INTERACT_AT",
+                            interact.entityId(),
                             timeStr);
                 } else if (type instanceof ServerboundPlayerCommandPacket ccmd) {
                     debug("Send", simplifyId(type.type().id()), ccmd.getAction().name(), timeStr);

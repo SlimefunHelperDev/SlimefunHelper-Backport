@@ -213,9 +213,9 @@ public class XaeroMapScanner extends BaseModule {
             int range = scanner.chunkRange.get();
             for (var x = -range; x <= range; ++x) {
                 for (var z = -range; z <= range; ++z) {
-                    long longValue = ChunkPos.asLong(pos.x + x, pos.z + z);
+                    long longValue = ChunkPos.pack(pos.x() + x, pos.z() + z);
                     if (chunkMap.containsKey(longValue)) {
-                        ret.add(new ChunkPos(pos.x + x, pos.z + z));
+                        ret.add(new ChunkPos(pos.x() + x, pos.z() + z));
                     }
                 }
             }
@@ -229,9 +229,9 @@ public class XaeroMapScanner extends BaseModule {
             int range = scanner.chunkRange.get();
             for (var x = -range; x <= range; ++x) {
                 for (var z = -range; z <= range; ++z) {
-                    long longValue = ChunkPos.asLong(pos.x + x, pos.z + z);
+                    long longValue = ChunkPos.pack(pos.x() + x, pos.z() + z);
                     if (chunkMap.get(longValue) > 5) {
-                        ret.add(new ChunkPos(pos.x + x, pos.z + z));
+                        ret.add(new ChunkPos(pos.x() + x, pos.z() + z));
                     }
                 }
             }
@@ -370,7 +370,7 @@ public class XaeroMapScanner extends BaseModule {
 
         private List<FPoint> toPoints(Set<ChunkPos> chunkWithNewChunks) {
             return chunkWithNewChunks.stream()
-                    .map(s -> new FPoint(16.0 * s.x + 8.0D, 16.0 * s.z + 8.0D))
+                    .map(s -> new FPoint(16.0 * s.x() + 8.0D, 16.0 * s.z() + 8.0D))
                     .toList();
         }
 
@@ -380,8 +380,8 @@ public class XaeroMapScanner extends BaseModule {
             int count = 0;
             for (ChunkPos pos : chunks) {
                 // 取区块中心的世界坐标 (区块坐标 * 16 + 8)
-                sumX += pos.x * 16.0 + 8.0;
-                sumZ += pos.z * 16.0 + 8.0;
+                sumX += pos.x() * 16.0 + 8.0;
+                sumZ += pos.z() * 16.0 + 8.0;
                 count++;
             }
             return new FPoint(sumX / count, sumZ / count);

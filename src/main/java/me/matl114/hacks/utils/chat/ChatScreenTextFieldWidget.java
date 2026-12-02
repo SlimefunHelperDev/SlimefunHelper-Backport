@@ -3,7 +3,7 @@ package me.matl114.hacks.utils.chat;
 import me.matl114.accessors.access.ChatScreenAccess;
 import me.matl114.hacks.ChatTasks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
@@ -28,13 +28,13 @@ public class ChatScreenTextFieldWidget extends EditBox {
                 .append(ChatScreenAccess.of(chatScreen).getSuggestor().getNarrationMessage());
     }
 
-    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         if (ChatTasks.getChatTools().obfLogin.get()) {
             if (!ChatTasks.getChatExtra().onChatObfRender(this, context, mouseX, mouseY, deltaTicks)) {
-                super.renderWidget(context, mouseX, mouseY, deltaTicks);
+                super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
             }
         } else {
-            super.renderWidget(context, mouseX, mouseY, deltaTicks);
+            super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
         }
     }
 

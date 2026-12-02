@@ -28,25 +28,35 @@ public interface ItemStackData {
 
     public ItemStack getIcon();
 
-    static ItemStack FAILURE = CustomItemStackBuilder.builder()
-            .type(Items.BARRIER)
-            .amount(1)
-            .name("&c物品解析失败")
-            .lore()
-            .append("")
-            .append("&7详细信息请检查日志")
-            .endLore()
-            .build();
+    static ItemStack failureIcon() {
+        return DefaultIcons.FAILURE;
+    }
 
-    static ItemStack MISSING = CustomItemStackBuilder.builder()
-            .type(Items.STRUCTURE_VOID)
-            .amount(1)
-            .name("&c物品索引缺失")
-            .lore()
-            .append("")
-            .append("&7请修复item-database.nbt")
-            .endLore()
-            .build();
+    static ItemStack missingIcon() {
+        return DefaultIcons.MISSING;
+    }
+
+    final class DefaultIcons {
+        static ItemStack FAILURE = CustomItemStackBuilder.builder()
+                .type(Items.BARRIER)
+                .amount(1)
+                .name("&c物品解析失败")
+                .lore()
+                .append("")
+                .append("&7详细信息请检查日志")
+                .endLore()
+                .build();
+
+        static ItemStack MISSING = CustomItemStackBuilder.builder()
+                .type(Items.STRUCTURE_VOID)
+                .amount(1)
+                .name("&c物品索引缺失")
+                .lore()
+                .append("")
+                .append("&7请修复item-database.nbt")
+                .endLore()
+                .build();
+    }
 
     public static ItemStack deserialize(JsonElement json) {
         if (json.isJsonObject()) {
@@ -242,7 +252,7 @@ public interface ItemStackData {
             if (valid) {
                 return stack;
             } else {
-                return FAILURE;
+                return failureIcon();
             }
         }
 
@@ -353,7 +363,7 @@ public interface ItemStackData {
 
         @Override
         public ItemStack getIcon() {
-            return MISSING;
+            return missingIcon();
         }
 
         public boolean equals(Object obj) {

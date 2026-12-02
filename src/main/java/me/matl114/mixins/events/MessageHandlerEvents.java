@@ -1,5 +1,6 @@
 package me.matl114.mixins.events;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -13,10 +14,10 @@ import me.matl114.events.impl.ChatRecv;
 import me.matl114.versioned.api.VRecord;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.GuiMessageTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.ChatListener;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
@@ -38,12 +39,27 @@ public abstract class MessageHandlerEvents {
     private Minecraft minecraft;
 
     @WrapOperation(
-            method = "method_45745",
+            method = "handleSystemMessage",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;)V"))
+                                    "Lnet/minecraft/client/gui/components/ChatComponent;addServerSystemMessage(Lnet/minecraft/network/chat/Component;)V"))
+    private void onServerSystemChatReceive(ChatComponent instance, Component message, Operation<Void> original) {
+        onProfilelessChatReceive(instance, message, original);
+    }
+
+    @WrapOperation(
+            method = "handleSystemMessage",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/gui/components/ChatComponent;addClientSystemMessage(Lnet/minecraft/network/chat/Component;)V"))
+    private void onClientSystemChatReceive(ChatComponent instance, Component message, Operation<Void> original) {
+        onProfilelessChatReceive(instance, message, original);
+    }
+
     private void onProfilelessChatReceive(ChatComponent instance, Component message, Operation<Void> original) {
         Event<ChatRecv> recv = new Event<>(
                 new ChatRecv(message, Optional.empty(), Optional.empty(), false, Optional.empty()), true, false);
@@ -54,15 +70,8 @@ public abstract class MessageHandlerEvents {
         original.call(instance, recv.context.text());
     }
 
-    @WrapOperation(
-            method = "method_45749",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/multiplayer/chat/ChatListener;showMessageToPlayer(Lnet/minecraft/network/chat/ChatType$Bound;Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/network/chat/Component;Lcom/mojang/authlib/GameProfile;ZLjava/time/Instant;)Z"))
+    @WrapMethod(method = "showMessageToPlayer")
     private boolean onProcessInternalChatMessaage(
-            ChatListener instance,
             ChatType.Bound params,
             PlayerChatMessage message,
             Component decorated,
@@ -84,17 +93,16 @@ public abstract class MessageHandlerEvents {
             this.previousMessageTime = Util.getMillis();
             return true;
         }
-        return original.call(
-                instance, params, message, recv.context.text(), sender, onlyShowSecureChat, receptionTimestamp);
+        return original.call(params, message, recv.context.text(), sender, onlyShowSecureChat, receptionTimestamp);
     }
 
     @WrapOperation(
-            method = "method_53489",
+            method = "lambda$handleChatMessageError$0",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V"))
+                                    "Lnet/minecraft/client/gui/components/ChatComponent;addPlayerMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V"))
     private void onUnverifiedMessageReceive(
             ChatComponent instance,
             Component message,

@@ -16,7 +16,7 @@ import javax.annotation.Nonnull;
 import me.matl114.bukkit.BukkitItemStackUtils;
 import me.matl114.versioned.api.VHideFlag;
 import me.matl114.versioned.api.VItem;
-import me.matl114.versioned.impl.TooltipHideFlag_v1_21_11;
+import me.matl114.versioned.impl.TooltipHideFlag_v26_1;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientRegistryLayer;
@@ -58,7 +58,7 @@ public class ItemStackUtils {
     }
 
     public static VHideFlag[] getHideFlags() {
-        return TooltipHideFlag_v1_21_11.values();
+        return TooltipHideFlag_v26_1.values();
     }
 
     public static Predicate<ItemStack> componentPredicate(DataComponentType<?> type) {

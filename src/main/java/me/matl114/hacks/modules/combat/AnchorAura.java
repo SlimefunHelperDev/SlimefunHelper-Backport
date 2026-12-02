@@ -209,12 +209,14 @@ public class AnchorAura extends BaseModule {
                     if (!hasAnchor && !hasGlowStone) {
                         logI18N(
                                 "message.module.anchor-arua.no-item.double",
-                                Items.RESPAWN_ANCHOR.getName(),
-                                Items.GLOWSTONE.getName());
+                                new ItemStack(Items.RESPAWN_ANCHOR).getHoverName(),
+                                new ItemStack(Items.GLOWSTONE).getHoverName());
                     } else if (!hasAnchor) {
-                        logI18N("message.module.anchor-arua.no-item", Items.RESPAWN_ANCHOR.getName());
+                        logI18N(
+                                "message.module.anchor-arua.no-item",
+                                new ItemStack(Items.RESPAWN_ANCHOR).getHoverName());
                     } else {
-                        logI18N("message.module.anchor-arua.no-item", Items.GLOWSTONE.getName());
+                        logI18N("message.module.anchor-arua.no-item", new ItemStack(Items.GLOWSTONE).getHoverName());
                     }
                 });
             }

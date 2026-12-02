@@ -1077,7 +1077,7 @@ public class StructureLabel extends BaseModule {
                 z,
                 desertPyramid ? "Desert Pyramid" : "Ruined Portal",
                 desertPyramid ? "DP" : "RP",
-                isVisitedChunk(new ChunkPos(position))
+                isVisitedChunk(ChunkPos.containing(position))
                         ? ChatFormatting.GRAY.ordinal()
                         : desertPyramid ? desertPyramidColorId.get() : ruinedPortalColorId.get(),
                 0,
@@ -1216,7 +1216,7 @@ public class StructureLabel extends BaseModule {
                 if (dx * dx + dz * dz >= 128L * 128L) {
                     continue;
                 }
-                if (markChunkVisited(new ChunkPos(position))) {
+                if (markChunkVisited(ChunkPos.containing(position))) {
                     changed = true;
                 }
             }

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -20,7 +19,6 @@ import java.util.OptionalInt;
 import me.matl114.plugins.MainPlugin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -38,13 +36,13 @@ public final class MaskPostRenderer {
                     .withLocation(MainPlugin.identifier("pipeline/mask_capture"))
                     .withFragmentShader(MainPlugin.identifier("core/mask_capture"))
                     .withCull(false)
-                    .withDepthWrite(false)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
     private static final RenderPipeline SOLID =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/mask_solid"))
                     .withCull(false)
-                    .withDepthWrite(false)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
     private static final RenderPipeline FACE = postPipeline("pipeline/mask_face", "core/mask_face");
     private static final RenderPipeline OUTLINE = postPipeline("pipeline/mask_outline", "core/mask_outline");
@@ -53,7 +51,6 @@ public final class MaskPostRenderer {
     private TextureTarget framebuffer;
     private final OutputTarget target = new OutputTarget("model_mask", () -> framebuffer);
     private RenderType solidLayer;
-    private PerspectiveProjectionMatrixBuffer projection;
 
     public record Quad(Vec3[] vertices, float[] u, float[] v, Identifier texture) {}
 
@@ -64,9 +61,8 @@ public final class MaskPostRenderer {
                 .withFragmentShader(MainPlugin.identifier(fragment))
                 .withSampler("InSampler")
                 .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                .withBlend(BlendFunction.TRANSLUCENT)
-                .withDepthWrite(false)
-                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withDepthStencilState(java.util.Optional.empty())
                 .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
                 .build());
     }
@@ -86,7 +82,7 @@ public final class MaskPostRenderer {
         modelView.pushMatrix();
         modelView.set(modelViewMatrix);
         try {
-            RenderSystem.setProjectionMatrix(projection.getBuffer(projectionMatrix), ProjectionType.PERSPECTIVE);
+            RenderSystem.setProjectionMatrix(RenderSystem.getProjectionMatrixBuffer(), ProjectionType.PERSPECTIVE);
             try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
                 MultiBufferSource.BufferSource consumers = MultiBufferSource.immediate(allocator);
                 for (Quad quad : quads) {
@@ -113,7 +109,6 @@ public final class MaskPostRenderer {
     private void ensureFramebuffer(int width, int height) {
         if (framebuffer == null) {
             framebuffer = new TextureTarget("Model mask", width, height, false);
-            projection = new PerspectiveProjectionMatrixBuffer("model mask");
             solidLayer = RenderType.create(
                     "model_mask_solid",
                     RenderSetup.builder(SOLID).setOutputTarget(target).createRenderSetup());

@@ -57,7 +57,8 @@ public class PacketOrderManager extends BaseModule {
     }
 
     public void onInteract(Event<ServerboundInteractPacket> event) {
-        String name = ((Enum) event.context.action.getType()).name();
+        String name =
+                event.context.hand() == null ? "ATTACK" : event.context.location() == null ? "INTERACT" : "INTERACT_AT";
         if (Objects.equals(name, "ATTACK")) {
             attacking = true;
         } else {

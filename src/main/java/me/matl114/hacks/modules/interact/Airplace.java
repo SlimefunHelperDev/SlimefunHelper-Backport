@@ -29,7 +29,7 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -345,10 +345,10 @@ public class Airplace extends BaseModule {
                         .containerMenu
                         .findSlot(mc.player.getInventory(), currentTask.selectedSlot)
                         .orElse(-1);
-                mc.gameMode.handleInventoryMouseClick(
-                        mc.player.containerMenu.containerId, hotbarIndex, 40, ClickType.SWAP, mc.player);
-                mc.gameMode.handleInventoryMouseClick(
-                        mc.player.containerMenu.containerId, hotbarIndex, 40, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        mc.player.containerMenu.containerId, hotbarIndex, 40, ContainerInput.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        mc.player.containerMenu.containerId, hotbarIndex, 40, ContainerInput.SWAP, mc.player);
 
             } finally {
                 mc.player.setItemInHand(currentTask.hand, stackCopy);

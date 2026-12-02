@@ -7,13 +7,11 @@ public interface PlayerInteractEntityC2SPacketAccess {
 
     int getEntityId();
 
-    void setType(ServerboundInteractPacket.Action type);
-
     void setPlayerSneaking(boolean playerSneaking);
 
     boolean isAttack();
 
     static PlayerInteractEntityC2SPacketAccess of(ServerboundInteractPacket packet) {
-        return (PlayerInteractEntityC2SPacketAccess) packet;
+        return (PlayerInteractEntityC2SPacketAccess) (Object) packet;
     }
 }

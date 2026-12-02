@@ -141,7 +141,7 @@ public class TargetCommand extends BaseModule {
                     p.sendMessage(Component.literal("Pos: ").append(ChatUtils.getDisplayedLocation(pos.pos())));
                 } else if (waypointData instanceof WorldUtils.WaypointData.Chunk chunk) {
                     ChunkPos chunkPos = chunk.pos();
-                    Vec3 pos = new Vec3(chunkPos.x << 4, 64, chunkPos.z << 4);
+                    Vec3 pos = new Vec3(chunkPos.x() << 4, 64, chunkPos.z() << 4);
                     p.sendMessage(Component.literal("Pos: ").append(ChatUtils.getDisplayedLocation(pos)));
                 }
             }
@@ -184,8 +184,8 @@ public class TargetCommand extends BaseModule {
                 PlayerStateManager.setPlayerRotationSafe(mc.player, rotate);
             } else if (waypointData instanceof WorldUtils.WaypointData.Chunk chunk) {
                 ChunkPos chunkPos = chunk.pos();
-                Vec2 rotate = new Vec2(
-                        (float) ((chunkPos.x << 4) - mc.player.getX()), (float) ((chunkPos.z << 4) - mc.player.getZ()));
+                Vec2 rotate = new Vec2((float) ((chunkPos.x() << 4) - mc.player.getX()), (float)
+                        ((chunkPos.z() << 4) - mc.player.getZ()));
                 PlayerStateManager.setPlayerYawSafe(mc.player, rotate);
             } else if (waypointData instanceof WorldUtils.WaypointData.Direction direction) {
                 PlayerStateManager.setPlayerYawSafe(mc.player, (float) direction.azimuth() * 57.29578f);

@@ -32,7 +32,7 @@ public final class OutlineRenderer {
     }
 
     private void draw(Iterable<? extends Quad> quads, int color, boolean flush) {
-        OutlineBufferSource vertexConsumers = Render_v1_21_11.getOutlineVCP();
+        OutlineBufferSource vertexConsumers = Render_v26_1.getOutlineVCP();
         vertexConsumers.setColor(color);
         PoseStack matrices = new PoseStack();
         PoseStack.Pose matrix = matrices.last();

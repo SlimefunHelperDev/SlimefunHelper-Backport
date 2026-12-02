@@ -4,9 +4,10 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import me.matl114.hacks.RenderTasks;
 import me.matl114.utils.ColorUtils;
+import me.matl114.versioned.accessors.GuiGraphicsExtractorAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -19,16 +20,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LoadingOverlay.class)
 public abstract class SplashOverlayMixin {
     @Inject(
-            method = "render",
+            method = "extractRenderState",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/GuiGraphics;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V",
+                                    "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V",
                             ordinal = 1,
                             shift = At.Shift.AFTER))
     private void onRenderOverlay(
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             int mouseX,
             int mouseY,
             float deltaTicks,
@@ -41,23 +42,24 @@ public abstract class SplashOverlayMixin {
             int j = context.guiHeight();
             int color = RenderTasks.getCustomOverlay().color.get();
             context.fillGradient(0, 0, i, j, color, color);
-            context.innerBlit(
-                    RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA,
-                    identifier,
-                    0,
-                    i,
-                    0,
-                    j,
-                    0,
-                    1,
-                    0,
-                    1,
-                    ColorUtils.withAlphaInt(-1, alpha));
+            GuiGraphicsExtractorAccess.of(context)
+                    .slimefunhelper$innerBlit(
+                            RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA,
+                            identifier,
+                            0,
+                            i,
+                            0,
+                            j,
+                            0,
+                            1,
+                            0,
+                            1,
+                            ColorUtils.withAlphaInt(-1, alpha));
         }
     }
 
     @ModifyExpressionValue(
-            method = "drawProgressBar",
+            method = "extractProgressBar",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;color(IIII)I"))
     private int onOverrideProgressbar(int original, @Local(ordinal = 5) int j) {
         return RenderTasks.getCustomOverlay().colorProgressbar.get().withAlpha(j);

@@ -172,7 +172,7 @@ public class WorldScanner extends BaseModule {
         while (iter.hasNext()) {
             var entry = iter.next();
             var key = entry.getKey();
-            ChunkAccess chunk = mc.level.getChunkSource().getChunkNow(key.x, key.z);
+            ChunkAccess chunk = mc.level.getChunkSource().getChunkNow(key.x(), key.z());
             if (chunk == null) {
                 iter.remove();
             } else {
@@ -224,8 +224,8 @@ public class WorldScanner extends BaseModule {
                     int cnt = 0;
                     TracingOption option = this.option.get();
                     for (ChunkPos chunkKey : chunkKeys) {
-                        if (Math.abs(chunkPos.x - chunkKey.x) <= radius
-                                && Math.abs(chunkPos.z - chunkKey.z) <= radius) {
+                        if (Math.abs(chunkPos.x() - chunkKey.x()) <= radius
+                                && Math.abs(chunkPos.z() - chunkKey.z()) <= radius) {
                             Map<BlockPos, BlockState> stateMap = currentSearchingResult.get(chunkKey);
                             for (var entry : stateMap.entrySet()) {
                                 BlockState state = entry.getValue();

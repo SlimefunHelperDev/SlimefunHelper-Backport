@@ -85,7 +85,7 @@ public class ElytraGrimAccelerate extends BaseModule implements LegalMovementMan
     public void onVcUpdate(Event<ClientboundSetEntityMotionPacket> event) {
 
         // todo: fix it
-        if (mc.player != null && event.context.getId() == mc.player.getId()) {
+        if (mc.player != null && event.context.id() == mc.player.getId()) {
             // Debug.chat("Accept velocity", velocity, Tasks.getTick());
             if (lastWorkingTick + 10 > Tasks.getTick()) {}
         }

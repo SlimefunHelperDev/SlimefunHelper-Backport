@@ -245,7 +245,7 @@ public class ShulkerDisplay extends BaseModule {
     private void renderPreview(VDrawContext context, ItemStack shulker, double x, double y, boolean selected) {
         var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return;
-        renderPreview(context, shulker, container.items, false, x, y, selected);
+        renderPreview(context, shulker, container.allItemsCopyStream().toList(), false, x, y, selected);
     }
 
     private void renderPreview(
@@ -267,10 +267,10 @@ public class ShulkerDisplay extends BaseModule {
         try {
             context.getMatrices().translate((float) x, (float) y);
             switch (previewMode.get()) {
-                case TEXTURE -> renderElement(
-                        context, new PlateElement(false, sampler), previewWidth, previewHeight, 0, 0);
-                case BACKGROUND -> renderElement(
-                        context, new ColorLabelElement(sampler), previewWidth, previewHeight, 0, 0);
+                case TEXTURE ->
+                    renderElement(context, new PlateElement(false, sampler), previewWidth, previewHeight, 0, 0);
+                case BACKGROUND ->
+                    renderElement(context, new ColorLabelElement(sampler), previewWidth, previewHeight, 0, 0);
                 case TRANSPARENT -> {}
             }
 
@@ -298,7 +298,7 @@ public class ShulkerDisplay extends BaseModule {
         var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return List.of();
         Map<ItemStackSample, Integer> itemCounts = new LinkedHashMap<>();
-        for (ItemStack item : container.items) {
+        for (ItemStack item : container.allItemsCopyStream().toList()) {
             if (!item.isEmpty()) itemCounts.merge(ItemStackSample.of(item), item.getCount(), Integer::sum);
         }
         List<ItemStack> compressed = new ArrayList<>(itemCounts.size());

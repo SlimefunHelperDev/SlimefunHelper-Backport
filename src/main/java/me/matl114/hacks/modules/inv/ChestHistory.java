@@ -322,7 +322,7 @@ public class ChestHistory extends BaseModule {
             var entry = iterator.next();
             if (entry.getKey().isInRenderRange(location, AUTO_REFRESH_RANGE)) {
                 var chunkPos = entry.getKey().getChunk();
-                if (!WorldUtils.isServerChunkLoaded(chunkPos.x, chunkPos.z)) {
+                if (!WorldUtils.isServerChunkLoaded(chunkPos.x(), chunkPos.z())) {
                     continue;
                 }
                 Block chestType = entry.getValue().getKey();

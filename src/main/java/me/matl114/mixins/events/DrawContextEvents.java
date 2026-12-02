@@ -7,15 +7,15 @@ import me.matl114.events.RenderListener;
 import me.matl114.events.impl.TooltipsRender;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(GuiGraphics.class)
+@Mixin(GuiGraphicsExtractor.class)
 public abstract class DrawContextEvents {
-    @WrapMethod(method = "renderTooltip")
+    @WrapMethod(method = "tooltip")
     private void onRenderTooltip(
             Font textRenderer,
             List<ClientTooltipComponent> components,
@@ -24,8 +24,8 @@ public abstract class DrawContextEvents {
             ClientTooltipPositioner positioner,
             @org.jspecify.annotations.Nullable Identifier texture,
             Operation<Void> original) {
-        TooltipsRender tooltipRender =
-                new TooltipsRender(VDrawContext.of((GuiGraphics) (Object) this), components, x, y, positioner, texture);
+        TooltipsRender tooltipRender = new TooltipsRender(
+                VDrawContext.of((GuiGraphicsExtractor) (Object) this), components, x, y, positioner, texture);
         RenderListener.getRenderTooltipEvent().broadcast(tooltipRender);
         original.call(textRenderer, components, tooltipRender.x, tooltipRender.y, positioner, texture);
     }

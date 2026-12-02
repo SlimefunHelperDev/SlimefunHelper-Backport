@@ -344,7 +344,8 @@ public class RenderOptimize extends BaseModule {
             int chunkZ = cameraBlock.getZ() >> 4;
             for (var chunk : CommonUtils.chunks(false)) {
                 ChunkPos cpos = chunk.getPos();
-                if (Math.abs(cpos.x - chunkX) <= maxChunkDistance && Math.abs(cpos.z - chunkZ) <= maxChunkDistance) {
+                if (Math.abs(cpos.x() - chunkX) <= maxChunkDistance
+                        && Math.abs(cpos.z() - chunkZ) <= maxChunkDistance) {
                     for (var entry : ChunkAccess.of(chunk).blockEntityEntries()) {
                         BlockPos blockPos = entry.getKey();
                         AABB box = AABB.unitCubeFromLowerCorner(Vec3.atLowerCornerOf(blockPos));

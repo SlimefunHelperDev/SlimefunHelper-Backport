@@ -1,6 +1,6 @@
 package me.matl114.versioned.api;
 
-import me.matl114.versioned.impl.Packet_v1_21_11;
+import me.matl114.versioned.impl.Packet_v26_1;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
@@ -70,7 +70,7 @@ public interface VPacket {
     }
 
     public static Vec3 getVelocity(ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacket) {
-        return entityVelocityUpdateS2CPacket.getMovement();
+        return entityVelocityUpdateS2CPacket.movement();
     }
 
     /**
@@ -100,7 +100,7 @@ public interface VPacket {
     /**
      * 获取当前版本的 VPacket 实例
      */
-    public static final VPacket instance = new Packet_v1_21_11();
+    public static final VPacket instance = new Packet_v26_1();
 
     private static VPacket getInstance() {
         // 这里应该根据实际版本检测逻辑来返回正确的实现

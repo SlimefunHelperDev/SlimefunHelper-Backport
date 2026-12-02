@@ -193,15 +193,15 @@ public abstract class ScreenEvents extends AbstractContainerEventHandler impleme
     }
 
     @Inject(
-            method = "renderWithTooltipAndSubtitles",
+            method = "extractRenderStateWithTooltipAndSubtitles",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screens/Screen;renderBackground(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+                                    "Lnet/minecraft/client/gui/screens/Screen;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
                             shift = At.Shift.BEFORE),
             cancellable = true)
-    private void onRenderPre(GuiGraphics context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+    private void onRenderPre(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
         if (!RenderListener.getRenderScreen()
                 .fireEvent(new RenderScreen(
                         VDrawContext.of(context),
@@ -215,15 +215,15 @@ public abstract class ScreenEvents extends AbstractContainerEventHandler impleme
     }
 
     @Inject(
-            method = "renderWithTooltipAndSubtitles",
+            method = "extractRenderStateWithTooltipAndSubtitles",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screens/Screen;render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+                                    "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
                             shift = At.Shift.BEFORE),
             cancellable = true)
-    private void onRenderMid(GuiGraphics context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+    private void onRenderMid(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
         if (!RenderListener.getRenderScreen()
                 .fireEvent(new RenderScreen(
                         VDrawContext.of(context),
@@ -237,14 +237,14 @@ public abstract class ScreenEvents extends AbstractContainerEventHandler impleme
     }
 
     @Inject(
-            method = "renderWithTooltipAndSubtitles",
+            method = "extractRenderStateWithTooltipAndSubtitles",
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/client/gui/GuiGraphics;renderDeferredElements()V",
+                            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V",
                             shift = At.Shift.BEFORE),
             cancellable = true)
-    private void onRenderPost(GuiGraphics context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+    private void onRenderPost(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
         if (!RenderListener.getRenderScreen()
                 .fireEvent(new RenderScreen(
                         VDrawContext.of(context),

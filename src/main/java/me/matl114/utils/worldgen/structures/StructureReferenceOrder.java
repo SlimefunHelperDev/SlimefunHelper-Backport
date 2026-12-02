@@ -17,7 +17,7 @@ final class StructureReferenceOrder {
     static <T> List<Start<T>> forChunk(ChunkPos chunk, Collection<Start<T>> starts) {
         Map<Long, Start<T>> startsByPosition = new HashMap<>();
         for (Start<T> start : starts) {
-            startsByPosition.put(ChunkPos.asLong(start.chunkX(), start.chunkZ()), start);
+            startsByPosition.put(ChunkPos.pack(start.chunkX(), start.chunkZ()), start);
         }
 
         LongOpenHashSet references = new LongOpenHashSet();
@@ -25,9 +25,9 @@ final class StructureReferenceOrder {
         int minBlockZ = chunk.getMinBlockZ();
         int maxBlockX = minBlockX + 15;
         int maxBlockZ = minBlockZ + 15;
-        for (int x = chunk.x - REFERENCE_RADIUS; x <= chunk.x + REFERENCE_RADIUS; x++) {
-            for (int z = chunk.z - REFERENCE_RADIUS; z <= chunk.z + REFERENCE_RADIUS; z++) {
-                long packed = ChunkPos.asLong(x, z);
+        for (int x = chunk.x() - REFERENCE_RADIUS; x <= chunk.x() + REFERENCE_RADIUS; x++) {
+            for (int z = chunk.z() - REFERENCE_RADIUS; z <= chunk.z() + REFERENCE_RADIUS; z++) {
+                long packed = ChunkPos.pack(x, z);
                 Start start = startsByPosition.get(packed);
                 if (start != null && start.bounds().intersectsXZ(minBlockX, minBlockZ, maxBlockX, maxBlockZ)) {
                     references.add(packed);

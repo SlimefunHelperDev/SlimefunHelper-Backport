@@ -466,7 +466,7 @@ public class DamageUtils {
         if (entity == null) {
             return false;
         } else if (predicate.entityType().isPresent()
-                && !(predicate.entityType().get()).matches(entity.getType())) {
+                && !(predicate.entityType().get()).matches(entity.getType().builtInRegistryHolder())) {
             return false;
         } else {
             return true;

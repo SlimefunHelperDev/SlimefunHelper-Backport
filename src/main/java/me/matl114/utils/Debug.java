@@ -31,10 +31,10 @@ public class Debug {
         if (Minecraft.getInstance().player != null) {
             // do not log async
             if (Minecraft.getInstance().isSameThread()) {
-                Minecraft.getInstance().gui.getChat().addMessage(text);
+                Minecraft.getInstance().player.sendSystemMessage(text);
             } else {
                 Minecraft.getInstance().execute(() -> {
-                    Minecraft.getInstance().gui.getChat().addMessage(text);
+                    Minecraft.getInstance().player.sendSystemMessage(text);
                 });
             }
         } else {

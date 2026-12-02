@@ -3,20 +3,20 @@ package me.matl114.mixins.hack;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.matl114.hacks.modules.render.Xray;
-import net.minecraft.client.renderer.block.LiquidBlockRenderer;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(LiquidBlockRenderer.class)
+@Mixin(FluidRenderer.class)
 public abstract class FluidRendererXrayMixin {
     @Unique
     private static final ThreadLocal<Integer> slimefunhelper$xrayAlpha = ThreadLocal.withInitial(() -> -1);
@@ -28,7 +28,7 @@ public abstract class FluidRendererXrayMixin {
     private void slimefunhelper$applyXray(
             BlockAndTintGetter world,
             BlockPos pos,
-            VertexConsumer vertexConsumer,
+            FluidRenderer.Output output,
             BlockState blockState,
             FluidState fluidState,
             CallbackInfo ci) {
@@ -48,17 +48,26 @@ public abstract class FluidRendererXrayMixin {
         slimefunhelper$forceXrayFluidSides.remove();
     }
 
-    @ModifyArg(
-            method = "vertex",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lcom/mojang/blaze3d/vertex/VertexConsumer;setColor(FFFF)Lcom/mojang/blaze3d/vertex/VertexConsumer;"),
-            index = 3)
-    private float slimefunhelper$modifyAlpha(float original) {
+    @Inject(method = "vertex", at = @At("HEAD"), cancellable = true)
+    private void slimefunhelper$applyXrayVertexAlpha(
+            VertexConsumer builder,
+            float x,
+            float y,
+            float z,
+            int color,
+            float u,
+            float v,
+            int lightCoords,
+            CallbackInfo ci) {
         int alpha = slimefunhelper$xrayAlpha.get();
-        return alpha == -1 ? original : alpha / 255.0F;
+        if (alpha == -1) return;
+
+        builder.addVertex(x, y, z)
+                .setColor(ARGB.red(color), ARGB.green(color), ARGB.blue(color), alpha)
+                .setUv(u, v)
+                .setLight(lightCoords)
+                .setNormal(0.0F, 1.0F, 0.0F);
+        ci.cancel();
     }
 
     @ModifyReturnValue(method = "isFaceOccludedByNeighbor", at = @At("RETURN"))

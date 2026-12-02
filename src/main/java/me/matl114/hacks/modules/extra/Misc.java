@@ -34,7 +34,7 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.GamePacketTypes;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -1222,11 +1222,11 @@ public class Misc extends BaseModule {
         ChatTasks.sayMessage("/suicide", true);
         mc.getConnection()
                 .send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-        mc.gameMode.handleInventoryMouseClick(
+        mc.gameMode.handleContainerInput(
                 0,
                 mc.player.inventoryMenu.findSlot(mc.player.getInventory(), 0).getAsInt(),
                 0,
-                ClickType.THROW,
+                ContainerInput.THROW,
                 mc.player);
     }
 }

@@ -7,13 +7,15 @@ import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.events.Event;
 import me.matl114.events.RenderListener;
-import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,19 +29,20 @@ public abstract class WorldRendererEvents {
             GraphicsResourceAllocator allocator,
             DeltaTracker tickCounter,
             boolean renderBlockOutline,
-            Camera camera,
-            Matrix4f positionMatrix,
-            Matrix4f basicProjectionMatrix,
-            Matrix4f projectionMatrix,
+            CameraRenderState cameraState,
+            Matrix4fc positionMatrix,
             GpuBufferSlice fogBuffer,
             Vector4f fogColor,
             boolean renderSky,
+            ChunkSectionsToRender chunkSections,
             CallbackInfo ci) {
-        RenderListener.setWorldModelViewMatrix(new Matrix4f(positionMatrix));
-        RenderListener.setWorldBasicProjectionMatrix(new Matrix4f(basicProjectionMatrix));
+        Matrix4f modelViewMatrix = new Matrix4f(positionMatrix);
+        Matrix4f projectionMatrix = new Matrix4f(cameraState.projectionMatrix);
+        RenderListener.setWorldModelViewMatrix(modelViewMatrix);
+        RenderListener.setWorldBasicProjectionMatrix(projectionMatrix);
         RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
         PoseStack matrixStack = new PoseStack();
-        matrixStack.mulPose(positionMatrix);
+        matrixStack.mulPose(modelViewMatrix);
         RenderListener.renderWorldTasks(matrixStack, tickCounter.getGameTimeDeltaPartialTick(false));
     }
 

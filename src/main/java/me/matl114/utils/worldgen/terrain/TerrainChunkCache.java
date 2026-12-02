@@ -113,13 +113,13 @@ public final class TerrainChunkCache {
      * the union. A band that turns out too small therefore costs time but never changes a block.
      */
     public void setPrimaryChunk(int chunkX, int chunkZ, int minY, int maxY) {
-        primaryChunk = ChunkPos.asLong(chunkX, chunkZ);
+        primaryChunk = ChunkPos.pack(chunkX, chunkZ);
         bandMinY = Math.max(WORLD_MIN_Y, minY);
         bandMaxY = Math.min(WORLD_MAX_Y, Math.max(maxY, bandMinY + 1));
     }
 
     private LazyChunk chunk(int chunkX, int chunkZ) {
-        return chunks.computeIfAbsent(ChunkPos.asLong(chunkX, chunkZ), key -> new LazyChunk(chunkX, chunkZ));
+        return chunks.computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), key -> new LazyChunk(chunkX, chunkZ));
     }
 
     /**
@@ -167,7 +167,7 @@ public final class TerrainChunkCache {
         maxY = Math.min(maxY, WORLD_MAX_Y - 1);
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
-                if (ChunkPos.asLong(chunkX, chunkZ) == primaryChunk) {
+                if (ChunkPos.pack(chunkX, chunkZ) == primaryChunk) {
                     continue;
                 }
                 chunk(chunkX, chunkZ)
@@ -220,7 +220,7 @@ public final class TerrainChunkCache {
                 sample(
                         Math.min(noise.minY(), Math.min(bandMinY, y)),
                         Math.max(noise.maxY(), Math.max(bandMaxY, y + 1)));
-            } else if (noise == null && ChunkPos.asLong(chunkX, chunkZ) == primaryChunk) {
+            } else if (noise == null && ChunkPos.pack(chunkX, chunkZ) == primaryChunk) {
                 sample(Math.min(bandMinY, y), Math.max(bandMaxY, y + 1));
             }
             if (noise != null) {

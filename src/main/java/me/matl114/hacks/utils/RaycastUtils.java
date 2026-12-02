@@ -206,23 +206,23 @@ public class RaycastUtils {
 
     public static AlignedFace getBoxFace(AABB box, Direction direction) {
         return switch (direction) {
-            case Direction.DOWN -> new AlignedFace(
-                    new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.maxX, box.minY, box.maxZ));
+            case Direction.DOWN ->
+                new AlignedFace(new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.maxX, box.minY, box.maxZ));
 
-            case Direction.UP -> new AlignedFace(
-                    new Vec3(box.minX, box.maxY, box.minZ), new Vec3(box.maxX, box.maxY, box.maxZ));
+            case Direction.UP ->
+                new AlignedFace(new Vec3(box.minX, box.maxY, box.minZ), new Vec3(box.maxX, box.maxY, box.maxZ));
 
-            case Direction.SOUTH -> new AlignedFace(
-                    new Vec3(box.minX, box.minY, box.maxZ), new Vec3(box.maxX, box.maxY, box.maxZ));
+            case Direction.SOUTH ->
+                new AlignedFace(new Vec3(box.minX, box.minY, box.maxZ), new Vec3(box.maxX, box.maxY, box.maxZ));
 
-            case Direction.NORTH -> new AlignedFace(
-                    new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.maxX, box.maxY, box.minZ));
+            case Direction.NORTH ->
+                new AlignedFace(new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.maxX, box.maxY, box.minZ));
 
-            case Direction.EAST -> new AlignedFace(
-                    new Vec3(box.maxX, box.minY, box.minZ), new Vec3(box.maxX, box.maxY, box.maxZ));
+            case Direction.EAST ->
+                new AlignedFace(new Vec3(box.maxX, box.minY, box.minZ), new Vec3(box.maxX, box.maxY, box.maxZ));
 
-            case Direction.WEST -> new AlignedFace(
-                    new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.minX, box.maxY, box.maxZ));
+            case Direction.WEST ->
+                new AlignedFace(new Vec3(box.minX, box.minY, box.minZ), new Vec3(box.minX, box.maxY, box.maxZ));
         };
     }
 

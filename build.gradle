@@ -1,7 +1,7 @@
 plugins {
-	id 'fabric-loom' version "1.15-SNAPSHOT"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
-	id 'com.gradleup.shadow' version "9.0.0-beta13"
+	id 'com.gradleup.shadow' version "9.5.1"
 	id "com.diffplug.spotless" version "8.1.0"
 }
 loom {
@@ -60,15 +60,13 @@ dependencies {
 	minecraft ("com.mojang:minecraft:${project.minecraft_version}"){
 		transitive = false
 	}
-	//mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-	modCompileOnly files("libs/baritone-meteor-1.21.11.jar")
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	compileOnly "meteordevelopment:baritone:${project.baritone_version}"
 //	modCompileOnly files("libs/xaeroworldmap-fabric-1.21.11-1.41.0.jar")
 //	modCompileOnly files("libs/xaerominimap-fabric-1.21.11-26.1.0.jar")
 //	modCompileOnly files("libs/XaeroPlus-2.32.1+fabric-1.21.11-WM1.41.0-MM26.1.0.jar")
-	modCompileOnly "meteordevelopment:meteor-client:${project.meteor_version}"
+	compileOnly "meteordevelopment:meteor-client:${project.meteor_version}"
 
 	// bridge
 	compileOnly sourceSets.stubs.output.classesDirs
@@ -78,16 +76,16 @@ dependencies {
 	api 'org.yaml:snakeyaml:1.30' // yml
 
 	// annotations
-	compileOnly 'org.projectlombok:lombok:1.18.30'
+	compileOnly 'org.projectlombok:lombok:1.18.48'
 	compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
-	annotationProcessor 'org.projectlombok:lombok:1.18.30'
+	annotationProcessor 'org.projectlombok:lombok:1.18.48'
 
 
 }
 
 shadowJar {
 	minimize()
-	archiveFileName = "${project.base.archivesName.get()}-${project.version}-shadow-raw.jar"
+	archiveFileName = "${project.base.archivesName.get()}-${project.version}.jar"
 	configurations = [project.configurations.runtimeClasspath]
 	dependencies {
 		include dependency('com.github.houbb:.*')
@@ -96,7 +94,6 @@ shadowJar {
 		include dependency('org.yaml:snakeyaml:.*')
 		exclude "mappings/mappings.tiny"
 	}
-	finalizedBy(tasks.remapJar)
 }
 
 spotless {
@@ -104,7 +101,7 @@ spotless {
 
 	java {
 		// 使用 PalantirJavaFormat（更简单，不需要配置文件）
-		palantirJavaFormat('2.38.0')
+		palantirJavaFormat('2.80.0')
 				.style('PALANTIR')
 
 		removeUnusedImports()
@@ -122,10 +119,12 @@ spotless {
 ////	customMinecraftCache = file("${project.gradle.gradleUserHomeDir}/caches/fabric-loom")
 //}
 
-remapJar {
-	dependsOn shadowJar
-	inputFile = shadowJar.archiveFile.get().asFile
-	archiveFileName = "${project.base.archivesName.get()}-${project.version}.jar"
+tasks.named("jar") {
+	archiveClassifier = "dev"
+}
+
+tasks.named("assemble") {
+	dependsOn tasks.named("shadowJar")
 }
 
 processResources {
@@ -143,13 +142,13 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 	options.annotationProcessorPath = configurations.annotationProcessor
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 //afterEvaluate {
 //
@@ -176,7 +175,7 @@ jar {
 
 }
 tasks.named("runClient", JavaExec) {
-	jvmArgs("-XX:+AllowEnhancedClassRedefinition", "-XX:-OmitStackTraceInFastThrow"
+	jvmArgs("-XX:-OmitStackTraceInFastThrow"
 			, "-Dmixin.debug.export=true"
 			, "-Xmx6G", "-Xms3G"
 	)

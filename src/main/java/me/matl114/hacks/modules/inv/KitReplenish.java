@@ -75,7 +75,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
@@ -618,7 +618,8 @@ public class KitReplenish extends BaseModule {
         if (isShulker(stack) && stack.has(DataComponents.CONTAINER)) {
             ItemContainerContents container = stack.get(DataComponents.CONTAINER);
             if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
-                Container shulkerView = InventoryUtils.createReadOnlyInventory(container.items);
+                Container shulkerView = InventoryUtils.createReadOnlyInventory(
+                        container.allItemsCopyStream().toList());
                 int size = Math.min(view.getContainerSize(), shulkerView.getContainerSize());
                 double score = 0;
                 for (var i = 0; i < size; ++i) {
@@ -636,7 +637,8 @@ public class KitReplenish extends BaseModule {
         if (isShulker(stack) && stack.has(DataComponents.CONTAINER)) {
             ItemContainerContents container = stack.get(DataComponents.CONTAINER);
             if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
-                Container shulkerView = InventoryUtils.createReadOnlyInventory(container.items);
+                Container shulkerView = InventoryUtils.createReadOnlyInventory(
+                        container.allItemsCopyStream().toList());
                 Map<Item, Integer> itemTypeCount = new LinkedHashMap<>();
                 boolean hasSame = false;
                 for (var re : InventoryUtils.iterable(view)) {
@@ -681,11 +683,12 @@ public class KitReplenish extends BaseModule {
                 }
                 Map<ReplenishTemplate, Integer> extraItems = new LinkedHashMap<>();
                 boolean hasNeeded = false;
-                for (var re : container.nonEmptyItems()) {
+                for (var template : container.nonEmptyItems()) {
+                    ItemStack re = template.create();
                     ReplenishTemplate sample = ReplenishTemplate.of(re);
                     Integer need = integerMap.get(sample);
                     int weightedCount = re.getCount();
-                    int maxCount = re.getItem().getDefaultMaxStackSize();
+                    int maxCount = template.item().value().getDefaultMaxStackSize();
                     if (maxCount < 64) {
                         weightedCount = weightedCount * 64 / maxCount;
                     }
@@ -982,8 +985,8 @@ public class KitReplenish extends BaseModule {
                     return;
                 }
             }
-            mc.gameMode.handleInventoryMouseClick(
-                    handler.containerId, slotIndex.getAsInt(), 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(
+                    handler.containerId, slotIndex.getAsInt(), 0, ContainerInput.QUICK_MOVE, mc.player);
         }
     }
 
@@ -1209,7 +1212,7 @@ public class KitReplenish extends BaseModule {
             }
         }
         if (find) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, slotIndex, 0, ContainerInput.QUICK_MOVE, mc.player);
         }
     }
 
@@ -1225,7 +1228,7 @@ public class KitReplenish extends BaseModule {
             }
         }
         if (find) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, slotIndex, 0, ContainerInput.QUICK_MOVE, mc.player);
         }
     }
 
@@ -1235,7 +1238,7 @@ public class KitReplenish extends BaseModule {
         save(handler, slotIndex);
         ItemStack stack2 = handler.slots.get(slotIndex).getItem();
         if (stack2.isEmpty()) return;
-        mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 1, ClickType.THROW, mc.player);
+        mc.gameMode.handleContainerInput(handler.containerId, slotIndex, 1, ContainerInput.THROW, mc.player);
     }
 
     private int findResortSwapCandidate(
@@ -1970,7 +1973,7 @@ public class KitReplenish extends BaseModule {
 
     public static Container loadShulkerAsSupplyInventory(ItemContainerContents component) {
         List<ItemStack> stacks = new ArrayList<>(EMPTY_SLOTS);
-        component.stream().forEach(stacks::add);
+        component.allItemsCopyStream().forEach(stacks::add);
         return InventoryUtils.createInventory(stacks);
     }
 

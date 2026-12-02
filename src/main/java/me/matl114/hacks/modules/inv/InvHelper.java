@@ -23,7 +23,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -156,7 +156,7 @@ public class InvHelper extends BaseModule {
                                 var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
                                 var slotIndex = handler.findSlot(inventory, idx);
                                 if (slotIndex.isPresent()) {
-                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 1, ClickType.THROW);
+                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 1, ContainerInput.THROW);
                                     return true;
                                 }
                             }
@@ -198,11 +198,11 @@ public class InvHelper extends BaseModule {
                                     if (slotIndex.isPresent() && targetIndex.isPresent()) {
                                         boolean needPickUp =
                                                 !handler.getCarried().isEmpty();
-                                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
-                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ContainerInput.PICKUP);
+                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                         needPickUp |= !handler.getCarried().isEmpty();
                                         if (needPickUp) {
-                                            InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                            InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                         }
                                         return true;
                                     }
@@ -332,7 +332,7 @@ public class InvHelper extends BaseModule {
                 if (ItemStack.isSameItemSameComponents(stack, handler.getCarried())) {
                     var slotIndex = handler.findSlot(inventory, idx);
                     if (slotIndex.isPresent()) {
-                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                        InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ContainerInput.PICKUP);
                         return true;
                     }
                 }
@@ -358,14 +358,14 @@ public class InvHelper extends BaseModule {
                             var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent()) {
                                 if (stack4.getCount() >= stack4.getMaxStackSize()) {
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ClickType.SWAP);
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ContainerInput.SWAP);
                                 } else if (slotIndex.isPresent()) {
                                     boolean needPickUp = !handler.getCarried().isEmpty();
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
-                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ContainerInput.PICKUP);
+                                    InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                     needPickUp |= !handler.getCarried().isEmpty();
                                     if (needPickUp) {
-                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                        InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                     }
                                 }
                                 return true;
@@ -388,7 +388,7 @@ public class InvHelper extends BaseModule {
                             var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
                             var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent()) {
-                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ClickType.SWAP);
+                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), idx, ContainerInput.SWAP);
                                 return true;
                             }
                         }
@@ -444,11 +444,11 @@ public class InvHelper extends BaseModule {
                             var targetIndex = handler.findSlot(inventory, findIndex);
                             if (targetIndex.isPresent() && slotIndex.isPresent()) {
                                 boolean needPickUp = !handler.getCarried().isEmpty();
-                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
-                                InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ClickType.PICKUP);
+                                InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ContainerInput.PICKUP);
+                                InvTasks.clickSlotAsync(slotIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                 needPickUp |= !handler.getCarried().isEmpty();
                                 if (needPickUp) {
-                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ClickType.PICKUP);
+                                    InvTasks.clickSlotAsync(targetIndex.getAsInt(), 0, ContainerInput.PICKUP);
                                     locked[idx] = true;
                                 } else {
                                     locked[findIndex] = true;

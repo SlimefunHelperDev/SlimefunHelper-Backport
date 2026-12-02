@@ -14,7 +14,6 @@ import me.matl114.hacks.utils.gui.slimefun.SlimefunChoiceScreen;
 import me.matl114.hacks.utils.gui.slimefun.SlimefunEntryListScreen;
 import me.matl114.hacks.utils.recipes.RecipeEntry;
 import me.matl114.hacks.utils.recipes.RecipeIngredient;
-import me.matl114.managers.Tasks;
 import me.matl114.managers.command.MainCommand;
 import me.matl114.utils.*;
 import me.matl114.utils.commands.commandGroup.AbstractMainCommand;
@@ -82,7 +81,7 @@ public class SlimefunTasks {
     public static ItemStack getSlimefunRecipeTypeIcon(String rid) {
         return getRecipeDatabase()
                 .getId2CraftType()
-                .getOrDefault(rid, RecipeDatabase.CraftingType.EMPTY)
+                .getOrDefault(rid, RecipeDatabase.CraftingType.empty())
                 .icon()
                 .getAsItemStack();
     }
@@ -122,19 +121,33 @@ public class SlimefunTasks {
         return ans;
     }
 
-    public static ItemStack GUIDE_ICON;
-    public static ItemStack RTYPE_ICON;
-    public static ItemStack VTYPE_ICON;
-    public static ItemStack SAVED_ICON;
+    private static final class IconHolder {
+        private static final ItemStack GUIDE_ICON = createGuideIcon();
+        private static final ItemStack RTYPE_ICON = new ItemStack(Items.KNOWLEDGE_BOOK);
+        private static final ItemStack VTYPE_ICON = new ItemStack(Items.CRAFTING_TABLE);
+        private static final ItemStack SAVED_ICON = new ItemStack(Items.CHAIN_COMMAND_BLOCK);
 
-    private static void initIcon() {
-        ItemStack ICON;
-        ICON = new ItemStack(Items.ENCHANTED_BOOK);
-        ItemStackUtils.setCustomModelData(ICON, 2200001);
-        GUIDE_ICON = ICON;
-        RTYPE_ICON = new ItemStack(Items.KNOWLEDGE_BOOK);
-        VTYPE_ICON = new ItemStack(Items.CRAFTING_TABLE);
-        SAVED_ICON = new ItemStack(Items.CHAIN_COMMAND_BLOCK);
+        private static ItemStack createGuideIcon() {
+            ItemStack icon = new ItemStack(Items.ENCHANTED_BOOK);
+            ItemStackUtils.setCustomModelData(icon, 2200001);
+            return icon;
+        }
+    }
+
+    public static ItemStack getGuideIcon() {
+        return IconHolder.GUIDE_ICON;
+    }
+
+    public static ItemStack getRtypeIcon() {
+        return IconHolder.RTYPE_ICON;
+    }
+
+    public static ItemStack getVtypeIcon() {
+        return IconHolder.VTYPE_ICON;
+    }
+
+    public static ItemStack getSavedIcon() {
+        return IconHolder.SAVED_ICON;
     }
 
     // vanilla typed screen
@@ -299,16 +312,6 @@ public class SlimefunTasks {
                 amount,
                 removeOrigin,
                 ((screen1, itemStack) -> getItemStackMatchingSlot(screen1, itemStack, true, playerInv)));
-    }
-
-    static {
-        Tasks.scheduleDelayed(
-                () -> {
-                    // post init tasks
-                    Debug.info("Running Slimefun Post Setup Tasks");
-                    initIcon();
-                },
-                1);
     }
 
     public static class SlimefunCommands extends AbstractMainCommand {

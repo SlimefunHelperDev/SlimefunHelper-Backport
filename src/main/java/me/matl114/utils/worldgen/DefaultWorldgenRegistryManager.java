@@ -27,8 +27,9 @@ public final class DefaultWorldgenRegistryManager {
             RegistryAccess.Frozen preceding = combined.getAccessForLoading(RegistryLayer.WORLDGEN);
             List<HolderLookup.RegistryLookup<?>> registryLookups =
                     TagLoader.buildUpdatedLookups(preceding, pendingTags);
-            RegistryAccess.Frozen worldgen =
-                    RegistryDataLoader.load(resources, registryLookups, RegistryDataLoader.WORLDGEN_REGISTRIES);
+            RegistryAccess.Frozen worldgen = RegistryDataLoader.load(
+                            resources, registryLookups, RegistryDataLoader.WORLDGEN_REGISTRIES, Runnable::run)
+                    .join();
             pendingTags.forEach(net.minecraft.core.Registry.PendingTags::apply);
             return combined.replaceFrom(RegistryLayer.WORLDGEN, worldgen).compositeAccess();
         } catch (Exception exception) {

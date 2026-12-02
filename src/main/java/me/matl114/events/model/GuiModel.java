@@ -1,5 +1,6 @@
 package me.matl114.events.model;
 
+import com.mojang.blaze3d.platform.Transparency;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,12 +15,12 @@ import me.matl114.events.RenderListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
@@ -185,7 +186,8 @@ public interface GuiModel {
             ItemStackRenderState state = new ItemStackRenderState();
             ItemRenderStateAccess.of(state).setDisplayContext(displayContext);
             ItemStackRenderState.LayerRenderState layer = state.newLayer();
-            layer.setRenderType(RenderTypes.entityTranslucent(sprite.atlasLocation()));
+            Material.Baked material = new Material.Baked(sprite, true);
+            layer.setParticleMaterial(material);
             layer.setUsesBlockLight(false);
 
             float minU = sprite.getU0();
@@ -210,11 +212,8 @@ public interface GuiModel {
                             UVPair.pack(minU, maxV),
                             UVPair.pack(maxU, maxV),
                             UVPair.pack(maxU, minV),
-                            -1,
                             Direction.SOUTH,
-                            sprite,
-                            false,
-                            0));
+                            BakedQuad.MaterialInfo.of(material, Transparency.TRANSLUCENT, -1, false, 0)));
             return new Entry(null, state);
         }
     }

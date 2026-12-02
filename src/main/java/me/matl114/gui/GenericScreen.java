@@ -6,7 +6,7 @@ import me.matl114.gui.basic.Draggable;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.hooks.IMBlockerHooks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -166,9 +166,9 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
         return true;
     }
 
-    public final void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    public final void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         if (minecraft.level == null) {
-            super.renderBackground(context, mouseX, mouseY, deltaTicks);
+            super.extractBackground(context, mouseX, mouseY, deltaTicks);
         }
     }
 

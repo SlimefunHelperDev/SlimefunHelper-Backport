@@ -413,7 +413,8 @@ public class ElytraOptimizeUtils {
                 case V3 -> applyAxisLimit3_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);
                 case V3_PULLUP_ONLY -> applyAxisLimit3_1(currentMotion, pitch, yaw, autoRescaleAmount, apply);
                 case V4 -> applyAxisLimit4(currentMotion, pitch, yaw, autoRescaleAmount, apply);
-                case V5, V5_PULLUP_ONLY -> applyAxisLimit5_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);};
+                case V5, V5_PULLUP_ONLY -> applyAxisLimit5_0(currentMotion, pitch, yaw, autoRescaleAmount, apply);
+            };
         }
         return result;
     }

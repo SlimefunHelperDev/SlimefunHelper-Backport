@@ -18,6 +18,7 @@ import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.chat.ChatAbilities;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
@@ -156,6 +157,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
             ClientRecipeBook recipeBook,
             Input lastPlayerInput,
             boolean lastSprinting,
+            ChatAbilities chatAbilities,
             CallbackInfo ci) {
         this.movementManager = new LegalMovementManager();
     }
@@ -326,7 +328,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendPacket(Lnet/minecraft/network/protocol/Packet;)V"))
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private Packet onSendMovementPackets(Packet par1) {
         if (par1 instanceof PlayerMoveC2SPacketAccess acc) {
             acc.setCause(PlayerMoveC2SPacketAccess.Cause.PLAYER_MOVEMENT);

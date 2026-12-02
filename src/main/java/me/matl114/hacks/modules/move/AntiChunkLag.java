@@ -64,8 +64,8 @@ public class AntiChunkLag extends BaseModule implements LegalMovementManager.Mov
             search:
             for (var x = -chunkSize; x <= chunkSize; x++) {
                 for (var z = -chunkSize; z <= chunkSize; z++) {
-                    ChunkPos chunkPos = new ChunkPos(x + playerChunkPos.x, z + playerChunkPos.z);
-                    if (WorldUtils.isChunkLoaded(chunkPos.x, chunkPos.z)) {
+                    ChunkPos chunkPos = new ChunkPos(x + playerChunkPos.x(), z + playerChunkPos.z());
+                    if (WorldUtils.isChunkLoaded(chunkPos.x(), chunkPos.z())) {
                         continue;
                     }
                     Vec3 startPos = new Vec3(chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ());
@@ -101,8 +101,8 @@ public class AntiChunkLag extends BaseModule implements LegalMovementManager.Mov
                     for (var x = 0; x <= chunkSize; x++) {
                         for (var z = 0; z <= chunkSize; z++) {
                             ChunkPos chunkPos = new ChunkPos(
-                                    x * movementSgnX + playerChunkPos.x, z * movementSgnZ + playerChunkPos.z);
-                            if (WorldUtils.isChunkLoaded(chunkPos.x, chunkPos.z)) {
+                                    x * movementSgnX + playerChunkPos.x(), z * movementSgnZ + playerChunkPos.z());
+                            if (WorldUtils.isChunkLoaded(chunkPos.x(), chunkPos.z())) {
                                 continue;
                             }
                             Vec3 startPos = new Vec3(chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ());

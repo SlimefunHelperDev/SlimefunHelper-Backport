@@ -329,7 +329,7 @@ public class Blink extends BaseModule {
     }
 
     public void onPacketVelocity(Event<ClientboundSetEntityMotionPacket> event) {
-        if (enable.get() && mc.player != null && event.context.getId() == mc.player.getId() && !event.isCancelled()) {
+        if (enable.get() && mc.player != null && event.context.id() == mc.player.getId() && !event.isCancelled()) {
             handleAction(onVelocityBehaviour.get());
         }
     }

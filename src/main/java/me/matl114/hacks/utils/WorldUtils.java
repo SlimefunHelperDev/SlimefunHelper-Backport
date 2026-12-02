@@ -203,8 +203,9 @@ public class WorldUtils {
 
         WaypointData data =
                 switch (varInt) {
-                    case 1 -> new WaypointData.Pos(
-                            new Vec3(byteBuf.readVarInt(), byteBuf.readVarInt(), byteBuf.readVarInt()));
+                    case 1 ->
+                        new WaypointData.Pos(
+                                new Vec3(byteBuf.readVarInt(), byteBuf.readVarInt(), byteBuf.readVarInt()));
                     case 2 -> new WaypointData.Chunk(new ChunkPos(byteBuf.readVarInt(), byteBuf.readVarInt()));
                     case 3 -> new WaypointData.Direction(byteBuf.readFloat());
                     default -> WaypointData.EMPTY;

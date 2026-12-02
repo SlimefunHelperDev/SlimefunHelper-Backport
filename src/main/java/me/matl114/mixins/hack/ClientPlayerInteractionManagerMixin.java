@@ -648,12 +648,12 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
     }
 
     @WrapOperation(
-            method = "method_41930",
+            method = "continueDestroyBlock",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/world/level/block/state/BlockState;calcBlockBreakingDelta(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
+                                    "Lnet/minecraft/world/level/block/state/BlockState;getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
     public float fastBreakGhostHand(
             BlockState instance, Player player, BlockGetter blockView, BlockPos blockPos, Operation<Float> original) {
         if (calculateInstantBlockBreakingDeltaWithGhostHand(instance, blockPos)) {
@@ -709,7 +709,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
     }
 
     @ModifyExpressionValue(
-            method = "handleInventoryMouseClick",
+            method = "handleContainerInput",
             at =
                     @At(
                             value = "FIELD",

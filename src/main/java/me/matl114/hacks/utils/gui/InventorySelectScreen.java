@@ -76,10 +76,10 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
         description.add(Component.translatable("widget.gui.inventory-select-screen.preview"));
         description.add(Component.translatable("widget.gui.inventory-select-screen.render-position"));
         description.add(Component.empty());
-        final ItemStack icon = screen.getChestType().map(ItemStack::new).orElse(InvTasks.INV_ICON_UNKNOWN);
+        final ItemStack icon = screen.getChestType().map(ItemStack::new).orElseGet(InvTasks::getUnknownInventoryIcon);
 
         return ExecutableWidget.instance(0, 0, 16, 16)
-                .setElementHandler(SlotElement.instance(icon == null ? InvTasks.INV_ICON_UNKNOWN : icon)
+                .setElementHandler(SlotElement.instance(icon == null ? InvTasks.getUnknownInventoryIcon() : icon)
                         .setSlotFrame(false)
                         .withInputHandler(InputHandler.isLeft((l) -> {
                             if (l) {
@@ -130,7 +130,7 @@ public class InventorySelectScreen extends GenericBackGroundScreen {
             viewScreen = new InventoryViewScreen(
                     screen.getInventory(),
                     screen.getTitle().orElse(Component.empty()),
-                    screen.getChestType().map(ItemStack::new).orElse(InvTasks.INV_ICON_UNKNOWN));
+                    screen.getChestType().map(ItemStack::new).orElseGet(InvTasks::getUnknownInventoryIcon));
         }
         screen.getContainerPosition().ifPresent(viewScreen::withContainerPosition);
         ScreenAccess.of(viewScreen).openFromCurrent();

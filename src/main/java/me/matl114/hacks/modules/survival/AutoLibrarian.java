@@ -53,7 +53,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -501,15 +501,19 @@ public class AutoLibrarian extends BaseModule {
                     if (InventoryUtils.computePlayerInventory(Items.EMERALD) >= price) {
                         var access = MerchantScreenAccess.of(screen);
                         access.setSelectedIndex(findIndex.index());
-                        mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 1, ClickType.PICKUP, mc.player);
+                        mc.gameMode.handleContainerInput(handler.containerId, 2, 1, ContainerInput.PICKUP, mc.player);
                     } else {
                         if (log.get()) {
-                            logI18N("message.module.auto-librarian.auto-lock.no-item", Items.EMERALD.getName());
+                            logI18N(
+                                    "message.module.auto-librarian.auto-lock.no-item",
+                                    new ItemStack(Items.EMERALD).getHoverName());
                         }
                     }
                 } else {
                     if (log.get()) {
-                        logI18N("message.module.auto-librarian.auto-lock.no-item", Items.BOOK.getName());
+                        logI18N(
+                                "message.module.auto-librarian.auto-lock.no-item",
+                                new ItemStack(Items.BOOK).getHoverName());
                     }
                 }
             }

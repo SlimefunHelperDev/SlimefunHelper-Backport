@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
+import me.matl114.accessors.access.AbstractCauldronBlockAccess;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.versioned.api.VItem;
 import net.minecraft.client.Minecraft;
@@ -67,6 +68,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.EmptyMapItem;
 import net.minecraft.world.item.EndCrystalItem;
@@ -243,11 +245,8 @@ public class InteractUtils {
     }
 
     public static InteractionResult simulateInteractEntity(EntityHitResult entityHitResult) {
-        InteractionResult actionResult = mc.gameMode.interactAt(
+        InteractionResult actionResult = mc.gameMode.interact(
                 mc.player, entityHitResult.getEntity(), entityHitResult, InteractionHand.MAIN_HAND);
-        if (!actionResult.consumesAction()) {
-            actionResult = mc.gameMode.interact(mc.player, entityHitResult.getEntity(), InteractionHand.MAIN_HAND);
-        }
 
         if (actionResult instanceof InteractionResult.Success) {
             InteractionResult.Success success = (InteractionResult.Success) actionResult;
@@ -449,7 +448,10 @@ public class InteractUtils {
                     .test(interactStack);
         }
         if (block instanceof AbstractCauldronBlock cauldronBlock) {
-            return cauldronBlock.interactions.map().containsKey(interactStack.getItem());
+            return AbstractCauldronBlockAccess.of(cauldronBlock)
+                            .slimefunhelper$getInteractions()
+                            .get(interactStack)
+                    != null;
         }
         Item item = interactStack.getItem();
         // 矿车放铁轨
@@ -732,7 +734,7 @@ public class InteractUtils {
                     return true;
                 }
                 if (wolf.isOwnedBy(player)) {
-                    if (stack.getItem() instanceof DyeItem dyeItem && dyeItem.getDyeColor() != wolf.getCollarColor()) {
+                    if (stack.getItem() instanceof DyeItem dyeItem && dyeColor(dyeItem) != wolf.getCollarColor()) {
                         return true;
                     }
                     if (stack.is(Items.WOLF_ARMOR) && !wolf.isBaby() && !wolf.isWearingBodyArmor()) {
@@ -755,7 +757,7 @@ public class InteractUtils {
                 return cat.isFood(stack);
             }
             if (cat.isOwnedBy(player)) {
-                if (stack.getItem() instanceof DyeItem dyeItem && dyeItem.getDyeColor() != cat.getCollarColor()) {
+                if (stack.getItem() instanceof DyeItem dyeItem && dyeColor(dyeItem) != cat.getCollarColor()) {
                     return true;
                 }
                 if (cat.isFood(stack) && cat.getHealth() < cat.getMaxHealth()) {
@@ -842,7 +844,7 @@ public class InteractUtils {
         Equippable equippableComponent = interactStack.get(DataComponents.EQUIPPABLE);
         if (equippableComponent != null && equippableComponent.swappable()) {
             if (!player.canUseSlot(equippableComponent.slot())
-                    || !equippableComponent.canBeEquippedBy(player.getType())) {
+                    || !equippableComponent.canBeEquippedBy(player.getType().builtInRegistryHolder())) {
                 return false;
             }
             ItemStack equippedStack = player.getItemBySlot(equippableComponent.slot());
@@ -1103,5 +1105,10 @@ public class InteractUtils {
         }
         Item item = BuiltInRegistries.ITEM.getValue(blockId.withPath(path.substring(0, path.length() - 5)));
         return item == Items.AIR ? null : item;
+    }
+
+    private static DyeColor dyeColor(DyeItem item) {
+        String path = BuiltInRegistries.ITEM.getKey(item).getPath();
+        return DyeColor.byName(path.endsWith("_dye") ? path.substring(0, path.length() - 4) : path, null);
     }
 }

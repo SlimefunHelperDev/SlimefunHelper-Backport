@@ -17,7 +17,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -76,7 +76,7 @@ public class AutoStore extends BaseModule {
                                             || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                         return false;
                                     }
-                                    InvTasks.clickSlotAsync(slot, 0, ClickType.PICKUP);
+                                    InvTasks.clickSlotAsync(slot, 0, ContainerInput.PICKUP);
                                     return true;
                                 });
                             } else {
@@ -85,7 +85,7 @@ public class AutoStore extends BaseModule {
                                             || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                         return false;
                                     }
-                                    InvTasks.clickSlotAsync(slot, 0, ClickType.THROW);
+                                    InvTasks.clickSlotAsync(slot, 0, ContainerInput.THROW);
                                     return true;
                                 });
                             }
@@ -101,8 +101,8 @@ public class AutoStore extends BaseModule {
                                         || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                     return false;
                                 }
-                                InvTasks.clickSlotAsync(i, 1, ClickType.PICKUP);
-                                InvTasks.clickSlotAsync(slot, 0, ClickType.PICKUP);
+                                InvTasks.clickSlotAsync(i, 1, ContainerInput.PICKUP);
+                                InvTasks.clickSlotAsync(slot, 0, ContainerInput.PICKUP);
                                 return true;
                             });
                             return;

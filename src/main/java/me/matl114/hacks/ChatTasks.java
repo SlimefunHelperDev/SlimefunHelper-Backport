@@ -223,7 +223,9 @@ public class ChatTasks {
     private static final LimitedSpeedExecutor chatExecutor = new LimitedSpeedExecutor(new DoubleRef(5));
 
     public static void sendDelayChatMessage(Component text) {
-        chatExecutor.addDelayedExecuteTask(() -> mc.gui.getChat().addMessage(text));
+        chatExecutor.addDelayedExecuteTask(() -> {
+            if (mc.player != null) mc.player.sendSystemMessage(text);
+        });
     }
 
     static {
@@ -253,7 +255,7 @@ public class ChatTasks {
             var re = args.nextNonnullString();
             switch (re) {
                 case "command" -> Tasks.scheduleDelayed(MainCommand::reloadCommand, 1);
-                    // case "vanilla" -> Tasks.scheduleDelayed(ChatTasks::reloadVanillaClientCommand, 1);
+                // case "vanilla" -> Tasks.scheduleDelayed(ChatTasks::reloadVanillaClientCommand, 1);
                 case "module" -> {
                     CompletableFuture.runAsync(() -> mc.execute(HackModules::reloadModuleGroups));
                 }
@@ -492,12 +494,12 @@ public class ChatTasks {
                                         .toList());
                     });
                 }
-                    //                    case "gamerule"->{
-                    //                        datas = mc.level.getGameRules().toNbt().entries.entrySet().stream()
-                    //                            .map(entry-> entry.getKey()+ ":" + entry.getValue().asString())
-                    //                            .filter(u-> u.contains(filter))
-                    //                            .toList();
-                    //                    }
+                //                    case "gamerule"->{
+                //                        datas = mc.level.getGameRules().toNbt().entries.entrySet().stream()
+                //                            .map(entry-> entry.getKey()+ ":" + entry.getValue().asString())
+                //                            .filter(u-> u.contains(filter))
+                //                            .toList();
+                //                    }
                 default -> {
                     Debug.chat(Component.literal("不支持的资源: " + val).withStyle(ChatFormatting.RED));
                 }
@@ -802,8 +804,8 @@ public class ChatTasks {
                                 Debug.chat("Pos :", vec3d.x, vec3d.y, vec3d.z);
                             }
                             case "Chunk" -> {
-                                ChunkPos vec3d = ((WorldUtils.WaypointData.Chunk) s.getData()).pos();
-                                Debug.chat("Chunk :", vec3d.x, vec3d.z);
+                                ChunkPos chunkPos = ((WorldUtils.WaypointData.Chunk) s.getData()).pos();
+                                Debug.chat("Chunk :", chunkPos.x(), chunkPos.z());
                             }
                             case "Direction" -> {
                                 float dr = ((WorldUtils.WaypointData.Direction) s.getData()).azimuth();

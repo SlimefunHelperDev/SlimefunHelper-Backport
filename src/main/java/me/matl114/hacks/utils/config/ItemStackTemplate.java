@@ -24,7 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -58,9 +57,14 @@ public final class ItemStackTemplate implements NBTParsable<ItemStackTemplate> {
     }
 
     public ItemStackTemplate(Item item) {
-        this((CompoundTag) ItemStack.CODEC
-                .encodeStart(NbtOps.INSTANCE, new ItemStack(item))
-                .getOrThrow());
+        this(defaultItemNbt(item));
+    }
+
+    private static CompoundTag defaultItemNbt(Item item) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", BuiltInRegistries.ITEM.getKey(item).toString());
+        tag.putInt("count", 1);
+        return tag;
     }
 
     private ItemStackTemplate(ItemStack itemStack) {

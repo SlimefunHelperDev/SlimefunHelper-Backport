@@ -7,7 +7,7 @@ import me.matl114.events.impl.RenderSlot;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -15,7 +15,6 @@ import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractContainerScreen.class)
@@ -26,27 +25,16 @@ public abstract class HandledScreenEvents extends Screen {
         super(title);
     }
 
-    @Inject(
-            method = "renderContents",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
-                            shift = At.Shift.AFTER))
-    public void onRenderBegin(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        // RenderListener.renderHandledScreen(context, (HandledScreen<?>) (Object) this, mouseX, mouseY, delta);
-    }
-
     @WrapOperation(
-            method = "renderSlots",
+            method = "extractSlots",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;II)V"))
+                                    "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;extractSlot(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/inventory/Slot;II)V"))
     public void onRenderSlot(
             AbstractContainerScreen instance,
-            GuiGraphics context,
+            GuiGraphicsExtractor context,
             Slot slot,
             int mouseX,
             int mouseY,

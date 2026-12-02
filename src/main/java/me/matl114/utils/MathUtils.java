@@ -194,7 +194,7 @@ public class MathUtils {
     }
 
     public static ChunkPos toChunkPos(Vec3 vec3d) {
-        return new ChunkPos(BlockPos.containing(vec3d));
+        return ChunkPos.containing(BlockPos.containing(vec3d));
     }
 
     /**

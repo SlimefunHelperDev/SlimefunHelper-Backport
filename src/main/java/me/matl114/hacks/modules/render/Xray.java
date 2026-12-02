@@ -15,12 +15,11 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -124,22 +123,7 @@ public class Xray extends BaseModule {
 
     private void refreshWorldRenderer() {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null) return;
-
-        int sectionX = SectionPos.blockToSectionCoord(client.player.getBlockX());
-        int sectionZ = SectionPos.blockToSectionCoord(client.player.getBlockZ());
-        int viewDistance = client.options.getEffectiveRenderDistance();
-        int minSectionY = client.level.getMinSectionY();
-        int maxSectionY = minSectionY + client.level.getSectionsCount() - 1;
-
-        client.levelRenderer.setSectionRangeDirty(
-                sectionX - viewDistance,
-                minSectionY,
-                sectionZ - viewDistance,
-                sectionX + viewDistance,
-                maxSectionY,
-                sectionZ + viewDistance);
-        client.levelRenderer.needsUpdate();
+        if (client.level != null) client.levelRenderer.allChanged();
     }
 
     public boolean isBlocked(Block block, BlockPos pos) {
@@ -152,7 +136,7 @@ public class Xray extends BaseModule {
         for (Direction direction : Direction.values()) {
             BlockPos adjacentPos = pos.relative(direction);
             BlockState adjacentState = mc.level.getBlockState(adjacentPos);
-            if (!adjacentState.isRedstoneConductor(mc.level, adjacentPos)) return true;
+            if (!adjacentState.isSolidRender()) return true;
         }
 
         return false;
@@ -165,7 +149,7 @@ public class Xray extends BaseModule {
             BlockState adjacentState = world.getBlockState(adjacentPos);
             return adjacentState.getFaceOcclusionShape(facing.getOpposite()) != Shapes.block()
                     || adjacentState.getBlock() != state.getBlock()
-                    || !adjacentState.isRedstoneConductor(world, adjacentPos)
+                    || !adjacentState.isSolidRender()
                     || isBlocked(adjacentState.getBlock(), adjacentPos);
         }
 

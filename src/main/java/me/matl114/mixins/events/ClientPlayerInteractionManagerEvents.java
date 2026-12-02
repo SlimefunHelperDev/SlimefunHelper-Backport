@@ -26,7 +26,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -203,8 +203,9 @@ public abstract class ClientPlayerInteractionManagerEvents {
         }
     }
 
-    @Inject(method = "handleInventoryMouseClick", at = @At("HEAD"), cancellable = true)
-    public void onClickSlot(int syncId, int slotId, int button, ClickType actionType, Player player, CallbackInfo ci) {
+    @Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
+    public void onClickSlot(
+            int syncId, int slotId, int button, ContainerInput actionType, Player player, CallbackInfo ci) {
         Event<SlotClickAction> eventClickSlot =
                 new Event<>(new SlotClickAction(actionType, syncId, slotId, button), true, false);
         Listener.getPreClickSlot().handleValue(eventClickSlot);
@@ -214,9 +215,9 @@ public abstract class ClientPlayerInteractionManagerEvents {
         }
     }
 
-    @Inject(method = "handleInventoryMouseClick", at = @At("RETURN"))
+    @Inject(method = "handleContainerInput", at = @At("RETURN"))
     public void onClickSlotPost(
-            int syncId, int slotId, int button, ClickType actionType, Player player, CallbackInfo ci) {
+            int syncId, int slotId, int button, ContainerInput actionType, Player player, CallbackInfo ci) {
         Listener.getPostClickSlot().broadcast(new SlotClickAction(actionType, syncId, slotId, button));
     }
 

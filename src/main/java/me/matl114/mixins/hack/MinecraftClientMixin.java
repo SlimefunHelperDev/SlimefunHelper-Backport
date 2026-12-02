@@ -166,7 +166,7 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             }
             // escape pickItemKey
             while (options.keyPickItem.consumeClick()) {
-                this.pickBlock();
+                this.pickBlockOrEntity();
             }
         }
         return flag;
@@ -203,7 +203,7 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
     protected abstract void continueAttack(boolean b);
 
     @Shadow
-    protected abstract void pickBlock();
+    protected abstract void pickBlockOrEntity();
 
     @Shadow
     protected abstract boolean startAttack();

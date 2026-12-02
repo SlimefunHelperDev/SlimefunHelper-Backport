@@ -7,12 +7,9 @@ import me.matl114.events.Event;
 import me.matl114.events.RenderListener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 @Environment(EnvType.CLIENT)
@@ -21,32 +18,15 @@ public abstract class GameRendererEvents {
             method = "renderLevel",
             at =
                     @At(
-                            value = "INVOKE",
-                            target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;",
-                            ordinal = 0))
-    private Object onRenderWorld(Object original, @Local PoseStack matrixStack) {
-        if (original instanceof Boolean bl) {
-            Event<PoseStack> event = new Event<>(matrixStack, true, false);
-            if (!bl) {
-                event.cancel();
-            }
-            RenderListener.getApplyWorldBobView().handleValue(event);
-            return !event.isCancelled();
+                            value = "FIELD",
+                            target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;bobView:Z",
+                            opcode = org.objectweb.asm.Opcodes.GETFIELD))
+    private boolean onRenderWorld(boolean original, @Local PoseStack matrixStack) {
+        Event<PoseStack> event = new Event<>(matrixStack, true, false);
+        if (!original) {
+            event.cancel();
         }
-        return original;
-    }
-
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    public void onGetFov(Camera camera, float tickProgress, boolean changingFov, CallbackInfoReturnable<Float> cir) {
-        float fov = cir.getReturnValueF();
-        Event<Float> fovEvent = new Event<>(fov, false, true);
-        RenderListener.getFovGetListener().handleValue(fovEvent);
-        float fov2 = fovEvent.context;
-        if (fov2 != fov) {
-            cir.setReturnValue(fov2);
-        }
-        if (!changingFov) {
-            RenderListener.setHandFov(cir.getReturnValueF());
-        }
+        RenderListener.getApplyWorldBobView().handleValue(event);
+        return !event.isCancelled();
     }
 }

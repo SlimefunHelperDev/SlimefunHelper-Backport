@@ -21,13 +21,13 @@ import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -57,14 +57,15 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
         OutlineBufferSource outlineConsumers = outlineVertexConsumers.get();
         return new FeatureRenderDispatcher(
                 commandQueue,
-                client.getBlockRenderer(),
+                client.getModelManager(),
                 vertexConsumers,
                 client.getAtlasManager(),
                 outlineConsumers == NoopOutlineVertexConsumerProvider.INSTANCE
                         ? outlineConsumers
                         : new GuardedOutlineVertexConsumerProvider(outlineConsumers),
                 NoopImmediateVertexConsumerProvider.INSTANCE,
-                client.font);
+                client.font,
+                client.gameRenderer.getGameRenderState());
     }
 
     private void renderCommands(FeatureRenderDispatcher dispatcher) {
@@ -221,7 +222,7 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
                     state,
                     entityMatrices,
                     commandQueue,
-                    Minecraft.getInstance().gameRenderer.getLevelRenderState().cameraRenderState);
+                    Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState);
         } finally {
             entityMatrices.popPose();
         }
@@ -280,7 +281,13 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
                     vs[i] = UVPair.unpackV(packedUV);
                 }
                 quadConsumer.accept(
-                        new CapturedQuad(vertices, new UV(us[0], vs[0], us[2], vs[2]), texture, baked.sprite(), us, vs),
+                        new CapturedQuad(
+                                vertices,
+                                new UV(us[0], vs[0], us[2], vs[2]),
+                                texture,
+                                baked.materialInfo().sprite(),
+                                us,
+                                vs),
                         color);
             }
         }

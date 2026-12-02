@@ -572,7 +572,7 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
             return Stream.empty();
         }
         return EntityArgumentType.allEntities().stream()
-                .flatMap(entity -> entity.getTags().stream())
+                .flatMap(entity -> entity.entityTags().stream())
                 .distinct();
     }
 
@@ -855,9 +855,9 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
             InvertedValue inverted = InvertedValue.read(value);
             this.predicates.add(entity -> {
                 if (inverted.value().isEmpty()) {
-                    return entity.getTags().isEmpty() != inverted.inverted();
+                    return entity.entityTags().isEmpty() != inverted.inverted();
                 }
-                return entity.getTags().contains(inverted.value()) != inverted.inverted();
+                return entity.entityTags().contains(inverted.value()) != inverted.inverted();
             });
             return true;
         }
@@ -883,7 +883,8 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
                     return false;
                 }
                 TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, id);
-                this.predicates.add(entity -> entity.getType().is(tag) != inverted.inverted());
+                this.predicates.add(
+                        entity -> entity.getType().builtInRegistryHolder().is(tag) != inverted.inverted());
                 return true;
             }
             Identifier id = parseIdentifier(inverted.value());
@@ -974,9 +975,9 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
         private void sort(Vec3 origin, List<Entity> entities) {
             switch (this) {
                 case NEAREST -> entities.sort(Comparator.comparingDouble(entity -> entity.distanceToSqr(origin)));
-                case FURTHEST -> entities.sort(
-                        Comparator.comparingDouble((Entity entity) -> entity.distanceToSqr(origin))
-                                .reversed());
+                case FURTHEST ->
+                    entities.sort(Comparator.comparingDouble((Entity entity) -> entity.distanceToSqr(origin))
+                            .reversed());
                 case RANDOM -> Collections.shuffle(entities);
                 case ARBITRARY -> {}
             }
@@ -991,7 +992,8 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
         }
     }
 
-    private record DoubleRange(@Nullable Double min, @Nullable Double max) {
+    private record DoubleRange(
+            @Nullable Double min, @Nullable Double max) {
         private boolean testSquared(double squared) {
             if (min != null && squared < min * min) {
                 return false;

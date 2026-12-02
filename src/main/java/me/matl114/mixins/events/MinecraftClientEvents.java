@@ -133,7 +133,7 @@ public abstract class MinecraftClientEvents {
     }
 
     @WrapWithCondition(
-            method = "runTick",
+            method = "renderFrame",
             at =
                     @At(
                             value = "INVOKE",
@@ -168,12 +168,7 @@ public abstract class MinecraftClientEvents {
 
     @Inject(
             method = "crash(Lnet/minecraft/client/Minecraft;Ljava/io/File;Lnet/minecraft/CrashReport;)V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/Minecraft;saveReport(Ljava/io/File;Lnet/minecraft/CrashReport;)I",
-                            shift = At.Shift.AFTER),
+            at = @At(value = "INVOKE", target = "Ljava/lang/System;exit(I)V", shift = At.Shift.BEFORE),
             cancellable = true)
     private static void onSystemExit(Minecraft client, File runDirectory, CrashReport crashReport, CallbackInfo ci) {
         if (client == null) {
@@ -494,14 +489,7 @@ public abstract class MinecraftClientEvents {
         }
     }
 
-    @Inject(
-            method = "resizeDisplay",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/Minecraft;getMainRenderTarget()Lcom/mojang/blaze3d/pipeline/RenderTarget;",
-                            shift = At.Shift.BEFORE))
+    @Inject(method = "resizeGui", at = @At("RETURN"))
     public void onResolutionChanged(CallbackInfo ci) {
         Listener.getResolutionChange()
                 .handleValue(new Event<>(

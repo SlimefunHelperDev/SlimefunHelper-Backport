@@ -35,7 +35,8 @@ public abstract class MeteorHooks implements IHooks {
         @Override
         public boolean isFriend(String player) {
             try {
-                return Friends.get().get(player) != null;
+                Object friends = Friends.get();
+                return friends.getClass().getMethod("get", String.class).invoke(friends, player) != null;
             } catch (Throwable e) {
                 return false;
             }

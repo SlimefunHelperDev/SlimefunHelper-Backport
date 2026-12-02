@@ -2,7 +2,6 @@ package me.matl114.versioned.impl;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -27,7 +26,6 @@ import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -38,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Vector3f;
 
-public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
+public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
 
     private static Minecraft client() {
         return Minecraft.getInstance();
@@ -57,7 +55,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_LINES =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_lines"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
 
     public static final RenderType LINES = RenderType.create(
@@ -71,7 +69,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_LINES_STRIP = RenderPipelines.register(RenderPipeline.builder(
                     RenderPipelines.LINES_SNIPPET)
             .withLocation(MainPlugin.identifier("pipeline/debug_lines_strip"))
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthStencilState(java.util.Optional.empty())
             .withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, VertexFormat.Mode.DEBUG_LINE_STRIP)
             .withCull(false)
             .build());
@@ -88,7 +86,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_QUADS =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_quads"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
 
     //    public static final RenderPipeline.Snippet POSITION_COLOR_RECT_SNIPPET = RenderPipeline.builder(new
@@ -97,7 +95,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_RECTS =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_rects"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
                     .build());
 
@@ -108,7 +106,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_RECTS_STRIP =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_rects"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLE_STRIP)
                     .build());
 
@@ -123,7 +121,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
     public static final RenderPipeline DEBUG_QUADS_NO_CULL =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_quads"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .withCull(false)
                     .build());
 
@@ -131,9 +129,8 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.OUTLINE_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/entity_highlight"))
                     .withFragmentShader(MainPlugin.identifier("core/entity_highlight"))
-                    .withBlend(BlendFunction.TRANSLUCENT)
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                    .withDepthWrite(false)
+                    .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withDepthStencilState(java.util.Optional.empty())
                     .withCull(false)
                     .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
                     .build());
@@ -177,7 +174,7 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
         return RenderType.create(
                 MainPlugin.ID + ":gui_textured_3d/" + identifier.toString(),
                 RenderSetup.builder(DEBUG_GUI_TEXTURE_3D)
-                        .withTexture("Sampler0", identifier, RenderTypes.MOVING_BLOCK_SAMPLER)
+                        .withTexture("Sampler0", identifier)
                         .createRenderSetup());
     }));
 
@@ -645,7 +642,8 @@ public class Render_v1_21_11 implements VRender, VRender.WrapRenderOperation {
         var vcp = getVCP();
         var outlineVcp = getOutlineVCP();
         for (var entry : QUEUE.getSubmitsPerOrder().values()) {
-            ITEM_RENDERER.render(entry, vcp, outlineVcp);
+            ITEM_RENDERER.renderSolid(entry, vcp, outlineVcp);
+            ITEM_RENDERER.renderTranslucent(entry, vcp, outlineVcp);
             // clear after render
             entry.clear();
         }

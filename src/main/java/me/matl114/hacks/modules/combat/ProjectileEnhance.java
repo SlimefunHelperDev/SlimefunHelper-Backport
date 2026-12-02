@@ -30,7 +30,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
@@ -112,18 +112,18 @@ public class ProjectileEnhance extends BaseModule {
                 && tridentDupe.get()
                 && mc.player.getMainHandItem().getItem() instanceof TridentItem trident) {
             // dupe trident
-            mc.gameMode.handleInventoryMouseClick(
+            mc.gameMode.handleContainerInput(
                     mc.player.containerMenu.containerId,
                     3,
                     InventoryUtils.getSelectedSlot(),
-                    ClickType.SWAP,
+                    ContainerInput.SWAP,
                     mc.player);
             Tasks.scheduleDelayed(
-                    () -> mc.gameMode.handleInventoryMouseClick(
+                    () -> mc.gameMode.handleContainerInput(
                             mc.player.containerMenu.containerId,
                             3,
                             InventoryUtils.getSelectedSlot(),
-                            ClickType.SWAP,
+                            ContainerInput.SWAP,
                             mc.player),
                     1);
         }

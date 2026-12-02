@@ -968,8 +968,8 @@ public class ChatUtils {
                             //                        base.append(addition);
                         }
                         builder.withLine();
-                        // ignore \n
-                        // return base;
+                    // ignore \n
+                    // return base;
                 }
                 currentIndex = matcher.end(groupId);
             }

@@ -28,7 +28,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -58,7 +58,7 @@ public class PacketHelper {
     }
 
     public static void sendInventoryPacket(int slotId, int button, Object actionTypeStr) {
-        InvTasks.clickSlotAsync(slotId, button, JsHelper.toEnum(actionTypeStr, ClickType.class));
+        InvTasks.clickSlotAsync(slotId, button, JsHelper.toEnum(actionTypeStr, ContainerInput.class));
     }
 
     public static int getLastServerScreenSyncId() {
@@ -151,10 +151,7 @@ public class PacketHelper {
         syncHotbar();
         mc.gameMode.startPrediction(mc.level, (seq) -> {
             return new ServerboundInteractPacket(
-                    s,
-                    sneaking,
-                    new ServerboundInteractPacket.InteractionAction(
-                            offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND));
+                    s, offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, null, sneaking);
         });
     }
 
@@ -182,10 +179,7 @@ public class PacketHelper {
         syncHotbar();
         mc.gameMode.startPrediction(mc.level, (seq) -> {
             return new ServerboundInteractPacket(
-                    s,
-                    sneaking,
-                    new ServerboundInteractPacket.InteractionAtLocationAction(
-                            offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, p));
+                    s, offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, p, sneaking);
         });
     }
 

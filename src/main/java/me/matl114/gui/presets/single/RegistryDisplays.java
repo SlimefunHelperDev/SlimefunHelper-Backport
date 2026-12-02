@@ -98,7 +98,7 @@ public class RegistryDisplays {
         } else if (val instanceof EntityType<?> entityType) {
             return Component.translatable(entityType.getDescriptionId());
         } else if (val instanceof Item itemConvertible) {
-            return itemConvertible.getName();
+            return new ItemStack(itemConvertible).getHoverName();
         } else if (val instanceof Block itemStack) {
             return itemStack.getName();
         } else if (val instanceof SoundEvent soundEvent) {
@@ -115,16 +115,14 @@ public class RegistryDisplays {
         return new IEntry<>(name, identifier, icon, value);
     }
 
-    public static final ItemStack ANVIL_ITEM = new ItemStack(Items.ANVIL);
-    public static final ItemStack AIR_ITEM = new ItemStack(Items.AIR);
     private static final RandomSource RAND = new SingleThreadedRandomSource(999);
     public static Map<Class<?>, IIcon<?>> TYPE_TO_ICON_MAP = ImmutableMap.<Class<?>, IIcon<?>>builder()
             .put(Item.class, IIcon.<ItemLike>renderItem(ItemStack::new))
             .put(Block.class, IIcon.<ItemLike>renderItem(ItemStack::new))
-            .put(Attribute.class, IIcon.renderItem((v) -> ANVIL_ITEM))
+            .put(Attribute.class, IIcon.renderItem((v) -> new ItemStack(Items.ANVIL)))
             .put(Enchantment.class, IIcon.renderItem(RegistryDisplays::createEnchantmentIcon))
             .put(BlockEntityType.class, IIcon.<BlockEntityType<?>>renderItem(s -> {
-                if (s.validBlocks.isEmpty()) return AIR_ITEM;
+                if (s.validBlocks.isEmpty()) return ItemStack.EMPTY;
                 List<Block> blockList = s.validBlocks.stream().toList();
                 int select = ((int) (System.currentTimeMillis() / 1000) % blockList.size());
                 return new ItemStack(blockList.get(select));

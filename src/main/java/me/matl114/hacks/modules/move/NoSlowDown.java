@@ -42,7 +42,7 @@ import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.level.block.Blocks;
@@ -321,10 +321,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                         input.sneak(false).sendPlayerSneakUpdatePacket();
                         mc.gameMode.startPrediction(mc.level, (seq) -> {
                             return new ServerboundInteractPacket(
-                                    id,
-                                    true,
-                                    new ServerboundInteractPacket.InteractionAtLocationAction(
-                                            InteractionHand.MAIN_HAND, mc.player.position()));
+                                    id, InteractionHand.MAIN_HAND, mc.player.position(), true);
                         });
                         sneakStatus = true;
                         Debug.chat("[NoSlow] 成功伪造状态");
@@ -349,11 +346,8 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                                                     .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
                                             mc.gameMode.startPrediction(
                                                     mc.level,
-                                                    seq -> ServerboundInteractPacket.createInteractionPacket(
-                                                            target,
-                                                            true,
-                                                            InteractionHand.MAIN_HAND,
-                                                            mc.player.position()));
+                                                    seq -> new ServerboundInteractPacket(
+                                                            target.getId(), InteractionHand.MAIN_HAND, null, true));
                                             mc.getConnection()
                                                     .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
                                             Debug.chat("[NoSlow] 成功伪造状态");
@@ -402,7 +396,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
     public void onInteractSend(Event<ServerboundInteractPacket> interactPacket) {
         if (sneakStatus) {
             ServerboundInteractPacket packet = interactPacket.context();
-            if (!packet.isUsingSecondaryAction()) {
+            if (!packet.usingSecondaryAction()) {
                 PlayerInteractEntityC2SPacketAccess.of(packet).setPlayerSneaking(true);
             }
             //            else{
@@ -485,15 +479,15 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                     true); //  mc.player.currentScreenHandler.getSlotIndex(mc.player.getInventory(), selected);
             if (slot != null) {
                 // cancel sprint at this moment
-                mc.gameMode.handleInventoryMouseClick(
-                        handler.containerId, slot.index(), selectedIdx, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        handler.containerId, slot.index(), selectedIdx, ContainerInput.SWAP, mc.player);
                 // any flying packet
                 int postSlot2 = slot.index();
                 postCallBack = () -> {
                     // may use MultiActionsC to resync inventory, wierd
                     // MovTasks.getMovExtra().sendInputPacketsForInventoryAction();
-                    mc.gameMode.handleInventoryMouseClick(
-                            handler.containerId, postSlot2, postHotbar2, ClickType.SWAP, mc.player);
+                    mc.gameMode.handleContainerInput(
+                            handler.containerId, postSlot2, postHotbar2, ContainerInput.SWAP, mc.player);
                 };
             } else {
                 if (mc.player.containerMenu.getCarried().isEmpty()) {
@@ -512,15 +506,19 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                         //                            mc.gameMode.clickSlot(handler.syncId, idx.getAsInt(), 0,
                         // SlotActionType.PICKUP, mc.player);
                         //                        };
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, hbSlot2.getAsInt(), 0, ClickType.PICKUP, mc.player);
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, hbSlot2.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, hbSlot2.getAsInt(), 0, ContainerInput.PICKUP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, hbSlot2.getAsInt(), selectedIdx, ContainerInput.SWAP, mc.player);
                         postCallBack = () -> {
-                            mc.gameMode.handleInventoryMouseClick(
-                                    handler.containerId, hbSlot2.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
-                            mc.gameMode.handleInventoryMouseClick(
-                                    handler.containerId, hbSlot2.getAsInt(), 0, ClickType.PICKUP, mc.player);
+                            mc.gameMode.handleContainerInput(
+                                    handler.containerId,
+                                    hbSlot2.getAsInt(),
+                                    selectedIdx,
+                                    ContainerInput.SWAP,
+                                    mc.player);
+                            mc.gameMode.handleContainerInput(
+                                    handler.containerId, hbSlot2.getAsInt(), 0, ContainerInput.PICKUP, mc.player);
                         };
                     }
                 } else {
@@ -539,15 +537,15 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                             true);
                     var idx = mc.player.containerMenu.findSlot(mc.player.getInventory(), hotbarShot);
                     if (slotEmpty != null && idx.isPresent()) {
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, slotEmpty.index(), hotbarShot, ClickType.SWAP, mc.player);
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, idx.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, slotEmpty.index(), hotbarShot, ContainerInput.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, idx.getAsInt(), selectedIdx, ContainerInput.SWAP, mc.player);
                         postCallBack = () -> {
-                            mc.gameMode.handleInventoryMouseClick(
-                                    handler.containerId, idx.getAsInt(), selectedIdx, ClickType.SWAP, mc.player);
-                            mc.gameMode.handleInventoryMouseClick(
-                                    handler.containerId, slotEmpty.index(), hotbarShot, ClickType.SWAP, mc.player);
+                            mc.gameMode.handleContainerInput(
+                                    handler.containerId, idx.getAsInt(), selectedIdx, ContainerInput.SWAP, mc.player);
+                            mc.gameMode.handleContainerInput(
+                                    handler.containerId, slotEmpty.index(), hotbarShot, ContainerInput.SWAP, mc.player);
                         };
                     }
                 }
@@ -556,16 +554,20 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
             int postHotbar2 = selectedEmpty;
             var result = handler.findSlot(mc.player.getInventory(), selectedIdx);
             if (result.isPresent()) {
-                mc.gameMode.handleInventoryMouseClick(
-                        mc.player.containerMenu.containerId, result.getAsInt(), postHotbar2, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        mc.player.containerMenu.containerId,
+                        result.getAsInt(),
+                        postHotbar2,
+                        ContainerInput.SWAP,
+                        mc.player);
                 // any flying packet
                 ClientPlayerAccess.of(mc.player).resyncPos();
                 postCallBack = () -> {
-                    mc.gameMode.handleInventoryMouseClick(
+                    mc.gameMode.handleContainerInput(
                             mc.player.containerMenu.containerId,
                             result.getAsInt(),
                             postHotbar2,
-                            ClickType.SWAP,
+                            ContainerInput.SWAP,
                             mc.player);
                 };
             }

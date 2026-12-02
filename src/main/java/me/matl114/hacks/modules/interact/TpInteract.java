@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import me.matl114.accessors.access.ClientPlayerAccess;
+import me.matl114.accessors.access.PlayerInteractEntityC2SPacketAccess;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
@@ -29,7 +30,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -93,8 +94,12 @@ public class TpInteract extends BaseModule {
                                             InventoryUtils.createInventory(Collections.nCopies(size, ItemStack.EMPTY)),
                                             (handler) -> {
                                                 for (var i = 0; i < size; ++i) {
-                                                    mc.gameMode.handleInventoryMouseClick(
-                                                            handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+                                                    mc.gameMode.handleContainerInput(
+                                                            handler.containerId,
+                                                            i,
+                                                            0,
+                                                            ContainerInput.QUICK_MOVE,
+                                                            mc.player);
                                                 }
                                             });
                                 }))) {
@@ -115,8 +120,8 @@ public class TpInteract extends BaseModule {
         if (enable.get()) {
             var packet = event.context;
             // filter ATTACK packets
-            if (true || !Objects.equals(((Enum) packet.action.getType()).name(), "ATTACK")) {
-                int entityId = packet.entityId;
+            if (!PlayerInteractEntityC2SPacketAccess.of(packet).isAttack()) {
+                int entityId = packet.entityId();
                 Entity entity = mc.level.getEntity(entityId);
                 if (entity != null
                         && entity.getBoundingBox().distanceToSqr(mc.player.getEyePosition())

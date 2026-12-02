@@ -8,7 +8,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -42,8 +42,9 @@ public abstract class InGameHudMixin {
 
     @Inject(
             at = @At("HEAD"),
-            method = "renderTabList(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")
-    private void rejectWurstHud(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+            method =
+                    "extractTabList(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+    private void rejectWurstHud(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         if (RenderExtra.INSTANCE.noWurstHud.get()) {
             this.tmpValue3 = true;
             this.tmpValue2 = Minecraft.getInstance().options.hideGui;
@@ -58,14 +59,14 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(
-            method = "renderTabList",
+            method = "extractTabList",
             at =
                     @At(
                             value = "INVOKE",
                             target =
                                     "Lnet/minecraft/client/multiplayer/ClientLevel;getScoreboard()Lnet/minecraft/world/scores/Scoreboard;",
                             shift = At.Shift.AFTER))
-    private void resetHudData(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void resetHudData(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
         if (tmpValue3) {
             tmpValue3 = false;
             minecraft.options.hideGui = this.tmpValue2;
@@ -76,13 +77,13 @@ public abstract class InGameHudMixin {
     }
 
     @WrapWithCondition(
-            method = "renderCameraOverlays",
+            method = "extractCameraOverlays",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;renderSpyglassOverlay(Lnet/minecraft/client/gui/GuiGraphics;F)V"))
-    private boolean onRenderSpyGlass(Gui instance, GuiGraphics context, float scale) {
+                                    "Lnet/minecraft/client/gui/Gui;extractSpyglassOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"))
+    private boolean onRenderSpyGlass(Gui instance, GuiGraphicsExtractor context, float scale) {
         if (NoRender.INSTANCE.noItemOverlay()) {
             return false;
         }
@@ -90,14 +91,14 @@ public abstract class InGameHudMixin {
     }
 
     @WrapWithCondition(
-            method = "renderCameraOverlays",
+            method = "extractCameraOverlays",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;renderTextureOverlay(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/Identifier;F)V",
+                                    "Lnet/minecraft/client/gui/Gui;extractTextureOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;F)V",
                             ordinal = 0))
-    private boolean onRenderHeadItem(Gui instance, GuiGraphics context, Identifier texture, float opacity) {
+    private boolean onRenderHeadItem(Gui instance, GuiGraphicsExtractor context, Identifier texture, float opacity) {
         if (NoRender.INSTANCE.noItemOverlay()) {
             return false;
         }
@@ -105,14 +106,14 @@ public abstract class InGameHudMixin {
     }
 
     @WrapWithCondition(
-            method = "renderCameraOverlays",
+            method = "extractCameraOverlays",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;renderTextureOverlay(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/Identifier;F)V",
+                                    "Lnet/minecraft/client/gui/Gui;extractTextureOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;F)V",
                             ordinal = 1))
-    private boolean onRenderFreeze(Gui instance, GuiGraphics context, Identifier texture, float opacity) {
+    private boolean onRenderFreeze(Gui instance, GuiGraphicsExtractor context, Identifier texture, float opacity) {
         if (NoRender.INSTANCE.noFreezeOverlay()) {
             return false;
         }
@@ -120,13 +121,13 @@ public abstract class InGameHudMixin {
     }
 
     @WrapWithCondition(
-            method = "renderCameraOverlays",
+            method = "extractCameraOverlays",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;renderPortalOverlay(Lnet/minecraft/client/gui/GuiGraphics;F)V"))
-    private boolean onRenderPortal(Gui instance, GuiGraphics context, float scale) {
+                                    "Lnet/minecraft/client/gui/Gui;extractPortalOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"))
+    private boolean onRenderPortal(Gui instance, GuiGraphicsExtractor context, float scale) {
         if (NoRender.INSTANCE.noPortalOverlay()) {
             return false;
         }
@@ -134,13 +135,13 @@ public abstract class InGameHudMixin {
     }
 
     @WrapWithCondition(
-            method = "renderCameraOverlays",
+            method = "extractCameraOverlays",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;renderVignette(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/entity/Entity;)V"))
-    private boolean onRenderVignette(Gui instance, GuiGraphics context, Entity entity) {
+                                    "Lnet/minecraft/client/gui/Gui;extractVignette(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/entity/Entity;)V"))
+    private boolean onRenderVignette(Gui instance, GuiGraphicsExtractor context, Entity entity) {
         if (NoRender.INSTANCE.noVignetteOverlay()) {
             return false;
         }

@@ -30,7 +30,7 @@ import me.matl114.utils.Debug;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -237,7 +237,7 @@ public class ChatExtra extends BaseModule {
 
     private EditBox sampleWidget;
 
-    public boolean onChatObfRender(EditBox widget, GuiGraphics context, int x, int y, float partialTicks) {
+    public boolean onChatObfRender(EditBox widget, GuiGraphicsExtractor context, int x, int y, float partialTicks) {
         String text = widget.getValue();
         var matcher = regexLogin.get().pattern().matcher(text);
         if (matcher.find() && matcher.groupCount() > 0) {
@@ -256,7 +256,7 @@ public class ChatExtra extends BaseModule {
             newWidget.setHeight(widget.getHeight());
             newWidget.setValue(result);
             newWidget.moveCursorToEnd(false);
-            newWidget.render(context, x, y, partialTicks);
+            newWidget.extractRenderState(context, x, y, partialTicks);
             return true;
         } else {
             return false;

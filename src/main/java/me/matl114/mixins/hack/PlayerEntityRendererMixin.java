@@ -3,7 +3,7 @@ package me.matl114.mixins.hack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.hacks.modules.render.HandView;
 import me.matl114.versioned.api.ModelFaceFactory;
-import me.matl114.versioned.impl.HandFaceRenderer_v1_21_11;
+import me.matl114.versioned.impl.HandFaceRenderer_v26_1;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.geom.ModelPart;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Environment(EnvType.CLIENT)
 @Mixin(AvatarRenderer.class)
 public abstract class PlayerEntityRendererMixin {
-    private static final HandFaceRenderer_v1_21_11 MODEL_FACE = ModelFaceFactory.getInstance();
+    private static final HandFaceRenderer_v26_1 MODEL_FACE = ModelFaceFactory.getInstance();
 
     @Inject(
             method =

@@ -8,14 +8,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public interface IIcon<T> {
-    public static ItemStack DEFAULT_NULL_ICON = new ItemStack(Items.BARRIER);
     public static IIcon<?> EMPTY = ((x, y, context, registerValue) -> {
-        context.drawItem(DEFAULT_NULL_ICON, x, y, 999, 0);
+        context.drawItem(DefaultIconHolder.DEFAULT_NULL_ICON, x, y, 999, 0);
     });
 
     default void render(int startIndexX, int startIndexY, VDrawContext context, T registerValue) {
         if (registerValue == null) {
-            context.drawItem(DEFAULT_NULL_ICON, startIndexX, startIndexY, 114514, 0);
+            context.drawItem(DefaultIconHolder.DEFAULT_NULL_ICON, startIndexX, startIndexY, 114514, 0);
         } else {
             renderNonnull(startIndexX, startIndexY, context, registerValue);
         }
@@ -38,5 +37,9 @@ public interface IIcon<T> {
                 context.drawSprite(sprite, startIndexX, startIndexY, 0, 16, 16);
             }
         });
+    }
+
+    final class DefaultIconHolder {
+        private static final ItemStack DEFAULT_NULL_ICON = new ItemStack(Items.BARRIER);
     }
 }

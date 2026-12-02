@@ -350,10 +350,10 @@ public final class OverworldTerrainContext {
         ChunkPos center = chunk.getPos();
         for (int dx = -8; dx <= 8; dx++) {
             for (int dz = -8; dz <= 8; dz++) {
-                ChunkPos start = new ChunkPos(center.x + dx, center.z + dz);
+                ChunkPos start = new ChunkPos(center.x() + dx, center.z() + dz);
                 for (int index = 0; index < carvers.size(); index++) {
                     ConfiguredWorldCarver<?> carver = carvers.get(index);
-                    random.setLargeFeatureSeed(seed + index, start.x, start.z);
+                    random.setLargeFeatureSeed(seed + index, start.x(), start.z());
                     if (carver.isStartChunk(random)) {
                         carver.carve(context, chunk, biomeAccess::getBiome, random, aquifer, start, mask);
                     }

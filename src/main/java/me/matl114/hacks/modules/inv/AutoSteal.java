@@ -23,7 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -171,7 +171,7 @@ public class AutoSteal extends BaseModule {
                 return 0;
             }
             if (!supply) {
-                InvTasks.clickSlotAsync(slotIndex, 0, ClickType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slotIndex, 0, ContainerInput.QUICK_MOVE);
                 return current.getCount();
             }
 
@@ -183,7 +183,7 @@ public class AutoSteal extends BaseModule {
                 return 0;
             }
             if (amount >= current.getCount()) {
-                InvTasks.clickSlotAsync(slotIndex, 0, ClickType.QUICK_MOVE);
+                InvTasks.clickSlotAsync(slotIndex, 0, ContainerInput.QUICK_MOVE);
                 return current.getCount();
             }
 

@@ -8,25 +8,25 @@ import me.matl114.versioned.api.VDrawContext3d;
 import me.matl114.versioned.api.VRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font.DisplayMode;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.BlitRenderState;
-import net.minecraft.client.gui.render.state.ColoredRectangleRenderState;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
-import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.gui.render.state.GuiTextRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
 
 /** Replays the GUI element states used by NameTag on its world-facing plane. */
-public final class DrawContext3d_v1_21_11 extends GuiGraphics implements VDrawContext3d {
+public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements VDrawContext3d {
     private static final int FULL_BRIGHT = 15728880;
     private final PoseStack worldMatrices;
 
-    public DrawContext3d_v1_21_11(PoseStack matrices) {
+    public DrawContext3d_v26_1(PoseStack matrices) {
         super(Minecraft.getInstance(), new GuiRenderState(), 0, 0);
         this.worldMatrices = matrices;
         Minecraft client = Minecraft.getInstance();
@@ -47,7 +47,7 @@ public final class DrawContext3d_v1_21_11 extends GuiGraphics implements VDrawCo
             // Items are behind their durability bars and count text. NameTag's sprites do not overlap items.
             GuiRenderState state = this.guiRenderState;
             state.forEachItem(item -> renderItem(item, matrices));
-            Render_v1_21_11.getVCP().endBatch();
+            Render_v26_1.getVCP().endBatch();
             state.forEachElement(simple -> renderSimple(simple, matrices), GuiRenderState.TraverseRange.ALL);
             state.forEachText(text -> renderText(text, matrices));
         } finally {
@@ -56,7 +56,7 @@ public final class DrawContext3d_v1_21_11 extends GuiGraphics implements VDrawCo
     }
 
     @Override
-    public GuiGraphics cast() {
+    public GuiGraphicsExtractor cast() {
         return this;
     }
 
@@ -67,12 +67,12 @@ public final class DrawContext3d_v1_21_11 extends GuiGraphics implements VDrawCo
             matrices.translate(item.x() + 8, item.y() + 8, 0);
             // Keep vanilla GUI display transforms while flattening the item onto the name tag.
             matrices.scale(16, -16, 0.016F);
-            item.itemStackRenderState()
-                    .submit(matrices, Render_v1_21_11.QUEUE, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-            var vertices = Render_v1_21_11.getVCP();
-            var outlineVertices = Render_v1_21_11.getOutlineVCP();
-            for (var entry : Render_v1_21_11.QUEUE.getSubmitsPerOrder().values()) {
-                Render_v1_21_11.ITEM_RENDERER.render(entry, vertices, outlineVertices);
+            item.itemStackRenderState().submit(matrices, Render_v26_1.QUEUE, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            var vertices = Render_v26_1.getVCP();
+            var outlineVertices = Render_v26_1.getOutlineVCP();
+            for (var entry : Render_v26_1.QUEUE.getSubmitsPerOrder().values()) {
+                Render_v26_1.ITEM_RENDERER.renderSolid(entry, vertices, outlineVertices);
+                Render_v26_1.ITEM_RENDERER.renderTranslucent(entry, vertices, outlineVertices);
                 entry.clear();
             }
         } finally {
@@ -124,11 +124,11 @@ public final class DrawContext3d_v1_21_11 extends GuiGraphics implements VDrawCo
                     text.color,
                     text.dropShadow,
                     matrices.last().pose(),
-                    Render_v1_21_11.getVCP(),
+                    Render_v26_1.getVCP(),
                     DisplayMode.SEE_THROUGH,
                     text.backgroundColor,
                     FULL_BRIGHT);
-            Render_v1_21_11.getVCP().endBatch();
+            Render_v26_1.getVCP().endBatch();
         } finally {
             matrices.popPose();
         }

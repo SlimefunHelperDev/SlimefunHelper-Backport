@@ -290,7 +290,7 @@ public class FeatureLabel extends BaseModule {
         }
 
         BlockPos playerPos = mc.player.blockPosition();
-        ChunkPos playerChunk = new ChunkPos(playerPos);
+        ChunkPos playerChunk = ChunkPos.containing(playerPos);
         lastPlayerChunk = playerChunk;
         // Pruning, reordering and requests walk the whole search area, so they run only when the
         // player enters a new chunk (or the distance changes), but then immediately.
@@ -330,17 +330,17 @@ public class FeatureLabel extends BaseModule {
     /** Marks the chunks of predicted apple chests within {@link #VISIT_DISTANCE} as visited. */
     private void markNearbyChestsVisited(BlockPos playerPos) {
         int chunkRadius = Math.ceilDiv(VISIT_DISTANCE, 16) + 1;
-        ChunkPos center = new ChunkPos(playerPos);
+        ChunkPos center = ChunkPos.containing(playerPos);
         boolean changed = false;
-        for (int x = center.x - chunkRadius; x <= center.x + chunkRadius; x++) {
-            for (int z = center.z - chunkRadius; z <= center.z + chunkRadius; z++) {
+        for (int x = center.x() - chunkRadius; x <= center.x() + chunkRadius; x++) {
+            for (int z = center.z() - chunkRadius; z <= center.z() + chunkRadius; z++) {
                 List<AppleChest> chests = seedOnlyApples.get(new ChunkPos(x, z));
                 if (chests == null) {
                     continue;
                 }
                 for (AppleChest chest : chests) {
                     if (horizontalDistanceSquared(chest.position(), playerPos) < (long) VISIT_DISTANCE * VISIT_DISTANCE
-                            && markChunkVisited(new ChunkPos(chest.position()))) {
+                            && markChunkVisited(ChunkPos.containing(chest.position()))) {
                         changed = true;
                     }
                 }
@@ -373,8 +373,8 @@ public class FeatureLabel extends BaseModule {
         }
         int radius = Math.ceilDiv(distance.get(), 16);
         List<ChunkPos> chunks = new ArrayList<>();
-        for (int x = center.x - radius; x <= center.x + radius; x++) {
-            for (int z = center.z - radius; z <= center.z + radius; z++) {
+        for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+            for (int z = center.z() - radius; z <= center.z() + radius; z++) {
                 ChunkPos pos = new ChunkPos(x, z);
                 if (isWithinDistance(pos, center) && seedOnlyRequested.add(pos)) {
                     chunks.add(pos);
@@ -425,7 +425,7 @@ public class FeatureLabel extends BaseModule {
         Map<DungeonFeatureConfig, Integer> limits = new HashMap<>();
         boolean anyCandidate = false;
         for (DungeonPrediction hypothesis : DungeonFeatureSimulator.simulateChunk(
-                current.seed(), pos.x, pos.z, DungeonTerrain.UNKNOWN, current.version())) {
+                current.seed(), pos.x(), pos.z(), DungeonTerrain.UNKNOWN, current.version())) {
             if (!isCurrentSeedOnly(current)) {
                 return;
             }
@@ -456,7 +456,7 @@ public class FeatureLabel extends BaseModule {
                 ? DungeonFeatureConfig::attemptsPerChunk
                 : feature -> job.attemptLimits().getOrDefault(feature, 0);
         int[] band = readBand(cache, pos, attemptLimit);
-        cache.setPrimaryChunk(pos.x, pos.z, band[0], band[1]);
+        cache.setPrimaryChunk(pos.x(), pos.z(), band[0], band[1]);
         long noise = cache.noiseChunks();
         long cells = cache.noiseCells();
         long cellSamplers = cache.cellSamplers();
@@ -464,8 +464,8 @@ public class FeatureLabel extends BaseModule {
         long misses = cache.bandMisses();
         List<DungeonPrediction> predictions = DungeonFeatureSimulator.simulateChunk(
                 current.seed(),
-                pos.x,
-                pos.z,
+                pos.x(),
+                pos.z(),
                 featureTerrain(cache, surfaceMargin.get()),
                 current.version(),
                 attemptLimit);
@@ -489,7 +489,7 @@ public class FeatureLabel extends BaseModule {
     private int[] readBand(TerrainChunkCache cache, ChunkPos pos, ToIntFunction<DungeonFeatureConfig> attemptLimit) {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
-        int surfaceBound = cache.surfaceEstimate(pos.x, pos.z) + surfaceMargin.get();
+        int surfaceBound = cache.surfaceEstimate(pos.x(), pos.z()) + surfaceMargin.get();
         for (DungeonFeatureConfig feature : DungeonFeatureConfig.OVERWORLD) {
             if (attemptLimit.applyAsInt(feature) <= 0) {
                 continue;
@@ -546,8 +546,8 @@ public class FeatureLabel extends BaseModule {
 
         private void add(T item) {
             ChunkPos pos = position.apply(item);
-            long key = ChunkPos.asLong(
-                    Math.floorDiv(pos.x, SEED_ONLY_REGION_CHUNKS), Math.floorDiv(pos.z, SEED_ONLY_REGION_CHUNKS));
+            long key = ChunkPos.pack(
+                    Math.floorDiv(pos.x(), SEED_ONLY_REGION_CHUNKS), Math.floorDiv(pos.z(), SEED_ONLY_REGION_CHUNKS));
             synchronized (regions) {
                 Region<T> region = regions.get(key);
                 if (region == null) {
@@ -692,8 +692,8 @@ public class FeatureLabel extends BaseModule {
 
     /** Squared chunk distance from a region's centre to {@code center}. */
     private static long regionDistanceSquared(long regionKey, ChunkPos center) {
-        long dx = (long) ChunkPos.getX(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.x;
-        long dz = (long) ChunkPos.getZ(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.z;
+        long dx = (long) ChunkPos.getX(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.x();
+        long dz = (long) ChunkPos.getZ(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.z();
         return dx * dx + dz * dz;
     }
 
@@ -850,7 +850,7 @@ public class FeatureLabel extends BaseModule {
 
     private WaypointSpec createWaypointSpec(AppleChest chest) {
         BlockPos pos = chest.position();
-        int color = hasChestHistory(pos) || isVisitedChunk(new ChunkPos(pos))
+        int color = hasChestHistory(pos) || isVisitedChunk(ChunkPos.containing(pos))
                 ? ChatFormatting.GRAY.ordinal()
                 : colorId(chest.type());
         FeatureType type = chest.type();
@@ -890,9 +890,9 @@ public class FeatureLabel extends BaseModule {
         int color = renderColor.get().withAlpha(255);
         int openedColor = openedAppleChestColor.get().withAlpha(255);
         int chunkRadius = Math.ceilDiv(renderRange.get(), 16) + 1;
-        ChunkPos center = new ChunkPos(playerPos);
-        for (int x = center.x - chunkRadius; x <= center.x + chunkRadius; x++) {
-            for (int z = center.z - chunkRadius; z <= center.z + chunkRadius; z++) {
+        ChunkPos center = ChunkPos.containing(playerPos);
+        for (int x = center.x() - chunkRadius; x <= center.x() + chunkRadius; x++) {
+            for (int z = center.z() - chunkRadius; z <= center.z() + chunkRadius; z++) {
                 ChunkPos chunk = new ChunkPos(x, z);
                 List<AppleChest> chests = seedOnlyApples.get(chunk);
                 if (chests == null) {
@@ -983,8 +983,8 @@ public class FeatureLabel extends BaseModule {
     }
 
     private static long chunkDistanceSquared(ChunkPos pos, ChunkPos center) {
-        long dx = pos.x - center.x;
-        long dz = pos.z - center.z;
+        long dx = pos.x() - center.x();
+        long dz = pos.z() - center.z();
         return dx * dx + dz * dz;
     }
 

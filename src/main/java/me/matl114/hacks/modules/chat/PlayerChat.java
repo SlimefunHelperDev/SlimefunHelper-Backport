@@ -135,8 +135,8 @@ public class PlayerChat extends BaseModule {
             return null;
         }
         if (senderUuid != null) {
-            ObjectContents content =
-                    new ObjectContents(new PlayerSprite(ResolvableProfile.createUnresolved(senderUuid), false));
+            ObjectContents content = new ObjectContents(
+                    new PlayerSprite(ResolvableProfile.createUnresolved(senderUuid), false), Optional.empty());
             PlayerInfo entry =
                     mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(senderUuid);
             mutableBoolean.setTrue();
@@ -147,8 +147,8 @@ public class PlayerChat extends BaseModule {
                     .withStyle(Style.EMPTY);
         }
         if (playerName != null && pattern.matcher(playerName).matches()) {
-            ObjectContents content =
-                    new ObjectContents(new PlayerSprite(ResolvableProfile.createUnresolved(playerName), false));
+            ObjectContents content = new ObjectContents(
+                    new PlayerSprite(ResolvableProfile.createUnresolved(playerName), false), Optional.empty());
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(
                             ChatUtils.getHoverShowText(List.of(Component.literal("玩家:" + playerName))))

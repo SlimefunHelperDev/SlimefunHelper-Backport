@@ -102,7 +102,8 @@ public class SearchControl extends BaseModule {
         currentLookControl = switch (mode.get()) {
             case RECT -> createLookRect();
             case CIRCLE -> createLookCircle();
-            case SPIRAL -> createLookSpiral();};
+            case SPIRAL -> createLookSpiral();
+        };
     }
 
     public Runnable createLookRect() {

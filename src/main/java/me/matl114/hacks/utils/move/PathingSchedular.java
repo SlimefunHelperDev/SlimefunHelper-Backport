@@ -41,7 +41,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -216,7 +216,7 @@ public class PathingSchedular {
                 && bi.getBlock() instanceof ShulkerBoxBlock
                 && ItemStackUtils.hasInPatch(stack, DataComponents.CONTAINER)
                 && stack.get(DataComponents.CONTAINER)
-                        .nonEmptyStream()
+                        .nonEmptyItemCopyStream()
                         .findFirst()
                         .isEmpty();
     }
@@ -318,8 +318,8 @@ public class PathingSchedular {
                     net.minecraft.world.phys.Vec3 pos1 = box.getMaxPosition();
                     ChunkPos chunk0 = MathUtils.toChunkPos(pos0);
                     ChunkPos chunk1 = MathUtils.toChunkPos(pos1);
-                    for (var x = chunk0.x; x <= chunk1.x; x++) {
-                        for (var z = chunk0.z; z <= chunk1.z; z++) {
+                    for (var x = chunk0.x(); x <= chunk1.x(); x++) {
+                        for (var z = chunk0.z(); z <= chunk1.z(); z++) {
                             net.minecraft.world.level.chunk.ChunkAccess chunk =
                                     mc.level.getChunkSource().getChunkNow(x, z);
                             if (chunk != null) {
@@ -398,8 +398,8 @@ public class PathingSchedular {
                         int actionLimit = SchedularSettings.INSTANCE.defaultInventoryActionPerTick.get();
                         for (var re = 0; re < topInventory.getContainerSize(); ++re) {
                             if (!topInventory.getItem(re).isEmpty()) {
-                                mc.gameMode.handleInventoryMouseClick(
-                                        screen.getMenu().containerId, re, 0, ClickType.QUICK_MOVE, mc.player);
+                                mc.gameMode.handleContainerInput(
+                                        screen.getMenu().containerId, re, 0, ContainerInput.QUICK_MOVE, mc.player);
                                 if (--actionLimit == 0) {
                                     break;
                                 }
@@ -527,8 +527,12 @@ public class PathingSchedular {
                                                             && ItemStack.isSameItemSameComponents(item, stack)),
                                             true)
                                     != null) {
-                                mc.gameMode.handleInventoryMouseClick(
-                                        screen.getMenu().containerId, i + size, 0, ClickType.QUICK_MOVE, mc.player);
+                                mc.gameMode.handleContainerInput(
+                                        screen.getMenu().containerId,
+                                        i + size,
+                                        0,
+                                        ContainerInput.QUICK_MOVE,
+                                        mc.player);
                                 hasOp = true;
                                 if (--op == 0) {
                                     break;
@@ -658,8 +662,8 @@ public class PathingSchedular {
                         ItemStack stack = topInventory.getItem(i);
                         if (canUseToExpandStorage(stack)) {
                             hasExpansion = true;
-                            mc.gameMode.handleInventoryMouseClick(
-                                    screen.getMenu().containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+                            mc.gameMode.handleContainerInput(
+                                    screen.getMenu().containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
                             break;
                         }
                     }

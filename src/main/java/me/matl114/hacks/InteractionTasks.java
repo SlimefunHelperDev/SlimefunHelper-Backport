@@ -162,11 +162,8 @@ public class InteractionTasks {
     }
 
     public static void interactEntity(Player player, Entity entity, InteractionHand hand, boolean swing) {
-        InteractionResult result = mc.gameMode.interactAt(
-                mc.player, entity, RaycastUtils.createRealHitResult(entity, player.getEyePosition()), hand);
-        if (!result.consumesAction()) {
-            result = mc.gameMode.interact(player, entity, hand);
-        }
+        InteractionResult result = mc.gameMode.interact(
+                player, entity, RaycastUtils.createRealHitResult(entity, player.getEyePosition()), hand);
         if (swing) {
             InteractUtils.swingHandIfSuccess(result, hand);
         }
@@ -316,7 +313,8 @@ public class InteractionTasks {
                 case NORTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 1);
                 case SOUTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ());
                 case WEST -> new Vec3(pos.getX() + 1, pos.getY() + 0.5, pos.getZ() + 0.5);
-                case EAST -> new Vec3(pos.getX(), pos.getY() + 0.5, pos.getZ() + 0.5);};
+                case EAST -> new Vec3(pos.getX(), pos.getY() + 0.5, pos.getZ() + 0.5);
+            };
         } else if (!state.isCollisionShapeFullBlock(mc.level, pos) || isSpecialPositionPlaceState(state)) {
             AABB boundary = getPositionPlaceBoundary(pos, state);
             plateCenter = switch (face) {
@@ -325,7 +323,8 @@ public class InteractionTasks {
                 case NORTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, boundary.minZ);
                 case SOUTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, boundary.maxZ);
                 case WEST -> new Vec3(boundary.minX, pos.getY() + 0.5, pos.getZ() + 0.5);
-                case EAST -> new Vec3(boundary.maxX, pos.getY() + 0.5, pos.getZ() + 0.5);};
+                case EAST -> new Vec3(boundary.maxX, pos.getY() + 0.5, pos.getZ() + 0.5);
+            };
         }
         Vec3 directionVec = Vec3.atLowerCornerOf(face.getUnitVec3i());
         Vec3 finalPlaceCenter = plateCenter;
@@ -1558,18 +1557,18 @@ public class InteractionTasks {
         double maxZ = box.maxZ;
 
         switch (side) {
-            case DOWN -> addLiquidPlacementGrid(
-                    points, box.minY, minX, midX, maxX, minZ, midZ, maxZ, Direction.Axis.Y, true);
-            case UP -> addLiquidPlacementGrid(
-                    points, box.maxY, minX, midX, maxX, minZ, midZ, maxZ, Direction.Axis.Y, true);
-            case NORTH -> addLiquidPlacementGrid(
-                    points, box.minZ, minX, midX, maxX, minY, midY, maxY, Direction.Axis.Z, false);
-            case SOUTH -> addLiquidPlacementGrid(
-                    points, box.maxZ, minX, midX, maxX, minY, midY, maxY, Direction.Axis.Z, false);
-            case WEST -> addLiquidPlacementGrid(
-                    points, box.minX, minY, midY, maxY, minZ, midZ, maxZ, Direction.Axis.X, false);
-            case EAST -> addLiquidPlacementGrid(
-                    points, box.maxX, minY, midY, maxY, minZ, midZ, maxZ, Direction.Axis.X, false);
+            case DOWN ->
+                addLiquidPlacementGrid(points, box.minY, minX, midX, maxX, minZ, midZ, maxZ, Direction.Axis.Y, true);
+            case UP ->
+                addLiquidPlacementGrid(points, box.maxY, minX, midX, maxX, minZ, midZ, maxZ, Direction.Axis.Y, true);
+            case NORTH ->
+                addLiquidPlacementGrid(points, box.minZ, minX, midX, maxX, minY, midY, maxY, Direction.Axis.Z, false);
+            case SOUTH ->
+                addLiquidPlacementGrid(points, box.maxZ, minX, midX, maxX, minY, midY, maxY, Direction.Axis.Z, false);
+            case WEST ->
+                addLiquidPlacementGrid(points, box.minX, minY, midY, maxY, minZ, midZ, maxZ, Direction.Axis.X, false);
+            case EAST ->
+                addLiquidPlacementGrid(points, box.maxX, minY, midY, maxY, minZ, midZ, maxZ, Direction.Axis.X, false);
         }
     }
 
@@ -1628,8 +1627,8 @@ public class InteractionTasks {
     private static int lastInteractTimestamp = -1;
 
     private static void listenInteractEntityPacket(ServerboundInteractPacket packet) {
-        if (((Enum) packet.action.getType()).name().equals("INTERACT")) {
-            lastInteractEntity = mc.level.getEntity(packet.entityId);
+        if (packet.hand() != null && packet.location() == null) {
+            lastInteractEntity = mc.level.getEntity(packet.entityId());
             lastInteractTimestamp = Tasks.getTick();
         }
     }

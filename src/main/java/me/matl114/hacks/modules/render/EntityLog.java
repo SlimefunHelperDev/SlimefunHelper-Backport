@@ -520,7 +520,7 @@ public class EntityLog extends BaseModule {
                     continue;
                 }
                 ChunkPos leaveChunk = re.leaveChunk;
-                if (mc.level.getChunkSource().hasChunk(leaveChunk.x, leaveChunk.z)) {
+                if (mc.level.getChunkSource().hasChunk(leaveChunk.x(), leaveChunk.z())) {
                     AABB box = re.leaveBox;
                     TracingOption op = option.get();
                     if (op.line()) {

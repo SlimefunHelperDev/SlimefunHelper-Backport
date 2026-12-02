@@ -41,7 +41,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -209,7 +209,7 @@ public class AutoTrade extends BaseModule {
         int offerIndex = findOffer(offers);
         if (offerIndex >= 0) {
             MerchantScreenAccess.of(screen).setSelectedIndex(offerIndex);
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 1, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, 2, 1, ContainerInput.PICKUP, mc.player);
         }
         closeScreenTick = tick + 1;
         return true;

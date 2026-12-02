@@ -567,7 +567,7 @@ public final class VanillaGoldenAppleLootPredictor {
         if (SIMPLE_DUNGEON.equals(lootTable)) {
             return switch (lootVersion) {
                 case V1_21_1, V1_21_4 -> LEGACY_SIMPLE_DUNGEON_POOLS;
-                    // 26.1's chests/simple_dungeon.json is byte-identical to 1.21.11's.
+                // 26.1's chests/simple_dungeon.json is byte-identical to 1.21.11's.
                 case V1_21_11, V26_1 -> V1_21_11_SIMPLE_DUNGEON_POOLS;
             };
         }

@@ -179,7 +179,7 @@ public class WorldTasks {
             Set<ChunkPos> chunkPoses = pendingUpdateTasks.keySet();
             List<ChunkPos> removal = new ArrayList<>(32);
             for (var key : chunkPoses) {
-                if (!mc.level.getChunkSource().hasChunk(key.x, key.z)) {
+                if (!mc.level.getChunkSource().hasChunk(key.x(), key.z())) {
                     removal.add(key);
                 }
             }
@@ -254,8 +254,8 @@ public class WorldTasks {
 
     private static void onChunkReScann(ChunkPos chunkPos) {
         if (mc.player == null || mc.level == null) return;
-        if (mc.level.getChunkSource().hasChunk(chunkPos.x, chunkPos.z)) {
-            ChunkAccess chunk = mc.level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+        if (mc.level.getChunkSource().hasChunk(chunkPos.x(), chunkPos.z())) {
+            ChunkAccess chunk = mc.level.getChunkSource().getChunkNow(chunkPos.x(), chunkPos.z());
             if (chunk != null) {
                 List<BiPredicate<BlockPos, BlockState>> statePredicates = new ArrayList<>();
                 Listener.getWorldScannChunkBlockFilterList().broadcast(statePredicates);
@@ -276,7 +276,7 @@ public class WorldTasks {
     private static void onBlockStateUpdate(Event<BlockUpdate> event) {
         if (shouldExecuteWorldScan()) {
             BlockPos pos = event.context.pos().immutable();
-            ChunkPos chunkPos = new ChunkPos(pos);
+            ChunkPos chunkPos = ChunkPos.containing(pos);
             scheduleChunkTask(chunkPos, () -> onSingleBlockValueChange(pos), true);
         }
     }
@@ -284,7 +284,7 @@ public class WorldTasks {
     private static void onSingleBlockValueChange(BlockPos pos) {
         // (checkNull()) return;
         ChunkPos chunkPos = CommonUtils.toChunk(pos);
-        if (mc.level.getChunkSource().hasChunk(chunkPos.x, chunkPos.z)) {
+        if (mc.level.getChunkSource().hasChunk(chunkPos.x(), chunkPos.z())) {
             BlockState state = mc.level.getBlockState(pos);
             scanExecutor.execute(() -> {
                 Event<BlockState> stateUpdate = new Event<>(state, false, false, pos, chunkPos);
@@ -297,7 +297,7 @@ public class WorldTasks {
         if (mc.level == null || mc.player == null) return;
         if (shouldExecuteWorldScan()) {
             ChunkPos pos = chunkDataS2CPacketEvent.context;
-            ChunkAccess updatedChunk = mc.level.getChunk(pos.x, pos.z, ChunkStatus.FULL, false);
+            ChunkAccess updatedChunk = mc.level.getChunk(pos.x(), pos.z(), ChunkStatus.FULL, false);
             if (updatedChunk != null) {
                 // because of chunk update, cancel all the last
                 cancelPendingChunkTask(pos);

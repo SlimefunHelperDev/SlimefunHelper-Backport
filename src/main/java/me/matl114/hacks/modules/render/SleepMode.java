@@ -33,7 +33,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.TextureFilteringMethod;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -41,6 +41,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 
@@ -221,8 +222,8 @@ public class SleepMode extends BaseModule {
         }
 
         @Override
-        public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-            super.render(context, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            super.extractRenderState(context, mouseX, mouseY, delta);
             //            Debug.info(mouseX, mouseY, mc.inGameHud.getChatHud().getTextStyleAt(mouseX, mouseY));
             shouldFreshSleepScreen = true;
         }
@@ -287,7 +288,7 @@ public class SleepMode extends BaseModule {
             }
         }
 
-        public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {}
+        public void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {}
     }
 
     private class GameExitWhileSleepingScreen extends Screen implements SafeSleepingScreen {
@@ -321,7 +322,7 @@ public class SleepMode extends BaseModule {
             shouldFreshSleepScreen = true;
         }
 
-        public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {}
+        public void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {}
     }
 
     private Component getDefaultDisplayText() {
@@ -388,7 +389,6 @@ public class SleepMode extends BaseModule {
             RenderSystem.getDevice()
                     .createCommandEncoder()
                     .clearDepthTexture(mc.getMainRenderTarget().getDepthTexture(), 1.0);
-            mc.gameRenderer.guiRenderState.reset();
             //            mc.getFramebuffer().clear(true);
             //            mc.getFramebuffer().endRead();
             //            mc.getFramebuffer().beginWrite(true);
@@ -421,7 +421,7 @@ public class SleepMode extends BaseModule {
                                     mc.level == null ? 0L : mc.level.getGameTime(),
                                     tickCounter,
                                     mc.options.getMenuBackgroundBlurriness(),
-                                    mc.gameRenderer.getMainCamera(),
+                                    mc.gameRenderer.getMainCamera().position(),
                                     mc.options.textureFiltering().get() == TextureFilteringMethod.RGSS);
 
                     int i = (int) (mc.mouseHandler.xpos()
@@ -434,13 +434,11 @@ public class SleepMode extends BaseModule {
                     RenderSystem.getDevice()
                             .createCommandEncoder()
                             .clearDepthTexture(mc.getMainRenderTarget().getDepthTexture(), 1.0);
-                    mc.gameRenderer.guiRenderState.reset();
-                    GuiGraphics drawContext = new GuiGraphics(mc, mc.gameRenderer.guiRenderState, i, j);
+                    GuiGraphicsExtractor drawContext = new GuiGraphicsExtractor(mc, new GuiRenderState(), i, j);
 
-                    currentRenderingSleeping.renderWithTooltipAndSubtitles(
+                    currentRenderingSleeping.extractRenderStateWithTooltipAndSubtitles(
                             drawContext, i, j, tickCounter.getGameTimeDeltaTicks());
                     mc.gameRenderer.guiRenderer.render(mc.gameRenderer.fogRenderer.getBuffer(FogRenderer.FogMode.NONE));
-                    mc.gameRenderer.guiRenderer.incrementFrameNumber();
                     drawContext.applyCursor(mc.getWindow());
                     mc.gameRenderer.getSubmitNodeStorage().endFrame();
                     mc.gameRenderer.getFeatureRenderDispatcher().endFrame();
@@ -506,7 +504,7 @@ public class SleepMode extends BaseModule {
         if (isScreenSleeping()) {
             event.cancel();
             if (sleepingScreenInstance != null) {
-                sleepingScreenInstance.charTyped(new CharacterEvent(event.context.chr(), event.context.codepoint()));
+                sleepingScreenInstance.charTyped(new CharacterEvent(event.context.codepoint()));
             }
         }
     }

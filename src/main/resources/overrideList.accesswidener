@@ -1,12 +1,7 @@
-accessWidener	v1	named
+accessWidener	v1	official
 accessible	field	net/minecraft/client/gui/Font	provider	Lnet/minecraft/client/gui/Font$Provider;
 accessible	method	net/minecraft/client/multiplayer/ClientLevel	getBlockStatePredictionHandler	()Lnet/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler;
 accessible	method	net/minecraft/client/multiplayer/MultiPlayerGameMode	startPrediction	(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;)V
-accessible	class	net/minecraft/network/protocol/game/ServerboundInteractPacket$Action
-accessible	field	net/minecraft/network/protocol/game/ServerboundInteractPacket	ATTACK_ACTION	Lnet/minecraft/network/protocol/game/ServerboundInteractPacket$Action;
-accessible	method	net/minecraft/network/protocol/game/ServerboundInteractPacket	<init>	(IZLnet/minecraft/network/protocol/game/ServerboundInteractPacket$Action;)V
-accessible	class	net/minecraft/network/protocol/game/ServerboundInteractPacket$InteractionAction
-accessible	method	net/minecraft/network/protocol/game/ServerboundInteractPacket$InteractionAction	<init>	(Lnet/minecraft/world/InteractionHand;)V
 accessible	method	net/minecraft/world/phys/shapes/VoxelShape	getCoords	(Lnet/minecraft/core/Direction$Axis;)Lit/unimi/dsi/fastutil/doubles/DoubleList;
 accessible	field	net/minecraft/nbt/CompoundTag	tags	Ljava/util/Map;
 accessible	field	net/minecraft/network/chat/TextColor	LEGACY_FORMAT_TO_COLOR	Ljava/util/Map;
@@ -18,8 +13,6 @@ accessible	method	net/minecraft/core/component/PatchedDataComponentMap	ensureMap
 accessible	method	net/minecraft/world/item/component/CustomData	<init>	(Lnet/minecraft/nbt/CompoundTag;)V
 accessible	method	net/minecraft/world/item/ItemStack	transmuteCopyIgnoreEmpty	(Lnet/minecraft/world/level/ItemLike;I)Lnet/minecraft/world/item/ItemStack;
 accessible	method	net/minecraft/nbt/CompoundTag	<init>	(Ljava/util/Map;)V
-accessible	field	net/minecraft/client/renderer/block/model/BlockElementFace	texture	Ljava/lang/String;
-accessible	field	net/minecraft/client/renderer/block/model/BlockElementFace	cullForDirection	Lnet/minecraft/core/Direction;
 accessible	field	net/minecraft/client/gui/components/MultilineTextField	selectCursor	I
 accessible	method	net/minecraft/core/component/DataComponentPatch	<init>	(Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;)V
 accessible	field	net/minecraft/client/renderer/GameRenderer	renderBuffers	Lnet/minecraft/client/renderer/RenderBuffers;
@@ -57,20 +50,14 @@ accessible	method	net/minecraft/client/MouseHandler	simulateRightClick	(Lnet/min
 accessible	field	net/minecraft/client/MouseHandler	lastClick	Lnet/minecraft/client/MouseHandler$LastClick;
 accessible	class	net/minecraft/client/MouseHandler$LastClick
 accessible	field	net/minecraft/client/MouseHandler	lastClickButton	I
-accessible	method	net/minecraft/client/gui/GuiGraphics	innerBlit	(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
 accessible	method	net/minecraft/client/KeyboardHandler	keyPress	(JILnet/minecraft/client/input/KeyEvent;)V
 accessible	field	net/minecraft/client/ClientRecipeBook	known	Ljava/util/Map;
-accessible	field	net/minecraft/client/renderer/GameRenderer	guiRenderState	Lnet/minecraft/client/gui/render/state/GuiRenderState;
 accessible	field	net/minecraft/client/renderer/GameRenderer	guiRenderer	Lnet/minecraft/client/gui/render/GuiRenderer;
 accessible	field	net/minecraft/client/renderer/GameRenderer	fogRenderer	Lnet/minecraft/client/renderer/fog/FogRenderer;
 accessible	field	net/minecraft/client/renderer/GameRenderer	resourcePool	Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;
 accessible	class	net/minecraft/network/PacketProcessor$ListenerAndPacket
-accessible	field	net/minecraft/client/gui/GuiGraphics	deferredTooltip	Ljava/lang/Runnable;
 accessible	field	net/minecraft/client/resources/model/ModelManager	missingModels	Lnet/minecraft/client/resources/model/ModelBakery$MissingModels;
-accessible	class	net/minecraft/network/protocol/game/ServerboundInteractPacket$InteractionAtLocationAction
-accessible	method	net/minecraft/network/protocol/game/ServerboundInteractPacket$InteractionAtLocationAction	<init>	(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)V
 accessible	field	net/minecraft/network/protocol/game/ServerboundInteractPacket	entityId	I
-accessible	field	net/minecraft/network/protocol/game/ServerboundInteractPacket	action	Lnet/minecraft/network/protocol/game/ServerboundInteractPacket$Action;
 accessible	method	net/minecraft/world/entity/LivingEntity	getFrictionInfluencedSpeed	(F)F
 accessible	method	net/minecraft/world/entity/LivingEntity	handleOnClimbable	(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;
 accessible	field	net/minecraft/client/player/ClientInput	moveVector	Lnet/minecraft/world/phys/Vec2;
@@ -79,12 +66,7 @@ accessible	field	net/minecraft/network/protocol/game/ClientboundSectionBlocksUpd
 accessible	field	net/minecraft/client/gui/screens/DisconnectedScreen	parent	Lnet/minecraft/client/gui/screens/Screen;
 accessible	field	net/minecraft/client/gui/screens/DisconnectedScreen	layout	Lnet/minecraft/client/gui/layouts/LinearLayout;
 accessible	field	net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler	currentSequenceNr	I
-accessible	method	net/minecraft/client/renderer/GameRenderer	getFov	(Lnet/minecraft/client/Camera;FZ)F
 accessible	method	net/minecraft/world/item/BlockItem	getPlacementState	(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;
-accessible	field	net/minecraft/client/gui/GuiGraphics	guiSprites	Lnet/minecraft/client/renderer/texture/TextureAtlas;
-accessible	class	net/minecraft/client/gui/render/state/GuiRenderState$Node
-accessible	field	net/minecraft/client/gui/render/state/GuiRenderState	current	Lnet/minecraft/client/gui/render/state/GuiRenderState$Node;
-accessible	field	net/minecraft/client/gui/render/state/GuiRenderState	lastElementBounds	Lnet/minecraft/client/gui/navigation/ScreenRectangle;
 accessible	method	net/minecraft/client/multiplayer/ClientPacketListener	setValuesFromPositionPacket	(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z
 accessible	field	net/minecraft/client/KeyMapping	key	Lcom/mojang/blaze3d/platform/InputConstants$Key;
 accessible	field	net/minecraft/network/protocol/game/ClientboundEntityEventPacket	entityId	I
@@ -100,14 +82,12 @@ accessible	field	net/minecraft/world/entity/Entity	wasEyeInWater	Z
 accessible	field	net/minecraft/world/inventory/AbstractContainerMenu	stateId	I
 accessible	method	net/minecraft/world/entity/LivingEntity	collectEquipmentChanges	()Ljava/util/Map;
 accessible	method	net/minecraft/world/item/enchantment/effects/EnchantmentAttributeEffect	makeAttributeMap	(ILnet/minecraft/world/entity/EquipmentSlot;)Lcom/google/common/collect/HashMultimap;
-accessible	field	net/minecraft/world/level/block/AbstractCauldronBlock	interactions	Lnet/minecraft/core/cauldron/CauldronInteraction$InteractionMap;
 accessible	method	net/minecraft/world/entity/animal/allay/Allay	canDuplicate	()Z
 accessible	method	net/minecraft/world/entity/animal/feline/Ocelot	isTrusting	()Z
 accessible	field	net/minecraft/client/KeyMapping	clickCount	I
 accessible	field	net/minecraft/client/Minecraft	particleResources	Lnet/minecraft/client/particle/ParticleResources;
 accessible	field	net/minecraft/client/particle/ParticleResources	spriteSets	Ljava/util/Map;
 accessible	class	net/minecraft/client/particle/ParticleResources$MutableSpriteSet
-accessible	field	net/minecraft/world/item/component/ItemContainerContents	items	Lnet/minecraft/core/NonNullList;
 accessible	field	net/minecraft/world/level/storage/loot/predicates/CompositeLootItemCondition	terms	Ljava/util/List;
 accessible	method	net/minecraft/world/entity/LivingEntity	checkTotemDeathProtection	(Lnet/minecraft/world/damagesource/DamageSource;)Z
 accessible	method	net/minecraft/world/entity/player/Player	createAttackSource	(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/damagesource/DamageSource;

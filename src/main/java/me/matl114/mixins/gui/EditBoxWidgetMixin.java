@@ -9,7 +9,8 @@ import me.matl114.utils.ScreenUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractTextAreaWidget;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.MultilineTextField;
@@ -50,11 +51,11 @@ public abstract class EditBoxWidgetMixin extends AbstractTextAreaWidget implemen
     private ColorProvider boxColorProvider = ORIGIN_PROVIDER;
 
     public EditBoxWidgetMixin(int i, int j, int k, int l, Component text) {
-        super(i, j, k, l, text);
+        super(i, j, k, l, text, AbstractScrollArea.defaultSettings(9));
     }
     // override ALL EditBox behaviour
     @Override
-    protected void renderBorder(GuiGraphics context, int x, int y, int width, int height) {
+    protected void extractBorder(GuiGraphicsExtractor context, int x, int y, int width, int height) {
         McWidgetHelpers.drawTextWidgetBox(this, context, x, y, width, height, this.isFocused(), this.boxColorProvider);
     }
 

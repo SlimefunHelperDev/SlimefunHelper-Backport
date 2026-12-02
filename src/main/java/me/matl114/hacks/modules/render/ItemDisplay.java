@@ -107,12 +107,18 @@ public class ItemDisplay extends BaseModule {
 
     public final Map<Item, List<ResourceKey<Enchantment>>> checkList = new HashMap<>();
     public final Map<Item, FlagRef> checkFlags = new HashMap<>();
+    private boolean checkListsInitialized;
 
     public ItemDisplay() {
         super("ItemDisplay");
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.storage-display"), modelConfig);
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.enchantment-display"), enchantmentConfig);
         portConfigs(makePath(Configs.RENDER_CONFIG, "itemstack-display.potion-effect-display"), potionEffectConfig);
+    }
+
+    private void initializeCheckLists() {
+        if (checkListsInitialized) return;
+        checkListsInitialized = true;
         for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof MaceItem) {
                 checkList.put(item, List.of(Enchantments.DENSITY, Enchantments.BREACH));
@@ -158,20 +164,24 @@ public class ItemDisplay extends BaseModule {
             .defaultValue(Mode.ALL)
             .build();
 
-    private static final Map<EntityType<?>, ItemStack> spawnEggNewStyleItem = new HashMap<>();
+    private static class SpawnEggNewStyleItemHolder {
+        private static final Map<EntityType<?>, ItemStack> ITEMS = createSpawnEggNewStyleItems();
 
-    static {
-        for (EntityType<?> types : BuiltInRegistries.ENTITY_TYPE) {
-            Item optionalEgg = RegistryUtils.entityToSpawnEgg(types);
-            if (optionalEgg != null && optionalEgg != Items.AIR) {
-                spawnEggNewStyleItem.put(types, NewStyleModel.ofNewVersion(new ItemStack(optionalEgg)));
+        private static Map<EntityType<?>, ItemStack> createSpawnEggNewStyleItems() {
+            Map<EntityType<?>, ItemStack> items = new HashMap<>();
+            for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+                Item optionalEgg = RegistryUtils.entityToSpawnEgg(type);
+                if (optionalEgg != null && optionalEgg != Items.AIR) {
+                    items.put(type, NewStyleModel.ofNewVersion(new ItemStack(optionalEgg)));
+                }
             }
+            return items;
         }
     }
 
     public static ItemStack getRenderingEntityContent(EntityType<?> typed) {
-        return spawnEggNewStyleItem.containsKey(typed)
-                ? spawnEggNewStyleItem.get(typed).copy()
+        return SpawnEggNewStyleItemHolder.ITEMS.containsKey(typed)
+                ? SpawnEggNewStyleItemHolder.ITEMS.get(typed).copy()
                 : null;
     }
 
@@ -205,6 +215,7 @@ public class ItemDisplay extends BaseModule {
         ItemStack stack = event.getArgs(0);
         if (stack.isEmpty()) return;
         onPotionEffectInfoAttached(event, stack);
+        initializeCheckLists();
         if (!enable.get() || !checkList.containsKey(stack.getItem())) return;
         FlagRef checkFlag = checkFlags.get(stack.getItem());
         if (checkFlag == null || !checkFlag.get()) return;
@@ -241,7 +252,7 @@ public class ItemDisplay extends BaseModule {
         if (showCrossbowPotionArrowComponent.get()) {
             ChargedProjectiles projectiles = stack.get(DataComponents.CHARGED_PROJECTILES);
             if (projectiles != null) {
-                for (ItemStack projectile : projectiles.getItems()) {
+                for (ItemStack projectile : projectiles.itemCopies()) {
                     if (projectile.is(Items.TIPPED_ARROW)) {
                         PotionContents contents = projectile.get(DataComponents.POTION_CONTENTS);
                         if (contents != null && contents.hasEffects()) {
@@ -289,7 +300,8 @@ public class ItemDisplay extends BaseModule {
                     if (con != null) {
                         Map<ItemStackSample, Integer> map = new LinkedHashMap<>();
                         loop_items:
-                        for (var item : con.nonEmptyItems()) {
+                        for (var template : con.nonEmptyItems()) {
+                            ItemStack item = template.create();
                             if (item.isEmpty()) {
                                 continue loop_items;
                             }
@@ -325,7 +337,8 @@ public class ItemDisplay extends BaseModule {
                     if (con != null) {
                         Map<ItemStackSample, Integer> map = new LinkedHashMap<>();
                         loop_items:
-                        for (var item : con.items()) {
+                        for (var template : con.items()) {
+                            ItemStack item = template.create();
                             if (item.isEmpty()) {
                                 continue loop_items;
                             }
@@ -727,8 +740,93 @@ public class ItemDisplay extends BaseModule {
             put("BBCCDDFFssww", "slime_ball_chicken");
         }
     };
-    public static HashMap<String, ItemStack> dnaOutput = new HashMap<>() {
-        {
+
+    private abstract static class LazyHashMap<K, V> extends HashMap<K, V> {
+        private boolean initialized;
+
+        protected abstract void initialize();
+
+        private void ensureInitialized() {
+            if (!initialized) {
+                synchronized (this) {
+                    if (!initialized) {
+                        initialized = true;
+                        initialize();
+                    }
+                }
+            }
+        }
+
+        @Override
+        public V get(Object key) {
+            ensureInitialized();
+            return super.get(key);
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            ensureInitialized();
+            return super.containsKey(key);
+        }
+
+        @Override
+        public Set<Map.Entry<K, V>> entrySet() {
+            ensureInitialized();
+            return super.entrySet();
+        }
+
+        @Override
+        public Set<K> keySet() {
+            ensureInitialized();
+            return super.keySet();
+        }
+
+        @Override
+        public Collection<V> values() {
+            ensureInitialized();
+            return super.values();
+        }
+
+        @Override
+        public int size() {
+            ensureInitialized();
+            return super.size();
+        }
+
+        @Override
+        public boolean isEmpty() {
+            ensureInitialized();
+            return super.isEmpty();
+        }
+
+        @Override
+        public V put(K key, V value) {
+            ensureInitialized();
+            return super.put(key, value);
+        }
+
+        @Override
+        public V remove(Object key) {
+            ensureInitialized();
+            return super.remove(key);
+        }
+
+        @Override
+        public void clear() {
+            ensureInitialized();
+            super.clear();
+        }
+
+        @Override
+        public void putAll(Map<? extends K, ? extends V> map) {
+            ensureInitialized();
+            super.putAll(map);
+        }
+    }
+
+    public static HashMap<String, ItemStack> dnaOutput = new LazyHashMap<>() {
+        @Override
+        protected void initialize() {
             put("bbccddffSSWW", newItem("blackstone", null));
             put("bbccddffSSww", newItem("end_stone", null));
             put("BBCCddffssWW", newItem("redstone", null));
@@ -1113,8 +1211,9 @@ public class ItemDisplay extends BaseModule {
                             Items.DRIPSTONE_BLOCK));
         }
     };
-    protected static final HashMap<String, List<ItemStack>> CLT_BUSH_OUT = new HashMap<>() {
-        {
+    protected static final HashMap<String, List<ItemStack>> CLT_BUSH_OUT = new LazyHashMap<>() {
+        @Override
+        protected void initialize() {
             put("CLT_BUSH_BAY_LEAF", ofNullableList(newItem("LILY_PAD", "CLT_BAY_LEAF")));
             put(
                     "CLT_BUSH_RICE",

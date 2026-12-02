@@ -425,7 +425,7 @@ public class PlayerStateManager extends BaseModule {
 
     public void onPostPlayerVelocityUpdate(Event<ClientboundSetEntityMotionPacket> eventVC) {
         if (checkNull()) return;
-        if (eventVC.context.getId() != mc.player.getId()) return;
+        if (eventVC.context.id() != mc.player.getId()) return;
         // filter fireDamage or something
         if (lastHit) {
             lastHit = false;
@@ -621,7 +621,7 @@ public class PlayerStateManager extends BaseModule {
 
     private Stream<ItemStack> streamInvContent(ItemStack stack) {
         var cp = stack.get(DataComponents.CONTAINER);
-        return cp == null ? Stream.empty() : cp.stream();
+        return cp == null ? Stream.empty() : cp.allItemsCopyStream();
     }
 
     private Stream<ItemStack> streamItems(ItemStack stack) {
@@ -761,7 +761,7 @@ public class PlayerStateManager extends BaseModule {
 
     public void onAttack(Event<ServerboundInteractPacket> event) {
         if (PlayerInteractEntityC2SPacketAccess.of(event.context).isAttack()
-                && mc.level.getEntity(event.context.entityId) instanceof LivingEntity living) {
+                && mc.level.getEntity(event.context.entityId()) instanceof LivingEntity living) {
             lastAttackStrengthResetTick = Tasks.getTick();
             updateAFK();
         }

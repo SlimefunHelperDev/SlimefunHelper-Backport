@@ -162,21 +162,25 @@ public class RegistryUtils {
                 .collect(Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey, (k, v) -> v)));
     }
 
-    private static final BiMap<Item, EntityType<?>> ITEM2SPAWN_ENTITY = HashBiMap.create();
+    private static class SpawnEggMapHolder {
+        private static final BiMap<Item, EntityType<?>> ITEM2SPAWN_ENTITY = createSpawnEggMap();
+    }
 
-    static {
+    private static BiMap<Item, EntityType<?>> createSpawnEggMap() {
+        BiMap<Item, EntityType<?>> itemToSpawnEntity = HashBiMap.create();
         for (Item item : BuiltInRegistries.ITEM) {
             if (item instanceof SpawnEggItem egg) {
-                ITEM2SPAWN_ENTITY.put(item, egg.getType(new ItemStack(item)));
+                itemToSpawnEntity.put(item, egg.getType(new ItemStack(item)));
             }
         }
+        return itemToSpawnEntity;
     }
 
     public static EntityType<?> spawnEggToEntity(Item spawner) {
-        return ITEM2SPAWN_ENTITY.getOrDefault(spawner, null);
+        return SpawnEggMapHolder.ITEM2SPAWN_ENTITY.getOrDefault(spawner, null);
     }
 
     public static Item entityToSpawnEgg(EntityType<?> entityType) {
-        return ITEM2SPAWN_ENTITY.inverse().getOrDefault(entityType, null);
+        return SpawnEggMapHolder.ITEM2SPAWN_ENTITY.inverse().getOrDefault(entityType, null);
     }
 }

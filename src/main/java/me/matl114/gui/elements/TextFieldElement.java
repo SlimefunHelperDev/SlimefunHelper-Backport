@@ -21,7 +21,7 @@ import me.matl114.utils.config.ValueAccessor;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -574,7 +574,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         resetSelection();
     }
 
-    protected void drawSelection(GuiGraphics context, int x1, int y1, int x2, int y2, boolean invert) {
+    protected void drawSelection(GuiGraphicsExtractor context, int x1, int y1, int x2, int y2, boolean invert) {
         if (invert) {
             // RenderPipelines.GUI_INVERT,
             context.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, -1);
@@ -781,7 +781,8 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         this.textX = switch (this.align) {
             case MIDDLE -> leftPadding + (availableWidth - textDrawer.getWidth(visibleText)) / 2;
             case RIGHT -> textureWidth - leftPadding - textDrawer.getWidth(visibleText);
-            case LEFT -> leftPadding;};
+            case LEFT -> leftPadding;
+        };
         this.textY = this.drawsBackground ? (textureHeight - 8) / 2 : 0;
     }
 

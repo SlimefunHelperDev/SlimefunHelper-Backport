@@ -322,10 +322,11 @@ public class BlockRotate extends BaseModule {
                 BlockPos lookRot0 = lookRot;
                 PacketManager.schedulePostScheduleCallback(e.context, () -> {
                     switch (finalMode) {
-                        case LEGACY_SLIENT_ROT -> LegacySnapRotManager.INSTANCE.snapAt(
-                                InteractionTasks.createBlockRayCastDirection(lookRot0), false);
-                        case DELAY_MOVEMENT -> InteractionTasks.addPostRotationCorrectTask(
-                                lookRot0, Runnables.doNothing());
+                        case LEGACY_SLIENT_ROT ->
+                            LegacySnapRotManager.INSTANCE.snapAt(
+                                    InteractionTasks.createBlockRayCastDirection(lookRot0), false);
+                        case DELAY_MOVEMENT ->
+                            InteractionTasks.addPostRotationCorrectTask(lookRot0, Runnables.doNothing());
                     }
                 });
             }
@@ -585,17 +586,20 @@ public class BlockRotate extends BaseModule {
             Rotation pitchYaw;
 
             switch (facing) {
-                case DOWN -> pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
-                        Vec3.atLowerCornerOf(rotation.getOpposite().getUnitVec3i())
-                                .add(0, 4, 0)
-                                .normalize()));
-                case UP -> pitchYaw =
-                        Rotation.from(EntityUtils.rotationToPitchYaw(Vec3.atLowerCornerOf(rotation.getUnitVec3i())
-                                .add(0, -4, 0)
-                                .normalize()));
-                default -> pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
-                        Vec3.atLowerCornerOf(facing.getOpposite().getUnitVec3i())
-                                .normalize()));
+                case DOWN ->
+                    pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
+                            Vec3.atLowerCornerOf(rotation.getOpposite().getUnitVec3i())
+                                    .add(0, 4, 0)
+                                    .normalize()));
+                case UP ->
+                    pitchYaw =
+                            Rotation.from(EntityUtils.rotationToPitchYaw(Vec3.atLowerCornerOf(rotation.getUnitVec3i())
+                                    .add(0, -4, 0)
+                                    .normalize()));
+                default ->
+                    pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
+                            Vec3.atLowerCornerOf(facing.getOpposite().getUnitVec3i())
+                                    .normalize()));
             }
 
             deceive.rotation = pitchYaw;

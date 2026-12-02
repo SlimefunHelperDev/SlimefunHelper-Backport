@@ -453,7 +453,8 @@ public class SearchLabel extends BaseModule {
                                     {
                                         if (allStates == null) {
                                             allStates = WorldUtils.scannChunk(
-                                                    mc.level.getChunk(chunkPos.x, chunkPos.z), (bp, bs) -> !bs.isAir());
+                                                    mc.level.getChunk(chunkPos.x(), chunkPos.z()),
+                                                    (bp, bs) -> !bs.isAir());
                                         }
                                         Map<BlockPos, BlockState> filtered = new HashMap<>();
                                         for (var re : allStates.entrySet()) {

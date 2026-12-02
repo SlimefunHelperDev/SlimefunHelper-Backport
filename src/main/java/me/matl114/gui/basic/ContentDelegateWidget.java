@@ -65,7 +65,7 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
             } else {
                 var drawContext = context.pushMatrix();
                 try {
-                    this.getDelegate().render(drawContext, translatedMouseX, translatedMouseY, delta);
+                    this.getDelegate().extractRenderState(drawContext, translatedMouseX, translatedMouseY, delta);
                 } finally {
                     context.popMatrix();
                 }
@@ -227,7 +227,7 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
     public boolean onCharTyped(char chr, int modifiers) {
         if (this.getDelegate() instanceof DrawableWidget drawable) {
             return drawable.onCharTyped(chr, modifiers);
-        } else return this.getDelegate() != null && this.getDelegate().charTyped(new CharacterEvent(chr, modifiers));
+        } else return this.getDelegate() != null && this.getDelegate().charTyped(new CharacterEvent(chr));
     }
 
     @Override

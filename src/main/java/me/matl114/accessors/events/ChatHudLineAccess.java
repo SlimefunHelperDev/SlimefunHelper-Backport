@@ -1,7 +1,7 @@
 package me.matl114.accessors.events;
 
 import java.util.Set;
-import net.minecraft.client.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 
 public interface ChatHudLineAccess {
     public void addUniqueMessageId(String uniqueMessageId);

@@ -1,7 +1,7 @@
 package me.matl114.mixins.hack;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import java.util.List;
 import me.matl114.hacks.ChatTasks;
 import me.matl114.hacks.modules.chat.ChatExtra;
@@ -10,11 +10,11 @@ import me.matl114.hacks.modules.survival.XaeroHelper;
 import me.matl114.hooks.XaeroHooks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.GuiMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -66,18 +66,21 @@ public abstract class ChatHudMixin {
         }
     }
 
-    @Inject(method = "captureClickableText(Lnet/minecraft/client/gui/ActiveTextCollector;IIZ)V", at = @At("HEAD"))
+    @Inject(
+            method =
+                    "captureClickableText(Lnet/minecraft/client/gui/ActiveTextCollector;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
+            at = @At("HEAD"))
     private void onRenderChatScreen(
             ActiveTextCollector textConsumer,
             int windowHeight,
             int currentTick,
-            boolean expanded,
+            ChatComponent.DisplayMode displayMode,
             CallbackInfo ci,
-            @Local(argsOnly = true) LocalBooleanRef expanding) {
+            @Local(argsOnly = true) LocalRef<ChatComponent.DisplayMode> displayModeRef) {
         if (XaeroHelper.INSTANCE.transparentGuiMapFix.get()
                 && XaeroHooks.getInstance().isXaeroWorldMapEnable()
                 && XaeroHooks.getInstance().isGuiMap(minecraft.screen)) {
-            expanding.set(true);
+            displayModeRef.set(ChatComponent.DisplayMode.FOREGROUND);
         }
     }
 }

@@ -38,7 +38,7 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
@@ -209,14 +209,14 @@ public class AntiReplenish extends BaseModule {
         MovExtra.INSTANCE.sendPacketsForInventoryAction();
         if (steal.get()) {
             for (var i = 0; i < 27; ++i) {
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
             }
         } else if (stealPart.get()) {
             int total = (int) InventoryUtils.streamInventory(mc.player.getInventory())
                     .filter(ItemStack::isEmpty)
                     .count();
             for (var i = 0; i < total; ++i) {
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
             }
         }
         if (drop.get()) {
@@ -229,7 +229,7 @@ public class AntiReplenish extends BaseModule {
                         false);
             }
             for (var i = 0; i < 27; ++i) {
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ClickType.THROW, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, i, 1, ContainerInput.THROW, mc.player);
             }
         }
     }

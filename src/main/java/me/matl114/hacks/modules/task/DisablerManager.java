@@ -375,7 +375,7 @@ public class DisablerManager extends BaseModule implements LegalMovementManager.
             duplicatedSprintFix.set(false);
         }
         switch (event.context.getValue()) {
-                // check 1.21.2+
+            // check 1.21.2+
             case AC_GRIM, AC_GRIM_LEGACY -> {
                 inventoryWalkFix.set(true);
             }

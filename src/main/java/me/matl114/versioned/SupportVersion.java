@@ -56,7 +56,7 @@ public class SupportVersion {
     }
 
     public static SupportVersion create() {
-        String version = "1.21.11";
+        String version = "26.1";
         return parse(version);
     }
 

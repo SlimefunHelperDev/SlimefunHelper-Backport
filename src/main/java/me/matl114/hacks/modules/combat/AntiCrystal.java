@@ -219,7 +219,7 @@ public class AntiCrystal extends BaseModule {
                         && s.get(DataComponents.ENCHANTMENTS) instanceof ItemEnchantments ench
                         && ItemStackUtils.getEnchantmentLevel(ench, Enchantments.MULTISHOT) > 0
                         && s.get(DataComponents.CHARGED_PROJECTILES) instanceof ChargedProjectiles charged
-                        && !charged.getItems().isEmpty(),
+                        && !charged.items().isEmpty(),
                 ghostHand.get().getSearchSize(false),
                 false,
                 false);

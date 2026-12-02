@@ -5,7 +5,7 @@ import lombok.Getter;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -62,7 +62,7 @@ public class BeaconEffectSelectButton extends AbstractButton {
     }
 
     @Override
-    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         Identifier identifier;
         if (this.isHoveredOrFocused()) {
             identifier = BUTTON_HIGHLIGHTED_TEXTURE;
@@ -76,7 +76,7 @@ public class BeaconEffectSelectButton extends AbstractButton {
 
     public void renderWidget(VDrawContext context, int mouseX, int mouseY, float delta) {}
 
-    protected void renderExtra(GuiGraphics context) {
+    protected void renderExtra(GuiGraphicsExtractor context) {
         if (this.currentSprite != null) {
             context.blitSprite(
                     RenderPipelines.GUI_TEXTURED, this.currentSprite, this.getX() + 2, this.getY() + 2, 18, 18);

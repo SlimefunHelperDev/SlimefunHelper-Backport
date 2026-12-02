@@ -12,7 +12,7 @@ import me.matl114.managers.config.NBTRef;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.Debug;
 import net.minecraft.Optionull;
-import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.network.chat.Component;
 
 public class ChatSpamFix extends BaseModule {

@@ -36,6 +36,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -299,7 +300,7 @@ public class SpearAttack extends BaseModule implements LegalMovementManager.Move
     public static boolean isSpearable(Entity entity) {
         // Vec3d pos = mc.player.getEyePos();
         if (mc.player.getEyePosition().subtract(entity.getEyePosition()).lengthSqr()
-                <= MathUtils.s2(mc.player.entityAttackRange().effectiveMinRange(mc.player))) {
+                <= MathUtils.s2(mc.player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE))) {
             return false;
         }
         BlockHitResult blockHitResult = mc.level.clip(new ClipContext(

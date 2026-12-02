@@ -225,30 +225,30 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
                     mc.getConnection().send(VPacket.newPositionAndOnGround(x, y + 1.0E-4, z, false, false));
                 }
             }
-                //            case OLD_GRIM_V2 -> {
-                //                if (mc.player.isOnGround()
-                //                        && !PlayerInputUtils.of(mc.player).hasWASDMovement()) {
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.0625, z,
-                // false, false));
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, false,
-                // false));
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 1.0E-7, z,
-                // false, false));
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, false,
-                // false));
-                //                }
-                //            }
-                //            case OLD_GRIM_V3 -> {
-                //                if (mc.player.isOnGround()
-                //                        && !PlayerInputUtils.of(mc.player).hasWASDMovement()) {
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, true,
-                // false));
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.0625, z,
-                // false, false));
-                //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.04535,
-                // z, false, false));
-                //                }
-                //            }
+            //            case OLD_GRIM_V2 -> {
+            //                if (mc.player.isOnGround()
+            //                        && !PlayerInputUtils.of(mc.player).hasWASDMovement()) {
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.0625, z,
+            // false, false));
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, false,
+            // false));
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 1.0E-7, z,
+            // false, false));
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, false,
+            // false));
+            //                }
+            //            }
+            //            case OLD_GRIM_V3 -> {
+            //                if (mc.player.isOnGround()
+            //                        && !PlayerInputUtils.of(mc.player).hasWASDMovement()) {
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y, z, true,
+            // false));
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.0625, z,
+            // false, false));
+            //                    mc.getConnection().sendPacket(VPacket.newPositionAndOnGround(x, y + 0.04535,
+            // z, false, false));
+            //                }
+            //            }
             case FREEZE -> {
                 if (lastOnGroundT) {
                     mc.getConnection()

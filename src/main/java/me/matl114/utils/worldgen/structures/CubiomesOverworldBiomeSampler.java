@@ -227,8 +227,8 @@ public final class CubiomesOverworldBiomeSampler {
             case IN_MOUNTAIN -> height = choosePlacementHeight(random, 70, height - templateHeight);
             case UNDERGROUND -> height = choosePlacementHeight(random, minY, height - templateHeight);
             case PARTLY_BURIED -> height = height - templateHeight + random.nextInt(7) + 2;
-            case IN_NETHER -> throw new IllegalArgumentException(
-                    "Nether ruined portals require a Nether NoiseConfig sampler");
+            case IN_NETHER ->
+                throw new IllegalArgumentException("Nether ruined portals require a Nether NoiseConfig sampler");
             case ON_LAND_SURFACE, ON_OCEAN_FLOOR -> {}
         }
         return lowerPortalToThreeGroundCorners(bounds, height, heightmap, minY);

@@ -9,7 +9,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
-import me.matl114.versioned.impl.ItemUtils_v1_21_11;
+import me.matl114.versioned.impl.ItemUtils_v26_1;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
@@ -24,7 +24,7 @@ import net.minecraft.world.item.component.CustomModelData;
 import org.jetbrains.annotations.Nullable;
 
 public interface VItem {
-    public static final VItem INSTANCE = new ItemUtils_v1_21_11();
+    public static final VItem INSTANCE = new ItemUtils_v26_1();
 
     public static VItem getInstance() {
         return INSTANCE;
@@ -166,7 +166,8 @@ public interface VItem {
     MapCodec<ItemStack> ITEM_STACK_MAP_CODEC = MapCodec.recursive("ItemStack", (codec) -> {
         return RecordCodecBuilder.mapCodec((instance) -> {
             return instance.group(
-                            Item.CODEC.fieldOf("id").forGetter(ItemStack::getItemHolder),
+                            Item.CODEC.fieldOf("id").forGetter(stack -> stack.getItem()
+                                    .builtInRegistryHolder()),
                             Codec.INT.fieldOf("count").orElse(1).forGetter(ItemStack::getCount),
                             VItem.COMPONENT_CHANGES_CODEC
                                     .optionalFieldOf("components", DataComponentPatch.EMPTY)

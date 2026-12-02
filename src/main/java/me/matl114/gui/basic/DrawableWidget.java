@@ -129,11 +129,15 @@ public abstract class DrawableWidget
      * @param mouseY
      * @param delta
      */
-    @Override
-    public final void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public final void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         VDrawContext vd = VDrawContext.of(context);
         render0(vd, mouseX, mouseY, delta, false);
         vd.tryDraw();
+    }
+
+    @Override
+    public final void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        render(context, mouseX, mouseY, delta);
     }
 
     public boolean canSelect() {
@@ -406,8 +410,8 @@ public abstract class DrawableWidget
     }
 
     public final boolean charTyped(CharacterEvent input) {
-        THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onCharTyped((char) input.codepoint(), input.modifiers());
+        THREAD_SAFE_MODIFIER_CACHE = 0;
+        return this.onCharTyped((char) input.codepoint(), 0);
     }
 
     public final void mouseMoved(double mouseX, double mouseY) {

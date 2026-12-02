@@ -8,21 +8,22 @@ import me.matl114.renderer.text.ResourceFontTextDrawer;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.renderer.text.VanillaTextDrawer;
 import me.matl114.utils.collections.IndexEntry;
+import me.matl114.versioned.accessors.GuiGraphicsExtractorAccess;
 import me.matl114.versioned.accessors.GuiRendererStateAccess;
 import me.matl114.versioned.api.MatrixStack;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Font.DisplayMode;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
-import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.gui.render.state.GuiTextRenderState;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -37,17 +38,21 @@ import org.joml.Matrix3x2fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-public class DrawContext_v1_21_11 implements VDrawContext {
-    private final GuiGraphics drawContext;
+public class DrawContext_v26_1 implements VDrawContext {
+    private final GuiGraphicsExtractor drawContext;
     private final MatrixStackImpl matrixStack;
 
-    public DrawContext_v1_21_11(GuiGraphics context) {
+    public DrawContext_v26_1(GuiGraphicsExtractor context) {
         this.drawContext = context;
         this.matrixStack = new MatrixStackImpl(context.pose());
     }
 
+    private static GuiRenderState guiRenderState(GuiGraphicsExtractor context) {
+        return GuiGraphicsExtractorAccess.of(context).getGuiRenderState();
+    }
+
     @Override
-    public GuiGraphics pushMatrix() {
+    public GuiGraphicsExtractor pushMatrix() {
         this.matrixStack.pushMatrix();
         drawContext.pose().pushMatrix();
         drawContext.pose().set(matrixStack.peek());
@@ -107,25 +112,28 @@ public class DrawContext_v1_21_11 implements VDrawContext {
     }
 
     private static final ArrayDeque<IndexEntry<LayerSnapshot>> depthDeque = new ArrayDeque<>(4);
-    private static final Map<GuiGraphics, Integer> maxLayerDepthByContext = new WeakHashMap<>();
+    private static final Map<GuiGraphicsExtractor, Integer> maxLayerDepthByContext = new WeakHashMap<>();
 
-    private record LayerSnapshot(GuiRenderState.Node layer, @Nullable ScreenRectangle bounds) {}
+    private record LayerSnapshot(Object layer, @Nullable ScreenRectangle bounds) {}
 
     public void pushLayer(int depth) {
         int level = getCurrentDepthLevel();
         int layerDepth = depth + level;
         maxLayerDepthByContext.merge(drawContext, layerDepth, Math::max);
-        LayerSnapshot snapshot =
-                new LayerSnapshot(drawContext.guiRenderState.current, drawContext.guiRenderState.lastElementBounds);
+        GuiRendererStateAccess state = GuiRendererStateAccess.of(
+                GuiGraphicsExtractorAccess.of(drawContext).getGuiRenderState());
+        LayerSnapshot snapshot = new LayerSnapshot(state.getCurrent(), state.getLastElementBounds());
         depthDeque.addLast(new IndexEntry<>(layerDepth, snapshot));
-        GuiRendererStateAccess.of(drawContext.guiRenderState).setLayerToDepth();
-        drawContext.guiRenderState.lastElementBounds = null;
+        state.setLayerToDepth();
+        state.setLastElementBounds(null);
     }
 
     public void popLayer() {
         var idx = depthDeque.removeLast();
-        drawContext.guiRenderState.current = idx.val().layer();
-        drawContext.guiRenderState.lastElementBounds = idx.val().bounds();
+        GuiRendererStateAccess state = GuiRendererStateAccess.of(
+                GuiGraphicsExtractorAccess.of(drawContext).getGuiRenderState());
+        state.setCurrent(idx.val().layer());
+        state.setLastElementBounds(idx.val().bounds());
     }
 
     @Override
@@ -187,7 +195,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
     public TextureAtlasSprite getGuiSprite(Identifier id) {
         var context = pushMatrix();
         try {
-            return context.guiSprites.getSprite(id);
+            return GuiGraphicsExtractorAccess.of(context).getGuiSprites().getSprite(id);
         } finally {
             popMatrix();
         }
@@ -202,8 +210,9 @@ public class DrawContext_v1_21_11 implements VDrawContext {
                 pushLayer(z);
             }
             try {
-                context.innerBlit(
-                        RenderPipelines.GUI_TEXTURED, texture, x1, x2, y1, y2, u1, u2, v1, v2, getShaderRGB());
+                GuiGraphicsExtractorAccess.of(context)
+                        .slimefunhelper$innerBlit(
+                                RenderPipelines.GUI_TEXTURED, texture, x1, x2, y1, y2, u1, u2, v1, v2, getShaderRGB());
             } finally {
                 if (z != 0) {
                     popLayer();
@@ -221,7 +230,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
             TextDrawer currentDrawer = TextRenderers.resolve(textDrawer);
             if (currentDrawer instanceof VanillaTextDrawer vanillaTextDrawer
                     && currentDrawer.getClass() == VanillaTextDrawer.class) {
-                context.drawString(vanillaTextDrawer.unwrap(), text, x, y, getShaderRGB(color), false);
+                context.text(vanillaTextDrawer.unwrap(), text, x, y, getShaderRGB(color), false);
             } else if (currentDrawer instanceof ResourceFontTextDrawer resourceFontTextDrawer) {
                 addTextState(
                         resourceFontTextDrawer.unwrap(),
@@ -250,7 +259,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
             TextDrawer currentDrawer = TextRenderers.resolve(textDrawer);
             if (currentDrawer instanceof VanillaTextDrawer vanillaTextDrawer
                     && currentDrawer.getClass() == VanillaTextDrawer.class) {
-                context.drawString(vanillaTextDrawer.unwrap(), text, x, y, getShaderRGB(color), false);
+                context.text(vanillaTextDrawer.unwrap(), text, x, y, getShaderRGB(color), false);
             } else if (currentDrawer instanceof ResourceFontTextDrawer resourceFontTextDrawer) {
                 addTextState(
                         resourceFontTextDrawer.unwrap(),
@@ -274,17 +283,18 @@ public class DrawContext_v1_21_11 implements VDrawContext {
         if (ARGB.alpha(color) == 0) {
             return;
         }
-        drawContext.guiRenderState.submitText(new GuiTextRenderState(
-                textRenderer,
-                text,
-                new Matrix3x2f(drawContext.pose()).translate(0.0F, yOffset),
-                x,
-                y,
-                color,
-                0,
-                shadow,
-                false,
-                drawContext.scissorStack.peek()));
+        guiRenderState(drawContext)
+                .addText(new GuiTextRenderState(
+                        textRenderer,
+                        text,
+                        new Matrix3x2f(drawContext.pose()).translate(0.0F, yOffset),
+                        x,
+                        y,
+                        color,
+                        0,
+                        shadow,
+                        false,
+                        drawContext.scissorStack.peek()));
     }
 
     @Override
@@ -338,19 +348,20 @@ public class DrawContext_v1_21_11 implements VDrawContext {
                 pushLayer(depth);
             }
             try {
-                context.guiRenderState.submitGuiElement(new ColoredQuad2DGuiElementRenderState(
-                        RenderPipelines.GUI,
-                        TextureSetup.noTexture(),
-                        new Matrix3x2f(context.pose()),
-                        x1,
-                        y1,
-                        x2,
-                        y2,
-                        color1,
-                        color2,
-                        color3,
-                        color4,
-                        context.scissorStack.peek()));
+                guiRenderState(context)
+                        .addGuiElement(new ColoredQuad2DGuiElementRenderState(
+                                RenderPipelines.GUI,
+                                TextureSetup.noTexture(),
+                                new Matrix3x2f(context.pose()),
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                                color1,
+                                color2,
+                                color3,
+                                color4,
+                                context.scissorStack.peek()));
             } finally {
                 if (depth != 0) {
                     popLayer();
@@ -503,17 +514,18 @@ public class DrawContext_v1_21_11 implements VDrawContext {
                 pushLayer(z);
             }
             try {
-                context.guiRenderState.submitGuiElement(new ColoredLine2DGuiElementRenderState(
-                        Render_v1_21_11.DEBUG_LINES,
-                        TextureSetup.noTexture(),
-                        new Matrix3x2f(context.pose()),
-                        x1,
-                        x2,
-                        y1,
-                        y2,
-                        color1,
-                        color2,
-                        context.scissorStack.peek()));
+                guiRenderState(context)
+                        .addGuiElement(new ColoredLine2DGuiElementRenderState(
+                                Render_v26_1.DEBUG_LINES,
+                                TextureSetup.noTexture(),
+                                new Matrix3x2f(context.pose()),
+                                x1,
+                                x2,
+                                y1,
+                                y2,
+                                color1,
+                                color2,
+                                context.scissorStack.peek()));
             } finally {
                 if (z != 0) {
                     popLayer();
@@ -525,14 +537,15 @@ public class DrawContext_v1_21_11 implements VDrawContext {
     }
 
     private void addInternal(Runnable runnable) {
-        if (this.drawContext.deferredTooltip != null) {
-            final Runnable prev = this.drawContext.deferredTooltip;
-            this.drawContext.deferredTooltip = () -> {
+        GuiGraphicsExtractorAccess context = GuiGraphicsExtractorAccess.of(this.drawContext);
+        if (context.getDeferredTooltip() != null) {
+            final Runnable prev = context.getDeferredTooltip();
+            context.setDeferredTooltip(() -> {
                 prev.run();
                 runnable.run();
-            };
+            });
         } else {
-            this.drawContext.deferredTooltip = runnable;
+            context.setDeferredTooltip(runnable);
         }
     }
 
@@ -556,7 +569,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
             try {
                 var context = pushMatrix();
                 try {
-                    context.renderTooltip(
+                    context.tooltip(
                             textRenderer,
                             list,
                             (int) point1.x,
@@ -580,7 +593,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
                 pushLayer(z);
             }
             try {
-                context.renderItem(stack, x, y, seed);
+                context.item(stack, x, y, seed);
             } finally {
                 if (z != 0) {
                     popLayer();
@@ -595,8 +608,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
     public void drawItemInSlot(TextDrawer textDrawer, ItemStack stack, int x, int y, @Nullable String countOverride) {
         var context = pushMatrix();
         try {
-            context.renderItemDecorations(
-                    getTextRenderer(TextRenderers.resolve(textDrawer)), stack, x, y, countOverride);
+            context.itemDecorations(getTextRenderer(TextRenderers.resolve(textDrawer)), stack, x, y, countOverride);
         } finally {
             popMatrix();
         }

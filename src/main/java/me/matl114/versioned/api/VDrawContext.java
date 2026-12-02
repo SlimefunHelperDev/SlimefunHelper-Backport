@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.TextDrawer;
-import me.matl114.versioned.impl.DrawContext_v1_21_11;
-import net.minecraft.client.gui.GuiGraphics;
+import me.matl114.versioned.impl.DrawContext_v26_1;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -15,12 +15,12 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 public interface VDrawContext {
-    public static VDrawContext of(GuiGraphics context) {
-        return new DrawContext_v1_21_11(context);
+    public static VDrawContext of(GuiGraphicsExtractor context) {
+        return new DrawContext_v26_1(context);
     }
     // MatrixStack will be deprecated in the future in GUI drawing, to compat old code, we have to use these wrappers
     // Matrix changes stay local until a drawing operation needs the vanilla context.
-    public GuiGraphics pushMatrix();
+    public GuiGraphicsExtractor pushMatrix();
 
     public void popMatrix();
 

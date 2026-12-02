@@ -202,7 +202,7 @@ public class CombatManager extends BaseModule {
         if (checkNull()) return;
         if (event.isCancelled()) return;
         if (PlayerInteractEntityC2SPacketAccess.of(event.context).isAttack()
-                && mc.level.getEntity(event.context.entityId) instanceof EndCrystal crystal) {
+                && mc.level.getEntity(event.context.entityId()) instanceof EndCrystal crystal) {
             pendingCrystalRemovals.put(crystal, Tasks.getTick());
         }
     }
@@ -761,7 +761,7 @@ public class CombatManager extends BaseModule {
             return;
         }
         ChunkPos packet = event.context();
-        scheduleDirtyChunks(packet.x, packet.z);
+        scheduleDirtyChunks(packet.x(), packet.z());
     }
 
     public void onBlockUpdate(Event<BlockUpdate> event) {

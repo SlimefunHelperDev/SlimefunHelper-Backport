@@ -42,8 +42,12 @@ public class SlimefunDispensorSuggestBookWidget extends SubScreenWidget {
     protected static final int SLOT_SIZE = 8;
     protected static final int TEXT_START_DY = 68;
     protected static final int TEXT_START_DX = 56;
-    protected static final ItemStack BOOK_ICON = new ItemStack(Items.KNOWLEDGE_BOOK);
-    protected static final ItemStack REFRESH_ICON = new ItemStack(Items.STRUCTURE_VOID);
+
+    private static class IconHolder {
+        private static final ItemStack BOOK = new ItemStack(Items.KNOWLEDGE_BOOK);
+        private static final ItemStack REFRESH = new ItemStack(Items.STRUCTURE_VOID);
+    }
+
     protected static final Component REFRESH_HARD =
             Component.translatable("widget.gui.slimefun-dispensor-suggest-book-widget.refresh-hard");
     protected static final Component REFRESH_SOFT =
@@ -158,7 +162,7 @@ public class SlimefunDispensorSuggestBookWidget extends SubScreenWidget {
         //            Debug.chat(Text.literal("[自动多方块] 已关闭自动执行!"));
         //        }
         toggleBookWidget = ExecutableWidget.instance(0, 0, 8, 8)
-                .setElementHandler(SlotElement.instance(BOOK_ICON)
+                .setElementHandler(SlotElement.instance(IconHolder.BOOK)
                         .withInputHandler(InputHandler.run(this::toggleActive))
                         .withTooltips(TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                 "widget.gui.slimefun-dispensor-suggest-book-widget.book.tooltips", ""))))
@@ -208,7 +212,7 @@ public class SlimefunDispensorSuggestBookWidget extends SubScreenWidget {
                         .withPresentCondition(this::active))
                 .addToSub(this);
         refresh = ExecutableWidget.instance(DX - 8, 0, 8, 8)
-                .setElementHandler(SlotElement.instance(REFRESH_ICON)
+                .setElementHandler(SlotElement.instance(IconHolder.REFRESH)
                         .withInputHandler(InputHandler.run(this::refreshContents))
                         .withTooltips(TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                 "widget.gui.slimefun-dispensor-suggest-book-widget.refresh.tooltips", "")))

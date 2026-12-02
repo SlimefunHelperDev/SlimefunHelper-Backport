@@ -222,7 +222,7 @@ public class ClientSideCommand extends BaseModule {
                     int count = argsMap.containsKey("count")
                             ? (Integer) argsMap.get("count").getResult()
                             : 1;
-                    ItemStack itemStackToGive = itemStack.createItemStack(count, false);
+                    ItemStack itemStackToGive = itemStack.createItemStack(count);
                     InvTasks.creativeGive(itemStackToGive, count);
                     Debug.chat(Component.literal("命令执行成功！").withStyle(ChatFormatting.GREEN));
                     return true;

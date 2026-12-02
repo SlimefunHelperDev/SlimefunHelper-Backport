@@ -19,7 +19,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -107,7 +107,7 @@ public class FastInv extends BaseModule {
                                     return false;
                                 }
 
-                                InvTasks.clickSlotAsync(idx, 0, ClickType.QUICK_MOVE);
+                                InvTasks.clickSlotAsync(idx, 0, ContainerInput.QUICK_MOVE);
                                 return true;
                             });
                         }
@@ -156,11 +156,11 @@ public class FastInv extends BaseModule {
                             if (!ItemStack.isSameItem(stack, cleanedStack)
                                     || !ItemStack.isSameItemSameComponents(
                                             ItemStackUtils.getCleanedItem(stack, false, false), cleanedStack)) {
-                                InvTasks.clickSlotAsync(index, 0, ClickType.PICKUP);
-                                InvTasks.clickSlotAsync(-999, 0, ClickType.PICKUP);
+                                InvTasks.clickSlotAsync(index, 0, ContainerInput.PICKUP);
+                                InvTasks.clickSlotAsync(-999, 0, ContainerInput.PICKUP);
                                 return true;
                             }
-                            InvTasks.clickSlotAsync(-999, 0, ClickType.PICKUP);
+                            InvTasks.clickSlotAsync(-999, 0, ContainerInput.PICKUP);
                             return true;
                         });
                         for (var re = 0; re < slots.size(); re++) {
@@ -178,7 +178,7 @@ public class FastInv extends BaseModule {
                                     return false;
                                 }
 
-                                InvTasks.clickSlotAsync(idx, 1, ClickType.THROW);
+                                InvTasks.clickSlotAsync(idx, 1, ContainerInput.THROW);
                                 return true;
                             });
                         }
@@ -205,7 +205,7 @@ public class FastInv extends BaseModule {
                         }
                         ItemStack stack = slot.getItem();
                         if (enableEmptyClick.get() || !stack.isEmpty()) {
-                            InvTasks.clickSlotAsync(index, 1, ClickType.QUICK_MOVE);
+                            InvTasks.clickSlotAsync(index, 1, ContainerInput.QUICK_MOVE);
                             return true;
                         } else {
                             return false;
@@ -231,7 +231,7 @@ public class FastInv extends BaseModule {
                         }
                         ItemStack stack = slot.getItem();
                         if (enableEmptyClick.get() || !stack.isEmpty()) {
-                            InvTasks.clickSlotAsync(index, 1, ClickType.QUICK_MOVE);
+                            InvTasks.clickSlotAsync(index, 1, ContainerInput.QUICK_MOVE);
                             return true;
                         } else {
                             return false;

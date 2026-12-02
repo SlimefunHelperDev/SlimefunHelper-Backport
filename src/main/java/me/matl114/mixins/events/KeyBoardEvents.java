@@ -37,7 +37,7 @@ public abstract class KeyBoardEvents {
                             target = "Lnet/minecraft/client/KeyboardHandler;minecraft:Lnet/minecraft/client/Minecraft;",
                             ordinal = 0))
     private void onChar(long window, CharacterEvent input, CallbackInfo ci) {
-        if (SimpleInputManager.getInstance().onCharTyped(input.codepoint(), input.modifiers())) {
+        if (SimpleInputManager.getInstance().onCharTyped(input.codepoint(), 0)) {
             ci.cancel();
         }
     }

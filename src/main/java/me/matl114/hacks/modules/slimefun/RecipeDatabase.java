@@ -216,7 +216,7 @@ public class RecipeDatabase extends BaseModule {
 
     private void putRecipeType(String rid, ItemStack icon) {
         if (!id2CraftType.containsKey(rid)) {
-            ItemStack icon2 = icon.isEmpty() ? ITEM_NULL_TYPE.copy() : icon.copy();
+            ItemStack icon2 = icon.isEmpty() ? new ItemStack(Items.BARRIER) : icon.copy();
             icon2.setCount(1);
             id2CraftType.put(rid, new CraftingType(rid, ItemStackDataWithAmount.of(icon2)));
             dirtyCraftType = true;
@@ -388,11 +388,15 @@ public class RecipeDatabase extends BaseModule {
         return Set.of();
     }
 
-    public static final ItemStack ITEM_NULL_TYPE = new ItemStack(Items.BARRIER);
-
     public static record CraftingType(String id, ItemStackDataWithAmount icon) {
-        public static final CraftingType EMPTY =
-                new CraftingType("NULL", new ItemStackDataWithAmount(ItemStackData.wrapCopy(ITEM_NULL_TYPE), 1));
+        private static class EmptyHolder {
+            private static final CraftingType EMPTY = new CraftingType(
+                    "NULL", new ItemStackDataWithAmount(ItemStackData.wrapCopy(new ItemStack(Items.BARRIER)), 1));
+        }
+
+        public static CraftingType empty() {
+            return EmptyHolder.EMPTY;
+        }
 
         public ItemStack iconStack() {
             return icon.getAsItemStack();

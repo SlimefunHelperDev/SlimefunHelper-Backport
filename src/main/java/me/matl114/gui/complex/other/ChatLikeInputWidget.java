@@ -6,7 +6,7 @@ import me.matl114.utils.config.ValueAccessor;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -104,7 +104,7 @@ public class ChatLikeInputWidget extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
         context.fill(
                 this.getX(),
                 this.getY() - 2,
@@ -118,7 +118,7 @@ public class ChatLikeInputWidget extends EditBox {
                 width + 2,
                 height + 2,
                 this.isFocused() ? CommonColors.WHITE : CommonColors.GRAY);
-        super.renderWidget(context, mouseX, mouseY, deltaTicks);
+        super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
     }
 
     public void onAcceptCallback(String value) {

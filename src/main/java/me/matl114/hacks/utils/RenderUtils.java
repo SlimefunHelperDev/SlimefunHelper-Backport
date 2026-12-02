@@ -216,14 +216,17 @@ public class RenderUtils {
         Quaternionf var10000;
         switch (renderState) {
             case FIXED -> var10000 = rotation.rotationYXZ(-0.017453292F * yaw, 0.017453292F * pitch, 0.0F);
-            case HORIZONTAL -> var10000 =
-                    rotation.rotationYXZ(-0.017453292F * yaw, 0.017453292F * getNegatedPitch(camera.xRot()), 0.0F);
-            case VERTICAL -> var10000 =
-                    rotation.rotationYXZ(-0.017453292F * getBackwardsYaw(camera.yRot()), 0.017453292F * pitch, 0.0F);
-            case CENTER -> var10000 = rotation.rotationYXZ(
-                    -0.017453292F * getBackwardsYaw(camera.yRot()),
-                    0.017453292F * getNegatedPitch(camera.xRot()),
-                    0.0F);
+            case HORIZONTAL ->
+                var10000 =
+                        rotation.rotationYXZ(-0.017453292F * yaw, 0.017453292F * getNegatedPitch(camera.xRot()), 0.0F);
+            case VERTICAL ->
+                var10000 = rotation.rotationYXZ(
+                        -0.017453292F * getBackwardsYaw(camera.yRot()), 0.017453292F * pitch, 0.0F);
+            case CENTER ->
+                var10000 = rotation.rotationYXZ(
+                        -0.017453292F * getBackwardsYaw(camera.yRot()),
+                        0.017453292F * getNegatedPitch(camera.xRot()),
+                        0.0F);
             default -> throw new MatchException((String) null, (Throwable) null);
         }
 
@@ -281,12 +284,8 @@ public class RenderUtils {
     }
 
     public static Vector2d translate2D(Vec3 pos, float tickProgress) {
-        Quaternionf rotation = mc.gameRenderer.getMainCamera().rotation().conjugate(new Quaternionf());
-        Matrix4f modelView = new Matrix4f().rotation(rotation);
-        float g = mc.gameRenderer.getFov(mc.gameRenderer.getMainCamera(), tickProgress, true);
-        Matrix4f projView = mc.gameRenderer.getProjectionMatrix(g);
-        Vec3 camera = getCameraPos();
-        return translate3DTo2D(modelView, projView, camera, pos, true);
+        Vec3 projected = mc.gameRenderer.projectPointToScreen(pos);
+        return projected == null ? null : new Vector2d(projected.x, projected.y);
     }
 
     public static Vector2d getScreenSize() {

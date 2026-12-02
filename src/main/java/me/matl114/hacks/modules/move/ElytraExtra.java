@@ -2735,8 +2735,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public void onPresetLoad(Event<EventContainer<ModulePreset>> presetEvent) {
         if (presetEvent.context().getValue().isOptionPreset()) return;
         switch (presetEvent.context.getValue()) {
-            case AC_GRIM, AC_GRIM_LEGACY -> noKineticMode.set(
-                    noKineticMode.get().withValue(new WrapEnum<>(NoKineticMode.POST_ROTATE)));
+            case AC_GRIM, AC_GRIM_LEGACY ->
+                noKineticMode.set(noKineticMode.get().withValue(new WrapEnum<>(NoKineticMode.POST_ROTATE)));
             default -> noKineticMode.set(noKineticMode.get().withValue(new WrapEnum<>(NoKineticMode.SILENT)));
         }
 

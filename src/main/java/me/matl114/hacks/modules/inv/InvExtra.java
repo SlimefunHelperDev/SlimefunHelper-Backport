@@ -41,7 +41,7 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -265,16 +265,16 @@ public class InvExtra extends BaseModule {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovExtra.INSTANCE.sendPacketsForInventoryAction();
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, swapped, selected, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, swapped, selected, ContainerInput.SWAP, mc.player);
                         return wrapInvTask(() -> {
                             AbstractContainerMenu handler2 =
                                     InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
                             OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.gameMode.handleInventoryMouseClick(
-                                        handler2.containerId, swapped2, selected, ClickType.SWAP, mc.player);
+                                mc.gameMode.handleContainerInput(
+                                        handler2.containerId, swapped2, selected, ContainerInput.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -409,16 +409,16 @@ public class InvExtra extends BaseModule {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, swapped, hand, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, swapped, hand, ContainerInput.SWAP, mc.player);
                         return wrapInvTask(() -> {
                             AbstractContainerMenu handler2 =
                                     InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
                             OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), selected);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.gameMode.handleInventoryMouseClick(
-                                        handler2.containerId, swapped2, hand, ClickType.SWAP, mc.player);
+                                mc.gameMode.handleContainerInput(
+                                        handler2.containerId, swapped2, hand, ContainerInput.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -433,16 +433,16 @@ public class InvExtra extends BaseModule {
                     int swapped = slotIndex.getAsInt();
                     if (swapped >= 0) {
                         MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler.containerId, swapped, selected, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler.containerId, swapped, selected, ContainerInput.SWAP, mc.player);
                         return wrapInvTask(() -> {
                             AbstractContainerMenu handler2 =
                                     InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
                             OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                             if (slotIndex2.isPresent()) {
                                 int swapped2 = slotIndex2.getAsInt();
-                                mc.gameMode.handleInventoryMouseClick(
-                                        handler2.containerId, swapped2, selected, ClickType.SWAP, mc.player);
+                                mc.gameMode.handleContainerInput(
+                                        handler2.containerId, swapped2, selected, ContainerInput.SWAP, mc.player);
                             }
                         });
                     } else {
@@ -467,14 +467,14 @@ public class InvExtra extends BaseModule {
             if (swapped >= 0) {
                 MovTasks.getMovExtra().sendPacketsForInventoryAction();
 
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, swapped, 40, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, swapped, 40, ContainerInput.SWAP, mc.player);
                 return wrapInvTask(() -> {
                     AbstractContainerMenu handler2 = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
                     OptionalInt slotIndex2 = handler2.findSlot(mc.player.getInventory(), hand);
                     if (slotIndex2.isPresent()) {
                         int swapped2 = slotIndex2.getAsInt();
-                        mc.gameMode.handleInventoryMouseClick(
-                                handler2.containerId, swapped2, 40, ClickType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(
+                                handler2.containerId, swapped2, 40, ContainerInput.SWAP, mc.player);
                     }
                 });
             } else {
@@ -546,21 +546,21 @@ public class InvExtra extends BaseModule {
                 && (targetSlotInstance.getContainerSlot() < 9 || targetSlotInstance.getContainerSlot() == 40)) {
             // use number operation
             int target = targetSlotInstance.getContainerSlot();
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, armorSlot, target, ClickType.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, armorSlot, target, ContainerInput.SWAP, mc.player);
             return wrapInvTask(() -> {
-                mc.gameMode.handleInventoryMouseClick(
-                        handler.containerId, armorSlot, target, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        handler.containerId, armorSlot, target, ContainerInput.SWAP, mc.player);
             });
         } else {
             var armorSlotInstance = handler.slots.get(armorSlot);
             if (armorSlotInstance.container instanceof Inventory
                     && (armorSlotInstance.getContainerSlot() < 9 || armorSlotInstance.getContainerSlot() == 40)) {
                 int target = armorSlotInstance.getContainerSlot();
-                mc.gameMode.handleInventoryMouseClick(
-                        handler.containerId, targetSlot, target, ClickType.SWAP, mc.player);
+                mc.gameMode.handleContainerInput(
+                        handler.containerId, targetSlot, target, ContainerInput.SWAP, mc.player);
                 return wrapInvTask(() -> {
-                    mc.gameMode.handleInventoryMouseClick(
-                            handler.containerId, targetSlot, target, ClickType.SWAP, mc.player);
+                    mc.gameMode.handleContainerInput(
+                            handler.containerId, targetSlot, target, ContainerInput.SWAP, mc.player);
                 });
             } else {
                 // fuck, do not kick me.
@@ -598,10 +598,10 @@ public class InvExtra extends BaseModule {
             int maxSize = toStack.getMaxStackSize();
             boolean overStack = fromStack.getCount() + toStack.getCount() > maxSize;
             ItemStack stackInCursor = handler.getCarried();
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, from, 0, ClickType.PICKUP, mc.player);
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, to, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, from, 0, ContainerInput.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, to, 0, ContainerInput.PICKUP, mc.player);
             if (overStack) {
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, from, 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, from, 0, ContainerInput.PICKUP, mc.player);
             }
         }
     }
@@ -609,14 +609,14 @@ public class InvExtra extends BaseModule {
     private void swapTwoIdiotSlot(AbstractContainerMenu handler, int targetSlot, int armorSlot) {
         int fuckingHotbar114514 = InventoryUtils.getSelectedSlot() == 8 ? 7 : 8;
         // swap target to hotbar, hotbar to target
-        mc.gameMode.handleInventoryMouseClick(
-                handler.containerId, targetSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
+        mc.gameMode.handleContainerInput(
+                handler.containerId, targetSlot, fuckingHotbar114514, ContainerInput.SWAP, mc.player);
         // swap hotbar to armor, armor to hotbar
-        mc.gameMode.handleInventoryMouseClick(
-                handler.containerId, armorSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
+        mc.gameMode.handleContainerInput(
+                handler.containerId, armorSlot, fuckingHotbar114514, ContainerInput.SWAP, mc.player);
         // swap the rest
-        mc.gameMode.handleInventoryMouseClick(
-                handler.containerId, targetSlot, fuckingHotbar114514, ClickType.SWAP, mc.player);
+        mc.gameMode.handleContainerInput(
+                handler.containerId, targetSlot, fuckingHotbar114514, ContainerInput.SWAP, mc.player);
     }
 
     boolean duringCallback = false;

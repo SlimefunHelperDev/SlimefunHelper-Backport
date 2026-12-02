@@ -4,13 +4,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import me.matl114.events.RenderListener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.item.BlockModelWrapper;
 import net.minecraft.client.renderer.item.ClientItem;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.resources.model.ClientItemInfoLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -36,7 +37,7 @@ public abstract class ItemAssetsLoaderEvents {
                         autoAssets.put(
                                 id,
                                 new ClientItem(
-                                        new BlockModelWrapper.Unbaked(id, new ArrayList<>()),
+                                        new CuboidItemModelWrapper.Unbaked(id, Optional.empty(), new ArrayList<>()),
                                         new ClientItem.Properties(true, true, 1.0F)));
                     }
                     return autoAssets;

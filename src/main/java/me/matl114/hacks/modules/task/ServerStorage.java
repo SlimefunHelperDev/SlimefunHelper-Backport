@@ -459,7 +459,8 @@ public class ServerStorage extends BaseModule {
     }
 
     private static String chunkFileName(ChunkStorage storage) {
-        return sanitizeWorldKey(storage.getDimension()) + "_" + storage.getChunkPos().x + "_" + storage.getChunkPos().z;
+        return sanitizeWorldKey(storage.getDimension()) + "_"
+                + storage.getChunkPos().x() + "_" + storage.getChunkPos().z();
     }
 
     private static String worldFileName(WorldStorage storage) {

@@ -13,22 +13,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
-public final class HandFaceRenderer_v1_21_11 {
+public final class HandFaceRenderer_v26_1 {
     private final List<TexturedQuad> quads = new ArrayList<>();
     private final List<ColoredQuad> pending = new ArrayList<>();
     private final MaskPostRenderer maskRenderer = new MaskPostRenderer();
     private boolean collecting;
 
-    public HandFaceRenderer_v1_21_11() {}
+    public HandFaceRenderer_v26_1() {}
 
     public void begin() {
         quads.clear();
@@ -55,7 +55,7 @@ public final class HandFaceRenderer_v1_21_11 {
                 us[i] = UVPair.unpackU(uv);
                 vs[i] = UVPair.unpackV(uv);
             }
-            quads.add(new TexturedQuad(texture, baked.sprite(), vertices, us, vs));
+            quads.add(new TexturedQuad(texture, baked.materialInfo().sprite(), vertices, us, vs));
         }
     }
 

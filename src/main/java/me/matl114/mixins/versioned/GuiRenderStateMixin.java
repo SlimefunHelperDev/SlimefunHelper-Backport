@@ -6,8 +6,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
 import me.matl114.versioned.accessors.GuiRenderStateLayerAccess;
 import me.matl114.versioned.accessors.GuiRendererStateAccess;
-import me.matl114.versioned.impl.DrawContext_v1_21_11;
-import net.minecraft.client.gui.render.state.GuiRenderState;
+import me.matl114.versioned.impl.DrawContext_v26_1;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,10 +21,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
     @Shadow
     @Final
-    private List<GuiRenderState.Node> strata;
+    private List<?> strata;
 
     @Shadow
-    public GuiRenderState.Node current;
+    private ScreenRectangle lastElementBounds;
 
     @Shadow
     public abstract void nextStratum();
@@ -57,7 +58,7 @@ public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
 
     @Unique
     public void setLayerToDepth() {
-        int depth = DrawContext_v1_21_11.getCurrentDepthLevel();
+        int depth = DrawContext_v26_1.getCurrentDepthLevel();
         int size = this.strata.size();
         int idx = -1;
         for (int i = 0; i < size; i++) {
@@ -71,10 +72,35 @@ public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
             }
         }
         if (idx != -1) {
-            this.current = this.strata.get(idx);
+            setCurrent(this.strata.get(idx));
         } else {
             nextStratum();
         }
+    }
+
+    @Override
+    public Object getCurrent() {
+        return GuiRendererStateAccess.readCurrent((GuiRenderState) (Object) this);
+    }
+
+    @Override
+    public void setCurrent(Object current) {
+        GuiRendererStateAccess.writeCurrent((GuiRenderState) (Object) this, current);
+    }
+
+    @Override
+    public List<?> getStrata() {
+        return this.strata;
+    }
+
+    @Override
+    public ScreenRectangle getLastElementBounds() {
+        return this.lastElementBounds;
+    }
+
+    @Override
+    public void setLastElementBounds(ScreenRectangle bounds) {
+        this.lastElementBounds = bounds;
     }
 
     @Inject(method = "reset", at = @At("RETURN"))
@@ -85,8 +111,8 @@ public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
     @Inject(method = "navigateToAboveHighestElementWithIntersectingBounds", at = @At("HEAD"))
     private void findAndGoToLayerIntersecting(CallbackInfo ci) {
         if (hasDepth) {
-            int depth = DrawContext_v1_21_11.getCurrentDepthLevel();
-            if (depth != GuiRenderStateLayerAccess.of(this.current).getDepth()) {
+            int depth = DrawContext_v26_1.getCurrentDepthLevel();
+            if (depth != GuiRenderStateLayerAccess.of(getCurrent()).getDepth()) {
                 setLayerToDepth();
             }
         }
@@ -100,7 +126,7 @@ public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
             return original.call(instance);
         } else {
             // put the fucking correct depth
-            int depth = DrawContext_v1_21_11.getCurrentDepthLevel();
+            int depth = DrawContext_v26_1.getCurrentDepthLevel();
             int size = instance.size();
             for (int i = size - 1; i >= 0; --i) {
                 GuiRenderStateLayerAccess layer = (GuiRenderStateLayerAccess) this.strata.get(i);
@@ -114,7 +140,7 @@ public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
                 }
             }
             nextStratum();
-            return (E) this.current;
+            return (E) getCurrent();
         }
     }
 }

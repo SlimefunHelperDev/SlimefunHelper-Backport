@@ -158,8 +158,7 @@ public class RecipeTasks {
 
     public static Stream<ItemStack> streamIngredientOptions(Ingredient ingredient) {
         CustomIngredient ingredients = ingredient.getCustomIngredient();
-        if (ingredients != null)
-            return ingredients.getMatchingItems().map(Holder::value).map(ItemStack::new);
+        if (ingredients != null) return ingredients.items().map(Holder::value).map(ItemStack::new);
         else {
             return Stream.empty();
         }
