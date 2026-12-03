@@ -261,8 +261,8 @@ public class SlimefunChoiceScreen<T> extends SlimefunScreen {
                         .setRenderHandler(new AbstractElement()
                                 .combineRender(RenderHandler.ofSingleItem(
                                         () -> itemFilter.blacklist
-                                                ? new ItemStack(Items.BLACK_WOOL)
-                                                : new ItemStack(Items.WHITE_WOOL),
+                                                ? new ItemStack(Items.WOOL.black())
+                                                : new ItemStack(Items.WOOL.white()),
                                         1,
                                         1,
                                         false))

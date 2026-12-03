@@ -49,7 +49,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
@@ -58,7 +57,7 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.polarbear.PolarBear;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -123,7 +122,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     private void onPlayerSpawn(Event<ClientboundAddEntityPacket> event) {
         ClientboundAddEntityPacket packet = event.context;
-        if (packet.getType() != EntityType.PLAYER || !fakePlayerDetect.get()) return;
+        if (packet.getType() != net.minecraft.world.entity.EntityTypes.PLAYER || !fakePlayerDetect.get()) return;
 
         UUID playerId = packet.getUUID();
         int currentAge = getLocalPlayerAge();
@@ -415,19 +414,10 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         InterpolationHandler interpolator = entity.getInterpolation();
         if (interpolator == null || !interpolator.hasActiveInterpolation()) return entity.getBoundingBox();
 
-        int remaining = interpolator.interpolationData.steps;
+        int interpolationSteps = Math.max(1, entity.getType().updateInterval());
         Vec3 pos = entity.position();
-        Vec3 target = interpolator.position();
-        Vec3 lastPos = interpolator.previousTickPosition;
-        if (lastPos != null) {
-            Vec3 delta = pos.subtract(lastPos);
-            if (entity.level().noCollision(entity, entity.dimensions.makeBoundingBox(target.add(delta)))) {
-                target = target.add(delta);
-            }
-        }
-        for (int i = 0; i < ticksLater && remaining > 0; i++, remaining--) {
-            pos = pos.add(target.subtract(pos).scale(1.0 / remaining));
-        }
+        Vec3 target = interpolator.target().position();
+        pos = pos.lerp(target, Math.min(ticksLater, interpolationSteps) / (double) interpolationSteps);
         return entity.getBoundingBox().move(pos.subtract(entity.position()));
     }
 
@@ -743,7 +733,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     private boolean passHostileCheck(Entity e) {
         if (hostile.get()) {
             if (e instanceof NeutralMob anger) {
-                if (e instanceof EnderMan enderman) return enderman.isCreepy();
+                if (e instanceof Enderman enderman) return enderman.isCreepy();
                 if (e instanceof PolarBear bear) return bear.isStanding() || bear.isAggressive();
                 if (e instanceof IronGolem || e instanceof ZombifiedPiglin) {
                     return ((Mob) e).isAggressive();
@@ -778,7 +768,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     }
 
     public boolean checkWeapon(Entity e, boolean commonBow) {
-        return (!commonBow || (!(e instanceof EnderMan) && !(e instanceof Shulker)));
+        return (!commonBow || (!(e instanceof Enderman) && !(e instanceof Shulker)));
     }
 
     public List<Entity> getAimableEntities(boolean commonBow) {

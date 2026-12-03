@@ -54,7 +54,7 @@ public class ScreenUtils {
 
     public static Slot getSelectingOrHandSlot() {
         if (mc.player == null) return null;
-        if (mc.screen instanceof AbstractContainerScreen<?> s) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> s) {
             Point mouseCoord = ScreenUtils.getMouseCoord(mc);
             Slot slot = HandledScreenAccess.of(s).reallyGetSlotAt(mouseCoord.x, mouseCoord.y);
             if (slot != null) {
@@ -72,7 +72,7 @@ public class ScreenUtils {
 
     public static ItemStack getSelectingOrHandItem() {
         if (mc.player == null) return null;
-        if (mc.screen instanceof AbstractContainerScreen<?> s) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> s) {
             Point mouseCoord = ScreenUtils.getMouseCoord(mc);
             Slot slot = HandledScreenAccess.of(s).reallyGetSlotAt(mouseCoord.x, mouseCoord.y);
             if (slot != null) {
@@ -91,7 +91,7 @@ public class ScreenUtils {
             var packet = packetEvent.context();
             int syncId = packet.getContainerId();
             if (currentSyncId != syncId && syncId != 0) {
-                if (mc.screen instanceof AbstractContainerScreen<?> handled) {
+                if (mc.gui.screen() instanceof AbstractContainerScreen<?> handled) {
                     Listener.addPostPacketCatcher(
                             new PacketCatcherImpl<>(ClientboundContainerSetContentPacket.class, (packet2Event) -> {
                                 var packet2 = packet2Event.context();
@@ -124,27 +124,27 @@ public class ScreenUtils {
     }
 
     public static boolean hasShiftDown() {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 340)
-                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 344);
+        return LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_LEFT_SHIFT) == LegacyGLFW.GLFW_PRESS
+                || LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_RIGHT_SHIFT) == LegacyGLFW.GLFW_PRESS;
     }
 
     public static boolean hasCtrlDown() {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 341)
-                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 345);
+        return LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_LEFT_CONTROL) == LegacyGLFW.GLFW_PRESS
+                || LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_RIGHT_CONTROL) == LegacyGLFW.GLFW_PRESS;
     }
 
     public static boolean hasAltDown() {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 342)
-                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 346);
+        return LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_LEFT_ALT) == LegacyGLFW.GLFW_PRESS
+                || LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_RIGHT_ALT) == LegacyGLFW.GLFW_PRESS;
     }
 
     public static boolean hasEnterDown() {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 257)
-                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 355);
+        return LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_ENTER) == LegacyGLFW.GLFW_PRESS
+                || LegacyGLFW.glfwGetKey(0L, LegacyGLFW.GLFW_KEY_KP_ENTER) == LegacyGLFW.GLFW_PRESS;
     }
 
     public static boolean hasKeyPressed(int keyCode) {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
+        return LegacyGLFW.glfwGetKey(0L, keyCode) == LegacyGLFW.GLFW_PRESS;
     }
 
     public static boolean isToggle(int keyCode) {
@@ -195,8 +195,8 @@ public class ScreenUtils {
     public static void openChatScreen(String originalText) {
         ChatComponent.ChatMethod method =
                 originalText.startsWith("/") ? ChatComponent.ChatMethod.COMMAND : ChatComponent.ChatMethod.MESSAGE;
-        mc.openChatScreen(method);
-        if (mc.screen instanceof ChatScreen chat) {
+        mc.gui.openChatScreen(method);
+        if (mc.gui.screen() instanceof ChatScreen chat) {
             chat.insertText(originalText, true);
         }
     }
@@ -210,47 +210,50 @@ public class ScreenUtils {
         int modifiers = 0;
 
         // 检查 Shift 键
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS
-                || org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_LEFT_SHIFT)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS
+                || me.matl114.utils.LegacyGLFW.glfwGetKey(
+                                windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_RIGHT_SHIFT)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_SHIFT;
         }
 
         // 检查 Control 键
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS
-                || org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_LEFT_CONTROL)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS
+                || me.matl114.utils.LegacyGLFW.glfwGetKey(
+                                windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_RIGHT_CONTROL)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_CONTROL;
         }
 
         // 检查 Alt 键
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS
-                || org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_ALT;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_LEFT_ALT)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS
+                || me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_RIGHT_ALT)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_ALT;
         }
 
         // 检查 Windows/Command 键
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS
-                || org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SUPER)
-                        == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_LEFT_SUPER)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS
+                || me.matl114.utils.LegacyGLFW.glfwGetKey(
+                                windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_RIGHT_SUPER)
+                        == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_SUPER;
         }
 
         // 检查 Caps Lock
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_CAPS_LOCK)
-                == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_CAPS_LOCK;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_CAPS_LOCK)
+                == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_CAPS_LOCK;
         }
 
         // 检查 Num Lock
-        if (org.lwjgl.glfw.GLFW.glfwGetKey(windowHandle, org.lwjgl.glfw.GLFW.GLFW_KEY_NUM_LOCK)
-                == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
-            modifiers |= org.lwjgl.glfw.GLFW.GLFW_MOD_NUM_LOCK;
+        if (me.matl114.utils.LegacyGLFW.glfwGetKey(windowHandle, me.matl114.utils.LegacyGLFW.GLFW_KEY_NUM_LOCK)
+                == me.matl114.utils.LegacyGLFW.GLFW_PRESS) {
+            modifiers |= me.matl114.utils.LegacyGLFW.GLFW_MOD_NUM_LOCK;
         }
 
         return modifiers;
@@ -294,8 +297,7 @@ public class ScreenUtils {
                 && (!(screen instanceof KeyBindsScreen)
                         || ((KeyBindsScreen) screen).lastKeySelection <= Util.getMillis() - 20L)) {
             if (mc.options.keyFullscreen.matches(keyInput)) {
-                mc.getWindow().toggleFullScreen();
-                mc.options.fullscreen().set(mc.getWindow().isFullscreen());
+                mc.options.fullscreen().set(!mc.options.fullscreen().get());
                 return;
             }
         }
@@ -315,7 +317,7 @@ public class ScreenUtils {
                             screen.afterKeyboardAction();
                             bls[0] = screen.keyPressed(keyInput);
                             if (bls[0]) {
-                                if (mc.screen == null) {
+                                if (mc.gui.screen() == null) {
                                     key2 = InputConstants.getKey(keyInput);
                                     KeyMapping.set(key2, false);
                                 }
@@ -360,7 +362,7 @@ public class ScreenUtils {
             KeyMapping.set(key2, false);
 
         } else {
-            boolean bl5 = InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), 292);
+            boolean bl5 = InputConstants.isKeyDown(292);
 
             if (bl3) {
                 if (bl5) {
@@ -380,7 +382,7 @@ public class ScreenUtils {
         MouseButtonInfo mouseInput = new MouseButtonInfo(button, mods);
         boolean bl = action == 1;
         final MouseHandler mouse = mc.mouseHandler;
-        MouseButtonInfo i = mouse.simulateRightClick(mouseInput, bl);
+        MouseButtonInfo i = mouseInput;
         if (bl) {
 
             mouse.activeButton = i;
@@ -390,7 +392,7 @@ public class ScreenUtils {
         }
 
         boolean[] bls = new boolean[] {false};
-        if (mc.getOverlay() == null) {
+        if (mc.gui.overlay() == null) {
             double d = mouse.xpos()
                     * (double) mc.getWindow().getGuiScaledWidth()
                     / (double) mc.getWindow().getScreenWidth();
@@ -433,7 +435,7 @@ public class ScreenUtils {
         double d = (Double) mc.options.mouseWheelSensitivity().get();
         double e = (bl ? Math.signum(horizontal) : horizontal) * d;
         double f = (bl ? Math.signum(vertical) : vertical) * d;
-        if (mc.getOverlay() == null) {
+        if (mc.gui.overlay() == null) {
             if (screen != null) {
                 double g = mc.mouseHandler.xpos()
                         * (double) mc.getWindow().getGuiScaledWidth()

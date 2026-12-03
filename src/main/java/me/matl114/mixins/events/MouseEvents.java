@@ -2,11 +2,11 @@ package me.matl114.mixins.events;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.MouseDragAction;
 import me.matl114.events.impl.MouseMoveAction;
+import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.managers.input.SimpleInputManager;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.collections.FPoint;
@@ -62,9 +62,9 @@ public abstract class MouseEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;"))
+                                    "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;"))
     private void onMouseScroll(long handle, double xOffset, double yOffset, CallbackInfo ci) { // 暂时没东西
-        if (Minecraft.getInstance().getOverlay() == null) {
+        if (Minecraft.getInstance().gui.overlay() == null) {
             if (SimpleInputManager.getInstance().onMouseScroll(xOffset, yOffset)) {
                 ci.cancel();
             }
@@ -78,18 +78,18 @@ public abstract class MouseEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;",
+                                    "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;",
                             ordinal = 0,
                             shift = At.Shift.BEFORE))
-    private void onMouseClick(
-            long window,
-            MouseButtonInfo input,
-            int action,
-            CallbackInfo ci,
-            @Local(ordinal = 1) MouseButtonInfo input2) {
+    private void onMouseClick(long window, MouseButtonInfo input, int action, CallbackInfo ci) {
         Point coord = ScreenUtils.getMouseCoord(this.minecraft, (MouseHandler) (Object) this);
         if (SimpleInputManager.getInstance()
-                .onMouseClick(coord.x, coord.y, input2.button(), action, input2.modifiers())) {
+                .onMouseClick(
+                        coord.x,
+                        coord.y,
+                        DrawableWidget.legacyMouseButton(input.button()),
+                        action,
+                        input.modifiers())) {
             ci.cancel();
         }
     }
@@ -130,7 +130,8 @@ public abstract class MouseEvents {
             cancellable = true)
     private void onScreenNull(CallbackInfo ci) {
         // handle screen is null case, we should also send Events
-        if (Minecraft.getInstance().screen == null && Minecraft.getInstance().getOverlay() == null) {
+        if (Minecraft.getInstance().gui.screen() == null
+                && Minecraft.getInstance().gui.overlay() == null) {
             double f = xpos()
                     * (double) this.minecraft.getWindow().getGuiScaledWidth()
                     / (double) this.minecraft.getWindow().getScreenWidth();

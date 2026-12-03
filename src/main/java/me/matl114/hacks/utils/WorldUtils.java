@@ -367,7 +367,7 @@ public class WorldUtils {
         BlockState state = world.getBlockState(pos);
         BlockState upState = world.getBlockState(pos.above());
         BlockState downState = world.getBlockState(pos.below());
-        Vec3 spawnerCenter = pos.getBottomCenter();
+        Vec3 spawnerCenter = net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
         return downState.isValidSpawn(world, pos.below(), type)
                 && world.noCollision(type.getSpawnAABB(spawnerCenter.x, spawnerCenter.y, spawnerCenter.z))
                 && NaturalSpawner.isValidEmptySpawnBlock(world, pos, state, state.getFluidState(), type)

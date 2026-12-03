@@ -63,9 +63,9 @@ public class EntityESP extends BaseModule {
                     BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.COLOR_TYPE,
                     Map.of(
-                            EntityType.PLAYER,
+                            net.minecraft.world.entity.EntityTypes.PLAYER,
                                     Objects.requireNonNull(TextColor.fromLegacyFormat(ChatFormatting.YELLOW)),
-                            EntityType.ARMOR_STAND,
+                            net.minecraft.world.entity.EntityTypes.ARMOR_STAND,
                                     Objects.requireNonNull(TextColor.fromLegacyFormat(ChatFormatting.GREEN))),
                     TextColor.fromLegacyFormat(ChatFormatting.RED)))
             .build();
@@ -77,9 +77,9 @@ public class EntityESP extends BaseModule {
                     BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
-                            EntityType.PLAYER, true,
-                            EntityType.END_CRYSTAL, true,
-                            EntityType.WITHER, true),
+                            net.minecraft.world.entity.EntityTypes.PLAYER, true,
+                            net.minecraft.world.entity.EntityTypes.END_CRYSTAL, true,
+                            net.minecraft.world.entity.EntityTypes.WITHER, true),
                     false))
             .build();
 
@@ -90,9 +90,9 @@ public class EntityESP extends BaseModule {
                     BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
-                            EntityType.PLAYER, true,
-                            EntityType.END_CRYSTAL, false,
-                            EntityType.WITHER, true),
+                            net.minecraft.world.entity.EntityTypes.PLAYER, true,
+                            net.minecraft.world.entity.EntityTypes.END_CRYSTAL, false,
+                            net.minecraft.world.entity.EntityTypes.WITHER, true),
                     false))
             .build();
 
@@ -103,9 +103,9 @@ public class EntityESP extends BaseModule {
                     BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
-                            EntityType.PLAYER, true,
-                            EntityType.END_CRYSTAL, true,
-                            EntityType.WITHER, true),
+                            net.minecraft.world.entity.EntityTypes.PLAYER, true,
+                            net.minecraft.world.entity.EntityTypes.END_CRYSTAL, true,
+                            net.minecraft.world.entity.EntityTypes.WITHER, true),
                     true))
             .build();
 
@@ -139,7 +139,7 @@ public class EntityESP extends BaseModule {
         if (enable) {
             var whitelist = whiteList.get().set();
             for (Entity entity : mc.level.entitiesForRendering()) {
-                if (entity == mc.gameRenderer.getMainCamera().entity()) continue;
+                if (entity == mc.gameRenderer.mainCamera().entity()) continue;
                 if (EntityUtils.isEntityValid(entity) && whitelist.contains(entity.getType())) {
                     updateRenderCollectors(entity);
                 }

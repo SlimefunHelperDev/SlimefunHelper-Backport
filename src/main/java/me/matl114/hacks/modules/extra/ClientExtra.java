@@ -35,7 +35,6 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
@@ -159,8 +158,9 @@ public class ClientExtra extends BaseModule {
                         if (report != null) {
                             var path = report.getSaveFile();
                             if (path != null) {
-                                Util.getPlatform().openPath(report.getSaveFile().getParent());
-                                Util.getPlatform().openPath(report.getSaveFile());
+                                com.mojang.blaze3d.Blaze3D.openPath(
+                                        report.getSaveFile().getParent());
+                                com.mojang.blaze3d.Blaze3D.openPath(report.getSaveFile());
                             }
                         }
                     }),
@@ -330,8 +330,8 @@ public class ClientExtra extends BaseModule {
     int lastCrashTick = 0;
 
     protected void checkClientData(Screen screen) {
-        ScreenAccess currentScreen = ScreenAccess.of(mc.screen);
-        Screen parentScreen = (currentScreen instanceof QuestionScreen ? currentScreen.getParent() : mc.screen);
+        ScreenAccess currentScreen = ScreenAccess.of(mc.gui.screen());
+        Screen parentScreen = (currentScreen instanceof QuestionScreen ? currentScreen.getParent() : mc.gui.screen());
         // continue crash, force exit
         boolean shouldKeep = keepInServer.get() && lastCrashTick < Tasks.getTick() - 10;
         if (shouldKeep

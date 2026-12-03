@@ -31,7 +31,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -279,7 +278,8 @@ public class AutoThrow extends BaseModule {
         }
         AABB checkUpperBox = mc.player.getBoundingBox().inflate(4.0, 8.0, 4.0).expandTowards(0, 40, 0);
         mc.level
-                .getEntities(EntityType.SPLASH_POTION, checkUpperBox, Predicates.alwaysTrue())
+                .getEntities(
+                        net.minecraft.world.entity.EntityTypes.SPLASH_POTION, checkUpperBox, Predicates.alwaysTrue())
                 .forEach(potion -> {
                     var po = potion.getItem().get(DataComponents.POTION_CONTENTS);
                     if (po != null) {
@@ -339,7 +339,8 @@ public class AutoThrow extends BaseModule {
                                     PlayerStateManager.INSTANCE.lastYaw,
                                     pitch));
                     if (swingHand.get()) {
-                        mc.player.swing(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+                        me.matl114.utils.SwingUtils.swing(
+                                mc.player, off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
                     }
                 } else {
                     InteractionTasks.interactItem(

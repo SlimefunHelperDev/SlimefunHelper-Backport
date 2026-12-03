@@ -96,7 +96,7 @@ public class ShulkerDisplay extends BaseModule {
         if (checkNull()) return;
         compressedContents.clear();
         if (enable.get() && showMode.get().isIn(ShowMode.ALL)) {
-            if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return;
+            if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
             for (Slot slot : screen.getMenu().slots) {
                 ItemStack shulker = slot.getItem();
                 if (isShulker(shulker)) compressedContents.put(slot, compressContents(shulker));
@@ -109,7 +109,7 @@ public class ShulkerDisplay extends BaseModule {
         if (!enable.get()) return;
         var renderEvent = event.context;
         if (renderEvent.stage() != RenderScreen.Stage.POST
-                || renderEvent.screen() != mc.screen
+                || renderEvent.screen() != mc.gui.screen()
                 || !(renderEvent.screen() instanceof AbstractContainerScreen<?> handled)) return;
 
         double mouseX = renderEvent.mouseX();
@@ -245,7 +245,7 @@ public class ShulkerDisplay extends BaseModule {
     private void renderPreview(VDrawContext context, ItemStack shulker, double x, double y, boolean selected) {
         var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return;
-        renderPreview(context, shulker, container.allItemsCopyStream().toList(), false, x, y, selected);
+        renderPreview(context, shulker, container.itemCopies().toList(), false, x, y, selected);
     }
 
     private void renderPreview(
@@ -298,7 +298,7 @@ public class ShulkerDisplay extends BaseModule {
         var container = shulker.get(DataComponents.CONTAINER);
         if (container == null) return List.of();
         Map<ItemStackSample, Integer> itemCounts = new LinkedHashMap<>();
-        for (ItemStack item : container.allItemsCopyStream().toList()) {
+        for (ItemStack item : container.itemCopies().toList()) {
             if (!item.isEmpty()) itemCounts.merge(ItemStackSample.of(item), item.getCount(), Integer::sum);
         }
         List<ItemStack> compressed = new ArrayList<>(itemCounts.size());

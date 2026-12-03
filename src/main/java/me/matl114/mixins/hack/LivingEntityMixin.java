@@ -23,6 +23,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
@@ -52,8 +53,8 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
         super(type, world);
     }
 
-    @Inject(method = "getCurrentSwingDuration", at = @At("RETURN"), cancellable = true)
-    private void applyHandViewSwingSpeed(CallbackInfoReturnable<Integer> cir) {
+    @Inject(method = "getModifiedSwingDuration", at = @At("RETURN"), cancellable = true)
+    private void applyHandViewSwingSpeed(SwingAnimation animation, CallbackInfoReturnable<Integer> cir) {
         HandView handView = HandView.INSTANCE;
         if (checkClientPlayer()
                 && handView != null

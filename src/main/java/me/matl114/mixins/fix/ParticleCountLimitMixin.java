@@ -14,19 +14,22 @@ public abstract class ParticleCountLimitMixin {
 
     @ModifyVariable(method = "handleParticleEvent", at = @At("HEAD"), index = 1, argsOnly = true)
     private ClientboundLevelParticlesPacket onParticle(ClientboundLevelParticlesPacket packet) {
-        if (packet.getCount() > 1000) {
+        if (packet.count() > 1000) {
             return new ClientboundLevelParticlesPacket(
-                    packet.getParticle(),
-                    packet.isOverrideLimiter(),
+                    packet.particle(),
+                    packet.overrideLimiter(),
                     packet.alwaysShow(),
-                    packet.getX(),
-                    packet.getY(),
-                    packet.getZ(),
-                    packet.getXDist(),
-                    packet.getYDist(),
-                    packet.getZDist(),
-                    packet.getMaxSpeed(),
-                    1000);
+                    packet.x(),
+                    packet.y(),
+                    packet.z(),
+                    packet.xDist(),
+                    packet.yDist(),
+                    packet.zDist(),
+                    packet.xMaxSpeed(),
+                    packet.yMaxSpeed(),
+                    packet.zMaxSpeed(),
+                    1000,
+                    packet.randomizationType());
         }
         return packet;
     }

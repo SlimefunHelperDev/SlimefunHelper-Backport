@@ -64,7 +64,35 @@ public final class HandFaceRenderer_v26_1 {
     }
 
     public void renderDeferred(SubmitNodeCollector queue, int color) {
-        finish(color);
+        collecting = false;
+        for (TexturedQuad quad : quads) {
+            RenderType layer = quad.texture() == null
+                    ? Render_v26_1.QUADS
+                    : Render_v26_1.ENTITY_HIGHLIGHT_FACTORY.apply(quad.texture());
+            queue.submitCustomGeometry(new PoseStack(), layer, (pose, vertices) -> {
+                for (int i = 0; i < quad.vertices().length; i++) {
+                    Vec3 point = quad.vertices()[i];
+                    vertices.addVertex((float) point.x, (float) point.y, (float) point.z)
+                            .setColor(color);
+                    if (quad.texture() != null) vertices.setUv(quad.us()[i], quad.vs()[i]);
+                }
+            });
+            queue.submitCustomGeometry(new PoseStack(), Render_v26_1.LINES, (pose, vertices) -> {
+                for (int i = 0; i < quad.vertices().length; i++) {
+                    Vec3 from = quad.vertices()[i];
+                    Vec3 to = quad.vertices()[(i + 1) % quad.vertices().length];
+                    vertices.addVertex((float) from.x, (float) from.y, (float) from.z)
+                            .setColor(color)
+                            .setNormal(0, 0, 1)
+                            .setLineWidth(2);
+                    vertices.addVertex((float) to.x, (float) to.y, (float) to.z)
+                            .setColor(color)
+                            .setNormal(0, 0, 1)
+                            .setLineWidth(2);
+                }
+            });
+        }
+        quads.clear();
     }
 
     private void finish(int color) {
@@ -151,6 +179,11 @@ public final class HandFaceRenderer_v26_1 {
         public VertexConsumer setUv(float u, float v) {
             us[current] = u;
             vs[current] = v;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
             return this;
         }
 

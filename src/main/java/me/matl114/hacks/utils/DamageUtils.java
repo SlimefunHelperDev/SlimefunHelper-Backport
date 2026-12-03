@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import javax.annotation.Nullable;
+import me.matl114.accessors.access.EntityPredicateAccess;
 import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.utils.RegistryUtils;
-import net.minecraft.advancements.criterion.DamageSourcePredicate;
-import net.minecraft.advancements.criterion.EntityPredicate;
+import net.minecraft.advancements.predicates.DamageSourcePredicate;
+import net.minecraft.advancements.predicates.entity.EntityPredicate;
+import net.minecraft.advancements.predicates.entity.EntityTypePredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
@@ -465,8 +467,9 @@ public class DamageUtils {
     private static boolean matchEntityTypes(Entity entity, EntityPredicate predicate) {
         if (entity == null) {
             return false;
-        } else if (predicate.entityType().isPresent()
-                && !(predicate.entityType().get()).matches(entity.getType().builtInRegistryHolder())) {
+        } else if (EntityPredicateAccess.of(predicate).parts().get(EntityTypePredicate.CODEC)
+                        instanceof EntityTypePredicate typePredicate
+                && !typePredicate.matches(entity.getType().builtInRegistryHolder())) {
             return false;
         } else {
             return true;

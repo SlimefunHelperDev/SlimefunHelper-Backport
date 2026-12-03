@@ -156,7 +156,8 @@ public class AutoDig extends BaseModule {
             return;
         }
 
-        if (snapCenter == null || !MathUtils.isInBox(snapCenter.getCenter(), player.position(), 1.0)) {
+        if (snapCenter == null
+                || !MathUtils.isInBox(net.minecraft.world.phys.Vec3.atCenterOf(snapCenter), player.position(), 1.0)) {
             snapCenter =
                     PlayerStateManager.INSTANCE == null ? null : PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
             if (snapCenter == null) {
@@ -173,7 +174,8 @@ public class AutoDig extends BaseModule {
         }
 
         if (!PlayerInputUtils.of(mc.options).hasMovement()) {
-            Vec3 lookHorizontal = center.getCenter().subtract(player.position());
+            Vec3 lookHorizontal =
+                    net.minecraft.world.phys.Vec3.atCenterOf(center).subtract(player.position());
             float yaw = EntityUtils.rotationToYaw(lookHorizontal);
             RotationManager.INSTANCE.push(RotationManager.ofDirection(Optional.empty(), Optional.of(yaw))
                     .preTick((rotation, currentPlayer, matchRaycast) -> {

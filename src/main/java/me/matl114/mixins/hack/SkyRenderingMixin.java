@@ -1,37 +1,43 @@
 package me.matl114.mixins.hack;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import me.matl114.hacks.modules.render.SkyRender;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.util.ARGB;
 import org.joml.Matrix4f;
-import org.joml.Vector4fc;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
 @Mixin(SkyRenderer.class)
 public abstract class SkyRenderingMixin {
+
     @Shadow
-    public abstract void renderEndSky();
+    protected void renderEndSky(RenderPass renderPass) {}
 
     @Unique
     private static final int skyRender$FACE_COUNT = 6;
@@ -65,27 +71,34 @@ public abstract class SkyRenderingMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lcom/mojang/blaze3d/systems/RenderPass;setVertexBuffer(ILcom/mojang/blaze3d/buffers/GpuBuffer;)V"),
+                                    "Lcom/mojang/renderpearl/api/commands/RenderPass;setVertexBuffer(ILcom/mojang/renderpearl/api/buffers/GpuBufferSlice;)V"),
             index = 1)
-    private GpuBuffer skyRender$selectBackgroundVertices(GpuBuffer original) {
+    private GpuBufferSlice skyRender$selectBackgroundVertices(GpuBufferSlice original) {
         return skyRender$loadedBackgroundTexture != null && skyRender$backgroundVertices != null
-                ? skyRender$backgroundVertices
+                ? skyRender$backgroundVertices.slice()
                 : original;
     }
 
-    @ModifyArg(
+    @Redirect(
             method = "renderEndSky",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
-            index = 1)
-    private Vector4fc tintEndSky(Vector4fc original) {
+                                    "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"))
+    private GpuBufferSlice skyRender$tintEndSky(DynamicGpuData uniforms, Matrix4f transform) {
         var module = SkyRender.INSTANCE;
-        return module != null && module.hasCustomColor()
-                ? ARGB.vector4fFromARGB32(module.color.get().withAlpha(255))
-                : original;
+        if (module != null && module.hasCustomColor()) {
+            int color = module.color.get().color().getValue();
+            return uniforms.writeTransform(
+                    transform,
+                    new Vector4f(
+                            ((color >> 16) & 255) / 255.0F,
+                            ((color >> 8) & 255) / 255.0F,
+                            (color & 255) / 255.0F,
+                            1.0F));
+        }
+        return uniforms.writeTransform(transform);
     }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
@@ -116,18 +129,20 @@ public abstract class SkyRenderingMixin {
         }
         if (module == null) return;
         if (module.hasCustomColor()) {
-            state.skyColor = module.color.get().withAlpha(255);
+            int color = module.color.get().color().getValue();
+            state.skyColor =
+                    new Vector3f(((color >> 16) & 255) / 255.0F, ((color >> 8) & 255) / 255.0F, (color & 255) / 255.0F);
         }
         if (module.hasCustomColor() || skyRender$loadedBackgroundTexture != null) {
-            state.sunriseAndSunsetColor = 0;
+            state.sunriseAndSunsetColor = new Vector4f(0.0F);
             state.shouldRenderDarkDisc = false;
         }
     }
 
     @Inject(method = "renderSkyDisc", at = @At("TAIL"))
-    private void renderCustomBackground(int color, CallbackInfo ci) {
+    private void renderCustomBackground(RenderPass renderPass, Vector3fc skyColor, CallbackInfo ci) {
         if (skyRender$loadedBackgroundTexture != null) {
-            renderEndSky();
+            renderEndSky(renderPass);
         }
     }
 
@@ -136,7 +151,7 @@ public abstract class SkyRenderingMixin {
         boolean sixTileAtlas = textureWidth % 3 == 0 && textureHeight % 2 == 0 && textureWidth / 3 == textureHeight / 2;
         try (var allocator = ByteBufferBuilder.exactlySized(
                 skyRender$FACE_COUNT * 4 * DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize())) {
-            var builder = new BufferBuilder(allocator, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            var builder = new BufferBuilder(allocator, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             for (int face = 0; face < skyRender$FACE_COUNT; face++) {
                 int tile =
                         switch (face) {

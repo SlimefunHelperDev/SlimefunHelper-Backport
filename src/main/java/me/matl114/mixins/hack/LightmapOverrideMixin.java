@@ -1,15 +1,15 @@
 package me.matl114.mixins.hack;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import me.matl114.hacks.modules.render.RenderExtra;
 import me.matl114.hacks.modules.render.Xray;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.state.LightmapRenderState;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.profiling.Profiler;
+import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,7 +34,7 @@ public abstract class LightmapOverrideMixin {
 
         var profiler = Profiler.get();
         profiler.push("lightmap");
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, ARGB.color(255, 255, 255, 255));
+        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, new Vector4f(1.0F));
         profiler.pop();
         ci.cancel();
     }

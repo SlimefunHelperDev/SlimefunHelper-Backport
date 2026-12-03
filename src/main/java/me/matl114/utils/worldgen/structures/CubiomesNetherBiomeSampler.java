@@ -11,8 +11,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.biome.Climate.Sampler;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
@@ -21,22 +21,23 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 
 /** Seeded Nether biome and raw-noise sampling for ruined portal generation. */
 public final class CubiomesNetherBiomeSampler {
     private final BiomeSource biomeSource;
-    private final Sampler biomeNoise;
+    private final BiomeResolver biomeResolver;
     private final RandomState noiseConfig;
     private final NoiseBasedChunkGenerator terrainGenerator;
     private final LevelHeightAccessor heightLimitView;
 
     private CubiomesNetherBiomeSampler(
             BiomeSource biomeSource,
-            Sampler biomeNoise,
+            BiomeResolver biomeResolver,
             RandomState noiseConfig,
             NoiseBasedChunkGenerator terrainGenerator) {
         this.biomeSource = biomeSource;
-        this.biomeNoise = biomeNoise;
+        this.biomeResolver = biomeResolver;
         this.noiseConfig = noiseConfig;
         this.terrainGenerator = terrainGenerator;
         this.heightLimitView = LevelHeightAccessor.create(0, 128);
@@ -53,10 +54,10 @@ public final class CubiomesNetherBiomeSampler {
         }
         BiomeSource biomeSource = MultiNoiseBiomeSource.createFromPreset(biomeParameters);
         RandomState noiseConfig =
-                RandomState.create(generatorSettings.value(), registries.lookupOrThrow(Registries.NOISE), seed);
+                RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, generatorSettings.value());
         return new CubiomesNetherBiomeSampler(
                 biomeSource,
-                noiseConfig.sampler(),
+                biomeSource.createResolver(noiseConfig.createClimateSampler(SamplerContext.EMPTY_UNCACHED)),
                 noiseConfig,
                 new NoiseBasedChunkGenerator(biomeSource, generatorSettings));
     }
@@ -65,8 +66,8 @@ public final class CubiomesNetherBiomeSampler {
     public net.minecraft.resources.Identifier getRuinedPortalBiomeId(StructurePosition structure) {
         int quartX = Math.toIntExact(structure.chunkX() * 4L + 2L);
         int quartZ = Math.toIntExact(structure.chunkZ() * 4L + 2L);
-        ResourceKey<Biome> biomeKey = biomeSource
-                .getNoiseBiome(quartX, 0, quartZ, biomeNoise)
+        ResourceKey<Biome> biomeKey = biomeResolver
+                .getNoiseBiome(quartX, 0, quartZ)
                 .unwrapKey()
                 .orElseThrow(() -> new IllegalStateException("Sampled biome has no registry key"));
         return biomeKey.identifier();
@@ -78,7 +79,7 @@ public final class CubiomesNetherBiomeSampler {
         int quartX = origin.getX() >> 2;
         int quartY = origin.getY() >> 2;
         int quartZ = origin.getZ() >> 2;
-        Holder<Biome> biome = biomeSource.getNoiseBiome(quartX, quartY, quartZ, biomeNoise);
+        Holder<Biome> biome = biomeResolver.getNoiseBiome(quartX, quartY, quartZ);
         var structure = DefaultWorldgenRegistryManager.registry()
                 .lookupOrThrow(Registries.STRUCTURE)
                 .getValue(structureId);

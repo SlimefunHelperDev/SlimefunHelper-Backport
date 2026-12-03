@@ -42,7 +42,6 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -221,9 +220,11 @@ public class SoundNotify extends BaseModule {
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundDamageEventPacket.class), this::onServerAttack);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.ITEM), this::handleItemEntityItemData);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.ITEM),
+                this::handleItemEntityItemData);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.ITEM_FRAME), this::handleItemFrameItemData);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.ITEM_FRAME),
+                this::handleItemFrameItemData);
         registerListener(Listener.getPostTick(), this::onPostTick);
         registerListener(Listener.getServerDisconnectPoint(), this::onDisconnect);
         registerListener(Listener.getChatMessageReceive(), this::onChatReceive);
@@ -233,14 +234,15 @@ public class SoundNotify extends BaseModule {
     public void onEntitySpawn(Event<ClientboundAddEntityPacket> event) {
         if (!enable.get() || !playerEnter.get() || checkNull() || loginServerCheck()) return;
         ClientboundAddEntityPacket packet = event.context();
-        if (packet.getType() == EntityType.PLAYER && !packet.getUUID().equals(mc.player.getUUID())) {
+        if (packet.getType() == net.minecraft.world.entity.EntityTypes.PLAYER
+                && !packet.getUUID().equals(mc.player.getUUID())) {
             play(Cue.ENTITY_LOG);
         }
     }
 
     public void onEntityDestroy(Event<ClientboundRemoveEntitiesPacket> event) {
         if (!enable.get() || !playerLeave.get() || checkNull() || loginServerCheck()) return;
-        for (int entityId : event.context().getEntityIds()) {
+        for (int entityId : event.context().entityIds()) {
             if (mc.level.getEntity(entityId) instanceof Player player && player != mc.player) {
                 play(Cue.ENTITY_LOG);
                 return;

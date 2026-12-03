@@ -129,7 +129,8 @@ public class EntityTypeEntrySet implements NBTParsable<EntityTypeEntrySet>, Pred
             }
             String path = id.getPath();
             boolean matchesEntity = pattern.matcher(path).matches();
-            boolean monsterException = entityType == EntityType.ZOMBIFIED_PIGLIN || entityType == EntityType.ENDERMAN;
+            boolean monsterException = entityType == net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN
+                    || entityType == net.minecraft.world.entity.EntityTypes.ENDERMAN;
             boolean includedByGroup =
                     groups.contains(entityType.getCategory()) && !(excludesMonsterExceptions && monsterException);
 

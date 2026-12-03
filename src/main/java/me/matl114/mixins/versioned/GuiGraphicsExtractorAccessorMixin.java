@@ -1,6 +1,6 @@
 package me.matl114.mixins.versioned;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import me.matl114.versioned.accessors.GuiGraphicsExtractorAccess;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;

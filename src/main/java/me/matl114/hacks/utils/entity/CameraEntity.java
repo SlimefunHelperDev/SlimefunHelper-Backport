@@ -90,7 +90,9 @@ public class CameraEntity extends AbstractClientPlayer {
         return moveable;
     }
 
-    public boolean canSimulateMovement() {
-        return moveable;
+    public net.minecraft.world.entity.MoveSimulationType getMoveSimulationType() {
+        return moveable
+                ? net.minecraft.world.entity.MoveSimulationType.SERVER_AND_CLIENT
+                : net.minecraft.world.entity.MoveSimulationType.AUTHORITATIVE_SIDE;
     }
 }

@@ -162,7 +162,7 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
     }
 
     public void onScrollSpeedAdjust(Event<MouseScrollAction> event) {
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return;
         }
         if (enable.get() && camera != null && speedAdjust.get().isPresent()) {

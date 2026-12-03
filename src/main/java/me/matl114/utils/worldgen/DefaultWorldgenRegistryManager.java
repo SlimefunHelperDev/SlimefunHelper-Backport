@@ -24,14 +24,14 @@ public final class DefaultWorldgenRegistryManager {
             LayeredRegistryAccess<RegistryLayer> combined = RegistryLayer.createRegistryAccess();
             List<net.minecraft.core.Registry.PendingTags<?>> pendingTags =
                     TagLoader.loadTagsForExistingRegistries(resources, combined.getLayer(RegistryLayer.STATIC));
-            RegistryAccess.Frozen preceding = combined.getAccessForLoading(RegistryLayer.WORLDGEN);
+            RegistryAccess.Frozen preceding = combined.getAccessForLoading(RegistryLayer.WORLD);
             List<HolderLookup.RegistryLookup<?>> registryLookups =
                     TagLoader.buildUpdatedLookups(preceding, pendingTags);
             RegistryAccess.Frozen worldgen = RegistryDataLoader.load(
-                            resources, registryLookups, RegistryDataLoader.WORLDGEN_REGISTRIES, Runnable::run)
+                            resources, registryLookups, RegistryDataLoader.WORLD_REGISTRIES, Runnable::run)
                     .join();
             pendingTags.forEach(net.minecraft.core.Registry.PendingTags::apply);
-            return combined.replaceFrom(RegistryLayer.WORLDGEN, worldgen).compositeAccess();
+            return combined.replaceFrom(RegistryLayer.WORLD, worldgen).compositeAccess();
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to load default vanilla worldgen registries", exception);
         }

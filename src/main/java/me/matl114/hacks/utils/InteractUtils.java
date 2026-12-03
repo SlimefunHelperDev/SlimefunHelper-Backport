@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Bucketable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Leashable;
@@ -28,7 +29,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Shearable;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Bucketable;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.armadillo.Armadillo;
 import net.minecraft.world.entity.animal.camel.Camel;
@@ -89,7 +89,6 @@ import net.minecraft.world.item.MinecartItem;
 import net.minecraft.world.item.PlaceOnWaterBlockItem;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.ProjectileItem;
-import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.SpyglassItem;
 import net.minecraft.world.item.TridentItem;
@@ -115,6 +114,7 @@ import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.BrewingStandBlock;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -155,7 +155,7 @@ import net.minecraft.world.level.block.LoomBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.PumpkinBlock;
 import net.minecraft.world.level.block.RedStoneOreBlock;
-import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.level.block.SeaPickleBlock;
@@ -250,8 +250,8 @@ public class InteractUtils {
 
         if (actionResult instanceof InteractionResult.Success) {
             InteractionResult.Success success = (InteractionResult.Success) actionResult;
-            if (success.swingSource() == InteractionResult.SwingSource.CLIENT) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+            if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
             }
         }
         return actionResult;
@@ -282,8 +282,8 @@ public class InteractUtils {
     public static void swingHandIfSuccess(InteractionResult actionResult3, InteractionHand hand) {
         if (actionResult3 instanceof InteractionResult.Success) {
             InteractionResult.Success success3 = (InteractionResult.Success) actionResult3;
-            if (success3.swingSource() == InteractionResult.SwingSource.CLIENT) {
-                mc.player.swing(hand);
+            if (success3.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                me.matl114.utils.SwingUtils.swing(mc.player, hand);
             }
         }
     }
@@ -305,7 +305,11 @@ public class InteractUtils {
             }
         }
         AABB box = Shulker.getProgressDeltaAabb(
-                        1.0F, state.getValue(ShulkerBoxBlock.FACING), 0.0F, 0.5F, pos.getBottomCenter())
+                        1.0F,
+                        state.getValue(ShulkerBoxBlock.FACING),
+                        0.0F,
+                        0.5F,
+                        net.minecraft.world.phys.Vec3.atBottomCenterOf(pos))
                 .deflate(1.0E-6);
         return world.noCollision(box);
     }
@@ -435,7 +439,7 @@ public class InteractUtils {
         }
         if (block instanceof ComposterBlock composterBlock) {
             return (state.hasProperty(ComposterBlock.LEVEL) && state.getValue(ComposterBlock.LEVEL) == 8)
-                    || ComposterBlock.COMPOSTABLES.containsKey(interactStack.getItem());
+                    || interactStack.has(DataComponents.COMPOSTABLE);
         }
         if (block instanceof BeehiveBlock beehive) {
             return state.hasProperty(BeehiveBlock.HONEY_LEVEL)
@@ -484,7 +488,7 @@ public class InteractUtils {
         if (item instanceof BoneMealItem) {
             Block varBoneMealBlock = state.getBlock();
             if (varBoneMealBlock instanceof BonemealableBlock fertilizable
-                    && fertilizable.isValidBonemealTarget(world, pos, state)) {
+                    && fertilizable.isValidBonemealTarget(world, pos, state, BonemealSource.INTERACTION)) {
                 return true;
             }
             BlockPos sidePos = pos.above();
@@ -495,7 +499,7 @@ public class InteractUtils {
             }
         }
         // 铲子拍平 / 熄灭营火
-        if (item instanceof ShovelItem) {
+        if (item.builtInRegistryHolder().is(net.minecraft.tags.ItemTags.SHOVELS)) {
             if (shovelBlocks.contains(block) && world.getBlockState(pos.above()).isAir()) {
                 return true;
             }
@@ -511,7 +515,7 @@ public class InteractUtils {
         if (item instanceof PotionItem) {
             PotionContents potionContents =
                     interactStack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-            if (potionContents.is(Potions.WATER) && state.is(BlockTags.CONVERTABLE_TO_MUD)) {
+            if (potionContents.is(Potions.WATER) && state.is(BlockTags.CONVERTIBLE_TO_MUD)) {
                 return true;
             }
         }
@@ -542,7 +546,7 @@ public class InteractUtils {
                         || entry instanceof ComparatorBlock
                         || entry instanceof RepeaterBlock
                         || entry instanceof DaylightDetectorBlock
-                        || entry instanceof RedStoneWireBlock
+                        || entry instanceof RedstoneWireBlock
                         || entry instanceof SweetBerryBushBlock
                         || entry instanceof CaveVinesBlock
                         || entry instanceof CaveVinesPlantBlock

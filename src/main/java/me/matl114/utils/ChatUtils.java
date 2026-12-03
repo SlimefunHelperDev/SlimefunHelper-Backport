@@ -98,7 +98,10 @@ public class ChatUtils {
         }
         formatMap = builder.build();
         colorToFormat = new HashMap<>();
-        TextColor.LEGACY_FORMAT_TO_COLOR.forEach((f, t) -> colorToFormat.put(t, f));
+        for (ChatFormatting format : ChatFormatting.values()) {
+            TextColor color = TextColor.fromLegacyFormat(format);
+            if (color != null) colorToFormat.put(color, format);
+        }
     }
 
     @ApiMethod
@@ -176,7 +179,7 @@ public class ChatUtils {
                         }
                     } else {
                         ChatFormatting format = formatMap.get(c);
-                        if (format.isFormat() && format != ChatFormatting.RESET) {
+                        if (TextColor.fromLegacyFormat(format) == null && format != ChatFormatting.RESET) {
                             switch (format) {
                                 case BOLD:
                                     builder.withBold(true);
@@ -926,7 +929,7 @@ public class ChatUtils {
                             }
                         } else {
                             ChatFormatting format = formatMap.get(c);
-                            if (format.isFormat() && format != ChatFormatting.RESET) {
+                            if (TextColor.fromLegacyFormat(format) == null && format != ChatFormatting.RESET) {
                                 switch (format) {
                                     case BOLD:
                                         builder.withBold(true);

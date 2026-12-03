@@ -12,7 +12,7 @@ public final class DefaultServerDataResources {
     private DefaultServerDataResources() {}
 
     public static CloseableResourceManager create() {
-        PackResources vanillaPack = ServerPacksSource.createVanillaPackSource();
+        PackResources vanillaPack = ServerPacksSource.createVanillaPackSource().fullResources();
         return new MultiPackResourceManager(PackType.SERVER_DATA, List.of(vanillaPack));
     }
 }

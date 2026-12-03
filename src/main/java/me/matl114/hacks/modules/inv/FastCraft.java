@@ -111,11 +111,11 @@ public class FastCraft extends BaseModule {
     private boolean craftCurrentScreen() {
         if (checkNull() || !enable.get()) return false;
 
-        if (mc.screen instanceof CraftingScreen craftingScreen) {
+        if (mc.gui.screen() instanceof CraftingScreen craftingScreen) {
             placeLastCraftingRecipe(craftingScreen, true);
             return true;
         }
-        if (mc.screen instanceof InventoryScreen inventoryScreen
+        if (mc.gui.screen() instanceof InventoryScreen inventoryScreen
                 && !mc.gameMode.getPlayerMode().isCreative()) {
             placeLastCraftingRecipe(inventoryScreen, true);
             return true;
@@ -126,7 +126,7 @@ public class FastCraft extends BaseModule {
     private boolean tradeCurrentScreen() {
         if (checkNull() || !enable.get()) return false;
 
-        if (mc.screen instanceof MerchantScreen merchantScreen) {
+        if (mc.gui.screen() instanceof MerchantScreen merchantScreen) {
             craftSelectedTrade(merchantScreen);
             return true;
         }
@@ -151,7 +151,7 @@ public class FastCraft extends BaseModule {
 
     private void onTradeOffersUpdated(Event<ClientboundMerchantOffersPacket> event) {
         if (checkNull()
-                || !(mc.screen instanceof MerchantScreen screen)
+                || !(mc.gui.screen() instanceof MerchantScreen screen)
                 || screen.getMenu().containerId != event.context().getContainerId()) return;
         if (autoSelect.get()) {
             selectMatchingTrade(screen);

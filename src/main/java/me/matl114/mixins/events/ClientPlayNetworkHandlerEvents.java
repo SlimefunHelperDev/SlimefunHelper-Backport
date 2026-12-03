@@ -6,7 +6,6 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import java.util.*;
 import java.util.function.Consumer;
-import me.matl114.accessors.access.PlayerMoveC2SPacketAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.ChatRecv;
@@ -34,7 +33,6 @@ import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
@@ -51,14 +49,14 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 public abstract class ClientPlayNetworkHandlerEvents {
     @Inject(method = "handleOpenScreen", at = @At("RETURN"))
     private void onPostInventoryOpen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen) {
+        if (Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen) {
             Listener.getPostOpenHandledScreen().broadcast(screen);
         }
     }
 
     @Inject(method = "handleMountScreenOpen", at = @At("RETURN"))
     private void onPostMountInventoryOpen(ClientboundMountScreenOpenPacket packet, CallbackInfo ci) {
-        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen) {
+        if (Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen) {
             Listener.getPostOpenHandledScreen().broadcast(screen);
         }
     }
@@ -171,7 +169,7 @@ public abstract class ClientPlayNetworkHandlerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;createPlayer(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/stats/StatsCounter;Lnet/minecraft/client/ClientRecipeBook;)Lnet/minecraft/client/player/LocalPlayer;",
+                                    "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;createPlayer(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/stats/StatsCounter;Lnet/minecraft/client/ClientRecipeBook;Lnet/minecraft/client/player/ItemActivation;)Lnet/minecraft/client/player/LocalPlayer;",
                             shift = At.Shift.AFTER))
     private void onGameJoinCreatePlayer0(ClientboundLoginPacket packet, CallbackInfo ci) {
         playerRecreateOnJoin = true;
@@ -196,7 +194,7 @@ public abstract class ClientPlayNetworkHandlerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientLevel;<init>(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/LevelRenderer;ZJI)V",
+                                    "Lnet/minecraft/client/multiplayer/ClientLevel;<init>(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/extract/LevelExtractor;ZJI)V",
                             shift = At.Shift.AFTER))
     private void onPlayerSwitchDimension0(ClientboundRespawnPacket packet, CallbackInfo ci) {
         worldChangeOnRespawn = true;
@@ -223,30 +221,12 @@ public abstract class ClientPlayNetworkHandlerEvents {
     @Shadow
     public abstract PlayerInfo getPlayerInfo(UUID uuid);
 
-    @WrapOperation(
-            method = "handleMovePlayer",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lnet/minecraft/network/Connection;send(Lnet/minecraft/network/protocol/Packet;)V",
-                            ordinal = 1))
-    private void onTeleportConfirmResponse(
-            Connection instance,
-            Packet<?> packet,
-            Operation<Void> original,
-            @Local(argsOnly = true) ClientboundPlayerPositionPacket posLook) {
-        if (packet instanceof ServerboundMovePlayerPacket.PosRot fullPacket) {
-            packet = PlayerMoveC2SPacketAccess.setCause(fullPacket, PlayerMoveC2SPacketAccess.Cause.SET_BACK);
-            Listener.getTeleportationConfirm()
-                    .broadcast(new Teleportation(
-                            posLook.id(),
-                            fullPacket.getX(0.0D),
-                            fullPacket.getY(0.0D),
-                            fullPacket.getZ(0.0D),
-                            fullPacket.getXRot(0.0F),
-                            fullPacket.getYRot(0.0F)));
-        }
-        original.call(instance, packet);
+    @Inject(method = "handleMovePlayer", at = @At("RETURN"))
+    private void onTeleportConfirmResponse(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        var player = Minecraft.getInstance().player;
+        Listener.getTeleportationConfirm()
+                .broadcast(new Teleportation(
+                        packet.id(), player.getX(), player.getY(), player.getZ(), player.getXRot(), player.getYRot()));
     }
 
     @Inject(
@@ -361,10 +341,10 @@ public abstract class ClientPlayNetworkHandlerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;updateLevelChunk(IILnet/minecraft/network/protocol/game/ClientboundLevelChunkPacketData;)V",
+                                    "Lnet/minecraft/client/multiplayer/ClientChunkCache;replaceWithPacketData(IILnet/minecraft/network/protocol/game/ClientboundLevelChunkPacketData;)Lnet/minecraft/world/level/chunk/LevelChunk;",
                             shift = At.Shift.AFTER))
     private void onLoadChunkPost(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
-        ChunkPos pos = new ChunkPos(packet.getX(), packet.getZ());
+        ChunkPos pos = new ChunkPos(packet.x(), packet.z());
         Listener.getChunkUpdateListener().broadcast(pos);
     }
 

@@ -123,11 +123,13 @@ public class Xray extends BaseModule {
 
     private void refreshWorldRenderer() {
         Minecraft client = Minecraft.getInstance();
-        if (client.level != null) client.levelRenderer.allChanged();
+        if (client.level != null) {
+            client.levelExtractor.allChanged();
+        }
     }
 
     public boolean isBlocked(Block block, BlockPos pos) {
-        return !(whitelist.get().list().contains(block) && (!exposedOnly.get() || pos == null || isExposed(pos)));
+        return !(whitelist.get().test(block) && (!exposedOnly.get() || pos == null || isExposed(pos)));
     }
 
     private boolean isExposed(BlockPos pos) {

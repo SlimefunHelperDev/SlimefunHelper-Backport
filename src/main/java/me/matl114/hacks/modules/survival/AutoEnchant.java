@@ -192,7 +192,7 @@ public class AutoEnchant extends BaseModule {
             return;
         }
         if (!enable.get()
-                || !(mc.screen instanceof AnvilScreen)
+                || !(mc.gui.screen() instanceof AnvilScreen)
                 || !(mc.player.containerMenu instanceof AnvilMenu handler)) {
             resetPending();
             return;

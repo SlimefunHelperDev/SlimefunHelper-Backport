@@ -67,7 +67,7 @@ public class RaycastUtils {
 
     public static BlockHitResult createRealHitResult(BlockPos pos) {
         Vec3 startVec = mc.player.getEyePosition(1.0f);
-        Vec3 endVec = pos.getCenter();
+        Vec3 endVec = net.minecraft.world.phys.Vec3.atCenterOf(pos);
         Vec3 ray = startVec.subtract(endVec);
         Direction dir = Direction.getApproximateNearest(ray.x, ray.y, ray.z);
         Vec3 crossTargetPose = ray.lengthSqr() > 0.25
@@ -85,7 +85,7 @@ public class RaycastUtils {
 
     public static BlockHitResult createHitResult(BlockPos pos, Direction blockFace) {
         if (mc.player == null) return null;
-        Vec3 endVec = pos.getCenter().relative(blockFace, 0.5);
+        Vec3 endVec = net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(blockFace, 0.5);
         return new BlockHitResult(
                 endVec, blockFace, pos, isVanillaInsideBlock(pos, mc.player.getEyePosition(1.0f), endVec));
     }

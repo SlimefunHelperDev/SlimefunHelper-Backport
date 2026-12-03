@@ -39,7 +39,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -393,7 +392,8 @@ public class GrimIdiots extends BaseModule {
                     steps.add(placeBlockRequest(pos, baseScore));
                     steps.add(placeBlockRequest(pos.above(), baseScore, bugBlockFlush));
                     if (bugPath[0]) {
-                        Vec3 eyeDirection = mc.player.getEyePosition().subtract(pos.getCenter());
+                        Vec3 eyeDirection =
+                                mc.player.getEyePosition().subtract(net.minecraft.world.phys.Vec3.atCenterOf(pos));
                         Direction turn = dir.getClockWise(Direction.Axis.Y);
                         if (eyeDirection.dot(Vec3.atLowerCornerOf(turn.getUnitVec3i())) > 0) turn = turn.getOpposite();
                         steps.add(directRequest(pos.above(), turn, baseScore, bugBlockFlush));
@@ -501,7 +501,7 @@ public class GrimIdiots extends BaseModule {
     private void tickAutoNameWither() {
         if (autoName.get()) {
             for (var re : mc.level.getEntities(
-                    EntityType.WITHER,
+                    net.minecraft.world.entity.EntityTypes.WITHER,
                     mc.player.getBoundingBox().inflate(8, 8, 8),
                     entity -> !entity.hasCustomName())) {
                 if (SequencedActionManager.INSTANCE.getEntityInteractTracker().isWaitingResponse(re)) {

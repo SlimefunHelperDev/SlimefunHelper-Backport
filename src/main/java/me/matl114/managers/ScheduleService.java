@@ -66,4 +66,10 @@ public class ScheduleService {
         }
         return false;
     }
+
+    public static void shutdown() {
+        runningRepeatingTasks.values().forEach(task -> task.cancel(true));
+        runningRepeatingTasks.clear();
+        scheduler.shutdownNow();
+    }
 }

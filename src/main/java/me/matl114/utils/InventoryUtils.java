@@ -193,7 +193,7 @@ public class InventoryUtils {
     }
 
     public static List<ItemStack> getContainerInventory(ItemContainerContents container) {
-        return container.allItemsCopyStream().toList();
+        return container.itemCopies().toList();
     }
 
     public static List<ItemStack> getContainerFromItem(ItemStack itemStack) {

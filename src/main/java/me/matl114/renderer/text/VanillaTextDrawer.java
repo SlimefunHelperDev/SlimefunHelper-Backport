@@ -1,14 +1,15 @@
 package me.matl114.renderer.text;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.gui.Font.PreparedText;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Matrix4f;
 
 public class VanillaTextDrawer implements TextDrawer {
     protected final net.minecraft.client.gui.Font delegate;
@@ -95,12 +96,22 @@ public class VanillaTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        collector.submitText(
+                matrices,
+                x,
+                y,
+                FormattedCharSequence.forward(text, Style.EMPTY),
+                shadow,
+                layerType,
+                light,
+                color,
+                backgroundColor,
+                0);
     }
 
     @Override
@@ -110,12 +121,13 @@ public class VanillaTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        collector.submitText(
+                matrices, x, y, text.getVisualOrderText(), shadow, layerType, light, color, backgroundColor, 0);
     }
 
     @Override
@@ -125,12 +137,12 @@ public class VanillaTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        collector.submitText(matrices, x, y, text, shadow, layerType, light, color, backgroundColor, 0);
     }
 
     @Override
@@ -140,10 +152,10 @@ public class VanillaTextDrawer implements TextDrawer {
             float y,
             int color,
             int outlineColor,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             int light) {
-        delegate.drawInBatch8xOutline(text, x, y, color, outlineColor, matrix, vertexConsumers, light);
+        collector.submitText(matrices, x, y, text, false, DisplayMode.NORMAL, light, color, 0, outlineColor);
     }
 
     @Override

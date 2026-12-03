@@ -46,7 +46,7 @@ public class ScreenHelper {
     }
 
     public static boolean isScreenOpen() {
-        return mc.screen instanceof AbstractContainerScreen<?>;
+        return mc.gui.screen() instanceof AbstractContainerScreen<?>;
     }
 
     @Nonnull

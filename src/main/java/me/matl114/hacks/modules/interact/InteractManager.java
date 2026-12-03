@@ -965,8 +965,9 @@ public class InteractManager extends BaseModule {
                 if (runnable != null) {
                     mc.gameMode.startDestroyBlock(
                             blockPos,
-                            Direction.getApproximateNearest(
-                                    mc.player.getEyePosition().subtract(blockPos.getCenter())));
+                            Direction.getApproximateNearest(mc.player
+                                    .getEyePosition()
+                                    .subtract(net.minecraft.world.phys.Vec3.atCenterOf(blockPos))));
                     if (InteractManager.INSTANCE.logA.get()) {
                         manager.logI18NSub(
                                 "Interact",

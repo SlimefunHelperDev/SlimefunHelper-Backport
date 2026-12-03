@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Aquifer;
-import net.minecraft.world.level.levelgen.DensityFunction;
 
 /**
  * Lazily generated pre-feature terrain, bounded by a least-recently-used chunk cache. Nothing is
@@ -82,8 +81,7 @@ public final class TerrainChunkCache {
             // point is actually read. Building the aquifer is the expensive part of carving, and
             // rooms in solid rock usually never read a carved point. A null answer means vanilla
             // leaves the block untouched.
-            carved = chunk.aquifer(pos.getY())
-                    .computeSubstance(new DensityFunction.SinglePointContext(pos.getX(), pos.getY(), pos.getZ()), 0.0);
+            carved = chunk.aquifer(pos.getY()).computeSubstance(pos.getX(), pos.getY(), pos.getZ(), 0.0);
             return carved == null ? noise : carved;
         }
         return carved;

@@ -146,7 +146,7 @@ public class ProjectileEnhance extends BaseModule {
 
         if (enable.get()) {
             ServerboundUseItemPacket packet = packetMutableObject.context();
-            InteractionHand hand = packet.getHand();
+            InteractionHand hand = packet.hand();
             ItemStack stack = PlayerInteractItemC2SPacketAccess.of(packetMutableObject.context)
                     .getItemStack();
             // access to the item before it is used up to 0 count
@@ -189,7 +189,7 @@ public class ProjectileEnhance extends BaseModule {
                             } else {
                                 // recreate packet to en, do something
                                 packet = new ServerboundUseItemPacket(
-                                        hand, packet.getSequence(), redirectTarget.y, redirectTarget.x);
+                                        hand, packet.sequence(), redirectTarget.y, redirectTarget.x);
                             }
                         } else {
                             Debug.chat(Component.literal("[Proj Aim] Target absent"));
@@ -207,7 +207,7 @@ public class ProjectileEnhance extends BaseModule {
                             boolean exactTp = enhanceTp.get();
                             double range = tpDistance.get();
                             Vec3 facing = EntityUtils.pitchYawToRotation(
-                                    packet.getXRot(), packet.getYRot()); // mc.player.getRotationVector();
+                                    packet.xRot(), packet.yRot()); // mc.player.getRotationVector();
                             Vec3 facingNorm = facing.normalize();
                             Vec3 oppositeFacing = Vec3.ZERO.subtract(facingNorm);
                             Vec3 finalMove = Vec3.ZERO;

@@ -248,7 +248,7 @@ public class DisablerManager extends BaseModule implements LegalMovementManager.
     // MultiPlace bypass, fix place before delayQueuePlace flush -> grim flag AirLiquidPlace
     public void onPlace(Event<ServerboundUseItemOnPacket> blockPlace) {
         if (blockPlace.isCancelled()) return;
-        BlockHitResult hitResult = blockPlace.context.getHitResult();
+        BlockHitResult hitResult = blockPlace.context.hitResult();
         Direction direction = hitResult.getDirection();
         Vec3 cursor = hitResult.getLocation();
         BlockPos blockPos = hitResult.getBlockPos();
@@ -272,7 +272,7 @@ public class DisablerManager extends BaseModule implements LegalMovementManager.
                 ServerboundUseItemOnPacket pkt = blockPlace.context;
                 PacketManager.schedulePostScheduleCallback(pkt, () -> {
                     Listener.sendPacketNoEvents(new ServerboundUseItemOnPacket(
-                            pkt.getHand(), pkt.getHitResult(), NetworkUtils.generateNextSequence()));
+                            pkt.hand(), pkt.hitResult(), NetworkUtils.generateNextSequence()));
                 });
             }
         }

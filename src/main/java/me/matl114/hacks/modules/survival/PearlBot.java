@@ -67,6 +67,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.Vec3;
 
 public class PearlBot extends BaseModule {
@@ -452,9 +453,9 @@ public class PearlBot extends BaseModule {
 
     private String readSingleSignOwner(SignBlockEntity sign) {
         String name = null;
-        for (var signText : List.of(sign.getFrontText(), sign.getBackText())) {
+        for (var signText : List.of(sign.getText(SignTextSlot.FRONT), sign.getText(SignTextSlot.BACK))) {
             for (int line = 0; line < 4; line++) {
-                String text = signText.getMessage(line, false).getString().trim();
+                String text = signText.getMessages(false).get(line).getString().trim();
                 if (text.isEmpty()) {
                     continue;
                 }
@@ -515,7 +516,8 @@ public class PearlBot extends BaseModule {
                     && mc.level.getBlockState(support).isCollisionShapeFullBlock(mc.level, support)
                     && !feet.liquid()
                     && !head.liquid()
-                    && InteractExtra.INSTANCE.isWithinInteractRange(candidate.getBottomCenter(), upperBlockPos);
+                    && InteractExtra.INSTANCE.isWithinInteractRange(
+                            net.minecraft.world.phys.Vec3.atBottomCenterOf(candidate), upperBlockPos);
         });
     }
 

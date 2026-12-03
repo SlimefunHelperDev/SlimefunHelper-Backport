@@ -6,12 +6,9 @@ import com.google.common.base.Preconditions;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.DataResult;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.net.URI;
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import me.matl114.accessors.gui.ScreenAccess;
 import me.matl114.bukkit.BukkitItemStackUtils;
 import me.matl114.gui.Constants;
@@ -932,7 +929,7 @@ public class ItemEditScreen extends ConfirmingBigScreen {
                             .setElementHandler(LabelElement.instance(wikiLink)
                                     .withInputHandler(InputHandler.run(() -> {
                                         if (urlll != null) {
-                                            Util.getPlatform().openUri(urlll);
+                                            com.mojang.blaze3d.Blaze3D.openUri(urlll);
                                         }
                                     }))
                                     .withTooltips(TooltipHandler.of(
@@ -1075,9 +1072,14 @@ public class ItemEditScreen extends ConfirmingBigScreen {
             List<ItemComponent> componentList;
 
             protected void init() {
-                this.componentList = stackTemplate.components.asPatch().entrySet().stream()
-                        .map(m -> new ItemComponent((DataComponentType) m.getKey(), m.getValue()))
-                        .collect(Collectors.toCollection(ArrayList::new));
+                var split = stackTemplate.components.asPatch().split();
+                this.componentList = new ArrayList<>();
+                split.added()
+                        .forEach(component -> this.componentList.add(new ItemComponent(
+                                (DataComponentType) component.type(), Optional.of(component.value()))));
+                split.removed()
+                        .forEach(type ->
+                                this.componentList.add(new ItemComponent((DataComponentType) type, Optional.empty())));
                 new ListModifyWidget(
                                 ListEntryWidgetController.mutable(
                                         this.componentList,
@@ -1094,9 +1096,17 @@ public class ItemEditScreen extends ConfirmingBigScreen {
 
             @Override
             protected void saveChanges() {
-                Reference2ObjectMap<DataComponentType<?>, Optional<?>> map0 = new Reference2ObjectArrayMap<>();
+                Map<DataComponentType<?>, Optional<?>> map0 = new java.util.IdentityHashMap<>();
                 this.componentList.forEach(i -> i.applyChanges(map0));
-                stackTemplate.components.restorePatch(new DataComponentPatch(map0));
+                DataComponentPatch.Builder patch = DataComponentPatch.builder();
+                map0.forEach((type, value) -> {
+                    if (value.isPresent()) {
+                        patch.set((DataComponentType) type, value.get());
+                    } else {
+                        patch.remove((DataComponentType) type);
+                    }
+                });
+                stackTemplate.components.restorePatch(patch.build());
             }
 
             @Override

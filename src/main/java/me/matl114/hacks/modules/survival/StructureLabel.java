@@ -53,7 +53,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -1364,13 +1363,14 @@ public class StructureLabel extends BaseModule {
                     rendered.addAll(positions);
                     int actualColor = hasChestHistory(synchronizedAppleChest) ? openedColor : color;
                     boxCollector.submit(chestBox(synchronizedAppleChest), actualColor);
-                    tracerCollector.submit(synchronizedAppleChest.getCenter(), actualColor);
+                    tracerCollector.submit(
+                            net.minecraft.world.phys.Vec3.atCenterOf(synchronizedAppleChest), actualColor);
                     continue;
                 }
                 if (positions.size() == 1) {
                     if (rendered.add(first)) {
                         boxCollector.submit(new AABB(first), chestColor);
-                        tracerCollector.submit(first.getCenter(), chestColor);
+                        tracerCollector.submit(net.minecraft.world.phys.Vec3.atCenterOf(first), chestColor);
                     }
                     continue;
                 }
@@ -1429,7 +1429,7 @@ public class StructureLabel extends BaseModule {
         }
         BlockEntity blockEntity = mc.level.getBlockEntity(pos);
         return blockEntity != null
-                && blockEntity.getType() == BlockEntityType.CHEST
+                && blockEntity.getType() == net.minecraft.world.level.block.entity.BlockEntityTypes.CHEST
                 && containsEnchantedGoldenApple(blockEntity);
     }
 

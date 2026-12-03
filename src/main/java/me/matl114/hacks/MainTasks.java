@@ -87,7 +87,7 @@ public class MainTasks {
         if (mc.player != null) {
             if (mc.player.getMainHandItem().getItem() == Items.WRITABLE_BOOK) {
                 Debug.chat("生成了书内容");
-                if (!(mc.screen instanceof BookEditScreen)) {
+                if (!(mc.gui.screen() instanceof BookEditScreen)) {
 
                     InteractionTasks.interactItem(InteractionHand.MAIN_HAND, true, true);
                 }
@@ -283,7 +283,7 @@ public class MainTasks {
         mc.disconnect(new ProgressScreen(true), false);
 
         TitleScreen titleScreen = new TitleScreen();
-        mc.setScreen(new JoinMultiplayerScreen(titleScreen));
+        mc.gui.setScreen(new JoinMultiplayerScreen(titleScreen));
     }
 
     @Getter

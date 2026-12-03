@@ -4,7 +4,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.synth.NormalNoise;
+import net.minecraft.world.level.levelgen.synth.Noise;
 
 /** Ports cubiomes' {@code sampleClimatePara(NP_DEPTH)} approximation. */
 final class CubiomesDepthSampler {
@@ -14,9 +14,9 @@ final class CubiomesDepthSampler {
     private static final int WEIRDNESS = 3;
     private static final Node SPLINE = createSpline();
 
-    private final NormalNoise continentalness;
-    private final NormalNoise erosion;
-    private final NormalNoise weirdness;
+    private final Noise continentalness;
+    private final Noise erosion;
+    private final Noise weirdness;
 
     CubiomesDepthSampler(RandomState noiseConfig) {
         continentalness = sampler(noiseConfig, "continentalness");
@@ -29,9 +29,9 @@ final class CubiomesDepthSampler {
     }
 
     double sample(double quartX, double quartZ) {
-        float c = (float) continentalness.getValue(quartX, 0.0, quartZ);
-        float e = (float) erosion.getValue(quartX, 0.0, quartZ);
-        float w = (float) weirdness.getValue(quartX, 0.0, quartZ);
+        float c = continentalness.get(quartX, 0.0, quartZ);
+        float e = erosion.get(quartX, 0.0, quartZ);
+        float w = weirdness.get(quartX, 0.0, quartZ);
         float peaksAndValleys = -3.0F * (Math.abs(Math.abs(w) - 0.6666667F) - 0.33333334F);
         float[] parameters = {c, e, peaksAndValleys, w};
         float offset = evaluate(SPLINE, parameters) + 0.015F;
@@ -40,7 +40,7 @@ final class CubiomesDepthSampler {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static NormalNoise sampler(RandomState noiseConfig, String id) {
+    private static Noise sampler(RandomState noiseConfig, String id) {
         ResourceKey noiseKey = ResourceKey.create(Registries.NOISE, Identifier.withDefaultNamespace(id));
         return noiseConfig.getOrCreateNoise(noiseKey);
     }

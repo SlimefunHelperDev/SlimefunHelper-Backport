@@ -24,10 +24,10 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.IndexEntry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -175,8 +175,8 @@ public class AutoFarm extends BaseModule {
                     return new FarmTarget(pos, type, Action.REPLANT);
                 })
                 .filter(Objects::nonNull)
-                .min(Comparator.comparingDouble(
-                        candidate -> candidate.pos().getCenter().distanceToSqr(mc.player.position())))
+                .min(Comparator.comparingDouble(candidate -> net.minecraft.world.phys.Vec3.atCenterOf(candidate.pos())
+                        .distanceToSqr(mc.player.position())))
                 .orElse(null);
     }
 
@@ -188,7 +188,7 @@ public class AutoFarm extends BaseModule {
         return findCropTarget(
                 (type, pos, state) -> !SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)
                         && state.getBlock() instanceof BonemealableBlock fertilizable
-                        && fertilizable.isValidBonemealTarget(mc.level, pos, state),
+                        && fertilizable.isValidBonemealTarget(mc.level, pos, state, BonemealSource.INTERACTION),
                 Action.BONE_MEAL);
     }
 
@@ -216,8 +216,10 @@ public class AutoFarm extends BaseModule {
                     }
                     FarmTarget candidate = new FarmTarget(plantPos, type, action);
                     if (best == null
-                            || candidate.pos().getCenter().distanceToSqr(mc.player.position())
-                                    < best.pos().getCenter().distanceToSqr(mc.player.position())) {
+                            || net.minecraft.world.phys.Vec3.atCenterOf(candidate.pos())
+                                            .distanceToSqr(mc.player.position())
+                                    < net.minecraft.world.phys.Vec3.atCenterOf(best.pos())
+                                            .distanceToSqr(mc.player.position())) {
                         best = candidate;
                     }
                 }
@@ -325,7 +327,8 @@ public class AutoFarm extends BaseModule {
             for (int i = 0; i < mul.get(); i++) {
                 BlockState state = mc.level.getBlockState(target.pos());
                 if (!(state.getBlock() instanceof BonemealableBlock fertilizable)
-                        || !fertilizable.isValidBonemealTarget(mc.level, target.pos(), state)) {
+                        || !fertilizable.isValidBonemealTarget(
+                                mc.level, target.pos(), state, BonemealSource.INTERACTION)) {
                     break;
                 }
                 attempted = true;
@@ -377,11 +380,12 @@ public class AutoFarm extends BaseModule {
         ItemEntity item = mc
                 .level
                 .getEntities(
-                        EntityType.ITEM,
+                        net.minecraft.world.entity.EntityTypes.ITEM,
                         searchBox,
                         entity -> !entity.isRemoved() && !entity.getItem().isEmpty())
                 .stream()
-                .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(lastReplantAttemptPos.getCenter())))
+                .min(Comparator.comparingDouble(entity ->
+                        entity.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(lastReplantAttemptPos))))
                 .orElse(null);
         return item == null ? null : item.position();
     }

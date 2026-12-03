@@ -17,7 +17,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 import me.matl114.plugins.MainPlugin;
 import net.minecraft.client.Minecraft;
@@ -295,11 +294,10 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
         }
 
         @Override
-        public Map<Identifier, Resource> listResources(
-                String startingPath, Predicate<Identifier> allowedPathPredicate) {
+        public Map<Identifier, Resource> listResources(String startingPath, ResourceManager.Selector selector) {
             Map<Identifier, Resource> resources =
-                    new java.util.HashMap<>(delegate.listResources(startingPath, allowedPathPredicate));
-            if (resourceId.getPath().startsWith(startingPath) && allowedPathPredicate.test(resourceId)) {
+                    new java.util.HashMap<>(delegate.listResources(startingPath, selector));
+            if (resourceId.getPath().startsWith(startingPath) && selector.isIncluded(resourceId)) {
                 resources.put(resourceId, new Resource(pack, IoSupplier.create(path)));
             }
             return resources;
@@ -307,10 +305,10 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
 
         @Override
         public Map<Identifier, List<Resource>> listResourceStacks(
-                String startingPath, Predicate<Identifier> allowedPathPredicate) {
+                String startingPath, ResourceManager.Selector selector) {
             Map<Identifier, List<Resource>> resources =
-                    new java.util.HashMap<>(delegate.listResourceStacks(startingPath, allowedPathPredicate));
-            if (resourceId.getPath().startsWith(startingPath) && allowedPathPredicate.test(resourceId)) {
+                    new java.util.HashMap<>(delegate.listResourceStacks(startingPath, selector));
+            if (resourceId.getPath().startsWith(startingPath) && selector.isIncluded(resourceId)) {
                 List<Resource> matches = new ArrayList<>(resources.getOrDefault(resourceId, List.of()));
                 matches.add(new Resource(pack, IoSupplier.create(path)));
                 resources.put(resourceId, matches);

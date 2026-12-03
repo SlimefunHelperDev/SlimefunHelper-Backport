@@ -177,12 +177,12 @@ public class EntityLog extends BaseModule {
         // Debug.info("check entity", packet.getType());
         if (checkNull()) return;
         var packet = packetEvent.context();
-        if (packet.getType() == EntityType.PLAYER) onPlayerAppear(packet.getUUID());
+        if (packet.getType() == net.minecraft.world.entity.EntityTypes.PLAYER) onPlayerAppear(packet.getUUID());
         if (loginServerCheck()) return;
         if (enable.get()) {
             if (whiteList.get().test(packet.getType())) {
                 EntityType<?> type = packet.getType();
-                if (type == EntityType.PLAYER) {
+                if (type == net.minecraft.world.entity.EntityTypes.PLAYER) {
                     if (chatLog.get()) {
                         String name = null;
                         if (Minecraft.getInstance().level != null) {
@@ -242,7 +242,7 @@ public class EntityLog extends BaseModule {
             var packet = packetEvent.context();
             if (mc.level != null) {
                 Set<Entity> removing = new LinkedHashSet<>();
-                for (int i : packet.getEntityIds()) {
+                for (int i : packet.entityIds()) {
                     Entity entity = mc.level.getEntity(i);
                     if (entity == null) continue;
                     if (whiteList.get().test(entity.getType())) {

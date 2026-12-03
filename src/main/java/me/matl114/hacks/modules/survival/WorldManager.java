@@ -40,7 +40,6 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
@@ -90,7 +89,8 @@ public class WorldManager extends BaseModule {
         registerListener(Listener.getPostTick(), this::onGameTick);
         registerListener(Listener.getEntityRemoveListener(), this::onEntityDeath);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.VILLAGER), this::onVillagerProfessionUpdate);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.VILLAGER),
+                this::onVillagerProfessionUpdate);
         registerListener(
                 Listener.getPacketPreHandlePoint().getChannel(ClientboundMerchantOffersPacket.class),
                 this::onVillagerTradeUpdate);
@@ -101,7 +101,7 @@ public class WorldManager extends BaseModule {
                 this::onVaultStateUpdate);
 
         registerListener(
-                Listener.getServerEntitySpawnListener().getChannel(EntityType.ENDER_PEARL),
+                Listener.getServerEntitySpawnListener().getChannel(net.minecraft.world.entity.EntityTypes.ENDER_PEARL),
                 this::onThrownOwnerDataUpdate);
 
         registerListener(ServerStorage.getServerStorageSave(), this::onSave);

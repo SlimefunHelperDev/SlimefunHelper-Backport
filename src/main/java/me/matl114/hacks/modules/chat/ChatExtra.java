@@ -206,7 +206,7 @@ public class ChatExtra extends BaseModule {
             // ignore two default input
             if (!chatInput.isEmpty() && !Objects.equals("/", chatInput)) {
                 if (mc.gui != null) {
-                    mc.gui.getChat().addRecentChat(chatInput);
+                    mc.gui.hud.getChat().addRecentChat(chatInput);
                 }
             }
         }

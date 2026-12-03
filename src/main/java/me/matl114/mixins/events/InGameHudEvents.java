@@ -1,5 +1,6 @@
 package me.matl114.mixins.events;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import me.matl114.events.RenderListener;
 import me.matl114.events.impl.Render2D;
 import me.matl114.versioned.api.VDrawContext;
@@ -20,15 +21,28 @@ public abstract class InGameHudEvents {
     @Final
     private Minecraft minecraft;
 
-    @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void renderPlayerList(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    @Inject(
+            method = "extractRenderState",
+            at =
+                    @At(
+                            value = "FIELD",
+                            target = "Lnet/minecraft/client/gui/Gui;overlay:Lnet/minecraft/client/gui/screens/Overlay;",
+                            ordinal = 0))
+    private void renderPlayerList(
+            DeltaTracker tickCounter,
+            boolean shouldRenderLevel,
+            boolean resourcesLoaded,
+            CallbackInfo ci,
+            @Local GuiGraphicsExtractor context) {
         VDrawContext vdraw = VDrawContext.of(context);
         context.nextStratum();
         vdraw.pushMatrix();
         try {
             RenderListener.getRender2DEvent()
                     .broadcast(new Render2D(
-                            vdraw, tickCounter.getGameTimeDeltaPartialTick(false), minecraft.options.hideGui));
+                            vdraw,
+                            tickCounter.getGameTimeDeltaPartialTick(false),
+                            minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden));
         } finally {
             vdraw.popMatrix();
         }

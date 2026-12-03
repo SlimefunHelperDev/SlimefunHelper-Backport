@@ -183,7 +183,9 @@ public class SelfTrap extends BaseModule {
             }
         }
         if (triggerCenterFix && mc.player.onGround() && !mc.player.isFallFlying()) {
-            if (lastCenter == null || !MathUtils.isInBox(lastCenter.getCenter(), mc.player.position(), 0.75)) {
+            if (lastCenter == null
+                    || !MathUtils.isInBox(
+                            net.minecraft.world.phys.Vec3.atCenterOf(lastCenter), mc.player.position(), 0.75)) {
                 lastCenter = lastSurround == null ? PlayerStateManager.INSTANCE.lastVelocityAffectingPos : lastSurround;
             }
             var blockPos = lastCenter;
@@ -194,7 +196,8 @@ public class SelfTrap extends BaseModule {
             if (!fixed) {
                 PlayerInputUtils.Input inputUtils = PlayerInputUtils.of(mc.options);
                 if (!inputUtils.hasMovement()) {
-                    Vec3 lookHorizontal = blockPos.getCenter().subtract(mc.player.position());
+                    Vec3 lookHorizontal =
+                            net.minecraft.world.phys.Vec3.atCenterOf(blockPos).subtract(mc.player.position());
                     float yaw = EntityUtils.rotationToYaw(lookHorizontal);
                     RotationManager.INSTANCE.push(RotationManager.ofDirection(Optional.empty(), Optional.of(yaw))
                             .preTick((rotation, player, matchRaycast) -> {

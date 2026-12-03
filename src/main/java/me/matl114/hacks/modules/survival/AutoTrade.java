@@ -38,7 +38,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.ContainerInput;
@@ -161,7 +160,7 @@ public class AutoTrade extends BaseModule {
             return;
         }
 
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             tickSchedulers();
             return;
         }
@@ -196,7 +195,7 @@ public class AutoTrade extends BaseModule {
     }
 
     private boolean processPendingTrade(int tick) {
-        if (!(mc.screen instanceof MerchantScreen screen) || !isPendingScreen(screen)) {
+        if (!(mc.gui.screen() instanceof MerchantScreen screen) || !isPendingScreen(screen)) {
             return false;
         }
 
@@ -230,7 +229,7 @@ public class AutoTrade extends BaseModule {
     }
 
     private void closePendingScreen() {
-        if (pendingVillager != null && mc.screen instanceof MerchantScreen screen && isPendingScreen(screen)) {
+        if (pendingVillager != null && mc.gui.screen() instanceof MerchantScreen screen && isPendingScreen(screen)) {
             screen.onClose();
         }
     }
@@ -273,7 +272,7 @@ public class AutoTrade extends BaseModule {
         return mc
                 .level
                 .getEntities(
-                        EntityType.VILLAGER,
+                        net.minecraft.world.entity.EntityTypes.VILLAGER,
                         mc.player.getBoundingBox().inflate(searchRadius.get()),
                         this::isTradeCandidate)
                 .stream()
@@ -408,7 +407,8 @@ public class AutoTrade extends BaseModule {
     }
 
     private BlockPos findWorkStationOuterPos(Villager villager, BlockPos workstation) {
-        Direction facing = MathUtils.getHorizontalFacing(workstation.getCenter().subtract(villager.position()));
+        Direction facing = MathUtils.getHorizontalFacing(
+                net.minecraft.world.phys.Vec3.atCenterOf(workstation).subtract(villager.position()));
         Direction clockwise = facing.getClockWise(Direction.Axis.Y);
         BlockPos pathPos = workstation.offset(0, 1, 0).relative(clockwise);
         BlockState state = mc.level.getBlockState(pathPos);
@@ -420,7 +420,7 @@ public class AutoTrade extends BaseModule {
     }
 
     private IPathGoal processGoal() {
-        if (pendingVillager != null || mc.screen != null || currentTarget == null) {
+        if (pendingVillager != null || mc.gui.screen() != null || currentTarget == null) {
             return null;
         }
         if (currentTarget.pathPos() != null) {
@@ -443,17 +443,15 @@ public class AutoTrade extends BaseModule {
         BlockPos playerPos = mc.player.blockPosition();
         int manDistance = MathUtils.getManhattanDistance(workspace, playerPos);
         if (manDistance <= 1) {
-            Direction facing = MathUtils.getHorizontalFacing(currentTarget
-                    .workstation()
-                    .getCenter()
-                    .subtract(currentTarget.villager().position()));
+            Direction facing =
+                    MathUtils.getHorizontalFacing(net.minecraft.world.phys.Vec3.atCenterOf(currentTarget.workstation())
+                            .subtract(currentTarget.villager().position()));
             Direction left = facing.getClockWise();
             Direction right = facing.getCounterClockWise();
             BlockPos leftPos = workspace.relative(left);
             BlockPos rightPos = workspace.relative(right);
             if (Objects.equals(playerPos, leftPos)) {
-                Vec3 corner = playerPos
-                        .getBottomCenter()
+                Vec3 corner = net.minecraft.world.phys.Vec3.atBottomCenterOf(playerPos)
                         .relative(facing.getOpposite(), 0.2)
                         .relative(right, 0.15);
                 if (MathUtils.isInBox(corner, mc.player.position(), 0.05)) {
@@ -461,8 +459,7 @@ public class AutoTrade extends BaseModule {
                 }
                 return corner.relative(facing.getOpposite(), 0.5);
             } else if (Objects.equals(playerPos, rightPos)) {
-                Vec3 corner = playerPos
-                        .getBottomCenter()
+                Vec3 corner = net.minecraft.world.phys.Vec3.atBottomCenterOf(playerPos)
                         .relative(facing.getOpposite(), 0.23)
                         .relative(left, 0.15);
                 if (MathUtils.isInBox(corner, mc.player.position(), 0.05)) {
@@ -470,9 +467,9 @@ public class AutoTrade extends BaseModule {
                 }
                 return corner.relative(facing.getOpposite(), 0.5);
             } else if (Objects.equals(playerPos, workspace)) {
-                return MathUtils.isInBox(leftPos.getCenter(), mc.player.position(), 1)
-                        ? leftPos.getBottomCenter()
-                        : rightPos.getBottomCenter();
+                return MathUtils.isInBox(net.minecraft.world.phys.Vec3.atCenterOf(leftPos), mc.player.position(), 1)
+                        ? net.minecraft.world.phys.Vec3.atBottomCenterOf(leftPos)
+                        : net.minecraft.world.phys.Vec3.atBottomCenterOf(rightPos);
             }
         } else if (manDistance == 2) {
             return currentTarget.villager().position();
@@ -490,7 +487,7 @@ public class AutoTrade extends BaseModule {
                         && baritoneControl.get()
                         && currentTarget != null
                         && pendingVillager == null
-                        && mc.screen == null)
+                        && mc.gui.screen() == null)
                 .processGoal(this::processGoal);
         adjustmentSchedular.adjustRange(1.5D).center(this::adjustmentGoal);
     }

@@ -19,11 +19,11 @@ public interface PlayerInteractItemC2SPacketAccess {
     ItemStack getItemStack();
 
     static PlayerInteractItemC2SPacketAccess of(ServerboundUseItemPacket packet) {
-        return (PlayerInteractItemC2SPacketAccess) packet;
+        return (PlayerInteractItemC2SPacketAccess) (Object) packet;
     }
 
     static ServerboundUseItemPacket setContext(LocalPlayer player, ServerboundUseItemPacket packet) {
-        of(packet).setItemStack(player.getItemInHand(packet.getHand()).copy());
+        of(packet).setItemStack(player.getItemInHand(packet.hand()).copy());
         return packet;
     }
 }

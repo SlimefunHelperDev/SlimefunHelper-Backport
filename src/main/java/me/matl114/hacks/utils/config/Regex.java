@@ -1,5 +1,6 @@
 package me.matl114.hacks.utils.config;
 
+import com.mojang.blaze3d.Blaze3D;
 import java.net.URI;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,7 +55,7 @@ public class Regex implements NBTParsable<Regex>, Predicate<String> {
     private static void runHelpRegex() {
         try {
             URI uri = Util.parseAndValidateUntrustedUri(HELP_URL);
-            Util.getPlatform().openUri(uri);
+            Blaze3D.openUri(uri);
         } catch (Throwable e) {
         }
     }

@@ -1,12 +1,13 @@
 package me.matl114.renderer.text;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.gui.Font.PreparedText;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -15,7 +16,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.StringDecomposer;
-import org.joml.Matrix4f;
 
 public class ResourceFontTextDrawer extends VanillaTextDrawer {
     private final Identifier fontId;
@@ -103,23 +103,14 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
         if (text != null) {
-            delegate.drawInBatch(
-                    formattedString(text, true),
-                    x,
-                    y,
-                    color,
-                    shadow,
-                    matrix,
-                    vertexConsumers,
-                    layerType,
-                    backgroundColor,
-                    light);
+            collector.submitText(
+                    matrices, x, y, formattedString(text, true), shadow, layerType, light, color, backgroundColor, 0);
         }
     }
 
@@ -130,22 +121,22 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.drawInBatch(
-                withFont(text.copy().setStyle(fontStyle).getVisualOrderText()),
+        collector.submitText(
+                matrices,
                 x,
                 y,
-                color,
+                withFont(text.copy().setStyle(fontStyle).getVisualOrderText()),
                 shadow,
-                matrix,
-                vertexConsumers,
                 layerType,
+                light,
+                color,
                 backgroundColor,
-                light);
+                0);
     }
 
     @Override
@@ -155,13 +146,12 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.drawInBatch(
-                withFont(text), x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        collector.submitText(matrices, x, y, withFont(text), shadow, layerType, light, color, backgroundColor, 0);
     }
 
     @Override
@@ -171,10 +161,10 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
             float y,
             int color,
             int outlineColor,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             int light) {
-        delegate.drawInBatch8xOutline(withFont(text), x, y, color, outlineColor, matrix, vertexConsumers, light);
+        collector.submitText(matrices, x, y, withFont(text), false, DisplayMode.NORMAL, light, color, 0, outlineColor);
     }
 
     @Override

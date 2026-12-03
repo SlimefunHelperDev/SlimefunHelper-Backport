@@ -5,7 +5,7 @@ import net.minecraft.world.phys.Vec3;
 
 public record GoalNear(Vec3 center, double radius) implements IPathGoal {
     public GoalNear(BlockPos center, double radius) {
-        this(center.getBottomCenter(), radius + 0.5);
+        this(net.minecraft.world.phys.Vec3.atBottomCenterOf(center), radius + 0.5);
     }
 
     @Override

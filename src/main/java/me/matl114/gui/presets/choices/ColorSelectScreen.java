@@ -106,8 +106,8 @@ public class ColorSelectScreen extends ConfirmingBigScreen {
     protected void onConfirmButton() {
         int rgb = ColorUtils.getColorInt(rValue, gValue, bValue);
         for (var format : ChatFormatting.values()) {
-            if (format.isColor() && format.getColor() == rgb) {
-                TextColor color = TextColor.fromLegacyFormat(format);
+            TextColor color = TextColor.fromLegacyFormat(format);
+            if (color != null && color.getValue() == rgb) {
                 source.setValue(color);
                 onClose();
                 return;

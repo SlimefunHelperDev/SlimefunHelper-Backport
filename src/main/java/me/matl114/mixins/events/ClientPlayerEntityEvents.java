@@ -21,6 +21,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.chat.ChatAbilities;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.ItemActivation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
@@ -36,7 +37,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
 @Mixin(LocalPlayer.class)
@@ -158,6 +158,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
             Input lastPlayerInput,
             boolean lastSprinting,
             ChatAbilities chatAbilities,
+            ItemActivation itemActivation,
             CallbackInfo ci) {
         this.movementManager = new LegalMovementManager();
     }
@@ -236,7 +237,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
     }
 
     @ModifyExpressionValue(
-            method = "tick",
+            method = "sendChanges",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
     private boolean onTick(boolean original) {
         if (Tasks.getTick() == lastCancelTick) {
@@ -258,7 +259,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
     }
 
     @WrapOperation(
-            method = "tick",
+            method = "sendChanges",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;equals(Ljava/lang/Object;)Z"))
     private boolean onPlayerInputPackets(Input instance, Object object, Operation<Boolean> original) {
         if (resyncLastInput) {
@@ -277,7 +278,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
         }
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Ljava/util/List;iterator()Ljava/util/Iterator;"))
+    @Inject(method = "sendChanges", at = @At("RETURN"))
     public void postwrapperPlayerMovementSentTick(CallbackInfo ci) {
         if (!checkClientPlayer()) return;
         onPostPlayerMovementTick((LocalPlayer) (Object) this);
@@ -334,15 +335,6 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
             acc.setCause(PlayerMoveC2SPacketAccess.Cause.PLAYER_MOVEMENT);
         }
         return par1;
-    }
-
-    @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
-    private void onDropSelected(boolean entireStack, CallbackInfoReturnable<Boolean> cir) {
-        if (checkClientPlayer()) {
-            if (!Listener.getPlayerDropSelectedItem().fireEvent(entireStack)) {
-                cir.setReturnValue(false);
-            }
-        }
     }
 
     @Inject(method = "closeContainer", at = @At("HEAD"), cancellable = true)

@@ -42,7 +42,6 @@ import me.matl114.utils.config.AttrKeyValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
 
 public class ConfigManager extends BaseModule {
     public ConfigManager() {
@@ -362,7 +361,7 @@ public class ConfigManager extends BaseModule {
     }
 
     public void onOpenFolder() {
-        Util.getPlatform().openFile(FileManager.CONFIG_SAVE_FOLDER);
+        com.mojang.blaze3d.Blaze3D.openPath(FileManager.CONFIG_SAVE_FOLDER.toPath());
         Debug.chat(Component.translatable("message.command.config.open-folder.success")
                 .withStyle(ChatFormatting.GREEN));
     }

@@ -122,7 +122,10 @@ public class SearchControl extends BaseModule {
                 if (onlyWhenFly.get() && !mc.player.isFallFlying()) {
                     return;
                 }
-                if (mc.player.position().distanceToSqr(centerPos.get().to().getCenter())
+                if (mc.player
+                                .position()
+                                .distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(
+                                        centerPos.get().to()))
                         < MathUtils.s2(maxDist.get())) {
                     currentLookControl.run();
                 } else {
@@ -136,7 +139,7 @@ public class SearchControl extends BaseModule {
 
     public void tickLookRect() {
         Vec3 current = mc.player.position();
-        Vec3 center = centerPos.get().to().getCenter();
+        Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(centerPos.get().to());
         Vec3 relativeCoord = current.subtract(center);
         double xzdp = relativeCoord.z - relativeCoord.x; // 修正后
         double xzdn = relativeCoord.x + relativeCoord.z;
@@ -173,7 +176,7 @@ public class SearchControl extends BaseModule {
 
     public void tickLookCircle() {
         Vec3 current = mc.player.position();
-        Vec3 center = centerPos.get().to().getCenter();
+        Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(centerPos.get().to());
         Vec3 relativeCoord = current.subtract(center);
         double range = rangeCircle.get();
         Vec3 center1 = new Vec3(0, 0, range / 2);
@@ -197,7 +200,7 @@ public class SearchControl extends BaseModule {
 
     public void tickLookSpiral() {
         Vec3 current = mc.player.position();
-        Vec3 center = centerPos.get().to().getCenter();
+        Vec3 center = net.minecraft.world.phys.Vec3.atCenterOf(centerPos.get().to());
         Vec3 relativeCoord = current.subtract(center);
         double P = rangeSpiral.get();
         double b = P / (2 * Math.PI);

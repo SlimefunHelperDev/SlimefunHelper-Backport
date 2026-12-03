@@ -2,6 +2,7 @@ package me.matl114.gui.complex.other;
 
 import java.util.function.Consumer;
 import me.matl114.gui.basic.RenderHandler;
+import me.matl114.managers.input.KeyCode;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.Minecraft;
@@ -53,7 +54,7 @@ public class ChatLikeInputWidget extends EditBox {
 
     public void setChatFromHistory(int offset) {
         int i = this.messageHistoryIndex + offset;
-        int j = mc.gui.getChat().getRecentChat().size();
+        int j = mc.gui.hud.getChat().getRecentChat().size();
         i = Mth.clamp(i, 0, j);
         if (i != this.messageHistoryIndex) {
             if (i == j) {
@@ -65,7 +66,7 @@ public class ChatLikeInputWidget extends EditBox {
                     this.chatLastMessage = getValue();
                 }
 
-                setValue((String) mc.gui.getChat().getRecentChat().get(i));
+                setValue((String) mc.gui.hud.getChat().getRecentChat().get(i));
                 // this.chatInputSuggestor.setWindowActive(false);
                 this.messageHistoryIndex = i;
             }
@@ -73,7 +74,8 @@ public class ChatLikeInputWidget extends EditBox {
     }
 
     public boolean keyPressed(KeyEvent input) {
-        return super.keyPressed(input) || keyPressed(input.key(), input.scancode(), input.modifiers());
+        return super.keyPressed(input)
+                || keyPressed(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
     }
 
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -132,6 +134,6 @@ public class ChatLikeInputWidget extends EditBox {
     }
 
     public void resetHistoryIndex() {
-        this.messageHistoryIndex = mc.gui.getChat().getRecentChat().size();
+        this.messageHistoryIndex = mc.gui.hud.getChat().getRecentChat().size();
     }
 }

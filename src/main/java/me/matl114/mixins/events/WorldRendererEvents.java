@@ -1,73 +1,60 @@
 package me.matl114.mixins.events;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.vertex.PoseStack;
-import me.matl114.events.Event;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import me.matl114.events.RenderListener;
-import net.minecraft.client.DeltaTracker;
+import me.matl114.versioned.impl.Render_v26_1;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
-import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
 import org.joml.Vector4f;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererEvents {
-    @Inject(at = @At("RETURN"), method = "renderLevel")
-    public void renderMore(
-            GraphicsResourceAllocator allocator,
-            DeltaTracker tickCounter,
-            boolean renderBlockOutline,
-            CameraRenderState cameraState,
-            Matrix4fc positionMatrix,
-            GpuBufferSlice fogBuffer,
-            Vector4f fogColor,
-            boolean renderSky,
-            ChunkSectionsToRender chunkSections,
-            CallbackInfo ci) {
-        Matrix4f modelViewMatrix = new Matrix4f(positionMatrix);
-        Matrix4f projectionMatrix = new Matrix4f(cameraState.projectionMatrix);
-        RenderListener.setWorldModelViewMatrix(modelViewMatrix);
-        RenderListener.setWorldBasicProjectionMatrix(projectionMatrix);
-        RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
-        PoseStack matrixStack = new PoseStack();
-        matrixStack.mulPose(modelViewMatrix);
-        RenderListener.renderWorldTasks(matrixStack, tickCounter.getGameTimeDeltaPartialTick(false));
-    }
+    @Shadow
+    @Final
+    private SubmitNodeStorage submitNodeStorage;
 
-    @WrapOperation(
-            method = "extractVisibleEntities",
+    @Inject(
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"))
-    public boolean onEntityRenderEvent(
-            EntityRenderDispatcher instance,
-            Entity entity,
-            Frustum frustum,
-            double x,
-            double y,
-            double z,
-            Operation<Boolean> original) {
-        Event<Entity> event = new Event<>(entity, true, false);
-        RenderListener.getEntityRenderListener().handleValue(event);
-        if (event.isCancelled()) {
-            return false;
+                                    "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;prepareFrame(Lnet/minecraft/client/renderer/SubmitNodeStorage;)Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;",
+                            shift = At.Shift.BEFORE),
+            method = "render")
+    public void renderMore(
+            GraphicsResourceAllocator allocator,
+            boolean renderOutline,
+            CameraRenderState cameraState,
+            GpuBufferSlice fogBuffer,
+            Vector4f fogColor,
+            boolean renderSky,
+            boolean consistentDepthRequired,
+            CallbackInfo ci) {
+        Matrix4f modelViewMatrix = new Matrix4f(cameraState.viewRotationMatrix);
+        Matrix4f projectionMatrix = new Matrix4f(cameraState.projectionMatrix);
+        RenderListener.setWorldModelViewMatrix(modelViewMatrix);
+        RenderListener.setWorldBasicProjectionMatrix(projectionMatrix);
+        RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
+        Render_v26_1.setCollector(submitNodeStorage);
+        try {
+            RenderListener.renderWorldTasks(
+                    new PoseStack(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        } finally {
+            Render_v26_1.setCollector(null);
         }
-        return original.call(instance, entity, frustum, x, y, z);
     }
+
     // this mixin clash with sodium mixin
 
     //    @WrapOperation(method = "fillBlockEntityRenderStates", at = @At(value = "INVOKE", target =

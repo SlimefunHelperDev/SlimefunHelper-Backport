@@ -110,8 +110,11 @@ public class ItemStackHelper {
         if (itemStack.isEmpty()) {
             return null;
         }
-        var map = itemStack.components.patch;
-        return map == null ? null : map.get(type);
+        var split = itemStack.components.asPatch().split();
+        if (split.removed().contains(type)) {
+            return Optional.empty();
+        }
+        return split.added().has(type) ? Optional.ofNullable(split.added().get(type)) : null;
     }
 
     public static <T> void setComponent(Object what, DataComponentType<T> type, @Nullable Optional<T> value) {

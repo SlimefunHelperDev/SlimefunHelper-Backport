@@ -399,8 +399,8 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
             clearRoadPath();
             return;
         }
-        GoalNearBlockPos goal = new GoalNearBlockPos(
-                BlockPos.containing(routeSafeTarget.getBottomCenter().add(route.direction())));
+        GoalNearBlockPos goal = new GoalNearBlockPos(BlockPos.containing(
+                net.minecraft.world.phys.Vec3.atBottomCenterOf(routeSafeTarget).add(route.direction())));
         if (goal.isInGoal(mc.player.position())) {
             routeSafeTarget = null;
             clearRoadPath();
@@ -420,14 +420,17 @@ public class ElytraJump extends BaseModule implements LegalMovementManager.Movem
 
     private BlockPos findSafeRouteTarget(Vec3 routeProjection, double minimumDistance) {
         if (routeSafeTarget != null
-                && routeSafeTarget.getBottomCenter().subtract(routeProjection).dot(route.direction()) >= minimumDistance
-                && hasSafeRouteFloor(routeSafeTarget.getBottomCenter())) {
+                && net.minecraft.world.phys.Vec3.atBottomCenterOf(routeSafeTarget)
+                                .subtract(routeProjection)
+                                .dot(route.direction())
+                        >= minimumDistance
+                && hasSafeRouteFloor(net.minecraft.world.phys.Vec3.atBottomCenterOf(routeSafeTarget))) {
             return routeSafeTarget;
         }
         for (double distance = minimumDistance; distance <= ROUTE_SEARCH_DISTANCE; distance += ROUTE_SEARCH_STEP) {
             Vec3 candidate = routeProjection.add(route.direction().scale(distance));
             BlockPos candidateTarget = BlockPos.containing(candidate);
-            if (hasSafeRouteFloor(candidateTarget.getBottomCenter())) {
+            if (hasSafeRouteFloor(net.minecraft.world.phys.Vec3.atBottomCenterOf(candidateTarget))) {
                 return candidateTarget;
             }
         }

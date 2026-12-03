@@ -1,6 +1,8 @@
 package me.matl114.mixins.events;
 
+import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.SimpleInputManager;
+import me.matl114.utils.LegacyGLFW;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyboardHandler;
@@ -23,7 +25,9 @@ public abstract class KeyBoardEvents {
                             target = "Lnet/minecraft/client/KeyboardHandler;debugCrashKeyTime:J",
                             ordinal = 0))
     private void onKeyboardInput(long window, int action, KeyEvent input, CallbackInfo ci) {
-        if (SimpleInputManager.getInstance().onKeyInput(input.key(), input.scancode(), input.modifiers(), action)) {
+        int normalizedAction = action == -1 ? LegacyGLFW.GLFW_REPEAT : action;
+        if (SimpleInputManager.getInstance()
+                .onKeyInput(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers(), normalizedAction)) {
             ci.cancel();
         }
     }

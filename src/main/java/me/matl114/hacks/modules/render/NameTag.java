@@ -128,7 +128,8 @@ public class NameTag extends INameTag {
                 matrices.pushPose();
                 try {
                     matrices.translate(anchor.x, anchor.y, anchor.z);
-                    matrices.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0));
+                    matrices.mulPose(new org.joml.Matrix4f()
+                            .rotation(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0)));
                     matrices.scale(pixelScale, -pixelScale, pixelScale);
                     VDrawContext3d drawContext = VDrawContext3d.createDrawContext(matrices);
                     VDrawContext worldDraw = VDrawContext.of(drawContext.cast());

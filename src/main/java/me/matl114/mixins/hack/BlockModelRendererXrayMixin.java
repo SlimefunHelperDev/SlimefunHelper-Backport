@@ -85,8 +85,10 @@ public abstract class BlockModelRendererXrayMixin {
                 material.sprite(),
                 ChunkSectionLayer.TRANSLUCENT,
                 material.itemRenderType(),
+                material.itemGlintRenderType(),
+                material.itemGlintSpecialRenderType(),
                 material.tintIndex(),
-                material.shade(),
+                material.shadeDirectionOverride(),
                 material.lightEmission());
         return new BakedQuad(
                 quad.position0(),

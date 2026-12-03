@@ -528,10 +528,11 @@ public class PrinterRewrite extends BaseModule {
     }
 
     private BlockHitResult createStateInteractHitResult(BlockPos pos) {
-        Vec2 rot = EntityUtils.rotationToPitchYaw(
-                pos.getCenter().subtract(mc.player.getEyePosition()).normalize());
+        Vec2 rot = EntityUtils.rotationToPitchYaw(net.minecraft.world.phys.Vec3.atCenterOf(pos)
+                .subtract(mc.player.getEyePosition())
+                .normalize());
         Direction side = EntityUtils.pitchYawToDirection(rot).getOpposite();
-        return new BlockHitResult(pos.getCenter(), side, pos, false);
+        return new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), side, pos, false);
     }
 
     private int supplyInteractionItem(BlockState currentState, BlockState targetState) {

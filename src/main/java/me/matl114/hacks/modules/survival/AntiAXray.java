@@ -89,10 +89,12 @@ public class AntiAXray extends BaseModule {
                 if (!simpleDetection.contains(testPos)) {
                     simpleDetection.add(testPos);
                     if (rotate.get() && ViaFabricPlusHooks.isSupportDupRot()) {
-                        Vec3 shouldFacing = testPos.getCenter().subtract(mc.player.getEyePosition());
+                        Vec3 shouldFacing = net.minecraft.world.phys.Vec3.atCenterOf(testPos)
+                                .subtract(mc.player.getEyePosition());
                         LegacySnapRotManager.INSTANCE.snapAt(shouldFacing.normalize(), false);
                     }
-                    Vec3 shouldFacing = testPos.getCenter().subtract(mc.player.getEyePosition());
+                    Vec3 shouldFacing =
+                            net.minecraft.world.phys.Vec3.atCenterOf(testPos).subtract(mc.player.getEyePosition());
                     Direction dir =
                             Direction.getApproximateNearest(shouldFacing).getOpposite();
                     if (legal.get()) {

@@ -1,7 +1,9 @@
 package me.matl114.hacks.utils.config;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.net.URI;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -24,7 +26,6 @@ import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Util;
 
 @Accessors(fluent = true)
 public class StringFormat implements NBTParsable<StringFormat> {
@@ -119,8 +120,8 @@ public class StringFormat implements NBTParsable<StringFormat> {
     public static final String URL2 = "https://mcg.tuanzi.ink/";
 
     public static void openWikiColorString() {
-        Util.getPlatform().openUri(URL1);
-        Util.getPlatform().openUri(URL2);
+        Blaze3D.openUri(URI.create(URL1));
+        Blaze3D.openUri(URI.create(URL2));
     }
 
     public List<Component> generateColorStringPreview() {

@@ -10,12 +10,12 @@ import me.matl114.gui.elements.PlateElement;
 import me.matl114.gui.elements.RawTextElement;
 import me.matl114.gui.interfaces.VanillaElementFactory;
 import me.matl114.utils.ChatUtils;
+import me.matl114.utils.LegacyGLFW;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.kv.AttrKeyValues;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 @Accessors(chain = true)
 public class IntFastInputWidget extends SubScreenWidget {
@@ -160,7 +160,7 @@ public class IntFastInputWidget extends SubScreenWidget {
                         .withTooltips(TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                 "widget.gui.int-fast-input-widget.confirm.tooltips", "")))
                         .withInputHandler(InputHandler.keyPress(((el, keycode) -> {
-                            if (keycode == GLFW.GLFW_KEY_ENTER) {
+                            if (keycode == LegacyGLFW.GLFW_KEY_ENTER) {
                                 callback();
                                 return true;
                             }

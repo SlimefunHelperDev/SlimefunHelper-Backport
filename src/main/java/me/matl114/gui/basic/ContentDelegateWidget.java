@@ -1,5 +1,6 @@
 package me.matl114.gui.basic;
 
+import me.matl114.managers.input.KeyCode;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -95,7 +96,9 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                                 new MouseButtonEvent(
                                         translatedMouseX,
                                         translatedMouseY,
-                                        new MouseButtonInfo(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
+                                        new MouseButtonInfo(
+                                                DrawableWidget.nativeMouseButton(button),
+                                                DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
                                 DrawableWidget.THREAD_SAFE_DOUBLE_CLICK)) {
                     return true;
                 }
@@ -125,7 +128,9 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                         .mouseReleased(new MouseButtonEvent(
                                 translatedMouseX,
                                 translatedMouseY,
-                                new MouseButtonInfo(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)))) {
+                                new MouseButtonInfo(
+                                        DrawableWidget.nativeMouseButton(button),
+                                        DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)))) {
                     return true;
                 }
             }
@@ -175,7 +180,9 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                                 new MouseButtonEvent(
                                         translatedMouseX,
                                         translatedMouseY,
-                                        new MouseButtonInfo(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
+                                        new MouseButtonInfo(
+                                                DrawableWidget.nativeMouseButton(button),
+                                                DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
                                 deltaX * textureScale,
                                 deltaY * textureScale)) {
                     return true;
@@ -212,7 +219,8 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
             return drawable.onKeyPressed(keyCode, scanCode, modifiers);
         } else
             return this.getDelegate() != null
-                    && this.getDelegate().keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+                    && this.getDelegate()
+                            .keyPressed(new KeyEvent(KeyCode.toInputScanCode(keyCode), scanCode, modifiers));
     }
 
     public boolean onKeyReleased(int keyCode, int scanCode, int modifiers) {
@@ -220,7 +228,8 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
             return drawable.onKeyReleased(keyCode, scanCode, modifiers);
         } else
             return this.getDelegate() != null
-                    && this.getDelegate().keyReleased(new KeyEvent(keyCode, scanCode, modifiers));
+                    && this.getDelegate()
+                            .keyReleased(new KeyEvent(KeyCode.toInputScanCode(keyCode), scanCode, modifiers));
     }
 
     @Override

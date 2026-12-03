@@ -1,15 +1,15 @@
 package me.matl114.renderer.text;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.gui.Font.PreparedText;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Matrix4f;
 
 public final class SupplierDelegatingTextDrawer implements TextDrawer {
     private final Supplier<? extends TextDrawer> supplier;
@@ -106,12 +106,12 @@ public final class SupplierDelegatingTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        getDelegate().draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        getDelegate().draw(text, x, y, color, shadow, matrices, collector, layerType, backgroundColor, light);
     }
 
     @Override
@@ -121,12 +121,12 @@ public final class SupplierDelegatingTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        getDelegate().draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        getDelegate().draw(text, x, y, color, shadow, matrices, collector, layerType, backgroundColor, light);
     }
 
     @Override
@@ -136,12 +136,12 @@ public final class SupplierDelegatingTextDrawer implements TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light) {
-        getDelegate().draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        getDelegate().draw(text, x, y, color, shadow, matrices, collector, layerType, backgroundColor, light);
     }
 
     @Override
@@ -151,10 +151,10 @@ public final class SupplierDelegatingTextDrawer implements TextDrawer {
             float y,
             int color,
             int outlineColor,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             int light) {
-        getDelegate().drawWithOutline(text, x, y, color, outlineColor, matrix, vertexConsumers, light);
+        getDelegate().drawWithOutline(text, x, y, color, outlineColor, matrices, collector, light);
     }
 
     @Override

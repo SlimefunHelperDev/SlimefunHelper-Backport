@@ -11,10 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(targets = "net.minecraft.world.entity.EntityFluidInteraction$Tracker")
+@Mixin(targets = "net.minecraft.world.entity.EntityFluidInteraction$CurrentAccumulator")
 public abstract class EntityFluidInteractionTrackerEvents {
     @WrapOperation(
-            method = "applyCurrentTo",
+            method = "applyTo",
             at =
                     @At(
                             value = "INVOKE",

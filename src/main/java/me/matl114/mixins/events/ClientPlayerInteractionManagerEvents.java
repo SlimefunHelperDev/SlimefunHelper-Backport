@@ -19,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.prediction.PredictiveAction;
+import net.minecraft.client.player.ItemActivation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.stats.StatsCounter;
@@ -223,14 +224,15 @@ public abstract class ClientPlayerInteractionManagerEvents {
 
     @Inject(
             method =
-                    "createPlayer(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/stats/StatsCounter;Lnet/minecraft/client/ClientRecipeBook;Lnet/minecraft/world/entity/player/Input;Z)Lnet/minecraft/client/player/LocalPlayer;",
+                    "createPlayer(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/stats/StatsCounter;Lnet/minecraft/client/ClientRecipeBook;Lnet/minecraft/world/entity/player/Input;ZLnet/minecraft/client/player/ItemActivation;)Lnet/minecraft/client/player/LocalPlayer;",
             at = @At("RETURN"))
     public void onCreatePlayer(
-            ClientLevel world,
-            StatsCounter statHandler,
+            ClientLevel level,
+            StatsCounter stats,
             ClientRecipeBook recipeBook,
-            Input lastPlayerInput,
-            boolean lastSprinting,
+            Input lastSentInput,
+            boolean wasSprinting,
+            ItemActivation itemActivation,
             CallbackInfoReturnable<LocalPlayer> cir) {
         LocalPlayer player = cir.getReturnValue();
         Listener.getPlayerInitConfiguration().broadcast(player);

@@ -358,7 +358,7 @@ public final class ExplosionUtils {
             return Map.of();
         }
         BlockPos explosionBlock = BlockPos.containing(explosionPos);
-        if (!Objects.equals(explosionPos, explosionBlock.getCenter())) {
+        if (!Objects.equals(explosionPos, net.minecraft.world.phys.Vec3.atCenterOf(explosionBlock))) {
             return Map.of();
         }
 

@@ -153,7 +153,10 @@ public class MineESP extends BaseModule {
                         Component text = ChatUtils.stringToText(re.player.getScoreboardName() + "\n" + breakState);
                         textRenderer.submit(
                                 new RenderElements.Text(
-                                        text, currentMining.getCenter().add(0, 0.2, 0), 0.5f),
+                                        text,
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(0, 0.2, 0),
+                                        0.5f),
                                 colorName.get().withAlpha(255));
                     }
                     if (renderBox.get()) {
@@ -162,8 +165,10 @@ public class MineESP extends BaseModule {
                         float progressPF = Math.clamp(progressPercentage / 100.0F, 0.0F, 1.0F);
                         progressRenderer.submit(
                                 new AABB(
-                                        currentMining.getCenter().add(RenderTasks.FROM.scale(progressPF)),
-                                        currentMining.getCenter().add(RenderTasks.TO.scale(progressPF))),
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(RenderTasks.FROM.scale(progressPF)),
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(RenderTasks.TO.scale(progressPF))),
                                 colorProgress.get().withAlpha(64));
                     }
                 }
@@ -175,7 +180,10 @@ public class MineESP extends BaseModule {
                         Component text = Component.literal(re.player.getScoreboardName() + "\n" + breakState);
                         textRenderer.submit(
                                 new RenderElements.Text(
-                                        text, currentMining.getCenter().add(0, 0.2, 0), 0.5f),
+                                        text,
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(0, 0.2, 0),
+                                        0.5f),
                                 colorName.get().withAlpha(255));
                     }
                     if (renderBox.get()) {
@@ -184,8 +192,10 @@ public class MineESP extends BaseModule {
                         float progressPF = Math.clamp(progressPercentage / 100.0F, 0.0F, 1.0F);
                         progressRenderer.submit(
                                 new AABB(
-                                        currentMining.getCenter().add(RenderTasks.FROM.scale(progressPF)),
-                                        currentMining.getCenter().add(RenderTasks.TO.scale(progressPF))),
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(RenderTasks.FROM.scale(progressPF)),
+                                        net.minecraft.world.phys.Vec3.atCenterOf(currentMining)
+                                                .add(RenderTasks.TO.scale(progressPF))),
                                 colorProgress.get().withAlpha(64));
                     }
                 }
@@ -314,7 +324,7 @@ public class MineESP extends BaseModule {
     }
 
     private float getGridRotationRadians() {
-        float yaw = mc.gameRenderer.getMainCamera().yRot();
+        float yaw = mc.gameRenderer.mainCamera().yRot();
         return (float) Math.toRadians(180 - yaw);
     }
 

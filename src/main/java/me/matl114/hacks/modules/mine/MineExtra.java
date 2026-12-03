@@ -47,7 +47,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -286,10 +285,6 @@ public class MineExtra extends BaseModule {
                 Listener.getPacketPoint().getChannel(ServerboundPlayerActionPacket.class),
                 this::onSilentBreak,
                 Integer.MAX_VALUE);
-        registerListener(
-                Listener.getPacketPostScheduleSendPoint().getChannel(ServerboundSwingPacket.class),
-                this::onLastSwing,
-                true);
         registerListener(Listener.getPreGameTick(), this::onGrimCooldownResetPackets);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundMovePlayerPacket.class), this::onPlayerMove);
         registerListener(Listener.getPreGameTick(), this::onTickGhostHandFailBreak);
@@ -334,13 +329,8 @@ public class MineExtra extends BaseModule {
         access.commitFailBreak(pending.pos(), pending.startBreakTick());
     }
 
-    int lastSwingPacket = 0;
     BlockPos lastGrimACWrongBreakCheck;
     BlockPos currentMiningBlock;
-
-    public void onLastSwing() {
-        lastSwingPacket = Tasks.getTick();
-    }
 
     public Pair<Runnable, BlockPos> instaBreakGhostHand;
     BlockPos lastServerPos;
@@ -441,10 +431,8 @@ public class MineExtra extends BaseModule {
         // swing packet fix
         if (swingFix.get()
                 && packet.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
-                && Tasks.getTick() != lastSwingPacket
                 && Objects.equals(access.getCurrentMiningPos(), packet.getPos())) {
-            // will set lastSwingPacket in the listener above
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
         }
         if (packet.getAction() != ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
             if (thisTickHasBroken
@@ -759,7 +747,10 @@ public class MineExtra extends BaseModule {
             case LEGACY_SNAP -> {
                 if (!directlyHit) {
                     LegacySnapRotManager.INSTANCE.snapAt(
-                            pos.getCenter().subtract(mc.player.getEyePosition()).normalize(), false);
+                            net.minecraft.world.phys.Vec3.atCenterOf(pos)
+                                    .subtract(mc.player.getEyePosition())
+                                    .normalize(),
+                            false);
                 }
                 yield true;
             }
@@ -893,8 +884,8 @@ public class MineExtra extends BaseModule {
                     && mc.gameMode != null) {
                 if (!mc.player.getAbilities().instabuild) {
                     LocalPlayer player = Minecraft.getInstance().player;
-                    Direction dir = Direction.getApproximateNearest(
-                                    pos.getCenter().subtract(player.getEyePosition()))
+                    Direction dir = Direction.getApproximateNearest(net.minecraft.world.phys.Vec3.atCenterOf(pos)
+                                    .subtract(player.getEyePosition()))
                             .getOpposite();
                     mc.gameMode.startPrediction(mc.level, (sequence -> {
                         return new ServerboundPlayerActionPacket(
@@ -1043,13 +1034,16 @@ public class MineExtra extends BaseModule {
                 currentFailMine = null;
             }
             if (currentMine != null
-                    && mc.player.position().distanceToSqr(currentMine.getFirst().getCenter()) < 40000) {
+                    && mc.player
+                                    .position()
+                                    .distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(currentMine.getFirst()))
+                            < 40000) {
                 submitMiningRender(currentMine, frameColor);
             }
             if (currentFailMine != null
                     && mc.player
                                     .position()
-                                    .distanceToSqr(currentFailMine.getFirst().getCenter())
+                                    .distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(currentFailMine.getFirst()))
                             < 40000
                     && !Objects.equals(
                             currentFailMine.getFirst(), currentMine != null ? currentMine.getFirst() : null)) {

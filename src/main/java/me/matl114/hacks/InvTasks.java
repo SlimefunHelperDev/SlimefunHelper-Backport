@@ -330,7 +330,7 @@ public class InvTasks {
         builder.append(BuiltInRegistries.ITEM.getKey(itemStack.getItem()));
         if (ItemStackUtils.hasInPatch(itemStack)) {
             builder.append('[');
-            Map<DataComponentType, Optional> map = new HashMap<>(itemStack.components.patch);
+            Map<DataComponentType, Object> map = new HashMap<>(itemStack.components.patch);
             int index = 0;
             for (var entry : map.entrySet()) {
                 if (index > 0) {
@@ -339,14 +339,13 @@ public class InvTasks {
                 Identifier identifier = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(entry.getKey());
                 if (identifier != null) {
                     String cmp = identifier.toString();
-                    Optional val = entry.getValue();
-                    if (val.isPresent()) {
+                    Object val = entry.getValue();
+                    if (val != null) {
                         try {
                             String nbtSeri = entry.getKey()
                                     .codecOrThrow()
                                     .encodeStart(
-                                            ItemStackUtils.registry().createSerializationContext(NbtOps.INSTANCE),
-                                            val.get())
+                                            ItemStackUtils.registry().createSerializationContext(NbtOps.INSTANCE), val)
                                     .getOrThrow()
                                     .toString();
                             builder.append(cmp).append('=').append(nbtSeri);

@@ -67,10 +67,9 @@ public class PredictorImpl implements Predictor {
         ClientboundEntityPositionSyncPacket packet = event;
         if (packet.id() != ownerId) return;
         synchronized (this) {
-            PositionMoveRotation position = packet.values();
-            setSyncedPosition(position.position());
-            currentSyncedPitch = position.xRot();
-            currentSyncedYaw = position.yRot();
+            setSyncedPosition(packet.position().endPosition());
+            currentSyncedPitch = packet.xRot();
+            currentSyncedYaw = packet.yRot();
             addRecord(new KnownPosition(currentTrackedPosition.getBase(), Tasks.getTick()));
         }
     }
@@ -80,8 +79,9 @@ public class PredictorImpl implements Predictor {
         if (packet.entityId == ownerId) {
             synchronized (this) {
                 if ((mc.player != null && mc.player.getId() == ownerId) || packet.hasPosition()) {
-                    Vec3 position = currentTrackedPosition.decode(
-                            (long) packet.getXa(), (long) packet.getYa(), (long) packet.getZa());
+                    Vec3 position = packet.getPositionDelta()
+                            .decode(currentTrackedPosition)
+                            .endPosition();
                     setSyncedPosition(position);
                 }
                 if (packet.hasRotation()) {

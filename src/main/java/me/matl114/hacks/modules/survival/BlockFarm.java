@@ -137,7 +137,7 @@ public class BlockFarm extends BaseModule {
                                         .formatted(BuiltInRegistries.ITEM
                                                 .getKey(currentPlacingItem)
                                                 .getPath())),
-                                pos.getCenter().add(0, 0.6, 0),
+                                net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0, 0.6, 0),
                                 0.66F),
                         -1);
             }

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import lombok.AllArgsConstructor;
+import me.matl114.accessors.access.ParticleEngineAccess;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.gui.basic.RenderHandler;
 import me.matl114.gui.basic.TextAlign;
@@ -140,7 +141,8 @@ public class RegistryDisplays {
             }))
             .put(ParticleType.class, IIcon.<ParticleType<?>>renderSprite((v) -> {
                 Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(v);
-                ParticleResources manager = Minecraft.getInstance().particleResources;
+                ParticleResources manager =
+                        ((ParticleEngineAccess) Minecraft.getInstance().particleEngine).getResourceManager();
                 var re = manager.spriteSets;
                 var what = re.get(id);
                 if (what != null) {

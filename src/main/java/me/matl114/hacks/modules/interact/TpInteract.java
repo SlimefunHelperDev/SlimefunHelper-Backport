@@ -77,7 +77,7 @@ public class TpInteract extends BaseModule {
         if (event.isCancelled()) return;
         if (enable.get()) {
             var packetToSend = event.context;
-            BlockHitResult hit = event.context.getHitResult();
+            BlockHitResult hit = event.context.hitResult();
             BlockPos blockPos = hit.getBlockPos();
             double distance = InteractExtra.INSTANCE.getBlockReachDistance() + ENABLE_NO_TP_DISTANCE;
             if (new AABB(blockPos).distanceToSqr(mc.player.getEyePosition()) > MathUtils.s2(distance)) {
@@ -199,7 +199,8 @@ public class TpInteract extends BaseModule {
                 || MovTasks.ENGIN.checkEnvironmentCollision(mc.player, selectedPos, true)) {
             selectedPos = null;
             for (var deltaPos : InteractExtra.INSTANCE.getBlocksAround()) {
-                Vec3 checkPos = pos.offset(deltaPos).getBottomCenter().add(0, 1E-4, 0);
+                Vec3 checkPos = net.minecraft.world.phys.Vec3.atBottomCenterOf(pos.offset(deltaPos))
+                        .add(0, 1E-4, 0);
                 if (!MineTasks.distanceOutOfReach(pos, checkPos.add(0, eyeHeight, 0))
                         && !MovTasks.ENGIN.checkEnvironmentCollision(mc.player, checkPos, true)) {
                     selectedPos = checkPos;
@@ -226,7 +227,8 @@ public class TpInteract extends BaseModule {
             BlockPos entityPos = pos.blockPosition();
             // todo: move this to CombatExtra or PositionPredictor or something
             for (var deltaPos : InteractExtra.INSTANCE.getBlocksAround()) {
-                Vec3 checkPos = entityPos.offset(deltaPos).getBottomCenter().add(0, 1E-4, 0);
+                Vec3 checkPos = net.minecraft.world.phys.Vec3.atBottomCenterOf(entityPos.offset(deltaPos))
+                        .add(0, 1E-4, 0);
                 if (entityBox.distanceToSqr(checkPos.add(0, eyeHeight, 0)) < MathUtils.s2(attackRange)
                         && !MovTasks.ENGIN.checkEnvironmentCollision(mc.player, checkPos, true)) {
                     selectedPos = checkPos;

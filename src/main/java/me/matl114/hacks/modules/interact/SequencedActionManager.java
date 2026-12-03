@@ -91,19 +91,19 @@ public class SequencedActionManager extends BaseModule {
     private void onInteractBlock(Event<ServerboundUseItemOnPacket> event) {
         if (event.isCancelled()) return;
         // ignore fake sequence
-        maxSeq = Math.max(maxSeq, event.context.getSequence());
+        maxSeq = Math.max(maxSeq, event.context.sequence());
         var context = PlayerInteractBlockC2SPacketAccess.of(event.context).getUseContext();
         var stack = context != null && context.stack() != null
                 ? context.stack()
-                : mc.player.getItemInHand(event.context.getHand());
+                : mc.player.getItemInHand(event.context.hand());
         blockPlaceSequences.addLast(
                 lastBlockPlace = new IndexEntry<>(
-                        event.context.getSequence(),
+                        event.context.sequence(),
                         new UseItemOnBlock(
-                                event.context.getHitResult(),
+                                event.context.hitResult(),
                                 InteractionResult.SUCCESS,
                                 context != null ? context.placePos() : Optional.empty(),
-                                event.context.getHand(),
+                                event.context.hand(),
                                 stack)));
         lastBlockPlaceTick = Tasks.getTick();
     }
@@ -111,12 +111,11 @@ public class SequencedActionManager extends BaseModule {
     private void onInteractItem(Event<ServerboundUseItemPacket> event) {
         if (event.isCancelled()) return;
         // ignore fake sequence
-        maxSeq = Math.max(maxSeq, event.context.getSequence());
+        maxSeq = Math.max(maxSeq, event.context.sequence());
         ItemStack stack = PlayerInteractItemC2SPacketAccess.of(event.context).getItemStack();
         itemUsageSequences.add(
                 lastItemUse = new IndexEntry<>(
-                        event.context.getSequence(),
-                        new UseItem(InteractionResult.SUCCESS, event.context.getHand(), stack)));
+                        event.context.sequence(), new UseItem(InteractionResult.SUCCESS, event.context.hand(), stack)));
         lastItemUseTick = Tasks.getTick();
     }
 

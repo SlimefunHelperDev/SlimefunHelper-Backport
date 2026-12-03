@@ -79,7 +79,7 @@ public class FakePlayerEntity extends RemotePlayer {
     }
 
     public float applyHurtTimeDamage(float currentVal, DamageSource source) {
-        if ((float) this.invulnerableTime > 10.0F && !source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
+        if ((float) this.getInvulnerableTime() > 10.0F && !source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
             if (currentVal <= this.lastHurt) {
                 return 0.0F;
             }
@@ -88,7 +88,7 @@ public class FakePlayerEntity extends RemotePlayer {
             return newAmount;
         } else {
             this.lastHurt = currentVal;
-            this.invulnerableTime = 20;
+            this.setInvulnerableTime(20);
             this.hurtDuration = 10;
             this.hurtTime = this.hurtDuration;
             return currentVal;

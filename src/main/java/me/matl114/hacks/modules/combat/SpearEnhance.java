@@ -357,7 +357,7 @@ public class SpearEnhance extends BaseModule {
                 && VItem.getInstance().isSpear(mc.player.getItemInHand(InteractionHand.MAIN_HAND))
                 && !mc.gameMode.isSpectator()) {
             if (onPiercing(() -> 0)) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
                 eventStab.cancel();
             }
         }

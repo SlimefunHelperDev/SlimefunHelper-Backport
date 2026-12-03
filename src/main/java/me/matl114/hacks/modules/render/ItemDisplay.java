@@ -252,7 +252,7 @@ public class ItemDisplay extends BaseModule {
         if (showCrossbowPotionArrowComponent.get()) {
             ChargedProjectiles projectiles = stack.get(DataComponents.CHARGED_PROJECTILES);
             if (projectiles != null) {
-                for (ItemStack projectile : projectiles.itemCopies()) {
+                for (ItemStack projectile : projectiles.itemCopies().toList()) {
                     if (projectile.is(Items.TIPPED_ARROW)) {
                         PotionContents contents = projectile.get(DataComponents.POTION_CONTENTS);
                         if (contents != null && contents.hasEffects()) {
@@ -953,22 +953,22 @@ public class ItemDisplay extends BaseModule {
             put(
                     "CLT_PLANT_TERRA",
                     ofNullableList(
-                            Items.BLACK_TERRACOTTA,
-                            Items.BLUE_TERRACOTTA,
-                            Items.BROWN_TERRACOTTA,
-                            Items.CYAN_TERRACOTTA,
-                            Items.GRAY_TERRACOTTA,
-                            Items.GREEN_TERRACOTTA,
-                            Items.LIGHT_BLUE_TERRACOTTA,
-                            Items.LIGHT_GRAY_TERRACOTTA,
-                            Items.LIME_TERRACOTTA,
-                            Items.MAGENTA_TERRACOTTA,
-                            Items.ORANGE_TERRACOTTA,
-                            Items.PINK_TERRACOTTA,
-                            Items.PURPLE_TERRACOTTA,
-                            Items.RED_TERRACOTTA,
-                            Items.WHITE_TERRACOTTA,
-                            Items.YELLOW_TERRACOTTA));
+                            Items.DYED_TERRACOTTA.black(),
+                            Items.DYED_TERRACOTTA.blue(),
+                            Items.DYED_TERRACOTTA.brown(),
+                            Items.DYED_TERRACOTTA.cyan(),
+                            Items.DYED_TERRACOTTA.gray(),
+                            Items.DYED_TERRACOTTA.green(),
+                            Items.DYED_TERRACOTTA.lightBlue(),
+                            Items.DYED_TERRACOTTA.lightGray(),
+                            Items.DYED_TERRACOTTA.lime(),
+                            Items.DYED_TERRACOTTA.magenta(),
+                            Items.DYED_TERRACOTTA.orange(),
+                            Items.DYED_TERRACOTTA.pink(),
+                            Items.DYED_TERRACOTTA.purple(),
+                            Items.DYED_TERRACOTTA.red(),
+                            Items.DYED_TERRACOTTA.white(),
+                            Items.DYED_TERRACOTTA.yellow()));
             put("CLT_PLANT_GLASS", ofNullableList(Items.GLASS));
             put("CLT_PLANT_SKELETON", ofNullableList(Items.BONE, Items.ARROW, Items.SKELETON_SKULL));
             put("CLT_PLANT_SPIDER", ofNullableList(Items.SPIDER_EYE, Items.FERMENTED_SPIDER_EYE, Items.STRING));
@@ -977,22 +977,22 @@ public class ItemDisplay extends BaseModule {
             put(
                     "CLT_PLANT_WAXY",
                     ofNullableList(
-                            Items.BLACK_CANDLE,
-                            Items.BLUE_CANDLE,
-                            Items.BROWN_CANDLE,
-                            Items.CYAN_CANDLE,
-                            Items.GRAY_CANDLE,
-                            Items.GREEN_CANDLE,
-                            Items.LIGHT_BLUE_CANDLE,
-                            Items.LIGHT_GRAY_CANDLE,
-                            Items.LIME_CANDLE,
-                            Items.MAGENTA_CANDLE,
-                            Items.ORANGE_CANDLE,
-                            Items.PINK_CANDLE,
-                            Items.PURPLE_CANDLE,
-                            Items.RED_CANDLE,
-                            Items.WHITE_CANDLE,
-                            Items.YELLOW_CANDLE));
+                            Items.DYED_CANDLE.black(),
+                            Items.DYED_CANDLE.blue(),
+                            Items.DYED_CANDLE.brown(),
+                            Items.DYED_CANDLE.cyan(),
+                            Items.DYED_CANDLE.gray(),
+                            Items.DYED_CANDLE.green(),
+                            Items.DYED_CANDLE.lightBlue(),
+                            Items.DYED_CANDLE.lightGray(),
+                            Items.DYED_CANDLE.lime(),
+                            Items.DYED_CANDLE.magenta(),
+                            Items.DYED_CANDLE.orange(),
+                            Items.DYED_CANDLE.pink(),
+                            Items.DYED_CANDLE.purple(),
+                            Items.DYED_CANDLE.red(),
+                            Items.DYED_CANDLE.white(),
+                            Items.DYED_CANDLE.yellow()));
             put("CLT_PLANT_CHICKEN", ofNullableList(Items.CHICKEN, Items.FEATHER, Items.EGG));
             put("CLT_PLANT_GHAST", ofNullableList(Items.GHAST_TEAR));
             put("CLT_PLANT_MUD", ofNullableList(Items.MUD));
@@ -1035,62 +1035,62 @@ public class ItemDisplay extends BaseModule {
             put(
                     "CLT_PLANT_STAINED",
                     ofNullableList(
-                            Items.BLACK_STAINED_GLASS,
-                            Items.BLUE_STAINED_GLASS,
-                            Items.BROWN_STAINED_GLASS,
-                            Items.CYAN_STAINED_GLASS,
-                            Items.GRAY_STAINED_GLASS,
-                            Items.GREEN_STAINED_GLASS,
-                            Items.LIGHT_BLUE_STAINED_GLASS,
-                            Items.LIGHT_GRAY_STAINED_GLASS,
-                            Items.LIME_STAINED_GLASS,
-                            Items.MAGENTA_STAINED_GLASS,
-                            Items.ORANGE_STAINED_GLASS,
-                            Items.PINK_STAINED_GLASS,
-                            Items.PURPLE_STAINED_GLASS,
-                            Items.RED_STAINED_GLASS,
-                            Items.WHITE_STAINED_GLASS,
-                            Items.YELLOW_STAINED_GLASS));
+                            Items.STAINED_GLASS.black(),
+                            Items.STAINED_GLASS.blue(),
+                            Items.STAINED_GLASS.brown(),
+                            Items.STAINED_GLASS.cyan(),
+                            Items.STAINED_GLASS.gray(),
+                            Items.STAINED_GLASS.green(),
+                            Items.STAINED_GLASS.lightBlue(),
+                            Items.STAINED_GLASS.lightGray(),
+                            Items.STAINED_GLASS.lime(),
+                            Items.STAINED_GLASS.magenta(),
+                            Items.STAINED_GLASS.orange(),
+                            Items.STAINED_GLASS.pink(),
+                            Items.STAINED_GLASS.purple(),
+                            Items.STAINED_GLASS.red(),
+                            Items.STAINED_GLASS.white(),
+                            Items.STAINED_GLASS.yellow()));
             put("CLT_PLANT_RED_SAND", ofNullableList(Items.RED_SAND));
             put(
                     "CLT_PLANT_DUSTY",
                     ofNullableList(
-                            Items.BLACK_CONCRETE_POWDER,
-                            Items.BLUE_CONCRETE_POWDER,
-                            Items.BROWN_CONCRETE_POWDER,
-                            Items.CYAN_CONCRETE_POWDER,
-                            Items.GRAY_CONCRETE_POWDER,
-                            Items.GREEN_CONCRETE_POWDER,
-                            Items.LIGHT_BLUE_CONCRETE_POWDER,
-                            Items.LIGHT_GRAY_CONCRETE_POWDER,
-                            Items.LIME_CONCRETE_POWDER,
-                            Items.MAGENTA_CONCRETE_POWDER,
-                            Items.ORANGE_CONCRETE_POWDER,
-                            Items.PINK_CONCRETE_POWDER,
-                            Items.PURPLE_CONCRETE_POWDER,
-                            Items.RED_CONCRETE_POWDER,
-                            Items.WHITE_CONCRETE_POWDER,
-                            Items.YELLOW_CONCRETE_POWDER));
+                            Items.CONCRETE_POWDER.black(),
+                            Items.CONCRETE_POWDER.blue(),
+                            Items.CONCRETE_POWDER.brown(),
+                            Items.CONCRETE_POWDER.cyan(),
+                            Items.CONCRETE_POWDER.gray(),
+                            Items.CONCRETE_POWDER.green(),
+                            Items.CONCRETE_POWDER.lightBlue(),
+                            Items.CONCRETE_POWDER.lightGray(),
+                            Items.CONCRETE_POWDER.lime(),
+                            Items.CONCRETE_POWDER.magenta(),
+                            Items.CONCRETE_POWDER.orange(),
+                            Items.CONCRETE_POWDER.pink(),
+                            Items.CONCRETE_POWDER.purple(),
+                            Items.CONCRETE_POWDER.red(),
+                            Items.CONCRETE_POWDER.white(),
+                            Items.CONCRETE_POWDER.yellow()));
             put("CLT_PLANT_PURPUR", ofNullableList(Items.PURPUR_BLOCK));
             put(
                     "CLT_PLANT_GLAZED",
                     ofNullableList(
-                            Items.BLACK_GLAZED_TERRACOTTA,
-                            Items.BLUE_GLAZED_TERRACOTTA,
-                            Items.BROWN_GLAZED_TERRACOTTA,
-                            Items.CYAN_GLAZED_TERRACOTTA,
-                            Items.GRAY_GLAZED_TERRACOTTA,
-                            Items.GREEN_GLAZED_TERRACOTTA,
-                            Items.LIGHT_BLUE_GLAZED_TERRACOTTA,
-                            Items.LIGHT_GRAY_GLAZED_TERRACOTTA,
-                            Items.LIME_GLAZED_TERRACOTTA,
-                            Items.MAGENTA_GLAZED_TERRACOTTA,
-                            Items.ORANGE_GLAZED_TERRACOTTA,
-                            Items.PINK_GLAZED_TERRACOTTA,
-                            Items.PURPLE_GLAZED_TERRACOTTA,
-                            Items.RED_GLAZED_TERRACOTTA,
-                            Items.WHITE_GLAZED_TERRACOTTA,
-                            Items.YELLOW_GLAZED_TERRACOTTA));
+                            Items.GLAZED_TERRACOTTA.black(),
+                            Items.GLAZED_TERRACOTTA.blue(),
+                            Items.GLAZED_TERRACOTTA.brown(),
+                            Items.GLAZED_TERRACOTTA.cyan(),
+                            Items.GLAZED_TERRACOTTA.gray(),
+                            Items.GLAZED_TERRACOTTA.green(),
+                            Items.GLAZED_TERRACOTTA.lightBlue(),
+                            Items.GLAZED_TERRACOTTA.lightGray(),
+                            Items.GLAZED_TERRACOTTA.lime(),
+                            Items.GLAZED_TERRACOTTA.magenta(),
+                            Items.GLAZED_TERRACOTTA.orange(),
+                            Items.GLAZED_TERRACOTTA.pink(),
+                            Items.GLAZED_TERRACOTTA.purple(),
+                            Items.GLAZED_TERRACOTTA.red(),
+                            Items.GLAZED_TERRACOTTA.white(),
+                            Items.GLAZED_TERRACOTTA.yellow()));
             put("CLT_PLANT_DROWNED", ofNullableList(Items.ROTTEN_FLESH, Items.NAUTILUS_SHELL, Items.TRIDENT));
             put("CLT_PLANT_SAND", ofNullableList(Items.SAND));
             put("CLT_PLANT_VILLAGER", ofNullableList(Items.PAPER));
@@ -1112,26 +1112,26 @@ public class ItemDisplay extends BaseModule {
             put(
                     "CLT_PLANT_WOOLLY",
                     ofNullableList(
-                            Items.BLACK_WOOL,
-                            Items.BLUE_WOOL,
-                            Items.BROWN_WOOL,
-                            Items.CYAN_WOOL,
-                            Items.GRAY_WOOL,
-                            Items.GREEN_WOOL,
-                            Items.LIGHT_BLUE_WOOL,
-                            Items.LIGHT_GRAY_WOOL,
-                            Items.LIME_WOOL,
-                            Items.MAGENTA_WOOL,
-                            Items.ORANGE_WOOL,
-                            Items.PINK_WOOL,
-                            Items.PURPLE_WOOL,
-                            Items.RED_WOOL,
-                            Items.WHITE_WOOL,
-                            Items.YELLOW_WOOL));
+                            Items.WOOL.black(),
+                            Items.WOOL.blue(),
+                            Items.WOOL.brown(),
+                            Items.WOOL.cyan(),
+                            Items.WOOL.gray(),
+                            Items.WOOL.green(),
+                            Items.WOOL.lightBlue(),
+                            Items.WOOL.lightGray(),
+                            Items.WOOL.lime(),
+                            Items.WOOL.magenta(),
+                            Items.WOOL.orange(),
+                            Items.WOOL.pink(),
+                            Items.WOOL.purple(),
+                            Items.WOOL.red(),
+                            Items.WOOL.white(),
+                            Items.WOOL.yellow()));
             put("CLT_PLANT_BEE", ofNullableList(Items.HONEYCOMB, Items.HONEY_BOTTLE));
             put("CLT_PLANT_DARK_FLORA", ofNullableList(Items.WEEPING_VINES, Items.TWISTING_VINES));
             put("CLT_PLANT_RABBIT", ofNullableList(Items.RABBIT, Items.RABBIT_HIDE, Items.RABBIT_FOOT));
-            put("CLT_PLANT_SHEEP", ofNullableList(Items.MUTTON, Items.WHITE_WOOL));
+            put("CLT_PLANT_SHEEP", ofNullableList(Items.MUTTON, Items.WOOL.white()));
             put("CLT_PLANT_NETHER_QUARTZ", ofNullableList(Items.QUARTZ));
             put("CLT_PLANT_LAPIS", ofNullableList(Items.LAPIS_LAZULI));
             put("CLT_PLANT_COAL", ofNullableList(Items.COAL));
@@ -1148,43 +1148,43 @@ public class ItemDisplay extends BaseModule {
             put(
                     "CLT_PLANT_CONCRETE",
                     ofNullableList(
-                            Items.BLACK_CONCRETE,
-                            Items.BLUE_CONCRETE,
-                            Items.BROWN_CONCRETE,
-                            Items.CYAN_CONCRETE,
-                            Items.GRAY_CONCRETE,
-                            Items.GREEN_CONCRETE,
-                            Items.LIGHT_BLUE_CONCRETE,
-                            Items.LIGHT_GRAY_CONCRETE,
-                            Items.LIME_CONCRETE,
-                            Items.MAGENTA_CONCRETE,
-                            Items.ORANGE_CONCRETE,
-                            Items.PINK_CONCRETE,
-                            Items.PURPLE_CONCRETE,
-                            Items.RED_CONCRETE,
-                            Items.WHITE_CONCRETE,
-                            Items.YELLOW_CONCRETE));
+                            Items.CONCRETE.black(),
+                            Items.CONCRETE.blue(),
+                            Items.CONCRETE.brown(),
+                            Items.CONCRETE.cyan(),
+                            Items.CONCRETE.gray(),
+                            Items.CONCRETE.green(),
+                            Items.CONCRETE.lightBlue(),
+                            Items.CONCRETE.lightGray(),
+                            Items.CONCRETE.lime(),
+                            Items.CONCRETE.magenta(),
+                            Items.CONCRETE.orange(),
+                            Items.CONCRETE.pink(),
+                            Items.CONCRETE.purple(),
+                            Items.CONCRETE.red(),
+                            Items.CONCRETE.white(),
+                            Items.CONCRETE.yellow()));
             put("CLT_PLANT_DEEPSLATE", ofNullableList(Items.DEEPSLATE));
             put("CLT_PLANT_FISH", ofNullableList(Items.COD, Items.SALMON, Items.TROPICAL_FISH, Items.PUFFERFISH));
             put(
                     "CLT_PLANT_RAINBOW",
                     ofNullableList(
-                            Items.BLACK_DYE,
-                            Items.BLUE_DYE,
-                            Items.BROWN_DYE,
-                            Items.CYAN_DYE,
-                            Items.GRAY_DYE,
-                            Items.GREEN_DYE,
-                            Items.LIGHT_BLUE_DYE,
-                            Items.LIGHT_GRAY_DYE,
-                            Items.LIME_DYE,
-                            Items.MAGENTA_DYE,
-                            Items.ORANGE_DYE,
-                            Items.PINK_DYE,
-                            Items.PURPLE_DYE,
-                            Items.RED_DYE,
-                            Items.WHITE_DYE,
-                            Items.YELLOW_DYE));
+                            Items.DYE.black(),
+                            Items.DYE.blue(),
+                            Items.DYE.brown(),
+                            Items.DYE.cyan(),
+                            Items.DYE.gray(),
+                            Items.DYE.green(),
+                            Items.DYE.lightBlue(),
+                            Items.DYE.lightGray(),
+                            Items.DYE.lime(),
+                            Items.DYE.magenta(),
+                            Items.DYE.orange(),
+                            Items.DYE.pink(),
+                            Items.DYE.purple(),
+                            Items.DYE.red(),
+                            Items.DYE.white(),
+                            Items.DYE.yellow()));
             put("CLT_PLANT_CLAY", ofNullableList(Items.CLAY));
             put("CLT_PLANT_GUARDIAN", ofNullableList(Items.PRISMARINE_SHARD, Items.PRISMARINE_CRYSTALS));
             put("CLT_PLANT_SHULKER", ofNullableList(Items.SHULKER_SHELL));

@@ -4,8 +4,8 @@ import java.util.List;
 import lombok.Getter;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -45,7 +45,7 @@ public class BeaconEffectSelectButton extends AbstractButton {
             this.currentSprite = null;
         } else {
             this.currentEffect = EFFECTS_BEACON.get(currentIndex - 1);
-            this.currentSprite = Gui.getMobEffectSprite(this.currentEffect);
+            this.currentSprite = Hud.getMobEffectSprite(this.currentEffect);
         }
         setTooltip(Tooltip.create(createNarrationMessage()));
     }

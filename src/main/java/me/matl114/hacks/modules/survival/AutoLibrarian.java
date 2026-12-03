@@ -48,7 +48,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
@@ -282,7 +281,9 @@ public class AutoLibrarian extends BaseModule {
             return;
         }
         List<Villager> allVillagersInWorkSpace = mc.level.getEntities(
-                EntityType.VILLAGER, mc.player.getBoundingBox().inflate(100, 100, 100), this::isRefreshTradeVillager);
+                net.minecraft.world.entity.EntityTypes.VILLAGER,
+                mc.player.getBoundingBox().inflate(100, 100, 100),
+                this::isRefreshTradeVillager);
         if (allVillagersInWorkSpace.isEmpty()) {
             clearTarget();
             return;
@@ -337,7 +338,7 @@ public class AutoLibrarian extends BaseModule {
         if (!(isRefreshTradeVillager(targetVillager))) {
             clearTarget();
             // end
-            if (mc.screen instanceof MerchantScreen merchant) {
+            if (mc.gui.screen() instanceof MerchantScreen merchant) {
                 // remove map
                 onMerchantScreenUpdate(merchant);
                 merchant.onClose();
@@ -364,8 +365,9 @@ public class AutoLibrarian extends BaseModule {
                     noLecternNotify = false;
                     Runnable callback = InvExtra.INSTANCE.swapItemToHand(findStack.index(), false);
                     if (callback != null) {
-                        Direction direction = MathUtils.getHorizontalFacing(
-                                targetWorkspace.getCenter().subtract(targetVillager.position()));
+                        Direction direction =
+                                MathUtils.getHorizontalFacing(net.minecraft.world.phys.Vec3.atCenterOf(targetWorkspace)
+                                        .subtract(targetVillager.position()));
                         Interact.INSTANCE.placeBlockStrict(
                                 targetWorkspace,
                                 Blocks.LECTERN
@@ -391,7 +393,7 @@ public class AutoLibrarian extends BaseModule {
         // refresh a trade
         if (Objects.equals(professionRegistryKey, VillagerProfession.LIBRARIAN)) {
             // we pretend that this is the screen
-            if (mc.screen instanceof MerchantScreen merchantScreen) {
+            if (mc.gui.screen() instanceof MerchantScreen merchantScreen) {
                 MerchantMenu handler = merchantScreen.getMenu();
                 if (lastMerchantScreenSyncId != handler.containerId) {
                     lastMerchantScreenSyncId = handler.containerId;
@@ -405,14 +407,14 @@ public class AutoLibrarian extends BaseModule {
                     if (access.predictCurrentMiningProgressWithTool(ItemStack.EMPTY) < 0.7) {
                         return;
                     }
-                    mc.player.swing(InteractionHand.MAIN_HAND);
+                    me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
                     access.sendBreakPacket(true);
                 } else if (!WorldManager.canVillagerResetTrade(merchantScreen.getMenu())) {
                     if (targetVillager != null) {
                         WorldManager.INSTANCE.setVillagerTradeLock(targetVillager, true);
                     }
                 }
-            } else if (mc.screen == null || mc.screen instanceof AbstractContainerScreen<?>) {
+            } else if (mc.gui.screen() == null || mc.gui.screen() instanceof AbstractContainerScreen<?>) {
                 if (!hasOpened
                         && !SequencedActionManager.INSTANCE
                                 .getEntityInteractTracker()
@@ -570,7 +572,7 @@ public class AutoLibrarian extends BaseModule {
             BlockPos doNotIntersect = targetVillager.blockPosition();
             AABB doNotIntersectBox = new AABB(doNotIntersect).inflate(0, 1, 0);
             List<ItemEntity> nearbyLecterns = mc.level.getEntities(
-                    EntityType.ITEM,
+                    net.minecraft.world.entity.EntityTypes.ITEM,
                     mc.player.getBoundingBox().inflate(6, 2, 6),
                     (item) -> !doNotIntersectBox.intersects(item.getBoundingBox())
                             && (item).getItem().is(Items.LECTERN));
@@ -584,11 +586,13 @@ public class AutoLibrarian extends BaseModule {
                 return new GoalNearBlockPos(nearest.blockPosition());
             }
         } else {
-            if (MathUtils.isInBox(mc.player.position(), targetWorkStationBase.getCenter(), 1.5)) {
+            if (MathUtils.isInBox(
+                    mc.player.position(), net.minecraft.world.phys.Vec3.atCenterOf(targetWorkStationBase), 1.5)) {
                 return null;
             }
-            Direction lastDirection = MathUtils.getHorizontalFacing(
-                    targetWorkStationBase.getCenter().subtract(targetVillager.position()));
+            Direction lastDirection =
+                    MathUtils.getHorizontalFacing(net.minecraft.world.phys.Vec3.atCenterOf(targetWorkStationBase)
+                            .subtract(targetVillager.position()));
             BlockPos testPos = targetWorkStationBase.offset(0, 1, 0).relative(lastDirection);
             BlockState testState = mc.level.getBlockState(testPos);
             if (!testState
@@ -619,26 +623,27 @@ public class AutoLibrarian extends BaseModule {
             BlockPos targetWorkSpace = targetWorkStationBase.offset(0, 1, 0);
             Vec3 playerVec = mc.player.position();
 
-            Direction lastDirection = MathUtils.getHorizontalFacing(
-                    targetWorkStationBase.getCenter().subtract(targetVillager.position()));
+            Direction lastDirection =
+                    MathUtils.getHorizontalFacing(net.minecraft.world.phys.Vec3.atCenterOf(targetWorkStationBase)
+                            .subtract(targetVillager.position()));
             Direction leftPos = lastDirection.getClockWise();
             Direction rightPos = lastDirection.getCounterClockWise();
 
             BlockPos leftBp = targetWorkSpace.relative(leftPos);
             BlockPos rightBp = targetWorkSpace.relative(rightPos);
-            Vec3 leftCorner = leftBp.getBottomCenter()
+            Vec3 leftCorner = net.minecraft.world.phys.Vec3.atBottomCenterOf(leftBp)
                     .relative(lastDirection.getOpposite(), 0.2)
                     .relative(rightPos, 0.15);
-            Vec3 rightCorner = rightBp.getBottomCenter()
+            Vec3 rightCorner = net.minecraft.world.phys.Vec3.atBottomCenterOf(rightBp)
                     .relative(lastDirection.getOpposite(), 0.23)
                     .relative(leftPos, 0.15);
-            if (MathUtils.isInBox(leftBp.getCenter(), playerVec, 0.75)) {
+            if (MathUtils.isInBox(net.minecraft.world.phys.Vec3.atCenterOf(leftBp), playerVec, 0.75)) {
                 if (MathUtils.isInBox(leftCorner, playerVec, 0.05)) {
                     return null;
                 }
                 return leftCorner.relative(lastDirection.getOpposite(), 0.5);
 
-            } else if (MathUtils.isInBox(rightBp.getCenter(), playerVec, 0.75)) {
+            } else if (MathUtils.isInBox(net.minecraft.world.phys.Vec3.atCenterOf(rightBp), playerVec, 0.75)) {
 
                 if (MathUtils.isInBox(rightCorner, playerVec, 0.05)) {
                     return null;
@@ -646,8 +651,10 @@ public class AutoLibrarian extends BaseModule {
                 return rightCorner.relative(lastDirection.getOpposite(), 0.5);
             }
 
-            Vec3 leftGoal = leftBp.getBottomCenter().relative(lastDirection, 0.8);
-            Vec3 rightGoal = rightBp.getBottomCenter().relative(lastDirection, 0.8);
+            Vec3 leftGoal =
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(leftBp).relative(lastDirection, 0.8);
+            Vec3 rightGoal =
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(rightBp).relative(lastDirection, 0.8);
             if (MathUtils.isInBox(leftGoal, playerVec, 0.2)) {
                 return leftCorner;
             } else if (MathUtils.isInBox(rightGoal, playerVec, 0.2)) {
@@ -659,8 +666,10 @@ public class AutoLibrarian extends BaseModule {
             double captureRangeSq = 1.5 * 1.5;
 
             if (leftDistance > captureRangeSq && rightDistance > captureRangeSq) {
-                if (MathUtils.isInBox(targetWorkStationBase.getCenter(), mc.player.position(), 2.5)) {
-                    return targetWorkStationBase.getBottomCenter().add(0, 1, 0);
+                if (MathUtils.isInBox(
+                        net.minecraft.world.phys.Vec3.atCenterOf(targetWorkStationBase), mc.player.position(), 2.5)) {
+                    return net.minecraft.world.phys.Vec3.atBottomCenterOf(targetWorkStationBase)
+                            .add(0, 1, 0);
                 }
                 return null;
             }

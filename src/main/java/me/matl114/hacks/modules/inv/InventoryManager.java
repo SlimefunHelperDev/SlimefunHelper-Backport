@@ -77,7 +77,7 @@ public class InventoryManager extends BaseModule {
             return null;
         }
         AbstractContainerScreen<?> nowScreen = currentOpenScreen;
-        if (nowScreen == null && Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> handled) {
+        if (nowScreen == null && Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> handled) {
             nowScreen = handled;
         }
         return nowScreen instanceof CreativeModeInventoryScreen ? null : nowScreen;

@@ -37,8 +37,7 @@ public abstract class SoundSystemEvents {
     private SoundManager soundManager;
 
     @WrapOperation(
-            method =
-                    "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;",
+            method = "notifyListeners",
             at =
                     @At(
                             value = "INVOKE",
@@ -87,7 +86,7 @@ public abstract class SoundSystemEvents {
     @Unique
     private void onSoundPlayed(SoundInstance sound) {
         // need getSoundSet to initialize getSound , wtf mojang pieces of shit
-        WeighedSoundEvents weightedSoundSet = sound.resolve(this.soundManager);
+        WeighedSoundEvents weightedSoundSet = sound.getOrResolve(this.soundManager);
         if (weightedSoundSet == null) {
             return;
         }

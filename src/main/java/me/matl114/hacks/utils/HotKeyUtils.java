@@ -15,7 +15,7 @@ public class HotKeyUtils {
     private static final Minecraft mc = Minecraft.getInstance();
 
     public static boolean isValidState() {
-        if (mc.screen == null) {
+        if (mc.gui.screen() == null) {
             return true;
         }
         if (ModuleSettings.INSTANCE.shouldNotExecuteConditionHotkey()) {
@@ -25,10 +25,10 @@ public class HotKeyUtils {
     }
 
     public static boolean isValidNonInputState() {
-        if (mc.screen == null) {
+        if (mc.gui.screen() == null) {
             return true;
         }
-        if (mc.screen instanceof AbstractContainerScreen<?> handled) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> handled) {
             return !WidgetUtils.isInputing(handled.getFocused());
         }
         return false;

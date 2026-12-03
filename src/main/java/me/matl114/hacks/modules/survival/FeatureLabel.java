@@ -905,7 +905,7 @@ public class FeatureLabel extends BaseModule {
                     }
                     int chestColor = hasChestHistory(pos) ? openedColor : color;
                     boxCollector.submit(chestBox(pos), chestColor);
-                    tracerCollector.submit(pos.getCenter(), chestColor);
+                    tracerCollector.submit(net.minecraft.world.phys.Vec3.atCenterOf(pos), chestColor);
                 }
             }
         }

@@ -1187,7 +1187,14 @@ public class Misc extends BaseModule {
 
     public void onGodModeRelease() {
         if (!checkNull() && cachedGodTp != null) {
-            mc.getConnection().send(new ServerboundAcceptTeleportationPacket(cachedGodTp));
+            mc.getConnection()
+                    .send(new ServerboundAcceptTeleportationPacket(
+                            cachedGodTp,
+                            mc.player.getX(),
+                            mc.player.getY(),
+                            mc.player.getZ(),
+                            mc.player.getYRot(),
+                            mc.player.getXRot()));
         }
         cachedGodTp = null;
         pendingCache = false;

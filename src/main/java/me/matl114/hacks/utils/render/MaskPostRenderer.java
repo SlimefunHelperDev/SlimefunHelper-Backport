@@ -1,158 +1,60 @@
 package me.matl114.hacks.utils.render;
 
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.HashMap;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
-import java.util.Map;
-import java.util.OptionalInt;
-import me.matl114.plugins.MainPlugin;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
+import me.matl114.versioned.impl.Render_v26_1;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
 
+/** Submits captured model faces to Minecraft's 26.3 render collector. */
 public final class MaskPostRenderer {
-    private static final RenderPipeline CAPTURE =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-                    .withLocation(MainPlugin.identifier("pipeline/mask_capture"))
-                    .withFragmentShader(MainPlugin.identifier("core/mask_capture"))
-                    .withCull(false)
-                    .withDepthStencilState(java.util.Optional.empty())
-                    .build());
-    private static final RenderPipeline SOLID =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
-                    .withLocation(MainPlugin.identifier("pipeline/mask_solid"))
-                    .withCull(false)
-                    .withDepthStencilState(java.util.Optional.empty())
-                    .build());
-    private static final RenderPipeline FACE = postPipeline("pipeline/mask_face", "core/mask_face");
-    private static final RenderPipeline OUTLINE = postPipeline("pipeline/mask_outline", "core/mask_outline");
-
-    private final Map<Identifier, RenderType> texturedLayers = new HashMap<>();
-    private TextureTarget framebuffer;
-    private final OutputTarget target = new OutputTarget("model_mask", () -> framebuffer);
-    private RenderType solidLayer;
-
     public record Quad(Vec3[] vertices, float[] u, float[] v, Identifier texture) {}
-
-    private static RenderPipeline postPipeline(String location, String fragment) {
-        return RenderPipelines.register(RenderPipeline.builder()
-                .withLocation(MainPlugin.identifier(location))
-                .withVertexShader("core/screenquad")
-                .withFragmentShader(MainPlugin.identifier(fragment))
-                .withSampler("InSampler")
-                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withDepthStencilState(java.util.Optional.empty())
-                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
-                .build());
-    }
 
     public void draw(
             List<Quad> quads, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, int faceColor, int outlineColor) {
-        if (quads.isEmpty()) return;
-        Minecraft mc = Minecraft.getInstance();
-        int width = mc.getWindow().getWidth();
-        int height = mc.getWindow().getHeight();
-        if (width <= 0 || height <= 0) return;
-        ensureFramebuffer(width, height);
+        if (quads.isEmpty() || !Render_v26_1.hasCollector()) return;
+        SubmitNodeCollector collector = Render_v26_1.getCollector();
+        if (ARGB.alpha(faceColor) > 0) submitFaces(collector, quads, faceColor);
+        if (ARGB.alpha(outlineColor) > 0) submitOutlines(collector, quads, outlineColor);
+    }
 
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(framebuffer.getColorTexture(), 0);
-        RenderSystem.backupProjectionMatrix();
-        var modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.set(modelViewMatrix);
-        try {
-            RenderSystem.setProjectionMatrix(RenderSystem.getProjectionMatrixBuffer(), ProjectionType.PERSPECTIVE);
-            try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
-                MultiBufferSource.BufferSource consumers = MultiBufferSource.immediate(allocator);
-                for (Quad quad : quads) {
-                    RenderType layer = quad.texture() == null ? solidLayer : layer(quad.texture());
-                    VertexConsumer consumer = consumers.getBuffer(layer);
-                    for (int i = 0; i < 4; i++) {
-                        Vec3 vertex = quad.vertices()[i];
-                        consumer.addVertex((float) vertex.x, (float) vertex.y, (float) vertex.z);
-                        if (quad.texture() != null) consumer.setUv(quad.u()[i], quad.v()[i]);
-                        consumer.setColor(-1);
-                    }
+    private static void submitFaces(SubmitNodeCollector collector, List<Quad> quads, int color) {
+        for (Quad quad : quads) {
+            RenderType layer = quad.texture() == null
+                    ? Render_v26_1.QUADS
+                    : Render_v26_1.ENTITY_HIGHLIGHT_FACTORY.apply(quad.texture());
+            collector.submitCustomGeometry(new PoseStack(), layer, (pose, vertices) -> {
+                for (int i = 0; i < quad.vertices().length; i++) {
+                    Vec3 point = quad.vertices()[i];
+                    vertices.addVertex((float) point.x, (float) point.y, (float) point.z)
+                            .setColor(color);
+                    if (quad.texture() != null) vertices.setUv(quad.u()[i], quad.v()[i]);
                 }
-                consumers.endBatch();
+            });
+        }
+    }
+
+    private static void submitOutlines(SubmitNodeCollector collector, List<Quad> quads, int color) {
+        collector.submitCustomGeometry(new PoseStack(), Render_v26_1.LINES, (pose, vertices) -> {
+            for (Quad quad : quads) {
+                Vec3[] points = quad.vertices();
+                for (int i = 0; i < points.length; i++) {
+                    Vec3 from = points[i];
+                    Vec3 to = points[(i + 1) % points.length];
+                    vertices.addVertex((float) from.x, (float) from.y, (float) from.z)
+                            .setColor(color)
+                            .setNormal(0, 0, 1)
+                            .setLineWidth(2);
+                    vertices.addVertex((float) to.x, (float) to.y, (float) to.z)
+                            .setColor(color)
+                            .setNormal(0, 0, 1)
+                            .setLineWidth(2);
+                }
             }
-        } finally {
-            modelView.popMatrix();
-            RenderSystem.restoreProjectionMatrix();
-        }
-
-        if (ARGB.alpha(faceColor) > 0) composite(mc, FACE, faceColor);
-        if (ARGB.alpha(outlineColor) > 0) composite(mc, OUTLINE, outlineColor);
-    }
-
-    private void ensureFramebuffer(int width, int height) {
-        if (framebuffer == null) {
-            framebuffer = new TextureTarget("Model mask", width, height, false);
-            solidLayer = RenderType.create(
-                    "model_mask_solid",
-                    RenderSetup.builder(SOLID).setOutputTarget(target).createRenderSetup());
-        } else if (framebuffer.width != width || framebuffer.height != height) {
-            framebuffer.resize(width, height);
-        }
-    }
-
-    private RenderType layer(Identifier texture) {
-        return texturedLayers.computeIfAbsent(
-                texture,
-                id -> RenderType.create(
-                        "model_mask/" + id,
-                        RenderSetup.builder(CAPTURE)
-                                .withTexture("Sampler0", id)
-                                .setOutputTarget(target)
-                                .createRenderSetup()));
-    }
-
-    private void composite(Minecraft mc, RenderPipeline pipeline, int color) {
-        var slice = RenderSystem.getDynamicUniforms()
-                .writeTransform(
-                        new Matrix4f(),
-                        new Vector4f(
-                                ARGB.red(color) / 255.0F,
-                                ARGB.green(color) / 255.0F,
-                                ARGB.blue(color) / 255.0F,
-                                ARGB.alpha(color) / 255.0F),
-                        new Vector3f(),
-                        new Matrix4f());
-        try (RenderPass pass = RenderSystem.getDevice()
-                .createCommandEncoder()
-                .createRenderPass(
-                        () -> "Model mask composite",
-                        mc.getMainRenderTarget().getColorTextureView(),
-                        OptionalInt.empty())) {
-            pass.setPipeline(pipeline);
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("DynamicTransforms", slice);
-            pass.bindTexture(
-                    "InSampler",
-                    framebuffer.getColorTextureView(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.draw(0, 3);
-        }
+        });
     }
 }

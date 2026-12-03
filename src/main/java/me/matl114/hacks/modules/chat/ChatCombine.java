@@ -47,7 +47,7 @@ public class ChatCombine extends BaseModule {
         String rawString = ChatUtils.getOrderedTextString(text.getVisualOrderText());
         String rawId = RAW_ID_PREFIX + rawString;
 
-        ChatComponent hud = mc.gui.getChat();
+        ChatComponent hud = mc.gui.hud.getChat();
         ChatHudAccess hudAccess = hud == null ? null : ChatHudAccess.of(hud);
         int maxStack = 1;
         boolean matched = false;

@@ -304,7 +304,7 @@ public class InteractionTasks {
     }
 
     public static boolean checkPositionPlace(BlockPos pos, Direction face, Vec3 playerPos) {
-        Vec3 plateCenter = pos.getCenter().relative(face, 0.5d);
+        Vec3 plateCenter = net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(face, 0.5d);
         BlockState state = mc.level.getBlockState(pos);
         if (weirdBoxes.contains(state.getBlock()) || buggyBoxes.contains(state.getBlock())) {
             plateCenter = switch (face) {
@@ -350,8 +350,8 @@ public class InteractionTasks {
     }
 
     public static BlockHitResult createHitResult(BlockPos pos, Vec3 playerPos) {
-        Direction dir = Direction.getApproximateNearest(
-                        pos.getCenter().subtract(playerPos.add(0, mc.player.dimensions.eyeHeight(), 0)))
+        Direction dir = Direction.getApproximateNearest(net.minecraft.world.phys.Vec3.atCenterOf(pos)
+                        .subtract(playerPos.add(0, mc.player.dimensions.eyeHeight(), 0)))
                 .getOpposite();
         List<Direction> list = new ArrayList<>();
         list.add(dir);
@@ -365,14 +365,18 @@ public class InteractionTasks {
         for (var direction : list) {
             boolean checkInHead = checkInHead(pos, playerPos);
             if (checkInHead || checkPositionPlace(pos, dir, playerPos)) {
-                return new BlockHitResult(pos.getCenter().relative(direction, 0.5), direction, pos, checkInHead);
+                return new BlockHitResult(
+                        net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(direction, 0.5),
+                        direction,
+                        pos,
+                        checkInHead);
             }
         }
         return RaycastUtils.createHitResult(pos, dir);
     }
 
     public static BlockHitResult createHitResult(BlockPos pos, Direction blockFace) {
-        Vec3 endVec = pos.getCenter().relative(blockFace, 0.5);
+        Vec3 endVec = net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(blockFace, 0.5);
         return new BlockHitResult(endVec, blockFace, pos, checkInHead(pos, mc.player.position()));
     }
 
@@ -420,7 +424,7 @@ public class InteractionTasks {
                 order.add(direction);
             }
         }
-        Vec3 centerPos = blockPos.getCenter();
+        Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(blockPos);
         FlagEntry<BlockHitResult> result = null;
         BlockState currentState = mc.level.getBlockState(blockPos);
         if (enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced())) {
@@ -509,7 +513,7 @@ public class InteractionTasks {
                 order.add(direction);
             }
         }
-        Vec3 centerPos = blockPos.getCenter();
+        Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(blockPos);
         BlockState currentState = mc.level.getBlockState(blockPos);
         if (enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced())) {
             if (checkInteractRange(blockPos, playerPos)) {
@@ -883,7 +887,7 @@ public class InteractionTasks {
         } else if (block instanceof WallTorchBlock) {
             canUseAirPlace = enableAirPlace;
         }
-        Vec3 centerPos = targetPos.getCenter();
+        Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(targetPos);
         Vec3 playerFeetPos = mc.player.position();
         double interactRange = interactExtra.getBlockReachDistance();
         FlagEntry<BlockHitResult> result = null;
@@ -1098,7 +1102,7 @@ public class InteractionTasks {
         }
         // Match getPlaceSupportingResult: try every target hit before searching neighbors.
         BlockState currentState = mc.level.getBlockState(placeTargetBlock);
-        Vec3 centerPos = placeTargetBlock.getCenter();
+        Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(placeTargetBlock);
         if ((enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced()))
                 && checkInteractRange(placeTargetBlock, playerPos, range)
                 && (mc.player.isSecondaryUseActive()
@@ -1213,7 +1217,9 @@ public class InteractionTasks {
                             side = inside ? extension.getOpposite() : extension;
                         } else if (extension == Direction.UP) {
                             // Any face except UP extends upward; choose one facing the player's eyes.
-                            Vec3 view = mc.player.getEyePosition().subtract(interactPos.getCenter());
+                            Vec3 view = mc.player
+                                    .getEyePosition()
+                                    .subtract(net.minecraft.world.phys.Vec3.atCenterOf(interactPos));
                             side = Direction.getApproximateNearest(view.x, Math.min(0.0, view.y), view.z);
                         } else if (extension == mc.player.getDirection()) {
                             side = Direction.UP;
@@ -1221,8 +1227,12 @@ public class InteractionTasks {
                             continue;
                         }
                     }
-                    BlockHitResult hit =
-                            new BlockHitResult(interactPos.getCenter().relative(side, 0.5), side, interactPos, inside);
+                    BlockHitResult hit = new BlockHitResult(
+                            net.minecraft.world.phys.Vec3.atCenterOf(interactPos)
+                                    .relative(side, 0.5),
+                            side,
+                            interactPos,
+                            inside);
                     if (!enablePositionPlace && !checkPositionPlace(hit)) {
                         continue;
                     }
@@ -1427,7 +1437,7 @@ public class InteractionTasks {
 
     private static Vec3 getDirectReplacingHitPos(
             BlockPos placeTargetBlock, BlockState currentState, BlockState targetState, Direction side) {
-        Vec3 hitPos = placeTargetBlock.getCenter().relative(side, 0.5D);
+        Vec3 hitPos = net.minecraft.world.phys.Vec3.atCenterOf(placeTargetBlock).relative(side, 0.5D);
         if (!(currentState.getBlock() instanceof SlabBlock)
                 || !currentState.is(targetState.getBlock())
                 || !side.getAxis().isHorizontal()) {
@@ -1494,7 +1504,8 @@ public class InteractionTasks {
             } else {
                 continue;
             }
-            Vec3 facingDirection = interactPos.getCenter().subtract(eyePos);
+            Vec3 facingDirection =
+                    net.minecraft.world.phys.Vec3.atCenterOf(interactPos).subtract(eyePos);
 
             if (new Vec3(direction.getUnitVec3i()).dot(facingDirection) > 0) {
                 continue;

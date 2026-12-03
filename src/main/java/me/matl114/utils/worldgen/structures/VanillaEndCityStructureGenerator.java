@@ -15,10 +15,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.TheEndBiomeSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
@@ -42,7 +44,8 @@ final class VanillaEndCityStructureGenerator {
         Holder<NoiseGeneratorSettings> settings =
                 registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.END);
         RandomState noiseConfig =
-                RandomState.create(settings.value(), registries.lookupOrThrow(Registries.NOISE), seed);
+                RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings.value());
+        Climate.Sampler climateSampler = noiseConfig.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
         NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomeSource, settings);
         LevelHeightAccessor heightLimit = LevelHeightAccessor.create(-64, 384);
         ChunkPos chunk = new ChunkPos(Math.toIntExact(candidate.chunkX()), Math.toIntExact(candidate.chunkZ()));
@@ -54,6 +57,7 @@ final class VanillaEndCityStructureGenerator {
                 registries,
                 generator,
                 biomeSource,
+                climateSampler,
                 noiseConfig,
                 DefaultStructureTemplateResources.templates(),
                 seed,

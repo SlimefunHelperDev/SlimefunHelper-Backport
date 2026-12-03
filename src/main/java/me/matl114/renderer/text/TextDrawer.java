@@ -1,15 +1,14 @@
 package me.matl114.renderer.text;
 
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.gui.Font.PreparedText;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Matrix4f;
 
 public interface TextDrawer {
     int fontHeight();
@@ -59,8 +58,8 @@ public interface TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light);
@@ -71,8 +70,8 @@ public interface TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light);
@@ -83,8 +82,8 @@ public interface TextDrawer {
             float y,
             int color,
             boolean shadow,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             DisplayMode layerType,
             int backgroundColor,
             int light);
@@ -95,57 +94,9 @@ public interface TextDrawer {
             float y,
             int color,
             int outlineColor,
-            Matrix4f matrix,
-            MultiBufferSource vertexConsumers,
+            PoseStack matrices,
+            SubmitNodeCollector collector,
             int light);
-
-    default void draw(
-            FormattedCharSequence text,
-            float x,
-            float y,
-            int color,
-            boolean shadow,
-            Matrix4f matrix,
-            DisplayMode layerType,
-            int backgroundColor,
-            int light) {
-        try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
-            MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(allocator);
-            draw(text, x, y, color, shadow, matrix, immediate, layerType, backgroundColor, light);
-            immediate.endBatch();
-        }
-    }
-
-    default void draw(
-            String text,
-            float x,
-            float y,
-            int color,
-            boolean shadow,
-            Matrix4f matrix,
-            DisplayMode layerType,
-            int backgroundColor,
-            int light) {
-        if (text == null) return;
-        try (ByteBufferBuilder allocator = new ByteBufferBuilder(4096)) {
-            MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(allocator);
-            draw(text, x, y, color, shadow, matrix, immediate, layerType, backgroundColor, light);
-            immediate.endBatch();
-        }
-    }
-
-    default void draw(
-            Component text,
-            float x,
-            float y,
-            int color,
-            boolean shadow,
-            Matrix4f matrix,
-            DisplayMode layerType,
-            int backgroundColor,
-            int light) {
-        draw(text.getVisualOrderText(), x, y, color, shadow, matrix, layerType, backgroundColor, light);
-    }
 
     float getWrappedLinesHeight(FormattedText text, int maxWidth);
 

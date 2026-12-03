@@ -23,10 +23,18 @@ public abstract class DrawContextEvents {
             int y,
             ClientTooltipPositioner positioner,
             @org.jspecify.annotations.Nullable Identifier texture,
+            boolean extraSpaceAfterFirstLine,
             Operation<Void> original) {
         TooltipsRender tooltipRender = new TooltipsRender(
                 VDrawContext.of((GuiGraphicsExtractor) (Object) this), components, x, y, positioner, texture);
         RenderListener.getRenderTooltipEvent().broadcast(tooltipRender);
-        original.call(textRenderer, components, tooltipRender.x, tooltipRender.y, positioner, texture);
+        original.call(
+                textRenderer,
+                components,
+                tooltipRender.x,
+                tooltipRender.y,
+                positioner,
+                texture,
+                extraSpaceAfterFirstLine);
     }
 }

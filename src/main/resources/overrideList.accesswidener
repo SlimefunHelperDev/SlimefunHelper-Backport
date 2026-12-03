@@ -4,7 +4,6 @@ accessible	method	net/minecraft/client/multiplayer/ClientLevel	getBlockStatePred
 accessible	method	net/minecraft/client/multiplayer/MultiPlayerGameMode	startPrediction	(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;)V
 accessible	method	net/minecraft/world/phys/shapes/VoxelShape	getCoords	(Lnet/minecraft/core/Direction$Axis;)Lit/unimi/dsi/fastutil/doubles/DoubleList;
 accessible	field	net/minecraft/nbt/CompoundTag	tags	Ljava/util/Map;
-accessible	field	net/minecraft/network/chat/TextColor	LEGACY_FORMAT_TO_COLOR	Ljava/util/Map;
 accessible	method	net/minecraft/resources/Identifier	<init>	(Ljava/lang/String;Ljava/lang/String;)V
 accessible	field	net/minecraft/world/item/component/CustomData	tag	Lnet/minecraft/nbt/CompoundTag;
 accessible	field	net/minecraft/world/item/ItemStack	components	Lnet/minecraft/core/component/PatchedDataComponentMap;
@@ -16,16 +15,11 @@ accessible	method	net/minecraft/nbt/CompoundTag	<init>	(Ljava/util/Map;)V
 accessible	field	net/minecraft/client/gui/components/MultilineTextField	selectCursor	I
 accessible	method	net/minecraft/core/component/DataComponentPatch	<init>	(Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;)V
 accessible	field	net/minecraft/client/renderer/GameRenderer	renderBuffers	Lnet/minecraft/client/renderer/RenderBuffers;
-accessible	field	net/minecraft/client/Minecraft	clientLevelTeardownInProgress	Z
+accessible	field	net/minecraft/client/gui/Gui	clientLevelTeardownInProgress	Z
 accessible	field	net/minecraft/world/entity/LivingEntity	DATA_LIVING_ENTITY_FLAGS	Lnet/minecraft/network/syncher/EntityDataAccessor;
-accessible	class	net/minecraft/world/entity/InterpolationHandler$InterpolationData
-accessible	field	net/minecraft/world/entity/InterpolationHandler	interpolationData	Lnet/minecraft/world/entity/InterpolationHandler$InterpolationData;
-accessible	field	net/minecraft/world/entity/InterpolationHandler	previousTickPosition	Lnet/minecraft/world/phys/Vec3;
-accessible	field	net/minecraft/world/entity/InterpolationHandler$InterpolationData	steps	I
 accessible	method	net/minecraft/world/entity/Entity	collide	(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;
 accessible	method	net/minecraft/world/entity/Entity	maybeBackOffFromEdge	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/MoverType;)Lnet/minecraft/world/phys/Vec3;
 accessible	method	net/minecraft/world/entity/player/Player	maybeBackOffFromEdge	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/MoverType;)Lnet/minecraft/world/phys/Vec3;
-accessible	method	net/minecraft/world/entity/Entity	collectColliders	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Ljava/util/List;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;
 accessible	method	net/minecraft/world/entity/Entity	collideWithShapes	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;
 accessible	method	net/minecraft/world/level/block/state/BlockBehaviour	getCollisionShape	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;
 accessible	field	net/minecraft/world/phys/shapes/OffsetDoubleList	offset	D
@@ -46,7 +40,6 @@ accessible	field	net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunk
 accessible	field	net/minecraft/client/gui/components/AbstractScrollArea	scrolling	Z
 accessible	field	net/minecraft/network/Connection	channel	Lio/netty/channel/Channel;
 accessible	field	net/minecraft/client/MouseHandler	activeButton	Lnet/minecraft/client/input/MouseButtonInfo;
-accessible	method	net/minecraft/client/MouseHandler	simulateRightClick	(Lnet/minecraft/client/input/MouseButtonInfo;Z)Lnet/minecraft/client/input/MouseButtonInfo;
 accessible	field	net/minecraft/client/MouseHandler	lastClick	Lnet/minecraft/client/MouseHandler$LastClick;
 accessible	class	net/minecraft/client/MouseHandler$LastClick
 accessible	field	net/minecraft/client/MouseHandler	lastClickButton	I
@@ -80,15 +73,12 @@ accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	display
 accessible	field	net/minecraft/world/entity/Entity	wasTouchingWater	Z
 accessible	field	net/minecraft/world/entity/Entity	wasEyeInWater	Z
 accessible	field	net/minecraft/world/inventory/AbstractContainerMenu	stateId	I
-accessible	method	net/minecraft/world/entity/LivingEntity	collectEquipmentChanges	()Ljava/util/Map;
 accessible	method	net/minecraft/world/item/enchantment/effects/EnchantmentAttributeEffect	makeAttributeMap	(ILnet/minecraft/world/entity/EquipmentSlot;)Lcom/google/common/collect/HashMultimap;
 accessible	method	net/minecraft/world/entity/animal/allay/Allay	canDuplicate	()Z
 accessible	method	net/minecraft/world/entity/animal/feline/Ocelot	isTrusting	()Z
 accessible	field	net/minecraft/client/KeyMapping	clickCount	I
-accessible	field	net/minecraft/client/Minecraft	particleResources	Lnet/minecraft/client/particle/ParticleResources;
 accessible	field	net/minecraft/client/particle/ParticleResources	spriteSets	Ljava/util/Map;
 accessible	class	net/minecraft/client/particle/ParticleResources$MutableSpriteSet
-accessible	field	net/minecraft/world/level/storage/loot/predicates/CompositeLootItemCondition	terms	Ljava/util/List;
 accessible	method	net/minecraft/world/entity/LivingEntity	checkTotemDeathProtection	(Lnet/minecraft/world/damagesource/DamageSource;)Z
 accessible	method	net/minecraft/world/entity/player/Player	createAttackSource	(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/damagesource/DamageSource;
 accessible	field	net/minecraft/world/entity/Entity	stuckSpeedMultiplier	Lnet/minecraft/world/phys/Vec3;

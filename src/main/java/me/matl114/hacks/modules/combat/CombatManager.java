@@ -45,7 +45,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.EndCrystalItem;
@@ -145,7 +144,9 @@ public class CombatManager extends BaseModule {
                 this::onDamagePacket);
         registerListener(
                 Listener.getPacketPreHandlePoint().getChannel(ClientboundExplodePacket.class), this::onExplosionPacket);
-        registerListener(Listener.getEntityRemoveListener().getChannel(EntityType.END_CRYSTAL), this::onEntityRemoval);
+        registerListener(
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.END_CRYSTAL),
+                this::onEntityRemoval);
         registerListener(Listener.getPostPlayerUseItemOnBlock(), this::onPlayerPlaceCrystalOnBlock);
     }
 
@@ -323,7 +324,8 @@ public class CombatManager extends BaseModule {
         if (shape.isEmpty()) return true;
         AABB shapeBox = shape.bounds();
         for (var pending : pendingCrystalSummons) {
-            Vec3 crystalBottom = pending.val().getBottomCenter().add(0, 1, 0);
+            Vec3 crystalBottom = net.minecraft.world.phys.Vec3.atBottomCenterOf(pending.val())
+                    .add(0, 1, 0);
             AABB expectingBox = new AABB(
                     crystalBottom.x - 1,
                     crystalBottom.y,
@@ -380,7 +382,8 @@ public class CombatManager extends BaseModule {
             return result.get();
         }
         for (var re : pendingCrystalSummons) {
-            Vec3 center = re.val().getBottomCenter().add(0, 1, 0);
+            Vec3 center =
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(re.val()).add(0, 1, 0);
             AABB summonBox = new AABB(center.x - 1, center.y, center.z - 1, center.x + 1, center.y + 2, center.z + 1);
             if (summonBox.intersects(crystalEntityBox)) {
                 CrystalResult result2 = new PendingCrystal(re.val());
@@ -559,7 +562,7 @@ public class CombatManager extends BaseModule {
         if (checkNull()) return;
         BlockPos explosionBlock = BlockPos.containing(event.context.center());
         BlockState explosionState = mc.level.getBlockState(explosionBlock);
-        boolean centeredExplosion = Objects.equals(event.context.center(), explosionBlock.getCenter());
+        boolean centeredExplosion = Objects.equals(event.context.center(), Vec3.atCenterOf(explosionBlock));
         boolean respawnAnchor = centeredExplosion && explosionState.getBlock() instanceof RespawnAnchorBlock;
         boolean bed = centeredExplosion && explosionState.getBlock() instanceof BedBlock;
         float radius = event.context.radius();
@@ -752,8 +755,8 @@ public class CombatManager extends BaseModule {
                 minPos.getY() + 32,
                 minPos.getZ() + 32);
         trackedEndCrystals.clear();
-        trackedEndCrystals.addAll(
-                mc.level.getEntities(EntityType.END_CRYSTAL, currentTrackedBox, Predicates.alwaysTrue()));
+        trackedEndCrystals.addAll(mc.level.getEntities(
+                net.minecraft.world.entity.EntityTypes.END_CRYSTAL, currentTrackedBox, Predicates.alwaysTrue()));
     }
 
     public void onChunkData(Event<ChunkPos> event) {

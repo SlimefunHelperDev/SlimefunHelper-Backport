@@ -37,7 +37,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -123,7 +122,7 @@ public class AutoSlab extends BaseModule {
     {
         for (var re : BuiltInRegistries.BLOCK) {
             try {
-                if (re.defaultBlockState().isValidSpawn(null, null, EntityType.CREEPER)) {
+                if (re.defaultBlockState().isValidSpawn(null, null, net.minecraft.world.entity.EntityTypes.CREEPER)) {
                     canSpawnOnBlocks.add(re);
                 }
             } catch (Throwable e) {
@@ -169,7 +168,11 @@ public class AutoSlab extends BaseModule {
                         } catch (Throwable e) {
                         }
                         if (!NaturalSpawner.isValidEmptySpawnBlock(
-                                null, null, state, state.getFluidState(), EntityType.CREEPER)) {
+                                null,
+                                null,
+                                state,
+                                state.getFluidState(),
+                                net.minecraft.world.entity.EntityTypes.CREEPER)) {
                             availableBlocks.add(re);
                         }
                     }
@@ -213,7 +216,7 @@ public class AutoSlab extends BaseModule {
             BlockPos testPos = pos.offset(re);
             BlockState testState = mc.level.getBlockState(testPos);
             if (testState.isAir() || testState.liquid() || testState.canBeReplaced()) {
-                if (WorldUtils.canEntitySpawnAt(mc.level, testPos, EntityType.CREEPER)) {
+                if (WorldUtils.canEntitySpawnAt(mc.level, testPos, net.minecraft.world.entity.EntityTypes.CREEPER)) {
                     boxCollector.submit(new AABB(testPos), color.get().withAlpha(255));
                     fillBlockPoses.add(testPos);
                 }

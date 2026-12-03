@@ -21,7 +21,6 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.resources.Identifier;
@@ -124,7 +123,7 @@ public class PacketHelper {
         mc.gameMode.startPrediction(mc.level, (seq) -> {
             var packet = new ServerboundUseItemOnPacket(
                     offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, hitResult, seq);
-            if (packet instanceof PlayerInteractBlockC2SPacketAccess access) {
+            if ((Object) packet instanceof PlayerInteractBlockC2SPacketAccess access) {
                 access.setUseContext(new PlayerInteractBlockC2SPacketAccess.UseContext(
                         mc.player
                                 .getItemInHand(offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND)
@@ -184,8 +183,10 @@ public class PacketHelper {
     }
 
     public static void sendSwingHand(boolean offhand) {
-        mc.getConnection()
-                .send(new ServerboundSwingPacket(offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND));
+        if (mc.player != null) {
+            me.matl114.utils.SwingUtils.swing(
+                    mc.player, offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        }
     }
 
     public static void startMine(Object pos, Object direction) {}

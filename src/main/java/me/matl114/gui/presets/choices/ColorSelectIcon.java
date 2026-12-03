@@ -25,9 +25,8 @@ public class ColorSelectIcon extends BoxElement {
     static {
         List<TextColor> colors = new ArrayList<TextColor>();
         for (var formatColor : ChatFormatting.values()) {
-            if (formatColor.isColor()) {
-                colors.add(TextColor.fromLegacyFormat(formatColor));
-            }
+            TextColor color = TextColor.fromLegacyFormat(formatColor);
+            if (color != null) colors.add(color);
         }
         colors.sort(Comparator.comparingInt(TextColor::getValue));
         FORMAT_COLORS = colors.toArray(TextColor[]::new);

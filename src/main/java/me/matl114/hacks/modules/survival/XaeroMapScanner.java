@@ -261,8 +261,9 @@ public class XaeroMapScanner extends BaseModule {
         @Override
         public BlockPos tickGoal(BlockPos lastGoal, ChunkPos chunkPos) {
             if (lastDirection == null && lastGoal != null) {
-                lastDirection =
-                        lastGoal.getCenter().subtract(mc.player.position()).with(Direction.Axis.Y, 0);
+                lastDirection = net.minecraft.world.phys.Vec3.atCenterOf(lastGoal)
+                        .subtract(mc.player.position())
+                        .with(Direction.Axis.Y, 0);
             }
             Set<ChunkPos> chunkWithLavaColumns =
                     new HashSet<>(extractNearbyHighlightsLavaColumn(lavaColumns.lavaColumnsCache.get(), chunkPos));
@@ -296,13 +297,13 @@ public class XaeroMapScanner extends BaseModule {
                 if (lastGoal != null) {
                     if (lastDirection != null) {
                         return BlockPos.containing(mc.player.position().add(lastDirection.scale(goalDistance())));
-                    } else if (lastGoal.getCenter()
+                    } else if (net.minecraft.world.phys.Vec3.atCenterOf(lastGoal)
                                     .subtract(mc.player.position())
                                     .horizontalDistanceSqr()
                             > MathUtils.s2(minDistance())) {
                         return lastGoal;
                     } else {
-                        Vec3 direction = lastGoal.getCenter()
+                        Vec3 direction = net.minecraft.world.phys.Vec3.atCenterOf(lastGoal)
                                 .subtract(mc.player.position())
                                 .with(Direction.Axis.Y, 0)
                                 .normalize();
@@ -329,7 +330,8 @@ public class XaeroMapScanner extends BaseModule {
                 if (lastDirection != null) {
                     currentDirection = lastDirection;
                 } else if (lastGoal != null) {
-                    Vec3 delta = lastGoal.getCenter().subtract(playerPos);
+                    Vec3 delta =
+                            net.minecraft.world.phys.Vec3.atCenterOf(lastGoal).subtract(playerPos);
                     delta = new Vec3(delta.x, 0, delta.z);
                     if (delta.lengthSqr() > EPS) {
                         currentDirection = delta.normalize();

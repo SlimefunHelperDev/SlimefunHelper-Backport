@@ -102,7 +102,7 @@ public class ChatTools extends BaseModule {
     }
 
     public void onRemoveCommandPrefix() {
-        if (mc.screen instanceof ChatScreen chatScreen) {
+        if (mc.gui.screen() instanceof ChatScreen chatScreen) {
             if (chatScreen.getFocused() instanceof EditBox widget
                     && widget.getValue().startsWith("/")) {
                 widget.setValue(widget.getValue().substring(1));
@@ -159,7 +159,7 @@ public class ChatTools extends BaseModule {
 
     @Nullable
     private EditBox findCurrentFocusing() {
-        if (mc.screen instanceof ChatScreen chat && chat.getFocused() instanceof EditBox textField) {
+        if (mc.gui.screen() instanceof ChatScreen chat && chat.getFocused() instanceof EditBox textField) {
             return textField;
         } else if (basicSubScreenWidget != null
                 && basicSubScreenWidget.isSelected()
@@ -377,7 +377,7 @@ public class ChatTools extends BaseModule {
             } else {
                 delegateToolScreen.setContentDelegate(null);
             }
-            if (mc.screen instanceof ChatScreen chat) {
+            if (mc.gui.screen() instanceof ChatScreen chat) {
                 ScreenAccess access = ScreenAccess.of(chat);
                 // do not make concurrent modification
                 Tasks.scheduleDelayed(
@@ -428,10 +428,10 @@ public class ChatTools extends BaseModule {
                 && mc.player != null
                 && mc.level != null
                 && event.context == null
-                && mc.screen != null
-                && mc.screen.getClass() == ChatScreen.class
+                && mc.gui.screen() != null
+                && mc.gui.screen().getClass() == ChatScreen.class
                 && ScreenUtils.hasEnterDown()) {
-            ChatScreenAccess access = ChatScreenAccess.of((ChatScreen) mc.screen);
+            ChatScreenAccess access = ChatScreenAccess.of((ChatScreen) mc.gui.screen());
             access.resetMessageHistoryIndex();
             event.cancel();
         }

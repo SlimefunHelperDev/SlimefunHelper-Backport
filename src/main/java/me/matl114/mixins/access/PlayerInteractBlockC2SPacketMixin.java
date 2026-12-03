@@ -26,7 +26,7 @@ public abstract class PlayerInteractBlockC2SPacketMixin implements PlayerInterac
 
     @Override
     @Mutable
-    @Accessor("blockHit")
+    @Accessor("hitResult")
     public abstract void setBlockHitResult(BlockHitResult blockHitResult);
 
     @Override

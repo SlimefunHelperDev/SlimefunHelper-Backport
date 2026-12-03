@@ -35,6 +35,6 @@ public interface PlayerInteractBlockC2SPacketAccess {
     }
 
     static PlayerInteractBlockC2SPacketAccess of(ServerboundUseItemOnPacket packet) {
-        return (PlayerInteractBlockC2SPacketAccess) packet;
+        return (PlayerInteractBlockC2SPacketAccess) (Object) packet;
     }
 }

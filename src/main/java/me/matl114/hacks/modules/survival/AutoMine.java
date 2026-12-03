@@ -39,7 +39,6 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -332,7 +331,7 @@ public class AutoMine extends BaseModule {
         if (routeIndex >= route.size()) {
             return true;
         }
-        return mc.player.position().distanceToSqr(route.get(routeIndex).getCenter())
+        return mc.player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(route.get(routeIndex)))
                 > MathUtils.s2(collectEnterDistance.get());
     }
 
@@ -344,7 +343,8 @@ public class AutoMine extends BaseModule {
             AABB box = mc.player
                     .getBoundingBox()
                     .inflate(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
-            for (ItemEntity item : mc.level.getEntities(EntityType.ITEM, box, this::isCollectibleDrop)) {
+            for (ItemEntity item :
+                    mc.level.getEntities(net.minecraft.world.entity.EntityTypes.ITEM, box, this::isCollectibleDrop)) {
                 lockedCollectDrops.add(item.getUUID());
             }
         }
@@ -434,7 +434,7 @@ public class AutoMine extends BaseModule {
                 .inflate(collectSearchRadius.get(), SEARCH_VERTICAL_MARGIN, collectSearchRadius.get());
         return mc
                 .level
-                .getEntities(EntityType.ITEM, box, item -> {
+                .getEntities(net.minecraft.world.entity.EntityTypes.ITEM, box, item -> {
                     if (!isCollectibleDrop(item)) {
                         return false;
                     }
@@ -556,7 +556,9 @@ public class AutoMine extends BaseModule {
     }
 
     private boolean isNear(BlockPos pos, double distance) {
-        return pos != null && mc.player.position().distanceToSqr(pos.getCenter()) <= MathUtils.s2(distance);
+        return pos != null
+                && mc.player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos))
+                        <= MathUtils.s2(distance);
     }
 
     {

@@ -292,7 +292,9 @@ public class MineBot extends BaseModule {
             return TickMineResult.STOP;
         }
         if (settings.rotate()) {
-            Vec3 facing = bp.getCenter().subtract(mc.player.getEyePosition()).normalize();
+            Vec3 facing = net.minecraft.world.phys.Vec3.atCenterOf(bp)
+                    .subtract(mc.player.getEyePosition())
+                    .normalize();
             Vec2 pitchYaw = EntityUtils.rotationToPitchYaw(facing);
             if (Math.abs(EntityUtils.getSafeYawDiff(mc.player.getYRot(), pitchYaw.y)) > 30) {
                 mc.player.setXRot(pitchYaw.x);
@@ -329,11 +331,11 @@ public class MineBot extends BaseModule {
             bestStack = InventoryUtils.getSelectedItem();
         }
         InvExtra.INSTANCE.swapItemToHand(bestStack.index(), false, settings.ghostHand());
-        Vec3 shouldFacing = bp.getCenter().subtract(mc.player.getEyePosition());
+        Vec3 shouldFacing = net.minecraft.world.phys.Vec3.atCenterOf(bp).subtract(mc.player.getEyePosition());
         Direction dir = Direction.getApproximateNearest(shouldFacing).getOpposite();
         mc.gameMode.continueDestroyBlock(bp, dir);
         if (settings.swingHand()) {
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
         }
 
         boolean miningComplete = mc.level.getBlockState(bp).isAir() || !mc.gameMode.isDestroying();

@@ -43,7 +43,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TrialSpawnerBlock;
 import net.minecraft.world.level.block.VaultBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
 import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
@@ -228,7 +227,8 @@ public class TrialInfoESP extends BaseModule {
                     Set<BlockPos> sets = new HashSet<>();
                     for (var blockEntities : ChunkAccess.of(chunk).blockEntityEntries()) {
                         var bt = blockEntities.getValue().getType();
-                        if (bt == BlockEntityType.VAULT || bt == BlockEntityType.TRIAL_SPAWNER) {
+                        if (bt == net.minecraft.world.level.block.entity.BlockEntityTypes.VAULT
+                                || bt == net.minecraft.world.level.block.entity.BlockEntityTypes.TRIAL_SPAWNER) {
                             sets.add(blockEntities.getKey());
                         }
                     }
@@ -325,7 +325,8 @@ public class TrialInfoESP extends BaseModule {
                         for (int i = 1; i < textLines.size(); i++) {
                             result = result.append(Component.literal("\n")).append(textLines.get(i));
                         }
-                        Vec3 textPos = bp.getCenter().add(0.0D, textOffset.get(), 0.0D);
+                        Vec3 textPos =
+                                net.minecraft.world.phys.Vec3.atCenterOf(bp).add(0.0D, textOffset.get(), 0.0D);
                         if (enable.get() && renderBlock) {
                             textCollector.submit(
                                     new RenderElements.Text(result, textPos, (float) textScale.get()),
@@ -337,7 +338,7 @@ public class TrialInfoESP extends BaseModule {
                         boxCollector2.submit(new AABB(bp), color.withAlpha(64));
                     }
                     if (enable.get() && renderBlock && tracingOption.line()) {
-                        traceCollector.submit(bp.getCenter(), color.withAlpha(255));
+                        traceCollector.submit(net.minecraft.world.phys.Vec3.atCenterOf(bp), color.withAlpha(255));
                     }
                 }
             }
@@ -357,7 +358,10 @@ public class TrialInfoESP extends BaseModule {
             BlockPos spawnerPos = holder.getMetadata().get(this, KEY_TRIAL_SPAWNER_POS);
             if (spawnerPos != null) {
                 lineRenderCollector.submit(
-                        List.of(spawnerPos.getCenter(), entity.getBoundingBox().getCenter()), color);
+                        List.of(
+                                net.minecraft.world.phys.Vec3.atCenterOf(spawnerPos),
+                                entity.getBoundingBox().getCenter()),
+                        color);
                 entityBoxCollector.submit(entity, color);
             }
         }
@@ -377,7 +381,8 @@ public class TrialInfoESP extends BaseModule {
         BlockPos nearestPos = null;
         double nearestDistanceSquared = 25.0D;
         for (BlockPos pos : activeSpawners) {
-            double distanceSquared = pos.getCenter().distanceToSqr(entity.position());
+            double distanceSquared =
+                    net.minecraft.world.phys.Vec3.atCenterOf(pos).distanceToSqr(entity.position());
             if (distanceSquared >= nearestDistanceSquared
                     || !(mc.level.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity trialSpawner)) {
                 continue;
@@ -433,7 +438,7 @@ public class TrialInfoESP extends BaseModule {
 
     private void highlightTrialKey(BlockPos spawnerPos, int color, TracingOption tracingOption) {
         AABB keyBox = new AABB(spawnerPos.above());
-        for (ItemEntity item : mc.level.getEntities(net.minecraft.world.entity.EntityType.ITEM, keyBox, entity -> {
+        for (ItemEntity item : mc.level.getEntities(net.minecraft.world.entity.EntityTypes.ITEM, keyBox, entity -> {
             ItemStack stack = entity.getItem();
             return stack.is(Items.TRIAL_KEY) || stack.is(Items.OMINOUS_TRIAL_KEY);
         })) {

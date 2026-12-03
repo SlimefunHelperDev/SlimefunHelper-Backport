@@ -297,7 +297,7 @@ public class AntiCrystal extends BaseModule {
                         .filter(s -> {
                             return ExplosionUtils.calculateExplosionRawDamage(
                                             10,
-                                            s.getBottomCenter(),
+                                            net.minecraft.world.phys.Vec3.atBottomCenterOf(s),
                                             mc.player.getBoundingBox(),
                                             ExplosionUtils.fromWorldWithOverrides(
                                                     mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),
@@ -310,7 +310,7 @@ public class AntiCrystal extends BaseModule {
                         .filter(s -> {
                             return ExplosionUtils.calculateExplosionRawDamage(
                                             10,
-                                            s.getBottomCenter(),
+                                            net.minecraft.world.phys.Vec3.atBottomCenterOf(s),
                                             mc.player.getBoundingBox(),
                                             ExplosionUtils.fromWorldWithOverrides(
                                                     mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),
@@ -347,7 +347,7 @@ public class AntiCrystal extends BaseModule {
                         BlockHitResult hitResult;
                         if (fabricatedPlace.get() && (!state.isAir() && !state.liquid())) {
                             hitResult = InteractionTasks.createHitResult(re, mc.player.position());
-                            Vec3 hitPoint = re.getBottomCenter()
+                            Vec3 hitPoint = net.minecraft.world.phys.Vec3.atBottomCenterOf(re)
                                     .add(
                                             hitResult.getDirection().getStepX() * -0.15,
                                             0,
@@ -439,7 +439,7 @@ public class AntiCrystal extends BaseModule {
                             .filter(s -> {
                                 return ExplosionUtils.calculateExplosionRawDamage(
                                                 10,
-                                                s.getBottomCenter(),
+                                                net.minecraft.world.phys.Vec3.atBottomCenterOf(s),
                                                 mc.player.getBoundingBox(),
                                                 ExplosionUtils.fromWorldWithOverrides(
                                                         mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),

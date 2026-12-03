@@ -23,7 +23,6 @@ import me.matl114.versioned.api.VItem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -178,8 +177,7 @@ public class SpearSwap extends BaseModule {
         if (piercing == null) {
             return false;
         }
-        mc.gameMode.piercingAttack(piercing);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        mc.gameMode.piercingAttack(spear.getAttackAnimation(), piercing);
         return true;
     }
 

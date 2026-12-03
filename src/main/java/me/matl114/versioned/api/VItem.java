@@ -7,7 +7,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.Map;
-import java.util.Optional;
 import javax.annotation.Nonnull;
 import me.matl114.versioned.impl.ItemUtils_v26_1;
 import net.minecraft.core.HolderLookup;
@@ -120,8 +119,7 @@ public interface VItem {
                         if (changes.isEmpty()) {
                             return DataComponentPatch.EMPTY;
                         } else {
-                            Reference2ObjectMap<DataComponentType<?>, Optional<?>> reference2ObjectMap =
-                                    new Reference2ObjectArrayMap<>(changes.size());
+                            DataComponentPatch.Builder patch = DataComponentPatch.builder();
                             var var2 = changes.entrySet().iterator();
 
                             while (var2.hasNext()) {
@@ -130,33 +128,30 @@ public interface VItem {
                                 // should be only used here
                                 if (type.type() != null) {
                                     if (type.removed()) {
-                                        reference2ObjectMap.put(type.type(), Optional.empty());
+                                        patch.remove((DataComponentType) type.type());
                                     } else {
-                                        reference2ObjectMap.put(type.type(), Optional.of(entry.getValue()));
+                                        patch.set((DataComponentType) type.type(), entry.getValue());
                                     }
                                 }
                             }
 
-                            return new DataComponentPatch(reference2ObjectMap);
+                            return patch.build();
                         }
                     },
                     (changes) -> {
-                        Reference2ObjectMap<ComponentChangesType, ?> reference2ObjectMap =
+                        Reference2ObjectMap<ComponentChangesType, Object> reference2ObjectMap =
                                 new Reference2ObjectArrayMap<>(changes.size());
-                        var var2 = changes.entrySet().iterator();
-
-                        while (var2.hasNext()) {
-                            Map.Entry<DataComponentType<?>, Optional<?>> entry = var2.next();
-                            DataComponentType<?> componentType = entry.getKey();
+                        var split = changes.split();
+                        for (var component : split.added()) {
+                            DataComponentType<?> componentType = component.type();
                             if (!componentType.isTransient()) {
-                                Optional<?> optional = entry.getValue();
-                                if (optional.isPresent()) {
-                                    ((Map) reference2ObjectMap)
-                                            .put(new ComponentChangesType(componentType, false), optional.get());
-                                } else {
-                                    ((Map) reference2ObjectMap)
-                                            .put(new ComponentChangesType(componentType, true), Unit.INSTANCE);
-                                }
+                                reference2ObjectMap.put(
+                                        new ComponentChangesType(componentType, false), component.value());
+                            }
+                        }
+                        for (DataComponentType<?> componentType : split.removed()) {
+                            if (!componentType.isTransient()) {
+                                reference2ObjectMap.put(new ComponentChangesType(componentType, true), Unit.INSTANCE);
                             }
                         }
 

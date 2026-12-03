@@ -60,7 +60,7 @@ public class ModuleSettings extends BaseModule {
             .build();
 
     public boolean shouldNotExecuteConditionHotkey() {
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             if (hotkeyPolicy.getValue() == HotkeyPolicy.RUN_IN_ALL_SCREEN) {
                 return false;
             }
@@ -83,10 +83,10 @@ public class ModuleSettings extends BaseModule {
     }
 
     public boolean shouldNotExecuteInInput() {
-        if (mc.screen instanceof ClassicClickGuiScreen clickGui) {
+        if (mc.gui.screen() instanceof ClassicClickGuiScreen clickGui) {
             return false;
         }
-        var focused = mc.screen.getFocused();
+        var focused = mc.gui.screen().getFocused();
 
         return WidgetUtils.isInputing(focused);
     }
@@ -97,7 +97,7 @@ public class ModuleSettings extends BaseModule {
         if (checkNull()) return;
         if (moduleToggleNotify.get()) {
             StringFormat format = result ? moduleOnNotifyFormat.get() : moduleOffNotify.get();
-            ChatHudAccess access = ChatHudAccess.of(mc.gui.getChat());
+            ChatHudAccess access = ChatHudAccess.of(mc.gui.hud.getChat());
             String uniqueId = TOGGLE_UNIQUE_ID + message;
             if (moduleToggleCompress.get()) {
                 access.clearUniqueMessages(uniqueId);

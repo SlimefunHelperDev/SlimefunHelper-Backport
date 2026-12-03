@@ -100,7 +100,10 @@ public class SearchLabel extends BaseModule {
                     searchControl.add("important-entities"), EntrySet.<EntityType<?>>parameter())
             .defaultValue(new EntrySet<>(
                     BuiltInRegistries.ENTITY_TYPE,
-                    List.of(EntityType.PLAYER, EntityType.CHEST_MINECART, EntityType.HOPPER_MINECART)))
+                    List.of(
+                            net.minecraft.world.entity.EntityTypes.PLAYER,
+                            net.minecraft.world.entity.EntityTypes.CHEST_MINECART,
+                            net.minecraft.world.entity.EntityTypes.HOPPER_MINECART)))
             .build();
 
     public final IntRef importantEntitiesCount = intBuilder(searchControl.add("entity-counts"))
@@ -111,7 +114,10 @@ public class SearchLabel extends BaseModule {
     public final NBTRef<EntrySet<EntityType<?>>> instantEntities = builder(
                     searchControl.add("instant-entities"), EntrySet.<EntityType<?>>parameter())
             .defaultValue(new EntrySet<>(
-                    BuiltInRegistries.ENTITY_TYPE, List.of(EntityType.MINECART, EntityType.HOPPER_MINECART)))
+                    BuiltInRegistries.ENTITY_TYPE,
+                    List.of(
+                            net.minecraft.world.entity.EntityTypes.MINECART,
+                            net.minecraft.world.entity.EntityTypes.HOPPER_MINECART)))
             .build();
 
     public final FlagRef labelInWorldMap = builder(searchControl.add("label-in-world-map"), Boolean.class)
@@ -291,9 +297,11 @@ public class SearchLabel extends BaseModule {
         registerListener(Listener.getServerEntitySpawnListener(), this::onEntitySpawn);
         registerListener(Listener.getChunkUpdateListener(), this::onChunkPostLoad);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.ITEM), this::handleItemEntityItemData);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.ITEM),
+                this::handleItemEntityItemData);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.ITEM_FRAME), this::handleItemFrameItemData);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.ITEM_FRAME),
+                this::handleItemFrameItemData);
     }
 
     ChunkPos lastChunkPos = null;
@@ -544,16 +552,16 @@ public class SearchLabel extends BaseModule {
             Blocks.CHISELED_TUFF,
             Blocks.CHISELED_TUFF_BRICKS,
             Blocks.TERRACOTTA,
-            Blocks.WHITE_TERRACOTTA,
-            Blocks.ORANGE_TERRACOTTA,
-            Blocks.BLUE_TERRACOTTA,
-            Blocks.LIGHT_BLUE_TERRACOTTA,
-            Blocks.RED_TERRACOTTA,
-            Blocks.YELLOW_TERRACOTTA,
-            Blocks.BROWN_TERRACOTTA,
-            Blocks.GRAY_TERRACOTTA,
-            Blocks.GREEN_TERRACOTTA,
-            Blocks.BLACK_TERRACOTTA,
+            Blocks.DYED_TERRACOTTA.white(),
+            Blocks.DYED_TERRACOTTA.orange(),
+            Blocks.DYED_TERRACOTTA.blue(),
+            Blocks.DYED_TERRACOTTA.lightBlue(),
+            Blocks.DYED_TERRACOTTA.red(),
+            Blocks.DYED_TERRACOTTA.yellow(),
+            Blocks.DYED_TERRACOTTA.brown(),
+            Blocks.DYED_TERRACOTTA.gray(),
+            Blocks.DYED_TERRACOTTA.green(),
+            Blocks.DYED_TERRACOTTA.black(),
             Blocks.OBSIDIAN,
             Blocks.CRYING_OBSIDIAN);
 

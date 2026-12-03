@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import me.matl114.utils.annotations.NeedTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
@@ -427,9 +428,7 @@ public class FarmingUtils {
 
     @NeedTest
     private static boolean canIncreaseComposterLevel(ItemStack stack) {
-        return stack != null
-                && ComposterBlock.COMPOSTABLES.containsKey(stack.getItem())
-                && ComposterBlock.COMPOSTABLES.getFloat(stack.getItem()) > 0.0F;
+        return stack != null && stack.has(DataComponents.COMPOSTABLE);
     }
 
     @NeedTest

@@ -1,6 +1,7 @@
 package me.matl114.versioned.impl;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import me.matl114.accessors.access.GuiTextRenderStateAccess;
 import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.utils.render.UV;
@@ -47,7 +48,6 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
             // Items are behind their durability bars and count text. NameTag's sprites do not overlap items.
             GuiRenderState state = this.guiRenderState;
             state.forEachItem(item -> renderItem(item, matrices));
-            Render_v26_1.getVCP().endBatch();
             state.forEachElement(simple -> renderSimple(simple, matrices), GuiRenderState.TraverseRange.ALL);
             state.forEachText(text -> renderText(text, matrices));
         } finally {
@@ -67,14 +67,8 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
             matrices.translate(item.x() + 8, item.y() + 8, 0);
             // Keep vanilla GUI display transforms while flattening the item onto the name tag.
             matrices.scale(16, -16, 0.016F);
-            item.itemStackRenderState().submit(matrices, Render_v26_1.QUEUE, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-            var vertices = Render_v26_1.getVCP();
-            var outlineVertices = Render_v26_1.getOutlineVCP();
-            for (var entry : Render_v26_1.QUEUE.getSubmitsPerOrder().values()) {
-                Render_v26_1.ITEM_RENDERER.renderSolid(entry, vertices, outlineVertices);
-                Render_v26_1.ITEM_RENDERER.renderTranslucent(entry, vertices, outlineVertices);
-                entry.clear();
-            }
+            item.itemStackRenderState()
+                    .submit(matrices, Render_v26_1.getCollector(), FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
         } finally {
             matrices.popPose();
         }
@@ -113,22 +107,23 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
     }
 
     private static void renderText(GuiTextRenderState text, PoseStack matrices) {
+        GuiTextRenderStateAccess state = (GuiTextRenderStateAccess) (Object) text;
         matrices.pushPose();
         try {
             matrices.translate(0, 0, 0.06F);
             matrices.mulPose(toMatrix4f(text.pose));
-            text.font.drawInBatch(
-                    text.text,
-                    text.x,
-                    text.y,
-                    text.color,
-                    text.dropShadow,
-                    matrices.last().pose(),
-                    Render_v26_1.getVCP(),
-                    DisplayMode.SEE_THROUGH,
-                    text.backgroundColor,
-                    FULL_BRIGHT);
-            Render_v26_1.getVCP().endBatch();
+            Render_v26_1.getCollector()
+                    .submitText(
+                            matrices,
+                            state.x(),
+                            state.y(),
+                            state.text(),
+                            state.dropShadow(),
+                            DisplayMode.SEE_THROUGH,
+                            FULL_BRIGHT,
+                            state.color(),
+                            state.backgroundColor(),
+                            0);
         } finally {
             matrices.popPose();
         }

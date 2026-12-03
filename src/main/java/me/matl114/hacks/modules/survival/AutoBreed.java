@@ -397,18 +397,18 @@ public class AutoBreed extends BaseModule {
             BlockPos north = new BlockPos(clamp(px, minX, maxX), standY, minZ - 1);
             BlockPos south = new BlockPos(clamp(px, minX, maxX), standY, maxZ + 1);
             BlockPos best = west;
-            double bestScore = west.getCenter().distanceToSqr(playerPos);
-            double eastScore = east.getCenter().distanceToSqr(playerPos);
+            double bestScore = net.minecraft.world.phys.Vec3.atCenterOf(west).distanceToSqr(playerPos);
+            double eastScore = net.minecraft.world.phys.Vec3.atCenterOf(east).distanceToSqr(playerPos);
             if (eastScore < bestScore) {
                 best = east;
                 bestScore = eastScore;
             }
-            double northScore = north.getCenter().distanceToSqr(playerPos);
+            double northScore = net.minecraft.world.phys.Vec3.atCenterOf(north).distanceToSqr(playerPos);
             if (northScore < bestScore) {
                 best = north;
                 bestScore = northScore;
             }
-            double southScore = south.getCenter().distanceToSqr(playerPos);
+            double southScore = net.minecraft.world.phys.Vec3.atCenterOf(south).distanceToSqr(playerPos);
             if (southScore < bestScore) {
                 best = south;
             }

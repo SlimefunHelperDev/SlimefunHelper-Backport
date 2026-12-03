@@ -405,7 +405,8 @@ public class RenderCollectors {
                     stack.pushPose();
                     try {
                         stack.translate(delta.x, delta.y, delta.z);
-                        stack.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0));
+                        stack.mulPose(new org.joml.Matrix4f()
+                                .rotation(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0)));
                         stack.scale(0.03125F * scale, 0.03125F * scale, 1);
                         List<Component> listText = ChatUtils.splitToMultiLineText(text, Integer.MAX_VALUE);
                         int index = 0;

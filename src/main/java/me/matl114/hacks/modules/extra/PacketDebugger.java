@@ -208,7 +208,7 @@ public class PacketDebugger extends BaseModule {
                 } else if (type instanceof ServerboundPlayerCommandPacket ccmd) {
                     debug("Send", simplifyId(type.type().id()), ccmd.getAction().name(), timeStr);
                 } else if (type instanceof ServerboundAcceptTeleportationPacket confirm) {
-                    debug("Send", simplifyId(type.type().id()), ", Id:", confirm.getId(), timeStr);
+                    debug("Send", simplifyId(type.type().id()), ", Id:", confirm.id(), timeStr);
                 } else if (type instanceof ServerboundPongPacket pong) {
                     debug("Send", simplifyId(type.type().id()), ", Id:", pong.getId(), timeStr);
                 } else if (type instanceof ServerboundUseItemOnPacket packet) {
@@ -217,7 +217,7 @@ public class PacketDebugger extends BaseModule {
                             simplifyId(type.type().id()),
                             ", Pos:",
                             ChatUtils.getDisplayedLocation(
-                                    Vec3.atLowerCornerOf(packet.getHitResult().getBlockPos())),
+                                    Vec3.atLowerCornerOf(packet.hitResult().getBlockPos())),
                             timeStr);
                 } else {
                     debug("Send", simplifyId(type.type().id()), timeStr);

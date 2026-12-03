@@ -673,7 +673,7 @@ public class PathManager extends BaseModule {
         RenderUtils.startDrawVirtual(event.context().stack());
         try {
             if (recordingSnapshot != null) {
-                Vec3 snapshotPos = recordingSnapshot.snapshotPos().getCenter();
+                Vec3 snapshotPos = net.minecraft.world.phys.Vec3.atCenterOf(recordingSnapshot.snapshotPos());
                 RenderUtils.drawOutlinedBox(
                         event.context().stack(),
                         snapshotPos.add(SNAPSHOT_RENDER_FROM),
@@ -688,7 +688,8 @@ public class PathManager extends BaseModule {
                 // title的高度是9 我们希望这个9在 0.75 ~ 1.0之间
                 // 我希望他看向我
                 float scaling = (float) delta.length();
-                stack.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0));
+                stack.mulPose(new org.joml.Matrix4f()
+                        .rotation(RenderUtils.getBillboardRotation(Display.BillboardConstraints.CENTER, 0, 0)));
                 stack.scale(0.002F * scaling, 0.002F * scaling, 1);
                 stack.translate(0, TextRenderers.getCompositeTextYOffset(), 0);
                 VRender.getInstance()
@@ -708,7 +709,7 @@ public class PathManager extends BaseModule {
                     for (var i = size - 1; i >= 0; --i) {
                         var bbb = lst.get(i);
 
-                        Vec3 ppp = bbb.getCenter();
+                        Vec3 ppp = net.minecraft.world.phys.Vec3.atCenterOf(bbb);
                         RenderUtils.drawOutlinedBox(
                                 event.context().stack(),
                                 ppp.add(SNAPSHOT_RENDER_FROM),
@@ -733,7 +734,7 @@ public class PathManager extends BaseModule {
     private void renderPathSegment(PoseStack matrices, List<BlockPos> path, Color color) {
         Vec3 lastPos = null;
         for (BlockPos pos : path) {
-            Vec3 pointPos = pos.getCenter();
+            Vec3 pointPos = net.minecraft.world.phys.Vec3.atCenterOf(pos);
             RenderUtils.drawOutlinedBox(
                     matrices, pointPos.add(SNAPSHOT_RENDER_FROM), pointPos.add(SNAPSHOT_RENDER_TO), color);
             if (lastPos != null) {
@@ -1394,8 +1395,8 @@ public class PathManager extends BaseModule {
                 if (lastPos != null && cut) {
                     double distance = lastPos.distSqr(pos);
                     if (distance > 25) {
-                        Vec3 vec3d1 = lastPos.getCenter();
-                        Vec3 vec3d2 = pos.getCenter();
+                        Vec3 vec3d1 = net.minecraft.world.phys.Vec3.atCenterOf(lastPos);
+                        Vec3 vec3d2 = net.minecraft.world.phys.Vec3.atCenterOf(pos);
                         Vec3 delta = vec3d2.subtract(vec3d1);
                         double len = delta.length();
                         delta = delta.normalize();

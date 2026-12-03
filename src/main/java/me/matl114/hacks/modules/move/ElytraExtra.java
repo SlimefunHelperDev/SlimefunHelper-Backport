@@ -70,7 +70,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityEvent;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
@@ -378,19 +377,22 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         super.registerAll();
         registerListener(Listener.getPlayerFallFlyingTick(), this::runElytraUnbreakable);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::handleEntityDataUpdate);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::handleEntityDataUpdate);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onLimitStartFallFlyingSpeed, Integer.MIN_VALUE);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onStartFallFlying);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundPlayerPositionPacket.class), this::onSetBack);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class), this::onUseFireworks);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.FIREWORK_ROCKET), this::onFireworkOwner);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET),
+                this::onFireworkOwner);
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundRemoveEntitiesPacket.class),
                 this::onFireworkRemovePacketPeek);
         registerListener(
-                Listener.getEntityRemoveListener().getChannel(EntityType.FIREWORK_ROCKET), this::onFireworkRemove);
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET),
+                this::onFireworkRemove);
         registerListener(Listener.getPlayerRespawnPoint(), this::onWorldSwitch);
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onPresetLoad);
 
@@ -929,7 +931,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     // 40-> offhand
                     submitDelay(stack.copyWithCount(1));
                     packet.cancel();
-                    NetworkUtils.restoreSequence(packet.context.getSequence());
+                    NetworkUtils.restoreSequence(packet.context.sequence());
                 }
             }
         }
@@ -1893,7 +1895,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (checkNull()) return;
         new HashSet<>(this.recordedWorldFireworkRockets)
                 .stream()
-                        .filter(s -> eventRemoval.context.getEntityIds().contains(s.getId()))
+                        .filter(s -> eventRemoval.context.entityIds().contains(s.getId()))
                         .forEach(this::onRemoveFirework);
     }
 
@@ -2223,7 +2225,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         int id = lastEntity.getId();
         ClientboundRemoveEntitiesPacket destroyS2C = null;
         if (packet instanceof ClientboundRemoveEntitiesPacket removeEntity) {
-            var intList = removeEntity.getEntityIds();
+            var intList = removeEntity.entityIds();
             if (intList.contains(id)) {
                 destroyS2C = removeEntity;
             } else {
@@ -2232,7 +2234,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         } else if (packet instanceof ClientboundBundlePacket bundlePacket) {
             for (var bundle : bundlePacket.subPackets()) {
                 if (bundle instanceof ClientboundRemoveEntitiesPacket removeEntity) {
-                    var intList = removeEntity.getEntityIds();
+                    var intList = removeEntity.entityIds();
                     if (intList.contains(id)) {
                         destroyS2C = removeEntity;
                         break;

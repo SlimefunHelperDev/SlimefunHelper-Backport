@@ -298,7 +298,9 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
         if (speed > 0.0F && ((Tasks.getTick() - failBreakStartTick - 1) * speed > 1.0F)) {
             return true;
         }
-        return minecraft.player != null && minecraft.player.position().distanceToSqr(destroyBlockPos.getCenter()) > 225;
+        return minecraft.player != null
+                && minecraft.player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(destroyBlockPos))
+                        > 225;
     }
 
     @Shadow
@@ -388,8 +390,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
         if (state.isAir() || state.liquid()) {
             return true;
         }
-        Vec3 shouldFacing = destroyBlockPos
-                .getCenter()
+        Vec3 shouldFacing = net.minecraft.world.phys.Vec3.atCenterOf(destroyBlockPos)
                 .subtract(Minecraft.getInstance().player.getEyePosition());
         Direction direction = Direction.getApproximateNearest(shouldFacing).getOpposite();
         return breakIfComplete(destroyBlockPos, state, direction);
@@ -570,8 +571,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
             return false;
         }
         if (direction == null) {
-            Vec3 shouldFacing = destroyBlockPos
-                    .getCenter()
+            Vec3 shouldFacing = net.minecraft.world.phys.Vec3.atCenterOf(destroyBlockPos)
                     .subtract(Minecraft.getInstance().player.getEyePosition());
             direction = Direction.getApproximateNearest(shouldFacing).getOpposite();
         }

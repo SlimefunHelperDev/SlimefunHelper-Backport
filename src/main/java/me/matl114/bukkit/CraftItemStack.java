@@ -2,8 +2,6 @@ package me.matl114.bukkit;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.*;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.*;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.versioned.api.VItem;
@@ -40,8 +38,7 @@ public final class CraftItemStack extends BukkitItemStack {
                         if (s.isEmpty()) {
                             return DataComponentPatch.EMPTY;
                         } else {
-                            Reference2ObjectMap<DataComponentType<?>, Optional<?>> reference2ObjectMap =
-                                    new Reference2ObjectArrayMap<>(s.size());
+                            DataComponentPatch.Builder builder = DataComponentPatch.builder();
 
                             for (Map.Entry<String, Dynamic<?>> entry : s.entrySet()) {
                                 String string = entry.getKey();
@@ -57,7 +54,7 @@ public final class CraftItemStack extends BukkitItemStack {
                                         BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(Identifier.tryParse(realKey));
                                 if (type != null) {
                                     if (removal) {
-                                        reference2ObjectMap.put(type, Optional.empty());
+                                        builder.remove((DataComponentType) type);
                                     } else {
                                         Codec<?> codec = type.codecOrThrow();
                                         codec = VItem.getInstance()
@@ -66,13 +63,15 @@ public final class CraftItemStack extends BukkitItemStack {
                                         var dataResult = codec.decode(entry.getValue());
                                         if (dataResult.isSuccess()) {
                                             // do not return error when not success
-                                            reference2ObjectMap.put(
-                                                    type, dataResult.result().map(Pair::getFirst));
+                                            dataResult
+                                                    .result()
+                                                    .ifPresent(result ->
+                                                            builder.set((DataComponentType) type, result.getFirst()));
                                         }
                                     }
                                 }
                             }
-                            return new DataComponentPatch(reference2ObjectMap);
+                            return builder.build();
                         }
                     }));
 

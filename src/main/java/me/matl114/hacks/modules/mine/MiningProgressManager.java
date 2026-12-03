@@ -18,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -36,7 +35,9 @@ public class MiningProgressManager extends BaseModule {
     @Override
     public void registerAll() {
         super.registerAll();
-        registerListener(Listener.getEntityRemoveListener().getChannel(EntityType.PLAYER), this::onEntityRemove);
+        registerListener(
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onEntityRemove);
         registerListener(Listener.getPlayerRespawnPoint(), this::onWorldChange);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundBlockDestructionPacket.class),

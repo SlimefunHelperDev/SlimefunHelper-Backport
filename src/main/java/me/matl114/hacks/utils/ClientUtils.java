@@ -5,6 +5,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import me.matl114.accessors.access.GuiAccess;
 import me.matl114.utils.ApiMethod;
 import net.minecraft.client.Minecraft;
 
@@ -13,7 +14,7 @@ public class ClientUtils {
     private static final Minecraft mc = Minecraft.getInstance();
 
     public static boolean isPlayerOnline() {
-        return mc.player != null && !mc.clientLevelTeardownInProgress;
+        return mc.player != null && !GuiAccess.of(mc.gui).slimefunhelper$isClientLevelTeardownInProgress();
     }
 
     public static boolean isNetworkConnecting() {

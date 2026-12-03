@@ -188,8 +188,10 @@ public class BackTrack extends BaseModule {
                         trackedPosition = new VecDeltaCodec();
                         trackedPosition.setBase(lastTrackingPosition);
                     }
-                    vec3d = trackedPosition.decode(
-                            (long) entityMove.getXa(), (long) entityMove.getYa(), (long) entityMove.getZa());
+                    vec3d = entityMove
+                            .getPositionDelta()
+                            .decode(trackedPosition)
+                            .endPosition();
                     boolean lastDelay = shouldDelay;
                     handleTrackEntityPosition(vec3d);
                     lastTrackingPosition = vec3d;

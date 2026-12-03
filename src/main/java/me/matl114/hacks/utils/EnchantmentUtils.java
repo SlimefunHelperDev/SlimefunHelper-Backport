@@ -3,6 +3,7 @@ package me.matl114.hacks.utils;
 import java.util.Map;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
+import me.matl114.accessors.access.CompositeLootItemConditionAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -54,7 +55,7 @@ public class EnchantmentUtils {
         if (effectEntry.requirements().isEmpty()) {
             return true;
         } else {
-            LootItemCondition condition = effectEntry.requirements().get();
+            LootItemCondition condition = effectEntry.requirements().get().value();
             return matchPartialCondition(condition, testCondition);
         }
     }
@@ -62,11 +63,13 @@ public class EnchantmentUtils {
     public static boolean matchPartialCondition(
             LootItemCondition condition, Predicate<LootItemCondition> testCondition) {
         if (condition instanceof AllOfCondition allOf) {
-            return allOf.terms.stream().allMatch(s -> matchPartialCondition(s, testCondition));
+            return CompositeLootItemConditionAccess.of(allOf).terms().stream()
+                    .allMatch(s -> matchPartialCondition(s.value(), testCondition));
         } else if (condition instanceof AnyOfCondition anyOf) {
-            return anyOf.terms.stream().anyMatch(s -> matchPartialCondition(s, testCondition));
+            return CompositeLootItemConditionAccess.of(anyOf).terms().stream()
+                    .anyMatch(s -> matchPartialCondition(s.value(), testCondition));
         } else if (condition instanceof InvertedLootItemCondition invert) {
-            return !matchPartialCondition(invert.term(), testCondition);
+            return !matchPartialCondition(invert.term().value(), testCondition);
         } else {
             return testCondition.test(condition);
         }

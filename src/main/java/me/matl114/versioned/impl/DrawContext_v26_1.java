@@ -1,7 +1,7 @@
 package me.matl114.versioned.impl;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import java.util.*;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.ResourceFontTextDrawer;
@@ -14,7 +14,6 @@ import me.matl114.versioned.api.MatrixStack;
 import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.Font.DisplayMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -241,8 +240,14 @@ public class DrawContext_v26_1 implements VDrawContext {
                         false,
                         resourceFontTextDrawer.getTextYOffset());
             } else {
-                currentDrawer.draw(
-                        text, x, y, getShaderRGB(color), false, matrixStack.peek3D(), DisplayMode.NORMAL, 0, 15728880);
+                addTextState(
+                        currentDrawer.unwrap() == null ? Minecraft.getInstance().font : currentDrawer.unwrap(),
+                        text,
+                        x,
+                        y,
+                        getShaderRGB(color),
+                        false,
+                        0);
             }
         } finally {
             popMatrix();
@@ -270,8 +275,14 @@ public class DrawContext_v26_1 implements VDrawContext {
                         false,
                         resourceFontTextDrawer.getTextYOffset());
             } else {
-                currentDrawer.draw(
-                        text, x, y, getShaderRGB(color), false, matrixStack.peek3D(), DisplayMode.NORMAL, 0, 15728880);
+                addTextState(
+                        currentDrawer.unwrap() == null ? Minecraft.getInstance().font : currentDrawer.unwrap(),
+                        FormattedCharSequence.forward(text, net.minecraft.network.chat.Style.EMPTY),
+                        x,
+                        y,
+                        getShaderRGB(color),
+                        false,
+                        0);
             }
         } finally {
             popMatrix();
@@ -575,7 +586,8 @@ public class DrawContext_v26_1 implements VDrawContext {
                             (int) point1.x,
                             (int) point1.y,
                             DefaultTooltipPositioner.INSTANCE,
-                            null);
+                            null,
+                            false);
                 } finally {
                     popMatrix();
                 }

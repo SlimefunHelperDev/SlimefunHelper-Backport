@@ -80,7 +80,7 @@ public class ConfigMultiLevelListScreen extends IndexedScreen<Config, DrawableWi
 
     static {
         Listener.getHotKeyTriggeredListener().registerHandler(iHotKeyEvent -> {
-            if (Minecraft.getInstance().screen instanceof ConfigMultiLevelListScreen) {
+            if (Minecraft.getInstance().gui.screen() instanceof ConfigMultiLevelListScreen) {
                 iHotKeyEvent.cancel();
             }
         });

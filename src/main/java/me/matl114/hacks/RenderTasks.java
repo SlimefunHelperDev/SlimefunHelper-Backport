@@ -81,8 +81,8 @@ public class RenderTasks {
                     BlockPos pos = PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
                     RenderUtils.drawOutlinedBox(
                             event.context().stack(),
-                            pos.getCenter().add(RenderTasks.FROM),
-                            pos.getCenter().add(RenderTasks.TO),
+                            Vec3.atCenterOf(pos).add(RenderTasks.FROM),
+                            Vec3.atCenterOf(pos).add(RenderTasks.TO),
                             Color.GREEN);
 
                     Vec3 vec3d = mc.player.position();
@@ -90,8 +90,8 @@ public class RenderTasks {
                     BlockPos underBlock = BlockPos.containing(vec3dSupportingBlock);
                     RenderUtils.drawOutlinedBox(
                             event.context().stack(),
-                            underBlock.getCenter().add(RenderTasks.FROM),
-                            underBlock.getCenter().add(RenderTasks.TO),
+                            Vec3.atCenterOf(underBlock).add(RenderTasks.FROM),
+                            Vec3.atCenterOf(underBlock).add(RenderTasks.TO),
                             Color.MAGENTA);
                 } finally {
                     RenderUtils.stopDrawVirtual(event.context().stack());

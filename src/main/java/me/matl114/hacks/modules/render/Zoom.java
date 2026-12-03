@@ -73,7 +73,7 @@ public class Zoom extends BaseModule {
     }
 
     private void onScroll(Event<MouseScrollAction> eventMouseScroll) {
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             return;
         }
         if (currentScale == null) {
@@ -91,7 +91,7 @@ public class Zoom extends BaseModule {
 
     public void tickFov(Event<Float> eventFov) {
         if (enable.get()) {
-            if (holdUse.get().isAllPressed() && mc.screen == null) {
+            if (holdUse.get().isAllPressed() && mc.gui.screen() == null) {
                 if (currentScale == null) {
                     currentScale = defaultZoom.get();
                 }

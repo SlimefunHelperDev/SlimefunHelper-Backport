@@ -26,7 +26,6 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.AdventureModePredicate;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
@@ -76,7 +75,7 @@ public class ItemUtils_v26_1 implements VItem {
             return true;
         } else if (stack.has(DataComponents.TOOL)) {
             Item tool = stack.getItem();
-            if (tool instanceof AxeItem) {
+            if (tool.builtInRegistryHolder().is(ItemTags.AXES)) {
                 return true;
             } else if (isMiningPurposeWeaponWTFTool(stack)) {
                 return false;

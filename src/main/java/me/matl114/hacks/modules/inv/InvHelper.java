@@ -404,7 +404,7 @@ public class InvHelper extends BaseModule {
 
     private boolean onMergeInventory() {
         if (checkNull()) return false;
-        if (!(mc.screen instanceof AbstractContainerScreen<?>)) return false;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?>)) return false;
         var inventory = mc.player.getInventory();
         boolean[] locked = new boolean[InventoryUtils.getPlayerBackpackSize()];
         for (var i = 0; i < InventoryUtils.getPlayerBackpackSize(); ++i) {

@@ -11,9 +11,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.Climate.Sampler;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -25,8 +26,9 @@ import net.minecraft.world.level.levelgen.RandomState;
  */
 public final class CubiomesOverworldBiomeSampler {
     private final long seed;
+    private final BiomeResolver biomeResolver;
     private final BiomeSource biomeSource;
-    private final Sampler biomeNoise;
+    private final Climate.Sampler climateSampler;
     private final RandomState noiseConfig;
     private final CubiomesDepthSampler cubiomesDepth;
     private final NoiseBasedChunkGenerator terrainGenerator;
@@ -34,13 +36,15 @@ public final class CubiomesOverworldBiomeSampler {
 
     private CubiomesOverworldBiomeSampler(
             long seed,
+            BiomeResolver biomeResolver,
             BiomeSource biomeSource,
-            Sampler biomeNoise,
+            Climate.Sampler climateSampler,
             RandomState noiseConfig,
             NoiseBasedChunkGenerator terrainGenerator) {
         this.seed = seed;
+        this.biomeResolver = biomeResolver;
         this.biomeSource = biomeSource;
-        this.biomeNoise = biomeNoise;
+        this.climateSampler = climateSampler;
         this.noiseConfig = noiseConfig;
         this.cubiomesDepth = new CubiomesDepthSampler(noiseConfig);
         this.terrainGenerator = terrainGenerator;
@@ -55,10 +59,15 @@ public final class CubiomesOverworldBiomeSampler {
     public static CubiomesOverworldBiomeSampler create(OverworldTerrainContext terrain) {
         return new CubiomesOverworldBiomeSampler(
                 terrain.seed(),
+                terrain.biomeResolver(),
                 terrain.biomeSource(),
-                terrain.noiseConfig().sampler(),
+                terrain.climateSampler(),
                 terrain.noiseConfig(),
                 terrain.generator());
+    }
+
+    public Climate.Sampler climateSampler() {
+        return climateSampler;
     }
 
     public boolean isAncientCityBiomeViable(long seed, StructurePosition structure) {
@@ -191,7 +200,7 @@ public final class CubiomesOverworldBiomeSampler {
         return terrainGenerator;
     }
 
-    BiomeSource biomeSource() {
+    public BiomeSource biomeSource() {
         return biomeSource;
     }
 
@@ -265,6 +274,6 @@ public final class CubiomesOverworldBiomeSampler {
     }
 
     private Holder<Biome> biomeAtQuart(int quartX, int quartY, int quartZ) {
-        return biomeSource.getNoiseBiome(quartX, quartY, quartZ, biomeNoise);
+        return biomeResolver.getNoiseBiome(quartX, quartY, quartZ);
     }
 }

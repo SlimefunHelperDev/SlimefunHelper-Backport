@@ -29,6 +29,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
@@ -94,9 +95,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
     public abstract boolean isShiftKeyDown();
 
     @Shadow
-    public abstract void swing(InteractionHand hand);
-
-    @Shadow
     public abstract boolean isUsingItem();
 
     @Shadow
@@ -128,7 +126,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
         InventoryManager manager = InvTasks.getInventoryManager();
         if (manager != null && InvExtra.INSTANCE.enableKeepInv.get()) {
             // The manager retains the server handler; close only the client screen.
-            if (this.minecraft.screen instanceof AbstractContainerScreen handled
+            if (this.minecraft.gui.screen() instanceof AbstractContainerScreen handled
                     && !(handled.getMenu() instanceof InventoryMenu)
                     && !(handled.getMenu() instanceof CreativeModeInventoryScreen.ItemPickerMenu)) {
                 this.clientSideCloseContainer();
@@ -348,15 +346,15 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
 
     @Unique
     @Override
-    public ItemEntity drop(ItemStack stack, boolean throwRandomly, boolean retainOwnership) {
+    public ItemEntity drop(ItemStack stack, boolean throwRandomly, Prediction prediction) {
         if (!stack.isEmpty()
                 && this.level().isClientSide()
                 && InvTasks.SUPPRESS_DROPITEM_SPAWN.get()
                 && !Minecraft.getInstance().isSameThread()) {
-            this.swing(InteractionHand.MAIN_HAND);
+            me.matl114.utils.SwingUtils.swing(this, InteractionHand.MAIN_HAND);
             return null;
         } else {
-            return super.drop(stack, throwRandomly, retainOwnership);
+            return super.drop(stack, throwRandomly, prediction);
         }
     }
 
@@ -368,7 +366,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
     }
 
     @WrapOperation(
-            method = "tick",
+            method = "sendChanges",
             at =
                     @At(
                             value = "INVOKE",

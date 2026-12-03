@@ -391,7 +391,8 @@ public class CrystalAura extends BaseModule {
             overrideStates.put(failBreak, Blocks.AIR.defaultBlockState());
         }
         if (!fillIgnoreDamage.get()) {
-            Map<Player, Double> damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrideStates);
+            Map<Player, Double> damageMap =
+                    calculateCrystalDamage(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos), overrideStates);
             if (!isSuitableAttackExplodePos(damageMap)) {
                 return;
             }
@@ -938,7 +939,7 @@ public class CrystalAura extends BaseModule {
     }
 
     private Vec3 getCrystalExplosionPos(BlockPos basePos) {
-        return basePos.above().getBottomCenter();
+        return net.minecraft.world.phys.Vec3.atBottomCenterOf(basePos.above());
     }
 
     private boolean isSuitableAttackExplodePos(Map<Player, Double> damageMap) {
@@ -1001,7 +1002,7 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean isBasePlacedCrystalInAttackRange(BlockPos basePos) {
-        Vec3 place = basePos.above().getBottomCenter();
+        Vec3 place = net.minecraft.world.phys.Vec3.atBottomCenterOf(basePos.above());
         AABB estimatedEndCrystalBox =
                 new AABB(place.x - 1, place.y, place.z - 1, place.x + 1, place.y + 2, place.z + 1);
         return estimatedEndCrystalBox.distanceToSqr(mc.player.getEyePosition())
@@ -1221,7 +1222,8 @@ public class CrystalAura extends BaseModule {
             if (isTrackedGlassState(state)) {
                 Map<BlockPos, BlockState> overrides =
                         Map.of(pos, Blocks.AIR.defaultBlockState(), pos.below(), Blocks.OBSIDIAN.defaultBlockState());
-                Map<Player, Double> damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrides);
+                Map<Player, Double> damageMap =
+                        calculateCrystalDamage(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos), overrides);
                 if (fillIgnoreDamage.get() || isSuitableAttackExplodePos(damageMap)) {
                     if (!isSuitableExplodePos(damageMap) && autoBlock.get()) {
                         var blocking = findGlassBlockingPlan(pos);
@@ -1494,7 +1496,7 @@ public class CrystalAura extends BaseModule {
         if (blockingPos == null || !blockingPos.below().equals(basePos.relative(direction))) {
             return null;
         }
-        return new BlockHitResult(basePos.getCenter().relative(direction, 0.5D), direction, basePos, false);
+        return new BlockHitResult(Vec3.atCenterOf(basePos).relative(direction, 0.5D), direction, basePos, false);
     }
 
     private boolean placeFill(BlockPos pos, BlockHitResult hitResult) {
@@ -1595,7 +1597,8 @@ public class CrystalAura extends BaseModule {
             eventPreMine.cancel();
             return;
         }
-        if (!isSuitableExplodePos(damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrides))) {
+        if (!isSuitableExplodePos(
+                damageMap = calculateCrystalDamage(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos), overrides))) {
             if (isSuitableAttackExplodePos(damageMap) && autoBlock.get()) {
                 // try figure out the blocking now
                 var blocking = findGlassBlockingPlan(pos);

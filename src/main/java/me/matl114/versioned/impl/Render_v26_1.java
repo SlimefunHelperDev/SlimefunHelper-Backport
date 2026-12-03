@@ -1,11 +1,12 @@
 package me.matl114.versioned.impl;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import java.awt.*;
 import java.util.List;
 import java.util.function.Function;
@@ -16,14 +17,10 @@ import me.matl114.utils.render.Quad;
 import me.matl114.utils.render.UV;
 import me.matl114.versioned.api.VRender;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -41,20 +38,28 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
     private static Minecraft client() {
         return Minecraft.getInstance();
     }
-    // mapping MultiBufferSource - VertexConsumerProvider
-    // BufferSource - Immediate
-    // PoseStack - MatrixStack
-    public static MultiBufferSource.BufferSource getVCP() {
-        return client().renderBuffers().bufferSource();
+
+    private static SubmitNodeCollector activeCollector;
+
+    public static SubmitNodeCollector getCollector() {
+        if (activeCollector == null) {
+            throw new IllegalStateException("World render collector is not active");
+        }
+        return activeCollector;
     }
 
-    public static OutlineBufferSource getOutlineVCP() {
-        return client().renderBuffers().outlineBufferSource();
+    public static boolean hasCollector() {
+        return activeCollector != null;
+    }
+
+    public static void setCollector(SubmitNodeCollector collector) {
+        activeCollector = collector;
     }
 
     public static final RenderPipeline DEBUG_LINES =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_lines"))
+                    .withColorTargetState(ColorTargetState.DEFAULT)
                     .withDepthStencilState(java.util.Optional.empty())
                     .build());
 
@@ -62,25 +67,23 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
             MainPlugin.ID + ":debug_lines",
             RenderSetup.builder(DEBUG_LINES)
                     .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-                    .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-                    .sortOnUpload()
                     .createRenderSetup());
 
-    public static final RenderPipeline DEBUG_LINES_STRIP = RenderPipelines.register(RenderPipeline.builder(
-                    RenderPipelines.LINES_SNIPPET)
-            .withLocation(MainPlugin.identifier("pipeline/debug_lines_strip"))
-            .withDepthStencilState(java.util.Optional.empty())
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, VertexFormat.Mode.DEBUG_LINE_STRIP)
-            .withCull(false)
-            .build());
+    public static final RenderPipeline DEBUG_LINES_STRIP =
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+                    .withLocation(MainPlugin.identifier("pipeline/debug_lines_strip"))
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withDepthStencilState(java.util.Optional.empty())
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH)
+                    .withPrimitiveTopology(PrimitiveTopology.DEBUG_LINE_STRIP)
+                    .withCull(false)
+                    .build());
 
     @ApiStatus.Experimental
     public static final RenderType LINES_STRIP = RenderType.create(
             MainPlugin.ID + ":debug_lines_strip",
             RenderSetup.builder(DEBUG_LINES_STRIP)
                     .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-                    .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-                    .sortOnUpload()
                     .createRenderSetup());
 
     public static final RenderPipeline DEBUG_QUADS =
@@ -96,23 +99,24 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_rects"))
                     .withDepthStencilState(java.util.Optional.empty())
-                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .build());
 
     public static final RenderType RECTS = RenderType.create(
-            MainPlugin.ID + ":debug_rects",
-            RenderSetup.builder(DEBUG_RECTS).sortOnUpload().createRenderSetup());
+            MainPlugin.ID + ":debug_rects", RenderSetup.builder(DEBUG_RECTS).createRenderSetup());
 
     public static final RenderPipeline DEBUG_RECTS_STRIP =
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/debug_rects"))
                     .withDepthStencilState(java.util.Optional.empty())
-                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLE_STRIP)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_STRIP)
                     .build());
 
     public static final RenderType RECTS_STRIP = RenderType.create(
             MainPlugin.ID + ":debug_rects",
-            RenderSetup.builder(DEBUG_RECTS_STRIP).sortOnUpload().createRenderSetup());
+            RenderSetup.builder(DEBUG_RECTS_STRIP).createRenderSetup());
 
     public static final RenderType QUADS = RenderType.create(
             MainPlugin.ID + ":debug_quads",
@@ -129,10 +133,11 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
             RenderPipelines.register(RenderPipeline.builder(RenderPipelines.OUTLINE_SNIPPET)
                     .withLocation(MainPlugin.identifier("pipeline/entity_highlight"))
                     .withFragmentShader(MainPlugin.identifier("core/entity_highlight"))
-                    .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                     .withDepthStencilState(java.util.Optional.empty())
                     .withCull(false)
-                    .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .build());
 
     public static Function<Identifier, RenderType> ENTITY_HIGHLIGHT_FACTORY =
@@ -178,14 +183,8 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
                         .createRenderSetup());
     }));
 
-    public static final SubmitNodeStorage QUEUE = new SubmitNodeStorage();
-    public static final ItemFeatureRenderer ITEM_RENDERER = new ItemFeatureRenderer();
-
     private void createLayer(RenderType layer, RenderCallback callback) {
-        MultiBufferSource.BufferSource vcp = getVCP();
-        VertexConsumer consumer = vcp.getBuffer(layer);
-        callback.draw(this, consumer);
-        vcp.endBatch(layer);
+        getCollector().submitCustomGeometry(new PoseStack(), layer, (pose, consumer) -> callback.draw(this, consumer));
     }
 
     public void createLinesLayer(RenderCallback callback) {
@@ -601,18 +600,22 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
         stack.translate(vec3d.x, vec3d.y, vec3d.z);
         stack.scale(1, -1, 1);
         stack.translate(xStart, yStart, 0);
-        textDrawer.draw(
-                orderedText,
-                0,
-                0,
-                color.getRGB(),
-                false,
-                stack.last().pose(),
-                getVCP(),
-                displayInfo.layerType(),
-                displayInfo.backgroundColor(),
-                displayInfo.light());
-        getVCP().endBatch();
+        FormattedCharSequence styledText = TextRenderers.resolve(textDrawer)
+                        instanceof me.matl114.renderer.text.ResourceFontTextDrawer resourceFont
+                ? resourceFont.withFont(orderedText)
+                : orderedText;
+        getCollector()
+                .submitText(
+                        stack,
+                        0,
+                        0,
+                        styledText,
+                        false,
+                        displayInfo.layerType(),
+                        displayInfo.light(),
+                        color.getRGB(),
+                        displayInfo.backgroundColor(),
+                        0);
         stack.popPose();
     }
 
@@ -638,15 +641,7 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
         }
         ItemStackRenderState state = new ItemStackRenderState();
         client().getItemModelResolver().updateForTopItem(state, itemStack, context, client().level, null, -999);
-        state.submit(stack, QUEUE, displayInfo.light(), displayInfo.overlay(), displayInfo.outlineColor());
-        var vcp = getVCP();
-        var outlineVcp = getOutlineVCP();
-        for (var entry : QUEUE.getSubmitsPerOrder().values()) {
-            ITEM_RENDERER.renderSolid(entry, vcp, outlineVcp);
-            ITEM_RENDERER.renderTranslucent(entry, vcp, outlineVcp);
-            // clear after render
-            entry.clear();
-        }
+        state.submit(stack, getCollector(), displayInfo.light(), displayInfo.overlay(), displayInfo.outlineColor());
         if (!bl) {
             stack.translate(-vec3d.x, -vec3d.y, -vec3d.z);
         }
@@ -692,6 +687,12 @@ public class Render_v26_1 implements VRender, VRender.WrapRenderOperation {
 
         public VertexConsumer setUv2(int u, int v) {
             this.delegate.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            this.delegate.setUv3(u, v);
             return this;
         }
 

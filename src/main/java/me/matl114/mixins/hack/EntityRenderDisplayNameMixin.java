@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(EntityRenderer.class)
 public abstract class EntityRenderDisplayNameMixin {
     @WrapOperation(
-            method = "extractRenderState",
+            method =
+                    "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V",
             at =
                     @At(
                             value = "INVOKE",

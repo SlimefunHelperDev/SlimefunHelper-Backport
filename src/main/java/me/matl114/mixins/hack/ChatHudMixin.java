@@ -79,7 +79,7 @@ public abstract class ChatHudMixin {
             @Local(argsOnly = true) LocalRef<ChatComponent.DisplayMode> displayModeRef) {
         if (XaeroHelper.INSTANCE.transparentGuiMapFix.get()
                 && XaeroHooks.getInstance().isXaeroWorldMapEnable()
-                && XaeroHooks.getInstance().isGuiMap(minecraft.screen)) {
+                && XaeroHooks.getInstance().isGuiMap(minecraft.gui.screen())) {
             displayModeRef.set(ChatComponent.DisplayMode.FOREGROUND);
         }
     }

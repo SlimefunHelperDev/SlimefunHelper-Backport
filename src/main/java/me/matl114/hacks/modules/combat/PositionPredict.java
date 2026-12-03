@@ -54,7 +54,6 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
@@ -165,7 +164,8 @@ public class PositionPredict extends BaseModule {
             }
             return;
         }
-        if (ev instanceof ClientboundAddEntityPacket packet && packet.getType() == EntityType.PLAYER) {
+        if (ev instanceof ClientboundAddEntityPacket packet
+                && packet.getType() == net.minecraft.world.entity.EntityTypes.PLAYER) {
             PredictorImpl newPredictor = new PredictorImpl();
             newPredictor.initializeTrackedPosition(
                     packet.getId(), packet.getX(), packet.getY(), packet.getZ(), packet.getXRot(), packet.getYRot());
@@ -176,7 +176,7 @@ public class PositionPredict extends BaseModule {
         }
         if (ev instanceof ClientboundRemoveEntitiesPacket destroy) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
-                destroy.getEntityIds().forEach(asyncLoadedPlayerPositionTrackers::remove);
+                destroy.entityIds().forEach(asyncLoadedPlayerPositionTrackers::remove);
             }
         }
         PredictorImpl impl;

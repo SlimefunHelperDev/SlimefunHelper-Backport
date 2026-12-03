@@ -84,7 +84,8 @@ public class MineArua extends BaseModule {
 
             if (this.cachePosition != null) {
                 Direction dir = Direction.getApproximateNearest(
-                                this.cachePosition.getCenter().subtract(mc.player.getEyePosition()))
+                                net.minecraft.world.phys.Vec3.atCenterOf(this.cachePosition)
+                                        .subtract(mc.player.getEyePosition()))
                         .getOpposite();
                 HitResult hitResult =
                         new BlockHitResult(Vec3.atLowerCornerOf(this.cachePosition), dir, this.cachePosition, false);

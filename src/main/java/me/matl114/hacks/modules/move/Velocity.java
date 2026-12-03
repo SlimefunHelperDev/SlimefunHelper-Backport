@@ -22,7 +22,6 @@ import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 
 public class Velocity extends BaseModule {
@@ -114,7 +113,9 @@ public class Velocity extends BaseModule {
     public void registerAll() {
         super.registerAll();
         // 在此处注册事件监听器（当前为空）
-        registerListener(Listener.getEntityClientVelocityUpdate().getChannel(EntityType.PLAYER), this::onVelocity);
+        registerListener(
+                Listener.getEntityClientVelocityUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onVelocity);
         registerListener(Listener.getPlayerExplosionVelocity(), this::onExplosion);
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundDamageEventPacket.class), this::onEntityDamage);

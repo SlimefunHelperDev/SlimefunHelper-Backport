@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import me.matl114.utils.RegistryUtils;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
@@ -16,6 +17,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
@@ -23,23 +25,25 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.CarvingMask;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.Aquifer;
-import net.minecraft.world.level.levelgen.Beardifier;
-import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.blending.Blender;
-import net.minecraft.world.level.levelgen.carver.CarvingContext;
-import net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver;
+import net.minecraft.world.level.levelgen.carver.WorldCarver;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -59,7 +63,7 @@ public final class OverworldTerrainContext {
     public static final int HEIGHT = 384;
 
     /** Every overworld biome lists exactly these carvers, in this order (1.21.1 to 26.1). */
-    private static final List<ResourceKey<ConfiguredWorldCarver<?>>> OVERWORLD_CARVERS =
+    private static final List<ResourceKey<WorldCarver>> OVERWORLD_CARVERS =
             List.of(Carvers.CAVE, Carvers.CAVE_EXTRA_UNDERGROUND, Carvers.CANYON);
 
     private final long seed;
@@ -67,16 +71,17 @@ public final class OverworldTerrainContext {
     private final Holder<NoiseGeneratorSettings> settings;
     private final BiomeSource biomeSource;
     private final RandomState noiseConfig;
+    private final net.minecraft.world.level.biome.Climate.Sampler climateSampler;
     private final NoiseBasedChunkGenerator generator;
     private final LevelHeightAccessor heightLimitView;
     private final Aquifer.FluidPicker fluidLevelSampler;
-    private final List<ConfiguredWorldCarver<?>> carvers;
+    private final List<WorldCarver> carvers;
     private final BiomeManager biomeAccess;
+    private final BiomeResolver biomeResolver;
     private final PalettedContainerFactory palettes;
     /** Sections default to stone, so carvers can record every point they would carve. */
     private final PalettedContainerFactory stonePalettes;
 
-    private final Beardifier noStructures = new Beardifier(List.of(), List.of(), null);
     private final Map<Block, Boolean> cannotReplace = new ConcurrentHashMap<>();
     private final Map<Block, Boolean> carverReplaceable = new ConcurrentHashMap<>();
 
@@ -93,18 +98,17 @@ public final class OverworldTerrainContext {
         this.settings = generatorSettings;
         this.biomeSource = MultiNoiseBiomeSource.createFromPreset(biomeParameters);
         this.noiseConfig =
-                RandomState.create(generatorSettings.value(), registries.lookupOrThrow(Registries.NOISE), seed);
+                RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, generatorSettings.value());
         this.generator = new NoiseBasedChunkGenerator(biomeSource, generatorSettings);
         this.heightLimitView = LevelHeightAccessor.create(BOTTOM_Y, HEIGHT);
         this.fluidLevelSampler = createFluidLevelSampler(generatorSettings.value());
-        var carverRegistry = registries.lookupOrThrow(Registries.CONFIGURED_CARVER);
+        var carverRegistry = registries.lookupOrThrow(Registries.CARVER);
         this.carvers = OVERWORLD_CARVERS.stream()
                 .map(key -> carverRegistry.getOrThrow(key).value())
-                .<ConfiguredWorldCarver<?>>map(carver -> carver)
                 .toList();
-        this.biomeAccess = new BiomeManager(
-                (biomeX, biomeY, biomeZ) -> biomeSource.getNoiseBiome(biomeX, biomeY, biomeZ, noiseConfig.sampler()),
-                BiomeManager.obfuscateSeed(seed));
+        this.climateSampler = noiseConfig.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+        this.biomeResolver = biomeSource.createResolver(climateSampler);
+        this.biomeAccess = new BiomeManager(biomeResolver, BiomeManager.obfuscateSeed(seed));
         this.palettes = PalettedContainerFactory.create(registries);
         this.stonePalettes = new PalettedContainerFactory(
                 palettes.blockStatesStrategy(),
@@ -134,17 +138,18 @@ public final class OverworldTerrainContext {
      */
     public ProtoChunk generateChunk(ChunkPos pos) {
         ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, heightLimitView, palettes, null);
-        NoiseChunk sampler = chunk.getOrCreateNoiseChunk(created -> NoiseChunk.forChunk(
-                created,
-                noiseConfig,
-                // What StructureWeightSampler.createStructureWeightSampler returns without structures.
-                noStructures,
-                settings.value(),
-                fluidLevelSampler,
-                Blender.empty()));
-        // The structure accessor is only used to create the sampler, which already exists.
-        generator.fillFromNoise(Blender.empty(), noiseConfig, null, chunk).join();
-        carve(chunk, sampler, sampler.aquifer());
+        ChunkNoise generated = sampleChunk(pos.x(), pos.z(), BOTTOM_Y, BOTTOM_Y + HEIGHT);
+        NoiseBlocks blocks = generated.blocks();
+        BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
+        for (int y = blocks.minY(); y < blocks.maxY(); y++) {
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    blockPos.set(pos.getMinBlockX() + x, y, pos.getMinBlockZ() + z);
+                    chunk.setBlockState(blockPos, blocks.get(x, y, z));
+                }
+            }
+        }
+        carve(chunk, generated.aquifer());
         return chunk;
     }
 
@@ -167,9 +172,9 @@ public final class OverworldTerrainContext {
      * and must only answer positions inside it.
      */
     public ChunkNoise sampleChunk(int chunkX, int chunkZ, int minY, int maxY) {
-        TerrainNoiseSampler[] sampler = new TerrainNoiseSampler[1];
-        NoiseBlocks blocks = noiseRegion(chunkX * 16, chunkZ * 16, 16 / cellWidth(), minY, maxY, sampler);
-        return new ChunkNoise(blocks, sampler[0].aquifer());
+        Aquifer[] aquifer = new Aquifer[1];
+        NoiseBlocks blocks = noiseRegion(chunkX * 16, chunkZ * 16, 16 / cellWidth(), minY, maxY, aquifer);
+        return new ChunkNoise(blocks, aquifer[0]);
     }
 
     /**
@@ -178,21 +183,14 @@ public final class OverworldTerrainContext {
      */
     public Aquifer aquifer(int chunkX, int chunkZ) {
         NoiseSettings shape = settings.value().noiseSettings().clampToHeightAccessor(heightLimitView);
-        return new TerrainNoiseSampler(
-                        16 / shape.getCellWidth(),
-                        noiseConfig,
-                        chunkX * 16,
-                        chunkZ * 16,
-                        shape,
-                        noStructures,
-                        settings.value(),
-                        fluidLevelSampler)
+        DensityVolume volume = new DensityVolume(16, shape.height(), 16, chunkX * 16, shape.minY(), chunkZ * 16);
+        return new NoiseChunk(noiseConfig, null, settings.value(), fluidLevelSampler, Blender.empty(), volume)
                 .aquifer();
     }
 
     /** Horizontal size of one noise cell, in blocks (4 in the overworld). */
     public int cellWidth() {
-        return settings.value().noiseSettings().getCellWidth();
+        return 1;
     }
 
     /**
@@ -220,50 +218,37 @@ public final class OverworldTerrainContext {
      * aquifer is a function of position, so a band gives the same blocks as the full-height pass.
      */
     private NoiseBlocks noiseRegion(
-            int startX, int startZ, int cellsPerSide, int minY, int maxY, @Nullable TerrainNoiseSampler[] samplerOut) {
+            int startX, int startZ, int cellsPerSide, int minY, int maxY, @Nullable Aquifer[] aquiferOut) {
         NoiseSettings full = settings.value().noiseSettings().clampToHeightAccessor(heightLimitView);
-        int cellWidth = full.getCellWidth();
-        int cellHeight = full.getCellHeight();
+        int cellWidth = 1;
+        int cellHeight = 1;
         int bandMin = Math.max(full.minY(), Math.floorDiv(minY, cellHeight) * cellHeight);
         int bandMax = Math.min(
                 full.minY() + full.height(), Math.ceilDiv(Math.max(maxY, bandMin + 1), cellHeight) * cellHeight);
-        NoiseSettings shape =
-                new NoiseSettings(bandMin, bandMax - bandMin, full.noiseSizeHorizontal(), full.noiseSizeVertical());
-        int cellsPerChunk = cellsPerSide;
+        NoiseSettings shape = NoiseSettings.create(bandMin, bandMax - bandMin);
         int width = cellsPerSide * cellWidth;
-        int minimumCellY = Math.floorDiv(shape.minY(), cellHeight);
-        int cellCount = Math.floorDiv(shape.height(), cellHeight);
-        TerrainNoiseSampler sampler = new TerrainNoiseSampler(
-                cellsPerChunk, noiseConfig, startX, startZ, shape, noStructures, settings.value(), fluidLevelSampler);
+        DensityVolume volume = new DensityVolume(width, shape.height(), width, startX, shape.minY(), startZ);
         BlockState defaultBlock = settings.value().defaultBlock();
         NoiseBlocks.Builder blocks = new NoiseBlocks.Builder(width, bandMin, bandMax);
-        sampler.initializeForFirstCellX();
-        for (int cellX = 0; cellX < cellsPerChunk; cellX++) {
-            sampler.advanceCellX(cellX);
-            for (int cellZ = 0; cellZ < cellsPerChunk; cellZ++) {
-                for (int cellY = cellCount - 1; cellY >= 0; cellY--) {
-                    sampler.selectCellYZ(cellY, cellZ);
-                    for (int dy = cellHeight - 1; dy >= 0; dy--) {
-                        int y = (minimumCellY + cellY) * cellHeight + dy;
-                        sampler.updateForY(y, (double) dy / cellHeight);
-                        for (int dx = 0; dx < cellWidth; dx++) {
-                            int localX = cellX * cellWidth + dx;
-                            sampler.updateForX(startX + localX, (double) dx / cellWidth);
-                            for (int dz = 0; dz < cellWidth; dz++) {
-                                int localZ = cellZ * cellWidth + dz;
-                                sampler.updateForZ(startZ + localZ, (double) dz / cellWidth);
-                                BlockState state = sampler.sample();
-                                blocks.set(localX, y, localZ, state == null ? defaultBlock : state);
-                            }
-                        }
+        try (NoiseChunk sampler = new NoiseChunk(
+                        noiseConfig, null, settings.value(), fluidLevelSampler, Blender.empty(), volume);
+                ScopedDensityBuffer densities = sampler.cachingSamplers()
+                        .get(settings.value().noiseRouter().finalDensity())
+                        .sampleVolume(volume)) {
+            Aquifer aquifer = sampler.aquifer();
+            for (int z = 0; z < width; z++) {
+                for (int x = 0; x < width; x++) {
+                    for (int yIndex = 0; yIndex < shape.height(); yIndex++) {
+                        int y = shape.minY() + yIndex;
+                        double density = densities.get(volume.indexUnchecked(x, yIndex, z));
+                        BlockState state = aquifer.computeSubstance(startX + x, y, startZ + z, density);
+                        blocks.set(x, y, z, state == null ? defaultBlock : state);
                     }
                 }
             }
-            sampler.swapSlices();
-        }
-        sampler.stopInterpolation();
-        if (samplerOut != null) {
-            samplerOut[0] = sampler;
+            if (aquiferOut != null) {
+                aquiferOut[0] = aquifer;
+            }
         }
         return blocks.build();
     }
@@ -274,7 +259,9 @@ public final class OverworldTerrainContext {
      * median, up to about 100 on jagged peaks), so callers add a safety margin.
      */
     public double preliminarySurface(int x, int z) {
-        return noiseConfig.router().preliminarySurfaceLevel().compute(new DensityFunction.SinglePointContext(x, 0, z));
+        return noiseConfig
+                .samplersWithContext(SamplerContext.EMPTY_UNCACHED)
+                .sampleValue(noiseConfig.surfaceSystem().preliminarySurfaceFunction(), x, 0, z);
     }
 
     /**
@@ -298,7 +285,7 @@ public final class OverworldTerrainContext {
         }
         // Stone is carvable everywhere, so the layer records every point a carver reaches, whatever
         // the real noise there is; the caller applies the carvable test against the real block.
-        carve(chunk, null, MARKING_AQUIFER);
+        carve(chunk, MARKING_AQUIFER);
         return chunk;
     }
 
@@ -315,7 +302,7 @@ public final class OverworldTerrainContext {
      */
     private static final Aquifer MARKING_AQUIFER = new Aquifer() {
         @Override
-        public BlockState computeSubstance(DensityFunction.FunctionContext pos, double density) {
+        public BlockState computeSubstance(int blockX, int blockY, int blockZ, double density) {
             return CARVED;
         }
 
@@ -327,48 +314,60 @@ public final class OverworldTerrainContext {
 
     /** Whether the overworld carvers' {@code #minecraft:overworld_carver_replaceables} contains the block. */
     public boolean carverReplaceable(BlockState state) {
-        return carverReplaceable.computeIfAbsent(state.getBlock(), block -> registries
-                .lookupOrThrow(Registries.BLOCK)
-                .wrapAsHolder(block)
-                .is(BlockTags.OVERWORLD_CARVER_REPLACEABLES));
+        return carverReplaceable.computeIfAbsent(
+                state.getBlock(),
+                block -> registries
+                                .lookupOrThrow(Registries.BLOCK)
+                                .wrapAsHolder(block)
+                                .is(BlockTags.UNCARVABLE)
+                        == false);
     }
 
     /**
      * The loop of {@code NoiseChunkGenerator.carve}. {@code sampler} is only used by surface-rule
      * fixes after carving grass, which an all-stone chunk never triggers, so it may be null there.
      */
-    private void carve(ProtoChunk chunk, @Nullable NoiseChunk sampler, Aquifer aquifer) {
+    private void carve(ProtoChunk chunk, Aquifer aquifer) {
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
-        CarvingContext context = new CarvingContext(
-                generator,
-                registries,
-                heightLimitView,
-                sampler,
-                noiseConfig,
-                settings.value().surfaceRule());
-        var mask = chunk.getOrCreateCarvingMask();
+        WorldGenerationContext context = new WorldGenerationContext(generator, heightLimitView);
         ChunkPos center = chunk.getPos();
+        int minY = context.getMinGenY() + 1;
+        int maxY = context.getMinGenY() + context.getGenDepth() - 1 - (chunk.isUpgrading() ? 0 : 7);
+        CarvingMask mask = new CarvingMask(minY, maxY);
         for (int dx = -8; dx <= 8; dx++) {
             for (int dz = -8; dz <= 8; dz++) {
                 ChunkPos start = new ChunkPos(center.x() + dx, center.z() + dz);
                 for (int index = 0; index < carvers.size(); index++) {
-                    ConfiguredWorldCarver<?> carver = carvers.get(index);
+                    WorldCarver carver = carvers.get(index);
                     random.setLargeFeatureSeed(seed + index, start.x(), start.z());
                     if (carver.isStartChunk(random)) {
-                        carver.carve(context, chunk, biomeAccess::getBiome, random, aquifer, start, mask);
+                        carver.carve(context, random, center, start, mask);
                     }
                 }
             }
         }
+        mask.visit((x, z, bottomY, topY) -> {
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            int worldX = center.getBlockX(x);
+            int worldZ = center.getBlockZ(z);
+            for (int y = topY; y >= bottomY; y--) {
+                pos.set(worldX, y, worldZ);
+                BlockState current = chunk.getBlockState(pos);
+                if (current.is(BlockTags.UNCARVABLE) || !carverReplaceable(current)) {
+                    continue;
+                }
+                BlockState carved = aquifer.computeSubstance(worldX, y, worldZ, 0.0);
+                if (carved != null) {
+                    chunk.setBlockState(pos, carved);
+                }
+            }
+        });
     }
 
     /** The biome vanilla samples at block coordinates, for callers that need it. */
     public Holder<net.minecraft.world.level.biome.Biome> getBiome(int blockX, int blockY, int blockZ) {
-        return biomeSource.getNoiseBiome(
-                QuartPos.fromBlock(blockX),
-                QuartPos.fromBlock(blockY),
-                QuartPos.fromBlock(blockZ),
-                noiseConfig.sampler());
+        return biomeResolver.getNoiseBiome(
+                QuartPos.fromBlock(blockX), QuartPos.fromBlock(blockY), QuartPos.fromBlock(blockZ));
     }
 
     /** Whether {@code Feature.setBlockStateIf} with {@code FEATURES_CANNOT_REPLACE} must skip this block. */
@@ -385,6 +384,14 @@ public final class OverworldTerrainContext {
 
     public BiomeSource biomeSource() {
         return biomeSource;
+    }
+
+    public BiomeResolver biomeResolver() {
+        return biomeResolver;
+    }
+
+    public net.minecraft.world.level.biome.Climate.Sampler climateSampler() {
+        return climateSampler;
     }
 
     public RandomState noiseConfig() {

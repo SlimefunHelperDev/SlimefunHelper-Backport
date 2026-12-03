@@ -3,6 +3,8 @@ package me.matl114.jsApi;
 import java.util.Locale;
 import me.matl114.accessors.events.EntityAccess;
 import me.matl114.utils.ApiMethod;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
@@ -47,6 +49,7 @@ public class EntityHelper {
     }
 
     public static EntityType getEntityTypeByName(String name) {
-        return EntityType.byString(name).orElse(null);
+        Identifier id = Identifier.tryParse(name);
+        return id == null ? null : BuiltInRegistries.ENTITY_TYPE.getValue(id);
     }
 }

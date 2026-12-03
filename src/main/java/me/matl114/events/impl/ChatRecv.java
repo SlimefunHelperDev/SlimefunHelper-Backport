@@ -22,7 +22,6 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.world.entity.EntityType;
 
 @Getter
 @Setter
@@ -79,7 +78,7 @@ public class ChatRecv {
             var hover = style.getHoverEvent();
             if (hover instanceof HoverEvent.ShowEntity entityHover
                     && entityHover.entity() instanceof HoverEvent.EntityTooltipInfo entity
-                    && entity.type == EntityType.PLAYER) {
+                    && entity.type == net.minecraft.world.entity.EntityTypes.PLAYER) {
                 var uid = entity.uuid;
                 if (uid != null) {
                     return Either.right(uid);

@@ -50,6 +50,7 @@ public final class AncientCityStructureGenerator {
                 registries,
                 sampler.terrainGenerator(),
                 sampler.biomeSource(),
+                sampler.climateSampler(),
                 sampler.noiseConfig(),
                 templates,
                 seed,

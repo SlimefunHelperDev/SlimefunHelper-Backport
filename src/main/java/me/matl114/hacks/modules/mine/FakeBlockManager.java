@@ -50,8 +50,8 @@ public class FakeBlockManager extends BaseModule {
             // start to avoid wrong break
             PlayerInteractionAccess.of(mc.gameMode).sendStartBreakPacket(pos);
         }
-        Direction direction =
-                Direction.getApproximateNearest(mc.player.getEyePosition().subtract(pos.getCenter()));
+        Direction direction = Direction.getApproximateNearest(
+                mc.player.getEyePosition().subtract(net.minecraft.world.phys.Vec3.atCenterOf(pos)));
         int seq = NetworkUtils.generateNextSequence();
         mc.getConnection()
                 .send(new ServerboundPlayerActionPacket(

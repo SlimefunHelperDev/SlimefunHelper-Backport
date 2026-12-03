@@ -241,7 +241,7 @@ public class AnchorAura extends BaseModule {
         if (mc.level == null || mc.player == null) {
             return damageMap;
         }
-        Vec3 explosionPos = pos.getCenter();
+        Vec3 explosionPos = Vec3.atCenterOf(pos);
         overrides = new HashMap<>(overrides);
         overrides.put(pos, Blocks.AIR.defaultBlockState());
         ExplosionUtils.BlockStateAccess access = ExplosionUtils.fromWorldWithOverrides(mc.level, overrides);

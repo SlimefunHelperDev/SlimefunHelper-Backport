@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.levelgen.structure.placement.AbstractSpreadingStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 public final class StructureConfig {
     private static final Map<Identifier, StructureConfig> VANILLA = createVanillaConfigs();
@@ -19,7 +19,7 @@ public final class StructureConfig {
     private final int separation;
     private final RandomSpreadType spreadType;
     private final float frequency;
-    private final StructurePlacement.FrequencyReductionMethod frequencyReductionMethod;
+    private final AbstractSpreadingStructurePlacement.FrequencyReductionMethod frequencyReductionMethod;
 
     private StructureConfig(
             Identifier structureSetId,
@@ -29,7 +29,7 @@ public final class StructureConfig {
             int separation,
             RandomSpreadType spreadType,
             float frequency,
-            StructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
+            AbstractSpreadingStructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
         if (spacing <= separation || separation < 0) {
             throw new IllegalArgumentException("Structure spacing must be greater than separation");
         }
@@ -61,7 +61,7 @@ public final class StructureConfig {
                 separation,
                 spreadType,
                 1.0F,
-                StructurePlacement.FrequencyReductionMethod.DEFAULT);
+                AbstractSpreadingStructurePlacement.FrequencyReductionMethod.DEFAULT);
     }
 
     public static StructureConfig of(
@@ -72,7 +72,7 @@ public final class StructureConfig {
             int separation,
             RandomSpreadType spreadType,
             float frequency,
-            StructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
+            AbstractSpreadingStructurePlacement.FrequencyReductionMethod frequencyReductionMethod) {
         return new StructureConfig(
                 structureSetId,
                 structureIds,
@@ -154,7 +154,7 @@ public final class StructureConfig {
                         0,
                         RandomSpreadType.LINEAR,
                         0.004F,
-                        StructurePlacement.FrequencyReductionMethod.LEGACY_TYPE_3));
+                        AbstractSpreadingStructurePlacement.FrequencyReductionMethod.LEGACY_TYPE_3));
         return Map.copyOf(configs);
     }
 
@@ -186,7 +186,7 @@ public final class StructureConfig {
         return frequency;
     }
 
-    public StructurePlacement.FrequencyReductionMethod frequencyReductionMethod() {
+    public AbstractSpreadingStructurePlacement.FrequencyReductionMethod frequencyReductionMethod() {
         return frequencyReductionMethod;
     }
 

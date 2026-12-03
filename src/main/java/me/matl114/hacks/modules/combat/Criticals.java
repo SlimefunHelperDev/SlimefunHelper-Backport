@@ -40,7 +40,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -150,7 +149,6 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
     public void registerAll() {
         super.registerAll();
         registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onPlayerAttack);
-        registerListener(Listener.getPacketPoint().getChannel(ServerboundSwingPacket.class), this::onSwing);
         //        registerListener(
         //                Listener.getPacketPostHandlePoint().getChannel(PlayerPositionLookS2CPacket.class),
         //                this::onTeleportConfirm2);
@@ -317,13 +315,6 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
         ClientPlayerAccess.of(mc.player).resyncPos();
     }
 
-    public void onSwing(Event<ServerboundSwingPacket> eventSwing) {
-        cooldownTimer.mark();
-        if (cache != null) {
-            eventSwing.cancel();
-        }
-    }
-
     boolean fakeMovementThisTick;
     ServerboundInteractPacket cache;
     ItemStack cachedHandStack;
@@ -389,7 +380,7 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
                     }
                 }
                 Listener.sendPacketNoEvents(pkt);
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
                 if (callback != null) {
                     callback.run();
                 }

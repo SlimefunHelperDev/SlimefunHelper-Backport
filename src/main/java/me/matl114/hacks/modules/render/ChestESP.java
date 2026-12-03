@@ -61,15 +61,19 @@ public class ChestESP extends BaseModule {
                     BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     NBTTypes.COLOR_TYPE,
                     Map.of(
-                            BlockEntityType.CHEST, color(ChatFormatting.GREEN),
-                            BlockEntityType.BARREL, color(ChatFormatting.GREEN),
-                            BlockEntityType.SHULKER_BOX, color(Color.MAGENTA),
-                            BlockEntityType.TRAPPED_CHEST, TextColor.fromRgb(0xFF8000),
-                            BlockEntityType.FURNACE, color(ChatFormatting.WHITE),
-                            BlockEntityType.ENDER_CHEST, color(Color.CYAN),
-                            BlockEntityType.DROPPER, color(ChatFormatting.WHITE),
-                            BlockEntityType.DISPENSER, color(ChatFormatting.WHITE),
-                            BlockEntityType.HOPPER, color(ChatFormatting.AQUA)),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.CHEST, color(ChatFormatting.GREEN),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.BARREL, color(ChatFormatting.GREEN),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.SHULKER_BOX, color(Color.MAGENTA),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.TRAPPED_CHEST,
+                                    TextColor.fromRgb(0xFF8000),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.FURNACE,
+                                    color(ChatFormatting.WHITE),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.ENDER_CHEST, color(Color.CYAN),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.DROPPER,
+                                    color(ChatFormatting.WHITE),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.DISPENSER,
+                                    color(ChatFormatting.WHITE),
+                            net.minecraft.world.level.block.entity.BlockEntityTypes.HOPPER, color(ChatFormatting.AQUA)),
                     color(ChatFormatting.GREEN)))
             .build();
 
@@ -133,7 +137,9 @@ public class ChestESP extends BaseModule {
             }
         }
         if (option.line()) {
-            boxTraceLineCollector.submit(blockPos.getCenter(), ColorUtils.withAlphaInt(color.getValue(), 1.0F));
+            boxTraceLineCollector.submit(
+                    net.minecraft.world.phys.Vec3.atCenterOf(blockPos),
+                    ColorUtils.withAlphaInt(color.getValue(), 1.0F));
         }
     }
 

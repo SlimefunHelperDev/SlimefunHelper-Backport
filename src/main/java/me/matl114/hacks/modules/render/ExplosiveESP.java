@@ -103,7 +103,7 @@ public class ExplosiveESP extends BaseModule {
             if (tracingOption.line()) {
                 traceCollector.submit(box.getCenter(), ColorUtils.withAlphaInt(anchorRgb, 255));
             }
-            submitDamageText(pos.getCenter(), 5.0F, anchorRgb);
+            submitDamageText(net.minecraft.world.phys.Vec3.atCenterOf(pos), 5.0F, anchorRgb);
         }
 
         for (var crystal : crystals) {

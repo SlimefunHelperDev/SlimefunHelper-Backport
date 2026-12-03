@@ -202,18 +202,17 @@ public interface GuiModel {
                 new Vector3f(1.0F, 1.0F, z)
             };
             layer.setExtents(() -> vertices);
-            layer.prepareQuadList()
-                    .add(new BakedQuad(
-                            vertices[0],
-                            vertices[1],
-                            vertices[2],
-                            vertices[3],
-                            UVPair.pack(minU, minV),
-                            UVPair.pack(minU, maxV),
-                            UVPair.pack(maxU, maxV),
-                            UVPair.pack(maxU, minV),
-                            Direction.SOUTH,
-                            BakedQuad.MaterialInfo.of(material, Transparency.TRANSLUCENT, -1, false, 0)));
+            layer.setQuads(net.minecraft.client.resources.model.geometry.ItemQuads.split(List.of(new BakedQuad(
+                    vertices[0],
+                    vertices[1],
+                    vertices[2],
+                    vertices[3],
+                    UVPair.pack(minU, minV),
+                    UVPair.pack(minU, maxV),
+                    UVPair.pack(maxU, maxV),
+                    UVPair.pack(maxU, minV),
+                    Direction.SOUTH,
+                    BakedQuad.MaterialInfo.of(material, Transparency.TRANSLUCENT, -1, null, 0)))));
             return new Entry(null, state);
         }
     }

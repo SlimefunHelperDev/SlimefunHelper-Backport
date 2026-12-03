@@ -1,5 +1,6 @@
 package me.matl114.hooks.mixin.xaero;
 
+import me.matl114.accessors.access.GuiAccess;
 import me.matl114.hacks.modules.survival.XaeroHelper;
 import me.matl114.hooks.XaeroHooks;
 import net.fabricmc.api.EnvType;
@@ -7,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,19 +28,21 @@ public abstract class XaeroInGameHudMixin {
     Screen cachedScreen;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), order = 1)
-    private void onTransparentGuiFix(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void onTransparentGuiFix(
+            DeltaTracker tickCounter, boolean shouldRenderLevel, boolean resourcesLoaded, CallbackInfo ci) {
         if (XaeroHelper.INSTANCE.transparentGuiMapFix.get()
                 && XaeroHooks.getInstance().isXaeroPlusEnable()
-                && XaeroHooks.getInstance().isGuiMap(minecraft.screen)) {
-            cachedScreen = minecraft.screen;
-            minecraft.screen = null;
+                && XaeroHooks.getInstance().isGuiMap(minecraft.gui.screen())) {
+            cachedScreen = GuiAccess.of(minecraft.gui).slimefunhelper$getScreen();
+            GuiAccess.of(minecraft.gui).slimefunhelper$setScreen(null);
         }
     }
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), order = 99999)
-    private void onTransparentGuiRestore(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void onTransparentGuiRestore(
+            DeltaTracker tickCounter, boolean shouldRenderLevel, boolean resourcesLoaded, CallbackInfo ci) {
         if (cachedScreen != null) {
-            minecraft.screen = cachedScreen;
+            GuiAccess.of(minecraft.gui).slimefunhelper$setScreen(cachedScreen);
             cachedScreen = null;
         }
     }

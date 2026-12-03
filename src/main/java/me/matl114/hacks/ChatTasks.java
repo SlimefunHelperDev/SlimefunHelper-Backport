@@ -204,7 +204,7 @@ public class ChatTasks {
             chatText = getChatExtra().normalizeSendText(chatText);
             // in world
             if (addToHistory) {
-                Minecraft.getInstance().gui.getChat().addRecentChat(chatText);
+                Minecraft.getInstance().gui.hud.getChat().addRecentChat(chatText);
             }
             if (chatText.startsWith("/")) {
                 Minecraft.getInstance().player.connection.sendCommand(chatText.substring(1));

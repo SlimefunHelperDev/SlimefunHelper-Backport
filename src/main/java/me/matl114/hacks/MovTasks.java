@@ -1391,7 +1391,7 @@ public class MovTasks {
             if (!vec.isEmpty()) {
                 currentPos = vec.get(vec.size() - 1);
             }
-            Vec3 currentTry = to.getBottomCenter().subtract(currentPos);
+            Vec3 currentTry = to.getCenter().subtract(currentPos);
             double len = Math.max(1.0F, currentTry.length() - availableRange + 1.0F);
             currentTry = currentTry.normalize().scale(Math.min(maxAtOnce, len));
             if (len >= maxAtOnce) {
@@ -2067,7 +2067,8 @@ public class MovTasks {
             var b0 = var1.getLastDeathLocation();
             if (b0.isPresent()) {
                 if (Objects.equals(b0.get().dimension(), mc.level.dimension())) {
-                    return b0.get().pos().getBottomCenter();
+                    return net.minecraft.world.phys.Vec3.atBottomCenterOf(
+                            b0.get().pos());
                 } else {
                     errMsg.accept(Component.literal("上次死亡位置不在该世界"));
                 }

@@ -363,7 +363,8 @@ public class RenderOptimize extends BaseModule {
                                     if (box.distanceToSqr(pos) < 16) {
                                         controller.hideAll = false;
                                     } else {
-                                        Vec3 playerTo = pos.subtract(blockPos.getCenter());
+                                        Vec3 playerTo =
+                                                pos.subtract(net.minecraft.world.phys.Vec3.atCenterOf(blockPos));
                                         Vec3 playerLook = RenderUtils.getCameraLookVec(0.0F);
                                         if (playerLook.dot(playerTo) > 0) {
                                             controller.hideAll = true;

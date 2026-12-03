@@ -162,7 +162,9 @@ public class Airplace extends BaseModule {
                 && targetPos != null
                 && mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof BlockItem block
                 && block != Items.AIR
-                && targetPos.getCenter().subtract(mc.player.getEyePosition()).horizontalDistanceSqr()
+                && net.minecraft.world.phys.Vec3.atCenterOf(targetPos)
+                                .subtract(mc.player.getEyePosition())
+                                .horizontalDistanceSqr()
                         <= MathUtils.s2(mc.player.blockInteractionRange() + 1)) {
             for (var i = 1; i < 256; ++i) {
                 BlockPos checkPos = targetPos.offset(0, -i, 0);
@@ -173,9 +175,14 @@ public class Airplace extends BaseModule {
                     RenderTasks.drawBox(AABB.of(new BoundingBox(ppp)), 50, Color.MAGENTA);
                     InteractionTasks.interactBlock(
                             InteractionHand.MAIN_HAND,
-                            new BlockHitResult(ppp.getBottomCenter().add(0, 1, 0), Direction.UP, ppp, false),
+                            new BlockHitResult(
+                                    net.minecraft.world.phys.Vec3.atBottomCenterOf(ppp)
+                                            .add(0, 1, 0),
+                                    Direction.UP,
+                                    ppp,
+                                    false),
                             false);
-                    mc.player.swing(InteractionHand.MAIN_HAND);
+                    me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
                     // work by magic
                     // work by placeAfterPlace bypass
                     DisablerManager.INSTANCE.flushACPlaceQueue();
@@ -238,7 +245,7 @@ public class Airplace extends BaseModule {
                 Debug.chat("[AirWall] 提示: 我们推荐该模式手上最好有足够多(>= %d)的方块,当前数量可能会导致放置较慢".formatted(recommendCnt));
             }
             BlockPos startPos = hitResult.getBlockPos();
-            Vec3 centerPos = startPos.getCenter();
+            Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(startPos);
             // under eye -> from down, else from up
             int way = centerPos.y < mc.player.getEyePosition().y ? -1 : 1;
             BlockPos fastStartPos = null;
@@ -273,7 +280,9 @@ public class Airplace extends BaseModule {
             InteractionHand hand = currentTask.hand;
             ItemStack stackInHand = mc.player.getItemInHand(hand);
             if (ItemStack.isSameItem(stackInHand, stack)) {
-                if (targetPos.getCenter().subtract(mc.player.getEyePosition()).horizontalDistanceSqr()
+                if (net.minecraft.world.phys.Vec3.atCenterOf(targetPos)
+                                .subtract(mc.player.getEyePosition())
+                                .horizontalDistanceSqr()
                         <= MathUtils.s2(mc.player.blockInteractionRange() + 1)) {
                     stateMachine.step();
                 } else {
@@ -316,7 +325,8 @@ public class Airplace extends BaseModule {
         for (; mutable.getY() != endY; ) {
             BlockPos pos = mutable.immutable();
             Direction dir = currentTask.way < 0 ? Direction.UP : Direction.DOWN;
-            BlockHitResult hitResult = new BlockHitResult(pos.getCenter().relative(dir, 0.5), dir, pos, false);
+            BlockHitResult hitResult = new BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(dir, 0.5), dir, pos, false);
             mc.gameMode.startPrediction(
                     mc.level, (seq) -> new ServerboundUseItemOnPacket(currentTask.hand, hitResult, seq));
             mutable.move(0, -currentTask.way, 0);
@@ -380,7 +390,8 @@ public class Airplace extends BaseModule {
             stateMachine = null;
             BlockPos pos = currentTask.targetPos;
             Direction dir = currentTask.way < 0 ? Direction.UP : Direction.DOWN;
-            BlockHitResult hitResult = new BlockHitResult(pos.getCenter().relative(dir, 0.5), dir, pos, false);
+            BlockHitResult hitResult = new BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(dir, 0.5), dir, pos, false);
             mc.gameMode.startPrediction(
                     mc.level, (seq) -> new ServerboundUseItemOnPacket(currentTask.hand, hitResult, seq));
             currentTask = null;

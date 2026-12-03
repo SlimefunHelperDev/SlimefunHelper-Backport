@@ -274,7 +274,8 @@ public class BlockRotate extends BaseModule {
     // can not bypass
     public void onPreSendInteractBlockRotate(Event<ServerboundUseItemOnPacket> e) {
         if (e.isCancelled()) return;
-        if (e.context instanceof PlayerInteractBlockC2SPacketAccess paccess) {
+        PlayerInteractBlockC2SPacketAccess paccess = (PlayerInteractBlockC2SPacketAccess) (Object) e.context;
+        {
             PitchYawDeceive deceivePy = null;
             BlockPos lookRot = null;
             LegalInteractMode rotateMode = null;
@@ -285,10 +286,10 @@ public class BlockRotate extends BaseModule {
                         && paccess.getUseContext().placePos().isPresent()) {
                     handlePlaceCorrectLitematica(paccess.getUseContext(), e.context, yawDeceive, playerLookAt);
                 } else if (paccess.getUseContext().isAccepted()) {
-                    BlockPos interactState = e.context.getHitResult().getBlockPos();
+                    BlockPos interactState = e.context.hitResult().getBlockPos();
                     BlockState newState = mc.level.getBlockState(interactState);
                     BlockState oldState = PendingUpdateManagerAccess.of(mc.level.getBlockStatePredictionHandler())
-                            .getPendingBlockState(e.context.getSequence(), interactState)
+                            .getPendingBlockState(e.context.sequence(), interactState)
                             .orElse(newState);
                     if (oldState != newState) {
                         // handle yaw fix
@@ -296,21 +297,21 @@ public class BlockRotate extends BaseModule {
                     }
                 }
 
-                handleSimpleInteractCorrect(e.context.getHitResult().getBlockPos(), playerLookAt);
+                handleSimpleInteractCorrect(e.context.hitResult().getBlockPos(), playerLookAt);
                 if (yawDeceive.context != null && yawDeceive.context.hasDeceive()) {
                     deceivePy = yawDeceive.context;
                 }
                 if (playerLookAt.context != null) {
-                    lookRot = e.context.getHitResult().getBlockPos();
+                    lookRot = e.context.hitResult().getBlockPos();
                     rotateMode = playerLookAt.context;
                 }
             }
 
             if (deceivePy != null && deceivePy.hasDeceive() && deceivePy.isForce()) {
-                NetworkUtils.restoreSequence(e.context.getSequence());
+                NetworkUtils.restoreSequence(e.context.sequence());
                 boolean legacy =
                         ViaFabricPlusHooks.isSupportDupRot() || (rotateMode == null || rotateMode.canMultiRotPlace());
-                sendYawDeceiveRotation(legacy, e.context.getHitResult(), e.context.getHand(), deceivePy);
+                sendYawDeceiveRotation(legacy, e.context.hitResult(), e.context.hand(), deceivePy);
                 paccess.setSequence(NetworkUtils.generateNextSequence());
             }
             if (lookRot != null) {
@@ -352,9 +353,9 @@ public class BlockRotate extends BaseModule {
                 || matchesExceptToleratedProperties(litematicaState, placedState)
                 || litematicaState.getBlock().asItem() != item) return;
 
-        WorldUtils.predictActionAtSequence(packet.getSequence(), () -> {
+        WorldUtils.predictActionAtSequence(packet.sequence(), () -> {
             var specificHit = InteractionTasks.createSpecificStateHitResult(
-                    packet.getHitResult().getDirection().getOpposite(),
+                    packet.hitResult().getDirection().getOpposite(),
                     modifyingBlockPos,
                     litematicaState,
                     enableAirPlace.get(),
@@ -363,7 +364,7 @@ public class BlockRotate extends BaseModule {
                 PlayerInteractBlockC2SPacketAccess.of(packet).setBlockHitResult(specificHit.val());
             }
             yawDeceive.context = handleYawDeceive(
-                    packet.getHitResult(),
+                    packet.hitResult(),
                     litematicaState,
                     PlayerStateManager.INSTANCE.lastServerSidePitch,
                     PlayerStateManager.INSTANCE.lastServerSideYaw);
@@ -372,7 +373,7 @@ public class BlockRotate extends BaseModule {
                                     mc.player,
                                     PlayerStateManager.INSTANCE.lastPitch,
                                     PlayerStateManager.INSTANCE.lastYaw,
-                                    packet.getHitResult().getBlockPos(),
+                                    packet.hitResult().getBlockPos(),
                                     InteractExtra.INSTANCE.getBlockReachDistance()))
                     || (yawDeceive.context != null
                             && yawDeceive.context.hasDeceive()

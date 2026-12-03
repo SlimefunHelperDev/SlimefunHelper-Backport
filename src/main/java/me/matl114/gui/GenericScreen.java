@@ -101,7 +101,11 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
             releaseDrag(this, click.x(), click.y());
             this.draggingButton = -1;
         }
-        return super.mouseReleased(click);
+        if (click.button() == 1) {
+            this.setDragging(false);
+        }
+        GuiEventListener focused = this.getFocused();
+        return focused != null && focused.mouseReleased(click);
     }
 
     boolean lastFocusedOnChatIMBlocker = false;
@@ -113,7 +117,7 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
         for (GuiEventListener element : this.children()) {
             if (element.mouseClicked(click, input)) {
                 this.setFocused(element);
-                if (click.button() == 0) {
+                if (click.button() == 1) {
                     this.setDragging(true);
                 }
 
@@ -121,7 +125,7 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
                 break;
             }
         }
-        if (click.button() == 0 || click.button() == 1) {
+        if (click.button() == 1 || click.button() == 3) {
             if (startDrag(this, click.x(), click.y())) {
                 this.draggingButton = click.button();
             }

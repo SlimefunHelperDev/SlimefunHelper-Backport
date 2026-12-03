@@ -40,8 +40,8 @@ public interface PlayerInteractionAccess {
     }
 
     default void sendBreakPacket(BlockPos currentPos, boolean silent) {
-        Vec3 shouldFacing =
-                currentPos.getCenter().subtract(Minecraft.getInstance().player.getEyePosition());
+        Vec3 shouldFacing = Vec3.atCenterOf(currentPos)
+                .subtract(Minecraft.getInstance().player.getEyePosition());
         Direction dir = Direction.getApproximateNearest(shouldFacing).getOpposite();
         sendBreakPacket(currentPos, dir, silent);
     }
@@ -181,7 +181,7 @@ public interface PlayerInteractionAccess {
 
     default void sendStartBreakPacket(BlockPos pos) {
         Vec3 shouldFacing =
-                pos.getCenter().subtract(Minecraft.getInstance().player.getEyePosition());
+                Vec3.atCenterOf(pos).subtract(Minecraft.getInstance().player.getEyePosition());
         Direction direction = Direction.getApproximateNearest(shouldFacing).getOpposite();
         sendStartBreakPacket(pos, direction);
     }

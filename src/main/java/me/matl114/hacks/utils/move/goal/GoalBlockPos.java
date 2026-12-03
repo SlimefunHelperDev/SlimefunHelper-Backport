@@ -7,7 +7,7 @@ import net.minecraft.world.phys.Vec3;
 public record GoalBlockPos(BlockPos pos) implements IPathGoal {
     @Override
     public Vec3 sample() {
-        return pos.getBottomCenter();
+        return net.minecraft.world.phys.Vec3.atBottomCenterOf(pos);
     }
 
     @Override

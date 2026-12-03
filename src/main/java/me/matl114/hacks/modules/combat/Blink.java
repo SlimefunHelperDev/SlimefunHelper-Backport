@@ -34,7 +34,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.GamePacketTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -123,7 +122,8 @@ public class Blink extends BaseModule {
                 Listener.getPacketPoint().getChannel(ClientboundSetEntityMotionPacket.class), this::onPacketVelocity);
         registerListener(RenderListener.getRender3DEvent(), this::onRender);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.FIREWORK_ROCKET), this::onFireworkOwner);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET),
+                this::onFireworkOwner);
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onEntityStatus);
     }
@@ -255,7 +255,6 @@ public class Blink extends BaseModule {
         enable.set(false);
     }
 
-    boolean escapeSwing = false;
     boolean elytraSupportFuckStartFly = false;
 
     public void onPacketQueue(Event<PacketStorage.Send> packet) {
@@ -280,10 +279,6 @@ public class Blink extends BaseModule {
                 }
             }
             if (pktType == GamePacketTypes.SERVERBOUND_INTERACT) {
-                handleQueueAction(packet, attackBehaviour.get());
-                escapeSwing = true;
-            } else if (pktType == GamePacketTypes.SERVERBOUND_SWING && escapeSwing) {
-                escapeSwing = false;
                 handleQueueAction(packet, attackBehaviour.get());
             } else if (pktType == GamePacketTypes.SERVERBOUND_ACCEPT_TELEPORTATION) {
                 flush();

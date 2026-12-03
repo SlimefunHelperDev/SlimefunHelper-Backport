@@ -109,8 +109,7 @@ public class ItemStackUtils {
         if (stack != null && !stack.isEmpty()) {
             var map = stack.components.patch;
             if (map == null) return null;
-            var optional = map.get(type);
-            return (T) (optional == null ? null : optional.orElse(null));
+            return map.containsKey(type) ? stack.components.get(type) : null;
         }
         return null;
     }
@@ -124,7 +123,7 @@ public class ItemStackUtils {
             if (map.size() >= 2) return true;
             if (map.containsKey(CUSTOM_DATA)) {
                 // check protocol item
-                CustomData customData = (CustomData) map.get(CUSTOM_DATA).orElse(null);
+                CustomData customData = stack.components.get(CUSTOM_DATA);
                 if (customData == null || customData.isEmpty()) return false;
                 var nbt = customData.tag;
                 Set<String> keys = nbt.keySet();
@@ -149,7 +148,7 @@ public class ItemStackUtils {
         if (stack != null && !stack.isEmpty()) {
             var map = stack.components.patch;
             if (map == null) return false;
-            return map.containsKey(type) && !Objects.equals(Optional.empty(), map.get(type));
+            return map.containsKey(type) && stack.components.get(type) != null;
         }
         return false;
     }
@@ -159,22 +158,10 @@ public class ItemStackUtils {
             var cpmap = stack.components;
             var map = cpmap.patch;
             if (map == null) return;
-            boolean shouldChange;
             if (val == null) {
-                shouldChange = map.containsKey(type);
+                if (map.containsKey(type)) cpmap.remove(type);
             } else {
-                var op = map.get(type);
-                if (op != null && Objects.equals(val, op.orElse(null))) {
-                    shouldChange = false;
-                } else shouldChange = true;
-            }
-            if (shouldChange) {
-                // copy before write
-                cpmap.ensureMapOwnership();
-                // update the map after copy
-                map = cpmap.patch;
-                if (val == null) map.remove(type);
-                else map.put(type, Optional.of(val));
+                if (!Objects.equals(val, stack.components.get(type))) cpmap.set(type, val);
             }
         }
     }
@@ -185,10 +172,8 @@ public class ItemStackUtils {
             var map = cpmap.patch;
             if (map != null) {
                 // no need to modify
-                if (map.containsKey(type) && map.get(type) == Optional.empty()) return;
-                cpmap.ensureMapOwnership();
-                ;
-                cpmap.patch.put(type, Optional.empty());
+                if (map.containsKey(type) && stack.components.get(type) == null) return;
+                cpmap.remove(type);
             }
         }
     }
@@ -458,24 +443,20 @@ public class ItemStackUtils {
                 return compound1 == compound2;
             }
 
-            Map<DataComponentType, Optional> map1 = new HashMap<>(compound1);
-            Map<DataComponentType, Optional> map2 = new HashMap<>(compound2);
-            Optional n1;
-            Optional n2;
+            Map<DataComponentType<?>, Object> map1 = new HashMap<>(compound1);
+            Map<DataComponentType<?>, Object> map2 = new HashMap<>(compound2);
             if (!matchLore) {
-                n1 = map1.remove(LORE);
-                n2 = map2.remove(LORE);
-                // both having or not having lore
-                if (!((n1 == null) ? (n2 == null || n2 == Optional.empty()) : (n2 != null && n2.isPresent()))) {
+                map1.remove(LORE);
+                map2.remove(LORE);
+                if ((stack1.get(LORE) != null) != (stack2.get(LORE) != null)) {
                     return false;
                 }
             }
 
             if (!matchEnch) {
-                n1 = map1.remove(ENCHANTMENTS);
-                n2 = map2.remove(ENCHANTMENTS);
-                // both having or not having lore
-                if (!((n1 == null) ? (n2 == null || n2 == Optional.empty()) : (n2 != null && n2.isPresent()))) {
+                map1.remove(ENCHANTMENTS);
+                map2.remove(ENCHANTMENTS);
+                if ((stack1.get(ENCHANTMENTS) != null) != (stack2.get(ENCHANTMENTS) != null)) {
                     return false;
                 }
             }
@@ -501,13 +482,11 @@ public class ItemStackUtils {
             if (compound1 == null || compound2 == null) {
                 return compound1 == compound2;
             }
-            Map<DataComponentType, Optional> map1 = new HashMap<>(compound1);
-            Map<DataComponentType, Optional> map2 = new HashMap<>(compound2);
-            var n1 = map1.remove(LORE);
-            var n2 = map2.remove(LORE);
-            // both having or not having lore
-            return ((n1 == null) ? (n2 == null || n2 == Optional.empty()) : (n2 != null && n2.isPresent()))
-                    && map1.equals(map2);
+            Map<DataComponentType<?>, Object> map1 = new HashMap<>(compound1);
+            Map<DataComponentType<?>, Object> map2 = new HashMap<>(compound2);
+            map1.remove(LORE);
+            map2.remove(LORE);
+            return (stack1.get(LORE) != null) == (stack2.get(LORE) != null) && map1.equals(map2);
         }
     }
 
@@ -526,14 +505,16 @@ public class ItemStackUtils {
         } else {
             var compound1 = stack1.components.patch;
             var compound2 = stack2.components.patch;
-            Map<DataComponentType, Optional> map1 = compound1 == null ? new HashMap<>() : new HashMap<>(compound1);
-            Map<DataComponentType, Optional> map2 = compound2 == null ? new HashMap<>() : new HashMap<>(compound2);
-            var n1 = map1.remove(CUSTOM_DATA);
-            var n2 = map2.remove(CUSTOM_DATA);
+            Map<DataComponentType<?>, Object> map1 = compound1 == null ? new HashMap<>() : new HashMap<>(compound1);
+            Map<DataComponentType<?>, Object> map2 = compound2 == null ? new HashMap<>() : new HashMap<>(compound2);
+            map1.remove(CUSTOM_DATA);
+            map2.remove(CUSTOM_DATA);
             // both having or not having lore
             if (map1.equals(map2)) {
-                Tag nbt1 = (n1 == null || n1.isEmpty()) ? null : ((CustomData) n1.get()).tag.get(BUKKIT_NAMESPACE);
-                Tag nbt2 = (n2 == null || n2.isEmpty()) ? null : ((CustomData) n2.get()).tag.get(BUKKIT_NAMESPACE);
+                CustomData data1 = stack1.get(CUSTOM_DATA);
+                CustomData data2 = stack2.get(CUSTOM_DATA);
+                Tag nbt1 = data1 == null ? null : data1.tag.get(BUKKIT_NAMESPACE);
+                Tag nbt2 = data2 == null ? null : data2.tag.get(BUKKIT_NAMESPACE);
                 return Objects.equals(nbt1, nbt2);
             } else {
                 return false;

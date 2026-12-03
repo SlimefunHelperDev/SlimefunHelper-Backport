@@ -60,7 +60,6 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.tags.DamageTypeTags;
@@ -74,7 +73,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
@@ -222,7 +220,8 @@ public class PlayerStateManager extends BaseModule {
         registerListener(Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onTotemPop);
         registerListener(Listener.getServerLeavePoint(), this::onLeave);
         registerListener(
-                Listener.getEntityRemoveListener().getChannel(EntityType.PLAYER), this::onOtherPlayerRemoveDeath);
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onOtherPlayerRemoveDeath);
         registerListener(Listener.getPostClickSlot(), this::onClickSlot);
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundContainerSetContentPacket.class),
@@ -234,15 +233,19 @@ public class PlayerStateManager extends BaseModule {
                 Listener.getPacketPoint().getChannel(ServerboundContainerClosePacket.class), this::onInventoryClose);
         registerListener(Listener.getPacketPoint().getChannel(ClientboundRespawnPacket.class), this::onRespawn);
         registerListener(
-                Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::onEntityTrackedDataUpdate);
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onEntityTrackedDataUpdate);
         registerListener(
                 Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onEntityConsume);
         registerListener(
-                Listener.getEntityRemoveListener().getChannel(EntityType.SPLASH_POTION), this::onSplashedPotionHit);
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.SPLASH_POTION),
+                this::onSplashedPotionHit);
         registerListener(
-                Listener.getEntityRemoveListener().getChannel(EntityType.LINGERING_POTION), this::onLingerPotionHit);
+                Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.LINGERING_POTION),
+                this::onLingerPotionHit);
         registerListener(
-                Listener.getEntityPreTickListener().getChannel(EntityType.AREA_EFFECT_CLOUD),
+                Listener.getEntityPreTickListener()
+                        .getChannel(net.minecraft.world.entity.EntityTypes.AREA_EFFECT_CLOUD),
                 this::onAreaEffectCloudTick);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundUpdateMobEffectPacket.class),
@@ -254,10 +257,6 @@ public class PlayerStateManager extends BaseModule {
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundAddEntityPacket.class),
                 this::onPlayerEnterVisualRange);
         registerListener(Listener.getOtherPlayerExitPoint(), this::onPlayerLeave);
-        registerListener(
-                Listener.getPacketPoint().getChannel(ServerboundSwingPacket.class),
-                this::onSwingHand,
-                Integer.MAX_VALUE);
         registerListener(
                 Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class),
                 this::onAttack,
@@ -361,8 +360,8 @@ public class PlayerStateManager extends BaseModule {
                 || !ViaFabricPlusHooks.getInstance().getCurrentVersion().isHigherOrEqualTo(21, 1)) {
             return;
         }
-        lastServerSidePitch = event.context.getXRot();
-        lastServerSideYaw = event.context.getYRot();
+        lastServerSidePitch = event.context.xRot();
+        lastServerSideYaw = event.context.yRot();
     }
 
     public void onVehicleMove(Event<ServerboundMoveVehiclePacket> event) {
@@ -370,7 +369,7 @@ public class PlayerStateManager extends BaseModule {
 
         Entity vehicle = mc.player.getRootVehicle();
         Vec3 passengerOffset = mc.player.position().subtract(vehicle.position());
-        Vec3 playerPosition = event.context.position().add(passengerOffset);
+        Vec3 playerPosition = event.context.movingTo().position().add(passengerOffset);
         lastX = playerPosition.x;
         lastY = playerPosition.y;
         lastZ = playerPosition.z;
@@ -621,7 +620,7 @@ public class PlayerStateManager extends BaseModule {
 
     private Stream<ItemStack> streamInvContent(ItemStack stack) {
         var cp = stack.get(DataComponents.CONTAINER);
-        return cp == null ? Stream.empty() : cp.allItemsCopyStream();
+        return cp == null ? Stream.empty() : cp.itemCopies();
     }
 
     private Stream<ItemStack> streamItems(ItemStack stack) {
@@ -752,11 +751,6 @@ public class PlayerStateManager extends BaseModule {
                 lastSprint = false;
             }
         }
-    }
-
-    public void onSwingHand() {
-        lastAttackStrengthResetTick = Tasks.getTick();
-        updateAFK();
     }
 
     public void onAttack(Event<ServerboundInteractPacket> event) {
@@ -1018,7 +1012,7 @@ public class PlayerStateManager extends BaseModule {
     }
 
     public void onPlayerEnterVisualRange(Event<ClientboundAddEntityPacket> event) {
-        if (event.context.getType() == EntityType.PLAYER) {
+        if (event.context.getType() == net.minecraft.world.entity.EntityTypes.PLAYER) {
             UUID uid = event.context.getUUID();
             Tasks.scheduleDelayedPre(
                     () -> {
@@ -1108,7 +1102,7 @@ public class PlayerStateManager extends BaseModule {
                                                                     (instance) -> {
                                                                         if (!(instance.getEffect()
                                                                                         .value())
-                                                                                .isInstantenous()) {
+                                                                                .isInstantaneous()) {
                                                                             status.visibleStatusEffects
                                                                                     .computeIfAbsent(
                                                                                             instance.getEffect(),
@@ -1212,7 +1206,7 @@ public class PlayerStateManager extends BaseModule {
                         Holder<MobEffect> effectType = effectInstance.getEffect();
                         MobEffect effect = effectType.value();
 
-                        if (!effect.isInstantenous()) {
+                        if (!effect.isInstantaneous()) {
                             // 持续效果：持续时间随衰减因子和 durationScale 缩放
                             int originalDuration = effectInstance.getDuration(); // 假设有此方法，原代码通过 mapDuration 获取
                             int newDuration = (int) (attenuation * originalDuration * durationScale + 0.5);
@@ -1309,7 +1303,7 @@ public class PlayerStateManager extends BaseModule {
                     // 施加每个效果
                     for (MobEffectInstance effect : effectList) {
                         MobEffect statusEffect = effect.getEffect().value();
-                        if (!statusEffect.isInstantenous()) {
+                        if (!statusEffect.isInstantaneous()) {
                             getOrCreateStatus(target)
                                     .visibleStatusEffects
                                     .computeIfAbsent(effect.getEffect(), EffectTracker::new)

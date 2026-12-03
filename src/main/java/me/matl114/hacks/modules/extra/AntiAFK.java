@@ -68,7 +68,7 @@ public class AntiAFK extends BaseModule {
                 PlayerInputManager.INSTANCE.addInputModifier(modifier, 0);
             }
             if (swing.get()) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
             }
             if (rotate.get()) {
                 if (lastRotateBack) {

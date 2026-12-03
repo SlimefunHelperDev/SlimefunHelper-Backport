@@ -156,7 +156,7 @@ public class ClickGui extends BaseModule {
         if (HotKeyUtils.isValidState()) {
             openClickGui();
             return true;
-        } else if (mc.screen instanceof ClassicClickGuiScreen gui) {
+        } else if (mc.gui.screen() instanceof ClassicClickGuiScreen gui) {
             gui.onClose();
             return true;
         } else return false;
@@ -230,7 +230,7 @@ public class ClickGui extends BaseModule {
     }
 
     public void resetGui() {
-        if (mc.screen instanceof ClassicClickGuiScreen guiMain) {
+        if (mc.gui.screen() instanceof ClassicClickGuiScreen guiMain) {
             guiMain.onClose();
         }
         internalGuiData.write(new CompoundTag(), NbtOps.INSTANCE);

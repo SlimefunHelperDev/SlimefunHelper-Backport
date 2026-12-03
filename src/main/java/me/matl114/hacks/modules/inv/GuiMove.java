@@ -13,6 +13,7 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.managers.input.SimpleInputManager;
+import me.matl114.utils.LegacyGLFW;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -23,7 +24,6 @@ import net.minecraft.client.gui.screens.inventory.CommandBlockEditScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.client.gui.screens.inventory.StructureBlockEditScreen;
-import org.lwjgl.glfw.GLFW;
 
 public class GuiMove extends BaseModule {
     public GuiMove() {
@@ -98,7 +98,7 @@ public class GuiMove extends BaseModule {
 
     public KeyMapping[] getBindings() {
         initBinding();
-        return noShiftInChest.get() && mc.screen instanceof AbstractContainerScreen<?>
+        return noShiftInChest.get() && mc.gui.screen() instanceof AbstractContainerScreen<?>
                 ? inputBindingsNoSneak
                 : inputBindings;
     }
@@ -119,10 +119,10 @@ public class GuiMove extends BaseModule {
         if (keyBinding.key.getValue() != keyCode) {
             return false;
         }
-        if (action == GLFW.GLFW_PRESS) {
+        if (action == LegacyGLFW.GLFW_PRESS) {
             keyBinding.setDown(true);
             return true;
-        } else if (action == GLFW.GLFW_RELEASE) {
+        } else if (action == LegacyGLFW.GLFW_RELEASE) {
             keyBinding.setDown(false);
             return true;
         }
@@ -140,17 +140,18 @@ public class GuiMove extends BaseModule {
     }
 
     public boolean skip() {
-        if (mc.screen == null
-                || mc.screen instanceof CreativeModeInventoryScreen
-                || mc.screen instanceof ChatScreen
-                || mc.screen instanceof SignEditScreen
-                || mc.screen instanceof AnvilScreen
-                || mc.screen instanceof CommandBlockEditScreen
-                || mc.screen instanceof StructureBlockEditScreen
-                || mc.screen.getFocused() instanceof EditBox
-                || (mc.screen.getFocused() instanceof DrawableWidget widget && checkCustomWidget(widget))) return true;
+        if (mc.gui.screen() == null
+                || mc.gui.screen() instanceof CreativeModeInventoryScreen
+                || mc.gui.screen() instanceof ChatScreen
+                || mc.gui.screen() instanceof SignEditScreen
+                || mc.gui.screen() instanceof AnvilScreen
+                || mc.gui.screen() instanceof CommandBlockEditScreen
+                || mc.gui.screen() instanceof StructureBlockEditScreen
+                || mc.gui.screen().getFocused() instanceof EditBox
+                || (mc.gui.screen().getFocused() instanceof DrawableWidget widget && checkCustomWidget(widget)))
+            return true;
         if (allGui.get()) return false;
-        return !(mc.screen instanceof AbstractContainerScreen<?>);
+        return !(mc.gui.screen() instanceof AbstractContainerScreen<?>);
     }
 
     public boolean checkCustomWidget(DrawableWidget drawableWidget) {

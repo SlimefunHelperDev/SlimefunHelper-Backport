@@ -78,7 +78,7 @@ public class InvDesyncFix extends BaseModule {
         if (enable.get()
                 && (useItemFix.get() || useItemFix2.get())
                 && !LivingEntityAccess.of(mc.player).isTrackedUsingItem()) {
-            InteractionHand hand = event.context.getHand();
+            InteractionHand hand = event.context.hand();
             ItemStack stack =
                     PlayerInteractItemC2SPacketAccess.of(event.context).getItemStack();
             ItemStack currentStack = mc.player.getItemInHand(hand);

@@ -4,6 +4,7 @@ import static me.matl114.managers.input.KeyCode.KEY_DELETE;
 import static me.matl114.managers.input.KeyCode.KEY_ENTER;
 import static me.matl114.managers.input.KeyCode.KEY_KP_ENTER;
 
+import com.mojang.blaze3d.Blaze3D;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -46,6 +47,7 @@ import me.matl114.gui.interfaces.DefaultElementFactory;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.plugins.MainPlugin;
 import me.matl114.utils.Debug;
+import me.matl114.utils.LegacyGLFW;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.BaseAttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
@@ -55,11 +57,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
 
 /** File display and single selection. All public methods must be called on the client thread. */
 public class FileTreeWidget extends SubScreenWidget {
@@ -218,7 +218,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private void openInFileBrowser(@Nullable File file) {
         if (file == null) return;
         File directory = file.isDirectory() ? file : file.getParentFile();
-        if (directory != null) Util.getPlatform().openFile(directory);
+        if (directory != null) Blaze3D.openPath(directory.toPath());
     }
 
     private void createNewFolder() {
@@ -287,7 +287,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private void beginRename() {
         resetClickSequence();
         SelectedEntry entry = selectedEntry;
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         if (entry == null || entry.delegate() == null || renameEdit != null || screen == null) return;
         if (nameDelegates.get(entry.file()) != entry.delegate()) return;
         BaseAttrKeyValue<String> name = AttrKeyValue.str("", entry.file().getName());
@@ -303,11 +303,11 @@ public class FileTreeWidget extends SubScreenWidget {
         // Observe raw presses so clicks outside this tree (including other screen widgets) also commit.
         Predicate<Event<MouseClickAction>> mouseListener = event -> {
             if (renameEdit != edit) return false;
-            if (Minecraft.getInstance().screen != screen) {
+            if (Minecraft.getInstance().gui.screen() != screen) {
                 cancelRename(edit);
                 return false;
             }
-            if (event.context().action() == GLFW.GLFW_PRESS && !isInsideRenameInput(edit)) {
+            if (event.context().action() == LegacyGLFW.GLFW_PRESS && !isInsideRenameInput(edit)) {
                 finishRename(edit);
                 return false;
             }

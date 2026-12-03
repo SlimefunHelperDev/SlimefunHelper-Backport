@@ -18,7 +18,6 @@ import me.matl114.utils.collections.Point;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.CrashReport;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -41,10 +40,6 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 @Mixin(Minecraft.class)
 @Environment(EnvType.CLIENT)
 public abstract class MinecraftClientEvents {
-    @Shadow
-    @Nullable
-    public Screen screen;
-
     @Shadow
     private int rightClickDelay;
 
@@ -70,52 +65,6 @@ public abstract class MinecraftClientEvents {
     @Shadow
     protected abstract void handleKeybinds();
 
-    @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
-    public void onPreSetScreen(Screen screen, CallbackInfo ci, @Local(argsOnly = true) LocalRef<Screen> screenRef) {
-        if (!Listener.getPreSetScreen().isEmpty()) {
-            Event<Screen> screenEvent = new Event<>(screen, true, true);
-            Listener.getPreSetScreen().handleValue(screenEvent);
-            if (screenEvent.isCancelled()) {
-                ci.cancel();
-            } else {
-                if (screenEvent.context != screen) {
-                    screenRef.set(screenEvent.context);
-                }
-            }
-        }
-    }
-
-    @Inject(
-            method = "setScreen",
-            at =
-                    @At(
-                            value = "FIELD",
-                            target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;",
-                            ordinal = 3,
-                            shift = At.Shift.BEFORE),
-            cancellable = true)
-    public void onPostSetScreen(Screen screen, CallbackInfo ci) {
-        if (!Listener.getMidSetScreen().isEmpty()) {
-            Event<Screen> screenEvent = new Event<>(this.screen, true, false);
-            Listener.getMidSetScreen().handleValue(screenEvent);
-            if (screenEvent.isCancelled()) {
-                ci.cancel();
-                // FIX: even if post set is cancelled , the screen must be initialized or exception will be thrown
-                if (this.screen != null) {
-                    (this.screen)
-                            .init(getWindow().getGuiScaledWidth(), getWindow().getGuiScaledHeight());
-                }
-                Listener.getPostSetScreen().broadcast(this.screen);
-                return;
-            }
-        }
-    }
-
-    @Inject(method = "setScreen", at = @At("RETURN"))
-    public void onPreSetScreen(Screen screen, CallbackInfo ci) {
-        Listener.getPostSetScreen().broadcast(this.screen);
-    }
-
     @Inject(
             method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;close()V"))
@@ -134,13 +83,10 @@ public abstract class MinecraftClientEvents {
 
     @WrapWithCondition(
             method = "renderFrame",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V"))
-    private boolean onGameRenderer(GameRenderer instance, DeltaTracker tickCounter, boolean tick) {
-        Event<GameRenderer> rendererEvent = new Event<>(instance, true, false, tickCounter, tick);
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"))
+    private boolean onGameRenderer(GameRenderer instance) {
+        Event<GameRenderer> rendererEvent =
+                new Event<>(instance, true, false, Minecraft.getInstance().getDeltaTracker(), true);
         Listener.getGameRender().handleValue(rendererEvent);
         return !rendererEvent.isCancelled();
     }
@@ -167,10 +113,11 @@ public abstract class MinecraftClientEvents {
     }
 
     @Inject(
-            method = "crash(Lnet/minecraft/client/Minecraft;Ljava/io/File;Lnet/minecraft/CrashReport;)V",
+            method = "crash(Lnet/minecraft/client/Minecraft;Ljava/io/File;Lnet/minecraft/CrashReport;I)V",
             at = @At(value = "INVOKE", target = "Ljava/lang/System;exit(I)V", shift = At.Shift.BEFORE),
             cancellable = true)
-    private static void onSystemExit(Minecraft client, File runDirectory, CrashReport crashReport, CallbackInfo ci) {
+    private static void onSystemExit(
+            Minecraft client, File runDirectory, CrashReport crashReport, int exitCode, CallbackInfo ci) {
         if (client == null) {
             return;
         }
@@ -326,13 +273,13 @@ public abstract class MinecraftClientEvents {
             method = "tick",
             at =
                     @At(
-                            value = "FIELD",
+                            value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/Minecraft;overlay:Lnet/minecraft/client/gui/screens/Overlay;",
-                            shift = At.Shift.BEFORE,
-                            ordinal = 2))
+                                    "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;",
+                            shift = At.Shift.BEFORE))
     public void onInputEventIfScreenOpen(CallbackInfo ci, @Local ProfilerFiller profiler) {
-        if (Minecraft.getInstance().screen != null || Minecraft.getInstance().getOverlay() != null) {
+        if (Minecraft.getInstance().gui.screen() != null
+                || Minecraft.getInstance().gui.overlay() != null) {
 
             profiler.popPush("Keybindings");
             if (Minecraft.getInstance().player != null) {
@@ -367,9 +314,8 @@ public abstract class MinecraftClientEvents {
             method = "handleKeybinds",
             at =
                     @At(
-                            value = "FIELD",
-                            target =
-                                    "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"))
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;"))
     private Screen onOverrideScreenValue(Screen original) {
         if (duringOpenScreenInputEvent) {
             return null;
@@ -384,7 +330,7 @@ public abstract class MinecraftClientEvents {
         if (duringOpenScreenInputEvent) {
             return true;
         }
-        if (screen == null) {
+        if (Minecraft.getInstance().gui.screen() == null) {
             return true;
         }
         return original;
@@ -480,7 +426,7 @@ public abstract class MinecraftClientEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
                             shift = At.Shift.BEFORE))
     private void restoreAttackTarget(CallbackInfoReturnable<Boolean> cir) {
         if (cacheHitResult != null) {

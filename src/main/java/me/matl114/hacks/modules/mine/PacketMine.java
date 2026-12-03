@@ -34,7 +34,6 @@ import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.IndexEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -276,7 +275,7 @@ public class PacketMine extends BaseModule {
 
                             for (int i = 0; i < multiplePackets.get(); ++i) {
                                 if (swingHand.get())
-                                    mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                                    me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
                                 PlayerInteractionAccess.of(mc.gameMode)
                                         .sendBreakPacket(pos, !(realBreak.get() && progress > 0.7F));
                             }

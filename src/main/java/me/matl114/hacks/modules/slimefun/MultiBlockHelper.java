@@ -107,7 +107,7 @@ public class MultiBlockHelper extends BaseModule {
     public void onTick(Event<LocalPlayer> player) {
         if (!screens.isEmpty()) {
             long currentMs = System.currentTimeMillis();
-            if (currentMs > (lastAutoTick + (null == mc.screen ? 2 : 1) * 300)) {
+            if (currentMs > (lastAutoTick + (null == mc.gui.screen() ? 2 : 1) * 300)) {
                 if (mc.player != null && mc.player.isShiftKeyDown()) {
                     Debug.chat(Component.literal("[自动多方块] 检测到长按下蹲,清除全部的执行中多方块"));
                     clearMultiBlockExecuteTasks();
@@ -207,7 +207,7 @@ public class MultiBlockHelper extends BaseModule {
             // the 300ms limit or the legalMode
             if (!clickMany || lastInteractTimestamp + (5) < Tasks.getTick()) {
                 lastInteractTimestamp = Tasks.getTick();
-                Vec3 interactTarget = result.getBlockPos().getCenter();
+                Vec3 interactTarget = net.minecraft.world.phys.Vec3.atCenterOf(result.getBlockPos());
                 Vec3 interactLook = interactTarget.add(
                         interactOffsetRand.nextDouble(-0.05d, 0.05d),
                         interactOffsetRand.nextDouble(-0.05d, 0.05d),
@@ -311,13 +311,13 @@ public class MultiBlockHelper extends BaseModule {
         }
         BlockPos pos = tile.getPos();
         Block block = tile.getBlockType();
-        if (pos.getCenter().distanceToSqr(mc.player.position()) > 50) {
+        if (net.minecraft.world.phys.Vec3.atCenterOf(pos).distanceToSqr(mc.player.position()) > 50) {
             Debug.chat(Component.literal("[多方块执行] 你离着自动执行的多方块太远了,已关闭自动执行"));
             toggleMultiBlockAutoExecuteState(tile, false);
             return;
         }
         // opening current Executing
-        if (mc.screen instanceof TileInventory tileExecute && Objects.equals(pos, tileExecute.getPos())) {
+        if (mc.gui.screen() instanceof TileInventory tileExecute && Objects.equals(pos, tileExecute.getPos())) {
             boolean hasItem = false;
             for (var slot : tileExecute.castHandled().getMenu().slots) {
                 if (slot.container instanceof Inventory) {
