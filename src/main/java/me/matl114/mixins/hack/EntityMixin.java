@@ -47,7 +47,7 @@ public abstract class EntityMixin<T extends Entity> implements EntityAccess<T>, 
     //    }
 
     @WrapWithCondition(
-            method = "push(Lnet/minecraft/world/entity/Entity;)V",
+            method = "push",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;push(DDD)V"))
     public boolean onEntityNoPush(Entity instance, double deltaX, double deltaY, double deltaZ) {
         if (Velocity.INSTANCE.noEntityPush.get()) {

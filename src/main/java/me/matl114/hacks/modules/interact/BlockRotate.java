@@ -18,6 +18,7 @@ import me.matl114.hacks.modules.move.RotationManager;
 import me.matl114.hacks.utils.*;
 import me.matl114.hacks.utils.enums.LegalInteractMode;
 import me.matl114.hacks.utils.move.Rotation;
+import me.matl114.hacks.utils.player.InteractResult;
 import me.matl114.hooks.LitematicaHooks;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.managers.Configs;
@@ -49,6 +50,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CalibratedSculkSensorBlock;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.CocoaBlock;
@@ -78,6 +80,7 @@ import net.minecraft.world.level.block.RedstoneWallTorchBlock;
 import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SmallDripleafBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.StonecutterBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.TripWireHookBlock;
@@ -93,6 +96,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -160,7 +164,7 @@ public class BlockRotate extends BaseModule {
         }
     }
 
-    public boolean handleYawDeceivePlace(
+    public InteractResult handleYawDeceivePlace(
             LegalInteractMode mode,
             BlockHitResult result,
             InteractionHand hand,
@@ -173,7 +177,7 @@ public class BlockRotate extends BaseModule {
         return handleYawDeceiveMode(mode, result, hand, swingHand, deceive);
     }
 
-    private boolean handleYawDeceiveMode(
+    private InteractResult handleYawDeceiveMode(
             LegalInteractMode mode,
             BlockHitResult result,
             InteractionHand hand,
@@ -185,37 +189,60 @@ public class BlockRotate extends BaseModule {
         // DO NOT USE handlePlaceMode,
         // because it may send rotation before place
         // but isForce() is base on current, pitch and yaw
+        boolean pendingJudge = mode.isIn(LegalInteractMode.DELAY_MOVEMENT, LegalInteractMode.MOVEMENT_POST);
+        boolean pendingDirectHit = InteractionTasks.canDirectHit(result);
+        // MOVEMENT_POST without a direct hit places in the rotation's post tick, like InteractionTasks.handlePlaceMode
+        boolean postTickInteract = mode == LegalInteractMode.MOVEMENT_POST && !pendingDirectHit;
+        if (pendingJudge && !pendingDirectHit) {
+            boolean requested = postTickInteract
+                    ? RotationManager.INSTANCE.request(RotationManager.ofBlock(result::getBlockPos)
+                            .applyMoveFix(true)
+                            .postTickTask(() -> InteractionTasks.interactBlock(hand, result, swingHand)))
+                    : RotationManager.INSTANCE.request(
+                            RotationManager.ofBlock(result::getBlockPos).applyMoveFix(true));
+            if (!requested) {
+                return InteractResult.ROTATION_CONFLICT;
+            }
+        }
         if (deceive.isForce()) {
             boolean legacy = ViaFabricPlusHooks.isSupportDupRot() || mode.canMultiRotPlace();
             sendYawDeceiveRotation(legacy, result, hand, deceive);
         }
         // use the rotation after the yawDeceive, grim doesn't consider high version useItem rotation into rayCast
         boolean directlyHit = InteractionTasks.canDirectHit(result);
-        if (!directlyHit && !mode.isIn(LegalInteractMode.NONE)) {
-            RotationManager.INSTANCE.startQueuePacket();
-        }
-        InteractionTasks.interactBlock(hand, result, swingHand);
         switch (mode) {
             case LEGACY_SLIENT_ROT -> {
+                if (!directlyHit) {
+                    RotationManager.INSTANCE.startQueuePacket();
+                }
+                InteractionTasks.interactBlock(hand, result, swingHand);
                 if (!directlyHit) {
                     LegacySnapRotManager.INSTANCE.snapAt(
                             InteractionTasks.createBlockRayCastDirection(result.getBlockPos()), true);
                     RotationManager.INSTANCE.flushQueuePackets();
                 }
-                return true;
+                return InteractResult.SUCCESS;
             }
-            case DELAY_MOVEMENT, MOVEMENT_POST -> {
+            case DELAY_MOVEMENT -> {
                 if (!directlyHit) {
-                    InteractionTasks.addPostRotationCorrectTask(result.getBlockPos(), Runnables.doNothing());
-                    return false;
+                    RotationManager.INSTANCE.startQueuePacket();
                 }
-                return true;
+                InteractionTasks.interactBlock(hand, result, swingHand);
+                return InteractResult.SUCCESS;
+            }
+            case MOVEMENT_POST -> {
+                if (postTickInteract) {
+                    return InteractResult.PENDING_SUCCESS;
+                }
+                InteractionTasks.interactBlock(hand, result, swingHand);
+                return InteractResult.SUCCESS;
             }
             case NONE -> {
-                return true;
+                InteractionTasks.interactBlock(hand, result, swingHand);
+                return InteractResult.SUCCESS;
             }
         }
-        return true;
+        return InteractResult.SUCCESS;
     }
 
     public boolean hasPlaceYawDeceive(BlockHitResult result, @Nonnull BlockState targetState) {
@@ -461,6 +488,26 @@ public class BlockRotate extends BaseModule {
             deceive.pitchForce =
                     EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) != placementDirection;
             deceive.yawForce = deceive.pitchForce;
+            return deceive;
+        }
+
+        if (block instanceof StandingSignBlock || block instanceof CeilingHangingSignBlock) {
+            int rotation = targetState.getValue(BlockStateProperties.ROTATION_16);
+            float yaw = Mth.wrapDegrees(RotationSegment.convertToDegrees(rotation) - 180.0F);
+            boolean attached =
+                    block instanceof CeilingHangingSignBlock && targetState.getValue(CeilingHangingSignBlock.ATTACHED);
+            int currentRotation = (block instanceof StandingSignBlock || attached)
+                    ? RotationSegment.convertToSegment(currentServerYaw + 180.0F)
+                    : RotationSegment.convertToSegment(
+                            Direction.fromYRot(currentServerYaw).getOpposite());
+            deceive.rotation = deceive.rotation.withYaw(yaw);
+            deceive.yawForce = currentRotation != rotation;
+            if (replacing) {
+                Direction support = block instanceof StandingSignBlock ? Direction.DOWN : Direction.UP;
+                deceive.rotation = deceive.rotation.withPitch(
+                        Rotation.from(EntityUtils.directionToPitchYaw(support)).pitch());
+                deceive.pitchForce = EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) != support;
+            }
             return deceive;
         }
 

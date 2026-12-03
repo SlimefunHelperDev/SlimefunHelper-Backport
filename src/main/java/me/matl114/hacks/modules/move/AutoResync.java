@@ -3,7 +3,7 @@ package me.matl114.hacks.modules.move;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-import me.matl114.accessors.access.ClientPlayerAccess;
+import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
@@ -217,7 +217,7 @@ public class AutoResync extends BaseModule {
             EntityUtils.setEntityPitchSafe(mc.player, restoreRot.x);
             PlayerStateManager.setPlayerYawSafe(mc.player, restoreRot.y);
             // fucking very important. shit
-            ClientPlayerAccess.of(mc.player).resyncRot();
+            ClientPlayerEntityAccess.of(mc.player).resyncRot();
             restoreRot = null;
         }
     }
@@ -234,7 +234,7 @@ public class AutoResync extends BaseModule {
     public void executeResyncTo(Vec3 resyncPos, Vec3 resyncToPos, boolean currentOnGround) {
         mc.player.setPos(resyncPos);
         mc.player.setOnGround(false);
-        //                    mc.getConnection().sendPacket(new
+        //                    mc.getNetworkHandler().sendPacket(new
         // PlayerMoveC2SPacket.PositionAndOnGround(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
         // false));
         if (currentOnGround) {

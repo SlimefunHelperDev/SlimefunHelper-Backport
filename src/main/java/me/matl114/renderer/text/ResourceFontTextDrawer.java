@@ -2,6 +2,7 @@ package me.matl114.renderer.text;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font.DisplayMode;
@@ -226,8 +227,18 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
         return FormattedText.composite(parts);
     }
 
+    static final FontDescription.Resource DEFAULT =
+            new FontDescription.Resource(Identifier.withDefaultNamespace("default"));
+    static final FontDescription.Resource UNIFORM =
+            new FontDescription.Resource(Identifier.withDefaultNamespace("uniform"));
+
     private Style withFont(Style style) {
-        return style.withFont(new FontDescription.Resource(fontId));
+        if (style.getFont() == null
+                || Objects.equals(style.getFont(), DEFAULT)
+                || Objects.equals(style.getFont(), UNIFORM)) {
+            return style.withFont(new FontDescription.Resource(fontId));
+        }
+        return style;
     }
 
     private record FormattedCharacter(int index, Style style, int codePoint) {}

@@ -10,11 +10,8 @@ import me.matl114.hacks.WorldTasks;
 import me.matl114.hacks.modules.survival.BaritoneFix;
 import me.matl114.hacks.modules.survival.SeedOre;
 import me.matl114.utils.ChatUtils;
-import me.matl114.utils.Debug;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -53,14 +50,13 @@ public abstract class ElytraCommandMixin extends Command {
             if (WorldTasks.hasSeed()) {
                 long seed = WorldTasks.getSeed();
                 if (seed != BaritoneAPI.getSettings().elytraNetherSeed.value && SeedOre.isSeedValid(seed)) {
-                    Debug.chat(
-                            Component.literal("[BaritoneFix]").withStyle(ChatFormatting.RED),
-                            "Auto import the cached world seed",
-                            ChatUtils.getDisplayedLong(seed));
+                    BaritoneFix.INSTANCE.logI18N(
+                            "message.module.baritone-fix.auto-import-seed", ChatUtils.getDisplayedLong(seed));
                     BaritoneAPI.getSettings().elytraNetherSeed.value = (Long) seed;
                 }
             }
-            Debug.chat("[BaritoneFix] Using seed", BaritoneAPI.getSettings().elytraNetherSeed.value);
+            BaritoneFix.INSTANCE.logI18N(
+                    "message.module.baritone-fix.using-seed", BaritoneAPI.getSettings().elytraNetherSeed.value);
         }
     }
 }

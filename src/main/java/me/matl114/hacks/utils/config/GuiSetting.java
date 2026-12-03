@@ -25,6 +25,7 @@ import me.matl114.gui.interfaces.ElementStyle;
 import me.matl114.gui.interfaces.ElementType;
 import me.matl114.gui.presets.single.CenterScreen;
 import me.matl114.hacks.utils.widgets.*;
+import me.matl114.hacks.utils.widgets.CustomGuiConfig;
 import me.matl114.managers.config.NBTParsable;
 import me.matl114.managers.config.NBTType;
 import me.matl114.utils.ChatUtils;

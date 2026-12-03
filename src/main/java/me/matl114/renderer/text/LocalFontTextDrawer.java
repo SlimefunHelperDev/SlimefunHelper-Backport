@@ -44,8 +44,8 @@ import net.minecraft.util.Util;
 public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements AutoCloseable {
     private static final AtomicLong FONT_INSTANCES = new AtomicLong();
     private static final Identifier FONT_LOCATION = MainPlugin.identifier("local-font.ttf");
-    private static final FontDescription.Resource UNICODE_FONT_SOURCE =
-            new FontDescription.Resource(CustomFontTextDrawer.UNICODE_FONT_ID);
+    private static final net.minecraft.network.chat.FontDescription.Resource UNICODE_FONT_SOURCE =
+            new net.minecraft.network.chat.FontDescription.Resource(CustomFontTextDrawer.UNICODE_FONT_ID);
     public static final float DEFAULT_FONT_SIZE = 11.0F;
     private static final float OVERSAMPLE = 4.0F;
     private static final net.minecraft.client.gui.font.providers.TrueTypeGlyphProviderDefinition.Shift SHIFT =
@@ -245,7 +245,8 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
 
         @Override
         public GlyphSource glyphs(FontDescription source) {
-            if (!(source instanceof FontDescription.Resource fontSource) || !fontId.equals(fontSource.id())) {
+            if (!(source instanceof net.minecraft.network.chat.FontDescription.Resource fontSource)
+                    || !fontId.equals(fontSource.id())) {
                 return fallbackFonts.glyphs(source);
             }
 

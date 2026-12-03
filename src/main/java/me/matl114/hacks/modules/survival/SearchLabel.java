@@ -15,8 +15,8 @@ import me.matl114.hacks.modules.extra.EventNotify;
 import me.matl114.hacks.modules.extra.SoundNotify;
 import me.matl114.hacks.modules.task.ServerStorage;
 import me.matl114.hacks.utils.WorldUtils;
+import me.matl114.hacks.utils.config.AssetPath;
 import me.matl114.hacks.utils.config.EntrySet;
-import me.matl114.hacks.utils.config.Holder;
 import me.matl114.hacks.utils.world.ChunkStorage;
 import me.matl114.hooks.impl.xaerowaypoints.IXWaypoint;
 import me.matl114.managers.Configs;
@@ -27,9 +27,9 @@ import me.matl114.utils.MathUtils;
 import me.matl114.versioned.api.VDataFlag;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -125,13 +125,8 @@ public class SearchLabel extends BaseModule {
     public final FlagRef notifySound =
             flagBuilder(searchControl.add("sound-when-update-label")).build();
 
-    public final NBTRef<Holder<SoundEvent>> searchLabelSound = builder(
-                    searchControl.add("sound"), Holder.<SoundEvent>parameter())
-            .defaultValue(Holder.of(
-                    BuiltInRegistries.SOUND_EVENT,
-                    SoundNotify.SEARCH_LABEL_SOUND
-                            .map(net.minecraft.core.Holder::value)
-                            .orElse(null)))
+    public final NBTRef<AssetPath> searchLabelSound = builder(searchControl.add("sound"), AssetPath.class)
+            .defaultValue(AssetPath.of("sounds/event/search-label.ogg"))
             .build();
 
     public final FlagRef log =
@@ -248,12 +243,10 @@ public class SearchLabel extends BaseModule {
                 addTo(pos, createWaypoint(pos, record));
             }
             if (notify.get()) {
-                EventNotify.INSTANCE.notify("[SlimefunHelper]自动标点", createLabel(record));
+                EventNotify.INSTANCE.notify("[SlimefunHelper]鑷姩鏍囩偣", createLabel(record));
             }
             if (notifySound.get()) {
-                SoundNotify.INSTANCE.playSound(
-                        Optional.ofNullable(this.searchLabelSound.get().entry())
-                                .map(BuiltInRegistries.SOUND_EVENT::wrapAsHolder));
+                SoundNotify.INSTANCE.playSound(searchLabelSound.get());
             }
             if (log.get()) {
                 logI18N("message.module.search-label.label-update", createLabel(record));
@@ -659,7 +652,7 @@ public class SearchLabel extends BaseModule {
     }
 
     private boolean isOverworldStructureContainer(BlockPos pos, Block above, Block below) {
-        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
+        Holder<Biome> biome = mc.level.getBiome(pos);
 
         if (biome.is(BiomeTags.HAS_DESERT_PYRAMID) && contains(DESERT_PYRAMID_BLOCKS, above, below)) {
             return true;
@@ -747,7 +740,7 @@ public class SearchLabel extends BaseModule {
     }
 
     private boolean isNetherStructureContainer(BlockPos pos, Block above, Block below) {
-        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
+        Holder<Biome> biome = mc.level.getBiome(pos);
 
         if (biome.is(BiomeTags.HAS_NETHER_FORTRESS) && contains(NETHER_FORTRESS_BLOCKS, above, below)) {
             return true;
@@ -761,7 +754,7 @@ public class SearchLabel extends BaseModule {
     }
 
     private boolean isEndStructureContainer(BlockPos pos, Block above, Block below) {
-        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
+        Holder<Biome> biome = mc.level.getBiome(pos);
 
         return biome.is(BiomeTags.HAS_END_CITY) && contains(END_CITY_BLOCKS, above, below);
     }

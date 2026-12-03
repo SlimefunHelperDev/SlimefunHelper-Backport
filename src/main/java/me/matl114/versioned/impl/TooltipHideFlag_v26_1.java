@@ -1,6 +1,15 @@
 package me.matl114.versioned.impl;
 
-import static net.minecraft.core.component.DataComponents.*;
+import static net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS;
+import static net.minecraft.core.component.DataComponents.CAN_BREAK;
+import static net.minecraft.core.component.DataComponents.CAN_PLACE_ON;
+import static net.minecraft.core.component.DataComponents.DYED_COLOR;
+import static net.minecraft.core.component.DataComponents.ENCHANTMENTS;
+import static net.minecraft.core.component.DataComponents.LORE;
+import static net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS;
+import static net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY;
+import static net.minecraft.core.component.DataComponents.TRIM;
+import static net.minecraft.core.component.DataComponents.UNBREAKABLE;
 
 import java.util.Objects;
 import javax.annotation.Nullable;

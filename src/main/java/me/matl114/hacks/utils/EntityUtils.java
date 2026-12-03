@@ -1,158 +1,44 @@
 package me.matl114.hacks.utils;
 
-import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import me.matl114.hacks.modules.move.PlayerStateManager;
-import me.matl114.utils.ItemStackUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.ThrowablePotionItem;
 import net.minecraft.world.item.TridentItem;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.SpawnerBlock;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector2d;
 
+/** Entity validity, rotation conversion, player lookup, and movement-calculation helpers. */
 public class EntityUtils {
     private static final Minecraft mc = Minecraft.getInstance();
 
-    public static void parseEntityWhiteList(String value, Set<EntityType<?>> collection) {
-        collection.clear();
-        try {
-            for (net.minecraft.world.entity.EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
-                if (Pattern.matches(
-                        value, BuiltInRegistries.ENTITY_TYPE.getKey(entityType).getPath())) {
-                    collection.add(entityType);
-                }
-            }
-            if (Pattern.matches(value, "animal")) {
-                for (net.minecraft.world.entity.EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
-                    if (entityType.getCategory() == MobCategory.CREATURE) {
-                        collection.add(entityType);
-                    }
-                }
-            }
-            if (Pattern.matches(value, "monster")) {
-                for (net.minecraft.world.entity.EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
-                    if (entityType.getCategory() == MobCategory.MONSTER) {
-                        if (!(entityType == EntityType.ZOMBIFIED_PIGLIN)
-                                && !(entityType == net.minecraft.world.entity.EntityType.ENDERMAN)) {
-                            collection.add(entityType);
-                        }
-                    }
-                }
-            }
-            // feat: add spawn group flag
-            for (MobCategory group : MobCategory.values()) {
-                if (group != MobCategory.MONSTER && Pattern.matches(value, group.getName())) {
-                    for (net.minecraft.world.entity.EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
-                        if (entityType.getCategory() == group) {
-                            collection.add(entityType);
-                        }
-                    }
-                }
-            }
-            if (Pattern.matches(value, "living_entity")) {
-                for (EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
-                    if (entityType.getCategory() != MobCategory.MISC) {
-                        collection.add(entityType);
-                    }
-                }
-            }
-            var iter = collection.iterator();
-            while (iter.hasNext()) {
-                EntityType<?> entityType = iter.next();
-                if (!Pattern.matches(
-                                value,
-                                BuiltInRegistries.ENTITY_TYPE.getKey(entityType).getPath())
-                        && Pattern.matches(
-                                value,
-                                "!"
-                                        + BuiltInRegistries.ENTITY_TYPE
-                                                .getKey(entityType)
-                                                .getPath())) {
-                    iter.remove();
-                }
-            }
-        } catch (Throwable valuePatternError) {
-            collection.clear();
-        }
-        // Debug.info("Using whitelist",set);
-
-    }
-
-    public static EntityType<?> getStoredEntityType(ItemStack stack) {
-        if (stack != null
-                && stack.getItem() instanceof BlockItem block
-                && block.getBlock() instanceof SpawnerBlock spawner
-                && ItemStackUtils.hasInPatch(stack, DataComponents.BLOCK_ENTITY_DATA)) {
-            TypedEntityData<?> component = ItemStackUtils.getInPatch(stack, DataComponents.BLOCK_ENTITY_DATA);
-            return getSpawnerEntityType(component.getUnsafe());
-        }
-        return null;
-    }
-
-    public static EntityType<?> getSpawnerEntityType(CompoundTag spawnerCompound) {
-        return spawnerCompound == null
-                ? null
-                : BuiltInRegistries.ENTITY_TYPE
-                        .getOptional(getSpawnedEntityId(spawnerCompound, "SpawnData"))
-                        .orElse(null);
-    }
-
-    public static Identifier getSpawnedEntityId(CompoundTag nbt, String spawnDataKey) {
-        if (nbt.contains(spawnDataKey)) {
-            if (nbt.get(spawnDataKey) instanceof CompoundTag cp1) {
-                if (cp1.get("entity") instanceof CompoundTag cp2) {
-                    if (cp2.get("id") instanceof StringTag nbt3) {
-                        String string = nbt3.value();
-                        if (string != null && !string.isEmpty()) {
-                            return Identifier.tryParse(string);
-                        }
-                    }
-                }
-            }
-
-            return null;
-        } else {
-
-            return null;
-        }
-    }
-
+    /** Returns true only for a live, non-removed entity still registered in the current client world. */
     public static boolean isEntityValid(@Nullable Entity entity) {
         return entity != null
                 && entity.isAlive()
                 && !entity.isRemoved()
                 && mc.level != null
                 && mc.level == entity.level()
-                && mc.level.getEntities().get(entity.getUUID()) == entity;
+                && mc.level.getEntity(entity.getUUID()) == entity;
     }
 
+    /** Returns the entity's look vector's X and Z components as {@code (x, z)}; pitch affects their magnitude. */
     public static Vector2d getEntityLookXZ(Entity entity) {
         float yaw = entity.getYRot();
         float pitch = entity.getXRot();
@@ -162,32 +48,13 @@ public class EntityUtils {
         return new Vector2d(g * h, f * h);
     }
 
-    //    public static void setEntityRotation(Entity entity, Vec3d vec) {
-    //        vec = vec.normalize();
-    //
-    //        entity.setPitch((float) Math.toDegrees(Math.asin(-vec.y)));
-    //        entity.setYaw((float) Math.toDegrees(Math.atan2(-vec.x, vec.z)));
-    //    }
-    //
-    //    public static void setEntityYawSafe(Entity entity, Vec2f vec2f) {
-    //        setEntityYawSafe(entity, (float) Math.toDegrees(Math.atan2(-vec2f.x, vec2f.y)));
-    //    }
-    //
-    //    public static void setEntityRotationSafe(Entity entity, Vec3d vec) {
-    //        vec = vec.normalize();
-    //        setEntityPitchSafe(entity, (float) Math.toDegrees(Math.asin(-vec.y)));
-    //
-    //        float newYaw = (float) Math.toDegrees(Math.atan2(-vec.x, vec.z));
-    //        setEntityYawSafe(entity, newYaw);
-    //    }
-
+    /** Returns a yaw numerically near {@code oldYaw} that represents the shortest turn to {@code newYaw}. */
     public static float getSafeYaw(float oldYaw, float newYaw) {
-        //        if(newYaw == -180.0 || newYaw == 180.0)return newYaw;
-        //        float oldYaw = entity.getYaw();
         float diff = getSafeYawDiff(oldYaw, newYaw);
         return oldYaw + diff;
     }
 
+    /** Returns the shortest signed yaw difference in degrees, with continuity handling for large accumulated yaw. */
     public static float getSafeYawDiff(float oldYaw, float newYaw) {
         float diff = newYaw - oldYaw;
         float normalizedDiff = (diff % 360.0F + 720.0F + 180.0F) % 360.0F - 180.0F; // 归一化到 [-180,180]
@@ -199,11 +66,12 @@ public class EntityUtils {
         return normalizedDiff;
     }
 
+    /** Normalizes pitch using {@link #normalizePitch(float)}. */
     public static float getSafePitch(float newPitch) {
-        // fix: 当玩家低头的时候不要改成抬头
         return normalizePitch(newPitch);
     }
 
+    /** Keeps values approximately in {@code [0, 360]} unchanged; otherwise wraps yaw into {@code [-180, 180)}. */
     public static float normalizeYaw(float yaw) {
         if (yaw > -1E-5 && yaw < 360 + 1E-5) {
             return yaw;
@@ -211,20 +79,24 @@ public class EntityUtils {
         return ((yaw % 360.0F + 720.0F + 180.0F) % 360.0F) - 180.0F;
     }
 
+    /** Keeps pitch approximately in {@code [-90, 90]} unchanged; otherwise wraps it into that range. */
     public static float normalizePitch(float newPitch) {
         if (newPitch < 90.0F + 1E-5 && newPitch > -90.0F - 1E-5) return newPitch;
         return (newPitch % 180.0F + 720.0F + 90.0F) % 180.0F - 90.0F; // 归一化到 [-90, 90]
     }
 
+    /** Sets yaw to the equivalent angle nearest the entity's current yaw, preserving smooth rotation. */
     public static void setEntityYawSafe(Entity entity, float newYaw) {
         newYaw = getSafeYaw(entity.getYRot(), newYaw);
         entity.setYRot(newYaw);
     }
 
+    /** Sets pitch after normalizing it to the pitch range. */
     public static void setEntityPitchSafe(Entity entity, float newPitch) {
         entity.setXRot(getSafePitch(newPitch));
     }
 
+    /** Converts pitch and yaw degrees into a unit look vector using Minecraft's axis conventions. */
     public static Vec3 pitchYawToRotation(float pitch, float yaw) {
         float f = pitch * 0.017453292F;
         float g = -yaw * 0.017453292F;
@@ -235,10 +107,12 @@ public class EntityUtils {
         return new Vec3((double) (i * j), (double) (-k), (double) (h * j));
     }
 
+    /** Converts a direction vector to {@code (pitch, yaw)} in degrees. */
     public static Vec2 rotationToPitchYaw(Vec3 vec) {
         return new Vec2(rotationToPitch(vec), rotationToYaw(vec));
     }
 
+    /** Returns pitch and yaw in degrees for a cardinal direction; vertical pitch uses +/-89.9 degrees. */
     public static Vec2 directionToPitchYaw(Direction direction) {
         switch (direction) {
             case DOWN:
@@ -258,11 +132,13 @@ public class EntityUtils {
         }
     }
 
+    /** Returns the yaw in degrees of a direction vector; the vector is normalized before conversion. */
     public static float rotationToYaw(Vec3 vec) {
         vec = vec.normalize();
         return (float) Math.toDegrees(Math.atan2(-vec.x, vec.z));
     }
 
+    /** Returns the horizontal yaw for a cardinal direction; vertical directions map to zero. */
     public static float rotationToYaw(Direction direction) {
         switch (direction) {
             case SOUTH:
@@ -279,15 +155,18 @@ public class EntityUtils {
         }
     }
 
+    /** Returns the pitch in degrees of a direction vector; the vector is normalized before conversion. */
     public static float rotationToPitch(Vec3 vec) {
         vec = vec.normalize();
         return (float) Math.toDegrees(Math.asin(-vec.y));
     }
 
+    /** Converts a {@code (pitch, yaw)} vector in degrees to the nearest cardinal direction. */
     public static Direction pitchYawToDirection(Vec2 pitchYaw) {
         return pitchYawToDirection(pitchYaw.x, pitchYaw.y);
     }
 
+    /** Converts pitch and yaw degrees to the dominant cardinal axis; strict-comparison ties fall through to Z. */
     public static Direction pitchYawToDirection(float pitch, float yaw) {
         double radPitch = Math.toRadians(pitch);
         double radYaw = Math.toRadians(yaw);
@@ -314,6 +193,7 @@ public class EntityUtils {
         }
     }
 
+    /** Maps yaw to its nearest horizontal cardinal direction, with boundaries halfway between directions. */
     public static Direction yawToHorizontalDirection(float yaw) {
         // 将角度偏移 45°，使边界落在整数点上
         float shifted = yaw + 45;
@@ -333,6 +213,7 @@ public class EntityUtils {
         }
     }
 
+    /** Returns the X-facing sign for yaw: -1, 0, or 1, with zero near north/south. */
     public static int yawToXSgn(float yaw) {
         float norm = yaw % 360;
         if (norm < 0) norm += 360;
@@ -345,6 +226,7 @@ public class EntityUtils {
         return (norm > 0 && norm < 180) ? -1 : 1;
     }
 
+    /** Returns the Z-facing sign for yaw: -1, 0, or 1, with zero near east/west. */
     public static int yawToZSgn(float yaw) {
         float norm = yaw % 360;
         if (norm < 0) norm += 360;
@@ -357,10 +239,15 @@ public class EntityUtils {
         return (norm > 90 && norm < 270) ? -1 : 1;
     }
 
+    /** Returns true when pitch or the shortest yaw delta differs by more than {@code 0.01} degrees. */
     public static boolean isRotationDifferent(float lastPitch, float pitch, float lastYaw, float yaw) {
         return Math.abs(pitch - lastPitch) > 1e-2 || Math.abs(EntityUtils.getSafeYawDiff(lastYaw, yaw)) > 1e-2;
     }
 
+    /**
+     * Returns the projectile gravity constant: ranged weapons {@code 0.05}, potions {@code 0.4},
+     * fishing rods {@code 0.15}, tridents {@code 0.015}, and {@code 0.03} for other items.
+     */
     public static double getProjectileGravity(Item item) {
         if (item instanceof ProjectileWeaponItem) return 0.05;
 
@@ -373,12 +260,14 @@ public class EntityUtils {
         return 0.03;
     }
 
+    /** Uses fluid raycasting for fishing rods and ignores fluids for other item types. */
     public static ClipContext.Fluid getFluidHandling(Item item) {
         if (item instanceof FishingRodItem) return ClipContext.Fluid.ANY;
 
         return ClipContext.Fluid.NONE;
     }
 
+    /** Rotates a vector by adding pitch and yaw degrees while preserving its original length. */
     public static Vec3 rotateVec(Vec3 vec, float pitch, float yaw) {
         Vec3 facing = vec.normalize();
         double len = vec.length();
@@ -387,6 +276,10 @@ public class EntityUtils {
         return rotated.normalize().scale(len);
     }
 
+    /**
+     * Converts local look-relative coordinates to world coordinates based at the entity's position;
+     * local X is right, Y is up, and Z is forward.
+     */
     public static Vec3 lookCoordToAbsolutePos(Entity source, double x, double y, double z) {
         Vec2 vec2f = source.getRotationVector();
         Vec3 vec3d = source.position();
@@ -409,6 +302,7 @@ public class EntityUtils {
         return new Vec3(vec3d.x + d, vec3d.y + e, vec3d.z + l);
     }
 
+    /** Converts local look-relative coordinates to an offset using the supplied pitch and yaw. */
     public static Vec3 lookCoordToPos(float pitch, float yaw, double x, double y, double z) {
         Vec2 vec2f = new Vec2(pitch, yaw);
 
@@ -430,6 +324,7 @@ public class EntityUtils {
         return new Vec3(d, e, l);
     }
 
+    /** Finds a current-world player by exact scoreboard name, or returns {@code null}. */
     public static Player getPlayerByName(String name) {
         return Minecraft.getInstance().level.players().stream()
                 .filter(m -> m.getScoreboardName().equals(name))
@@ -437,12 +332,17 @@ public class EntityUtils {
                 .orElse(null);
     }
 
+    /** Streams scoreboard names for current-world players, optionally excluding the local player. */
     public static Stream<String> getWorldPlayerNames(boolean containSelf) {
         return mc.level.players().stream()
                 .filter(i -> containSelf || i != mc.player)
                 .map(Player::getScoreboardName);
     }
 
+    /**
+     * Rotates movement input by yaw and scales it to {@code speed}. Inputs longer than one are
+     * normalized; a near-zero input returns {@link Vec3#ZERO}. The Y component is preserved.
+     */
     public static Vec3 movementInputToVelocity(Vec3 movementInput, float speed, float yaw) {
         double d = movementInput.lengthSqr();
         if (d < 1.0E-7) {
@@ -456,6 +356,10 @@ public class EntityUtils {
         }
     }
 
+    /**
+     * Converts a movement vector to {@code (pitch, yaw)} degrees relative to the supplied yaw.
+     * A zero vector retains yaw with zero pitch; a purely vertical vector uses +/-90 degrees.
+     */
     public static Vec2 movementInputToRotation(Vec3 movementInput, float yaw) {
         double horizontal = Math.sqrt(movementInput.x * movementInput.x + movementInput.z * movementInput.z);
 
@@ -474,18 +378,26 @@ public class EntityUtils {
         return new Vec2(pitch, yaw + inputYaw);
     }
 
+    /** Currently a no-op; it does not modify the player's input state. */
     public static void smoothPlayerInputState() {}
 
+    /** Returns a scoreboard-name literal for players, otherwise the entity's display name. */
     public static Component getEntityDisplayable(Entity target) {
         return target instanceof Player player
                 ? Component.literal(player.getScoreboardName())
                 : target.getDisplayName();
     }
 
+    /** Returns the horizontal magnitude of the vector, ignoring Y. */
     public static double sqrtSpeed(Vec3 vec) {
         return Math.sqrt(vec.x * vec.x + vec.z * vec.z);
     }
 
+    /**
+     * Blends the current horizontal velocity with a horizontal velocity of {@code speed} at
+     * {@code yaw}, weighted by {@code strength}, while preserving Y. If non-null input has no WASD
+     * movement, horizontal velocity is set to zero.
+     */
     public static Vec3 withStrafe(Vec3 self, double speed, double strength, PlayerInputUtils.Input input, float yaw) {
         // 输入无效（无移动输入）时水平速度清零
         if (input != null && !input.hasWASDMovement()) {
@@ -505,6 +417,7 @@ public class EntityUtils {
         return new Vec3(x, self.y, z);
     }
 
+    /** Returns the facing yaw adjusted for the exclusive forward/back/left/right input combination. */
     public static float getMovementDirectionOfInput(float facingYaw, PlayerInputUtils.Input input) {
         boolean forwards = input.forward() && !input.backward();
         boolean backwards = input.backward() && !input.forward();
@@ -531,13 +444,16 @@ public class EntityUtils {
         return Mth.wrapDegrees(actualYaw);
     }
 
+    /** Square root of the fixed horizontal speed-squared value {@code 0.0825}. */
     public static final double SQRT_SPEED = Math.sqrt(0.0825);
 
+    /** Applies full-strength strafing using the local player's current directional input. */
     public static Vec3 withStrafe(Vec3 self, double speed) {
 
         return withStrafe(self, speed, 1.0D);
     }
 
+    /** Applies movement input scaling for local client players; other entities' vectors are returned unchanged. */
     public static Vec2 applyMovementFactors(Entity entity, Vec2 vec2f) {
         if (vec2f.lengthSquared() == 0) {
             return vec2f;
@@ -570,6 +486,7 @@ public class EntityUtils {
         return Mth.sqrt(1.0F + Mth.square(h));
     }
 
+    /** Returns final gravity, capped at {@code 0.01} while descending or stationary with Slow Falling. */
     public static double getEffectiveGravity(LocalPlayer player) {
         boolean bl = PlayerStateManager.INSTANCE.lastKnownClientVelocity.y <= 0.0;
         return (bl && player.hasEffect(MobEffects.SLOW_FALLING))
@@ -577,6 +494,10 @@ public class EntityUtils {
                 : player.getGravity();
     }
 
+    /**
+     * Calculates the next elytra-like velocity from the prior velocity and look vector, applying
+     * gravity, lift, dive acceleration, look-direction alignment, and air drag.
+     */
     public static Vec3 calculateGlidingVelocity(
             LocalPlayer player, Vec3 oldVelocity, Vec3 rotationVector, boolean hasGravity) {
         Vec3 look = rotationVector;
@@ -613,6 +534,10 @@ public class EntityUtils {
         return vel.multiply(0.99, 0.98, 0.99);
     }
 
+    /**
+     * Simulates fluid travel using the local player's last movement input. Water takes precedence
+     * when both flags are true; if neither flag is true, returns {@code velocity} unchanged.
+     */
     public static Vec3 simulateTravelInFluidVelocity(
             Vec3 velocity, boolean lastInWater, boolean lastInLava, boolean hasGravity) {
         if (lastInWater) {
@@ -702,6 +627,11 @@ public class EntityUtils {
 
     /**
      * 指定 speed 和 strength
+     */
+    /**
+     * Applies strafing with the local player's current input and computed movement direction,
+     * blending the prior horizontal velocity by {@code 1 - strength} and requested speed by
+     * {@code strength}. The vertical velocity is preserved.
      */
     public static Vec3 withStrafe(Vec3 self, double speed, double strength) {
         LocalPlayer player = Minecraft.getInstance().player;

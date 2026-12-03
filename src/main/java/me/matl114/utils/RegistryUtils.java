@@ -1,6 +1,12 @@
 package me.matl114.utils;
 
-import static net.minecraft.core.registries.Registries.*;
+import static net.minecraft.core.registries.Registries.ATTRIBUTE;
+import static net.minecraft.core.registries.Registries.BLOCK;
+import static net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE;
+import static net.minecraft.core.registries.Registries.ENCHANTMENT;
+import static net.minecraft.core.registries.Registries.ENTITY_TYPE;
+import static net.minecraft.core.registries.Registries.ITEM;
+import static net.minecraft.core.registries.Registries.MOB_EFFECT;
 
 import com.google.common.collect.ImmutableMap;
 import java.lang.reflect.*;

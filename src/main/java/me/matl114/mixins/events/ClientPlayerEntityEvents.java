@@ -336,20 +336,11 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
         return par1;
     }
 
-    @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "drop", at = @At("HEAD"), cancellable = true)
     private void onDropSelected(boolean entireStack, CallbackInfoReturnable<Boolean> cir) {
         if (checkClientPlayer()) {
             if (!Listener.getPlayerDropSelectedItem().fireEvent(entireStack)) {
                 cir.setReturnValue(false);
-            }
-        }
-    }
-
-    @Inject(method = "closeContainer", at = @At("HEAD"), cancellable = true)
-    private void onCloseHandledScreen(CallbackInfo ci) {
-        if (checkClientPlayer()) {
-            if (!Listener.getPlayerCloseHandledScreen().fireEvent(null)) {
-                ci.cancel();
             }
         }
     }

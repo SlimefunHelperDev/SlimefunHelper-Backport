@@ -1,6 +1,7 @@
 package me.matl114.hacks.utils.clickgui;
 
 import java.util.*;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import me.matl114.gui.*;

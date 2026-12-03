@@ -183,7 +183,7 @@ public class SleepMode extends BaseModule {
                 // sleeping = false;
                 sleepingLevel = s;
                 // 递归关闭全部sleepingScreen
-                //                while (mc.screen != null && mc.screen == sleepingScreenInstance){
+                //                while (mc.currentScreen != null && mc.currentScreen == sleepingScreenInstance){
                 //                    sleepingScreenInstance.close();
                 //                }
                 sleepingScreenInstance = null;
@@ -245,7 +245,7 @@ public class SleepMode extends BaseModule {
             if (sleepingScreenInstance != this) {
                 super.onClose();
             }
-            //            if(mc.screen == this){
+            //            if(mc.currentScreen == this){
             //                super.close();
             //                return;
             //            }
@@ -331,7 +331,7 @@ public class SleepMode extends BaseModule {
 
     private static interface SafeSleepingScreen extends SleepOverlay {
         // screen which implement this can keep even when player exit game, which means it does not need mc.player or
-        // mc.level or sth
+        // mc.world or sth
     }
     //
     public void setUpSleepingScreen(Component display) {

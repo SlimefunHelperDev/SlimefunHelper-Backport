@@ -1,6 +1,7 @@
 package me.matl114.hacks.utils.clickgui;
 
 import java.util.*;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import me.matl114.gui.*;

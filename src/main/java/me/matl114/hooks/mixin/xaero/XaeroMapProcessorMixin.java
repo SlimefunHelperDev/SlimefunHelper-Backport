@@ -16,8 +16,7 @@ import xaero.map.MapProcessor;
 @Mixin(MapProcessor.class)
 public abstract class XaeroMapProcessorMixin {
     @WrapOperation(
-            method =
-                    "Lxaero/map/MapProcessor;getMainId(ILnet/minecraft/client/multiplayer/ClientPacketListener;)Ljava/lang/String;",
+            method = "getMainId(ILnet/minecraft/client/multiplayer/ClientPacketListener;)Ljava/lang/String;",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ServerData;ip:Ljava/lang/String;"),
             require = 0)
     private String onGetServerAddressRemap(ServerData info, Operation<String> operation) {

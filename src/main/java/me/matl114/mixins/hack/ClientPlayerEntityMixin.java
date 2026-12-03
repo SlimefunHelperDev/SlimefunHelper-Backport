@@ -5,7 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.authlib.GameProfile;
 import java.util.Objects;
-import me.matl114.accessors.access.ClientPlayerAccess;
+import me.matl114.accessors.events.ClientPlayerEntityAccess;
+import me.matl114.accessors.hacks.PlayerNoFallStatusAccess;
 import me.matl114.events.Event;
 import me.matl114.hacks.*;
 import me.matl114.hacks.modules.extra.BadPacketsFix;
@@ -36,6 +37,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
@@ -51,7 +53,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
 @Mixin(LocalPlayer.class)
-public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer implements ClientPlayerAccess {
+public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer
+        implements PlayerNoFallStatusAccess, ClientPlayerEntityAccess {
 
     @Unique
     private boolean forceNoFall;
@@ -111,6 +114,12 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
     @Shadow
     public abstract boolean isMovingSlowly();
 
+    @Unique
+    @Override
+    public AbstractContainerMenu getCurrentServerHandler() {
+        return InvTasks.getCurrentHandler((LocalPlayer) (AbstractClientPlayer) this);
+    }
+
     @Override
     public float getEffectBlendFactor(Holder<MobEffect> effect, float tickProgress) {
         if (NoRender.INSTANCE.noNausea() && Objects.equals(effect, MobEffects.NAUSEA)) {
@@ -139,8 +148,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
 
     @Unique
     public double getAttributeValue(Holder<Attribute> attribute) {
-        if (attribute == Attributes.MOVEMENT_SPEED
-                && MovTasks.getFlight().overrideWalkSpeed.get()) {
+        if (attribute == Attributes.MOVEMENT_SPEED && Flight.INSTANCE.overrideWalkSpeed.get()) {
             return MovTasks.getFlight().getOverridingWalkSpeed();
         }
         return super.getAttributeValue(attribute);

@@ -65,10 +65,7 @@ public class EnderEyeLog extends BaseModule {
         if (enable.get() && event.context() instanceof EyeOfEnder) {
             Vec3 startPos = tracked.remove(event.context().getId());
             if (startPos != null) {
-                Vec3 endPos = new Vec3(
-                        event.context().getX(),
-                        event.context().getY(),
-                        event.context().getZ());
+                Vec3 endPos = event.context().position();
                 Vec3 velocity = endPos.subtract(startPos);
                 velocity = velocity.normalize();
                 int startX = (int) startPos.x();
@@ -125,11 +122,10 @@ public class EnderEyeLog extends BaseModule {
                             .thenAcceptAsync(
                                     i -> {
                                         if (!i.isEmpty()) {
-
-                                            Debug.chat("[EnderEye] Potentials Positions:");
+                                            logSub("EnderEye", "Potentials Positions:");
                                             for (int d : i) {
                                                 int y = (int) Math.round(k * d + b);
-                                                Debug.chat("[EnderEye] ", ChatUtils.getDisplayedLocation(d, y));
+                                                logSub("EnderEye", ChatUtils.getDisplayedLocation(d, y));
                                             }
                                             int findIdx = -1;
                                             filter:

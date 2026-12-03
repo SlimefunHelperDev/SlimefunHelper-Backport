@@ -19,10 +19,7 @@ import org.spongepowered.asm.mixin.Pseudo;
 @Mixin(PacketWrapperImpl.class)
 public abstract class PacketWrapperSendEvents implements PacketWrapper {
 
-    @WrapMethod(
-            method = "Lcom/viaversion/viaversion/protocol/packet/PacketWrapperImpl;sendToServer0(Ljava/lang/Class;ZZ)V",
-            remap = false,
-            require = 0)
+    @WrapMethod(method = "sendToServer0(Ljava/lang/Class;ZZ)V", remap = false, require = 0)
     public void onSendToServer(
             Class<?> protocol, boolean skipCurrentPipeline, boolean currentThread, Operation<Void> operation) {
         if (user() != null && user().getChannel() != null) {

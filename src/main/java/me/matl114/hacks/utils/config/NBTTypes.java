@@ -25,7 +25,6 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.CodecUtils;
 import me.matl114.utils.config.*;
-import me.matl114.utils.config.AttrKeyValue.CustomWidgetGenerator;
 import me.matl114.utils.config.kv.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
@@ -96,8 +95,8 @@ public interface NBTTypes {
                         }
                     },
                     MultiKeyBind::asString),
-            KeyBindRef.WIDGET_FACTORY,
-            KeyBindRef.FACTORY,
+            KeyBindAttrKeyValue.WIDGET_FACTORY,
+            KeyBindAttrKeyValue.FACTORY,
             new MultiKeyBind());
 
     @SuppressWarnings("unchecked")

@@ -27,6 +27,7 @@ import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.hacks.utils.DamageUtils;
 import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.ExplosionUtils;
+import me.matl114.hacks.utils.player.InteractResult;
 import me.matl114.managers.Configs;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.algorithms.SerialExecutor;
@@ -226,12 +227,21 @@ public class CombatManager extends BaseModule {
         }
     }
 
+    // return whether wait attack
     public boolean attackCrystal(Entity entity) {
-        if (!Attack.INSTANCE.attackEntity(entity)) {
+        InteractResult result = Attack.INSTANCE.attackEntity(entity);
+        if (result.isFinished()) {
             pendingCrystalRemovals.put(entity, Tasks.getTick());
             return true;
+        } else if (result.isDelayedFinish()) {
+            Tasks.scheduleDelayed(
+                    () -> {
+                        pendingCrystalRemovals.put(entity, Tasks.getTick());
+                    },
+                    0);
+            return false;
         }
-        return false;
+        return true;
     }
 
     public void markCrystalPlace(BlockPos pos) {
@@ -260,7 +270,7 @@ public class CombatManager extends BaseModule {
                     .filter(this::isNotPendingRemove)
                     .toList();
         }
-        return mc.level.getEntities((Entity) null, queryBox, this::isNotPendingRemove);
+        return mc.level.getEntities((net.minecraft.world.entity.Entity) null, queryBox, this::isNotPendingRemove);
     }
 
     private boolean isNotPendingRemove(Entity s) {
@@ -498,7 +508,7 @@ public class CombatManager extends BaseModule {
                         entry -> !EntityUtils.isEntityValid(entry.getKey()) || Tasks.getTick() >= entry.getValue() + 3);
         pendingCrystalSummons.removeIf(entry -> Tasks.getTick() >= entry.index() + 3);
         currentTickCacheBox = mc.player.getBoundingBox().inflate(16, 16, 16);
-        currentTickCache = mc.level.getEntities((Entity) null, currentTickCacheBox);
+        currentTickCache = mc.level.getEntities((net.minecraft.world.entity.Entity) null, currentTickCacheBox);
         Service lastService = currentService;
         currentService = new Service();
         requestEnableEvent.broadcast(currentService);

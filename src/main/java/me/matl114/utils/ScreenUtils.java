@@ -7,6 +7,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nonnull;
 import me.matl114.accessors.access.HandledScreenAccess;
+import me.matl114.accessors.events.PlayerEntityAccess;
 import me.matl114.events.Listener;
 import me.matl114.events.catchers.PacketCatcherImpl;
 import me.matl114.utils.collections.IndexEntry;
@@ -28,6 +29,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundMountScreenOpenPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.util.Util;
 import net.minecraft.world.Container;
@@ -85,7 +87,7 @@ public class ScreenUtils {
     }
 
     public static CompletableFuture<AbstractContainerScreen<?>> getOpenScreenFuture() {
-        int currentSyncId = mc.player.containerMenu.containerId;
+        int currentSyncId = PlayerEntityAccess.of(mc.player).getCurrentServerHandler().containerId;
         CompletableFuture<AbstractContainerScreen<?>> cf = new CompletableFuture<>();
         Listener.addPostPacketCatcher(new PacketCatcherImpl<>(ClientboundOpenScreenPacket.class, (packetEvent) -> {
             var packet = packetEvent.context();
@@ -97,6 +99,31 @@ public class ScreenUtils {
                                 var packet2 = packet2Event.context();
                                 if (packet2.containerId() == syncId) {
                                     // execute immediately after the update of menu
+                                    cf.complete(handled);
+                                    return true;
+                                }
+                                return false;
+                            }));
+                } else {
+                    cf.complete(null);
+                }
+                return true;
+            }
+            return false;
+        }));
+        return cf;
+    }
+
+    public static CompletableFuture<AbstractContainerScreen<?>> getOpenMountScreenFuture() {
+        int currentSyncId = PlayerEntityAccess.of(mc.player).getCurrentServerHandler().containerId;
+        CompletableFuture<AbstractContainerScreen<?>> cf = new CompletableFuture<>();
+        Listener.addPostPacketCatcher(new PacketCatcherImpl<>(ClientboundMountScreenOpenPacket.class, packetEvent -> {
+            int syncId = packetEvent.context().getContainerId();
+            if (currentSyncId != syncId && syncId != 0) {
+                if (mc.screen instanceof AbstractContainerScreen<?> handled) {
+                    Listener.addPostPacketCatcher(
+                            new PacketCatcherImpl<>(ClientboundContainerSetContentPacket.class, inventoryEvent -> {
+                                if (inventoryEvent.context().containerId() == syncId) {
                                     cf.complete(handled);
                                     return true;
                                 }

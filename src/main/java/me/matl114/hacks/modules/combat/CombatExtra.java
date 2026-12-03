@@ -17,13 +17,10 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.Tasks;
 import me.matl114.managers.config.DoubleRef;
 import me.matl114.managers.config.FlagRef;
-import me.matl114.utils.Debug;
 import me.matl114.versioned.SupportVersion;
 import me.matl114.versioned.api.VDataFlag;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundCooldownPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
@@ -55,6 +52,11 @@ public class CombatExtra extends BaseModule {
     public final DoubleRef boatAttackRange = doubleBuilder(combat.add("boat-reach-range"))
             .defaultValue(0.0D)
             .validator(Configs.doubleRange(0.0D, 64.0D))
+            .build();
+
+    public final DoubleRef realMaxExtraDistance = doubleBuilder(combat.add("max-extra-distance-ignore-expanding"))
+            .defaultValue(3.0D)
+            .validator(Configs.doubleRange(1.0D, 10.0D))
             .build();
 
     public final FlagRef spearReach =
@@ -103,6 +105,10 @@ public class CombatExtra extends BaseModule {
             }
         }
         return reachValue;
+    }
+
+    public double getMaxedServerAttackRange() {
+        return mc.player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE) + realMaxExtraDistance.get();
     }
 
     @Override
@@ -163,7 +169,7 @@ public class CombatExtra extends BaseModule {
                         // using shield , but banned
                         if (shieldExceptionspam + 4 < Tasks.getTick()) {
                             shieldExceptionspam = Tasks.getTick();
-                            Debug.chat(Component.literal("[AC] 阻挡异常盾牌禁用").withStyle(ChatFormatting.RED));
+                            logI18NSub("AC", "message.module.combat-extra.block-invalid-shield");
                         }
                         // trackerUpdateS2CPacketEvent.cancel();
                     }

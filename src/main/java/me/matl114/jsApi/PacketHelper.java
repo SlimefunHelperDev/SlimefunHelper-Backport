@@ -215,7 +215,8 @@ public class PacketHelper {
     }
 
     public static void sendClientCommand(Object cmd) {
-        ServerboundPlayerCommandPacket.Action mode = JsHelper.toEnum(cmd, ServerboundPlayerCommandPacket.Action.class);
+        net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action mode =
+                JsHelper.toEnum(cmd, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.class);
         mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, mode));
     }
 

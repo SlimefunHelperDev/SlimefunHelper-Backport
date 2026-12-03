@@ -16,8 +16,7 @@ import xaero.hud.minimap.world.state.MinimapWorldStateUpdater;
 @Mixin(MinimapWorldStateUpdater.class)
 public abstract class XaeroMinimapSaveMixin {
     @WrapOperation(
-            method =
-                    "Lxaero/hud/minimap/world/state/MinimapWorldStateUpdater;getAutoRootContainerPath(I)Lxaero/hud/path/XaeroPath;",
+            method = "getAutoRootContainerPath(I)Lxaero/hud/path/XaeroPath;",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ServerData;ip:Ljava/lang/String;"),
             require = 0)
     private String redirectGetServerAddress(ServerData info, Operation<String> operation) {

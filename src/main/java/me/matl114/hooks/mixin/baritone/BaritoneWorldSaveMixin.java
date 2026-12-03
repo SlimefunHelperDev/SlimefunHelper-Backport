@@ -15,10 +15,12 @@ import org.spongepowered.asm.mixin.injection.At;
 @Environment(EnvType.CLIENT)
 @Mixin(WorldProvider.class)
 public abstract class BaritoneWorldSaveMixin {
+    // TODO(Ravel): target method getSaveDirectories with the signature not found
+    // TODO(Ravel): target method getSaveDirectories with the signature not found
     @WrapOperation(
             method = {
                 "a(Lnet/minecraft/world/level/Level;)V",
-                "Lbaritone/cache/WorldProvider;getSaveDirectories(Lnet/minecraft/world/level/Level;)Ljava/util/Optional;"
+                "Lbaritone/cache/WorldProvider;getSaveDirectories(Lnet/minecraft/world/World;)Ljava/util/Optional;"
             },
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ServerData;ip:Ljava/lang/String;"),
             require = 0,

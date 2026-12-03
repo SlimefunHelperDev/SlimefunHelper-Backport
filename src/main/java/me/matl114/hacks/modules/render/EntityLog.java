@@ -174,7 +174,7 @@ public class EntityLog extends BaseModule {
     }
 
     public void onEntitySpawn(Event<ClientboundAddEntityPacket> packetEvent) {
-        // Debug.info("check entity", packet.getType());
+        // Debug.info("check entity", packet.getEntityType());
         if (checkNull()) return;
         var packet = packetEvent.context();
         if (packet.getType() == EntityType.PLAYER) onPlayerAppear(packet.getUUID());
@@ -204,7 +204,7 @@ public class EntityLog extends BaseModule {
                                                 formatDistance(packet.getX(), packet.getY(), packet.getZ())));
                     }
                 } else {
-                    // if(LivingEntity.class.isAssignableFrom( packet.getType().getBaseClass())){
+                    // if(LivingEntity.class.isAssignableFrom( packet.getEntityType().getBaseClass())){
                     // only log the living Entity; the common Entities are mostly functional and are noisy
                     if (chatLog.get()) {
                         logSub(

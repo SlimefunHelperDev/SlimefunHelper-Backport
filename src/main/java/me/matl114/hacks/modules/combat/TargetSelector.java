@@ -105,7 +105,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         int currentAge = getLocalPlayerAge();
         evictExpiredPlayerListJoins(currentAge);
         lastJoinedPlayerListEntries.removeIf(join -> playerId.equals(getPlayerId(join.entry())));
-        if (mc.level != null && mc.level.getEntities().get(playerId) instanceof Player) {
+        if (mc.level != null && mc.level.getEntity(playerId) instanceof Player) {
             suspectedFakePlayers.remove(playerId);
             detectedFakePlayers.remove(playerId);
             return;
@@ -221,7 +221,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
                 continue;
             }
 
-            Entity entity = mc.level.getEntities().get(playerId);
+            Entity entity = mc.level.getEntity(playerId);
             if (entity instanceof Player player
                     && PositionPredict.INSTANCE
                                     .getPredictor(player)
@@ -261,17 +261,16 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     public final FlagRef grimInterpolateBox =
             flagBuilder(attack.add("use-grim-interpolation-box")).build();
 
-    public final DoubleRef realMaxExtraDistance = doubleBuilder(attack.add("max-extra-distance-ignore-expanding"))
-            .defaultValue(3.6D)
-            .validator(Configs.doubleRange(1.0D, 10.0D))
-            .build();
-
     public final NBTRef<EntityTypeEntrySet> whiteListTypes = builder(attack.add("whitelist"), EntityTypeEntrySet.class)
             .defaultValue(new EntityTypeEntrySet(new Regex("^(monster|!endermite|player)$")))
             .build();
 
-    public final NBTRef<Regex> friendNameRegex = builder(attack.add("friends"), Regex.class)
-            .defaultValue(new Regex("^(.*NPC.*)$"))
+    public final NBTRef<Regex> friendPlayersRegex = builder(attack.add("friends-players"), Regex.class)
+            .defaultValue(new Regex("^()$"))
+            .build();
+
+    public final NBTRef<Regex> friendMobsRegex = builder(attack.add("friends-mobs"), Regex.class)
+            .defaultValue(new Regex("^()$"))
             .build();
 
     public final KeyBindRef addFriend = hotkey(attack.add("add-friend-hotkey"))
@@ -440,7 +439,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         Vec3 syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
         AABB syncBox = entity.dimensions.makeBoundingBox(syncPos);
         if (syncBox.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
-                >= MathUtils.s2(CombatExtra.INSTANCE.getAttackRangeAttribute() + realMaxExtraDistance.get())) {
+                >= MathUtils.s2(CombatExtra.INSTANCE.getMaxedServerAttackRange())) {
             return false;
         }
         return isWithinAttackRange(pos, getEffectiveBox(entity), CombatExtra.INSTANCE.getAttackAtTargetRange(entity));
@@ -449,7 +448,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     public boolean isWithinAttackRange(Vec3 pos, Entity entity, double range) {
         if (pos.distanceToSqr(entity.position())
                 > MathUtils.s2(range
-                        + realMaxExtraDistance.get()
+                        + CombatExtra.INSTANCE.realMaxExtraDistance.get()
                         + Math.max(entity.dimensions.height(), entity.dimensions.width()))) {
             return false;
         }
@@ -457,7 +456,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
             Vec3 syncPos = PositionPredict.INSTANCE.getPredictor(entity).getCurrentSyncedPos();
             AABB syncBox = entity.dimensions.makeBoundingBox(syncPos);
             if (syncBox.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
-                    >= MathUtils.s2(range + realMaxExtraDistance.get())) {
+                    >= MathUtils.s2(range + CombatExtra.INSTANCE.realMaxExtraDistance.get())) {
                 return false;
             }
         }
@@ -470,7 +469,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
 
     public boolean isWithinAttackRange(Vec3 pos, AABB box, double range) {
         if (box.distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
-                >= MathUtils.s2(range + realMaxExtraDistance.get())) {
+                >= MathUtils.s2(range + CombatExtra.INSTANCE.realMaxExtraDistance.get())) {
             // filter all outofrange
             // optimize calculation
             return false;
@@ -654,7 +653,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
     public boolean isNotFriendly(Entity e) {
         if (e instanceof Player pl) {
             String name = pl.getScoreboardName();
-            Regex regex = friendNameRegex.get();
+            Regex regex = friendPlayersRegex.get();
             if (regex != null && regex.test(name)) {
                 // friend
                 return false;
@@ -667,15 +666,14 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
             return true;
         } else {
             if (e.hasCustomName()) {
-                if (attackNamedEntity.get()) {
-                    Regex regex = friendNameRegex.get();
-                    if (regex != null && regex.test(ChatUtils.textToString(e.getCustomName()))) {
-                        return false;
-                    }
-                    return true;
-                } else {
+                if (!attackNamedEntity.get()) {
                     return false;
                 }
+                Regex regex = friendMobsRegex.get();
+                if (regex != null && regex.test(ChatUtils.textToString(e.getCustomName()))) {
+                    return false;
+                }
+                return true;
             } else {
                 return true;
             }
@@ -724,15 +722,11 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
         if (!invulnerable.get()) {
             if (e instanceof Player pl) {
                 // login players are invulnerable
-                if (pl.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6) {
+                if (pl.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6 && !pl.isFallFlying()) {
                     return false;
                 }
                 // creative players are invulnerable
                 if (pl.isCreative()) {
-                    return false;
-                }
-                // wtf
-                if (pl.isInvulnerable()) {
                     return false;
                 }
             }
@@ -838,7 +832,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
             // 优先处理准星命中的实体。
             // should respect whitelist
             if (combinedPredicate.test(((EntityHitResult) result).getEntity())) {
-                //                    mc.gameMode.attackEntity(mc.player,
+                //                    mc.interactionManager.attackEntity(mc.player,
                 // ((EntityHitResult)result).getEntity());
                 //                    mc.player.swingHand(Hand.MAIN_HAND);
                 //                    handleShieldPredict(mc.player.getPitch(), mc.player.getYaw());

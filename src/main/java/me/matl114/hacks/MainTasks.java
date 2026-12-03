@@ -13,7 +13,12 @@ import me.matl114.hacks.api.ModuleEntry;
 import me.matl114.hacks.api.ModuleGroup;
 import me.matl114.hacks.api.ModuleManager;
 import me.matl114.hacks.modules.HackModules;
+import me.matl114.hacks.modules.resources.CustomResources;
 import me.matl114.hacks.modules.task.*;
+import me.matl114.hacks.modules.task.ConnectionProxy;
+import me.matl114.hacks.modules.task.DisablerManager;
+import me.matl114.hacks.modules.task.PacketOrderManager;
+import me.matl114.hacks.modules.task.PostManager;
 import me.matl114.hacks.utils.config.NBTTypes;
 import me.matl114.managers.Tasks;
 import me.matl114.managers.config.Config;
@@ -293,6 +298,9 @@ public class MainTasks {
     private static ModuleSettings moduleSettings;
 
     @Getter
+    private static BuiltInCommand builtInCommand;
+
+    @Getter
     private static ClickGui clickGui;
 
     @Getter
@@ -300,6 +308,9 @@ public class MainTasks {
 
     @Getter
     private static TextFont textFont;
+
+    @Getter
+    private static CustomResources customResources;
 
     @Getter
     private static ConfigManager configManager;
@@ -336,9 +347,11 @@ public class MainTasks {
 
     private static void initModule(ModuleManager m) {
         moduleSettings = new ModuleSettings().register(m);
+        builtInCommand = new BuiltInCommand().register(m);
         clickGui = new ClickGui().register(m);
         hotkey = new HotkeyList().register(m);
         textFont = new TextFont().register(m);
+        customResources = new CustomResources().register(m);
         configManager = new ConfigManager().register(m);
         bindCommand = new BindCommand().register(m);
         eventCommand = new EventCommand().register(m);
@@ -360,16 +373,16 @@ public class MainTasks {
         moduleManager.registerFactories(MainTasks::initModule);
         HackModules.registerModuleGroup(moduleManager);
         MineTasks.init();
+        WorldTasks.init();
         ChatTasks.init();
         RenderTasks.init();
         InvTasks.init();
         CombatTasks.init();
-        WorldTasks.init();
         MovTasks.init();
         InteractionTasks.init();
         SurvivalTasks.init();
         SlimefunTasks.init();
-        ModelTasks.init();
+        ResourceTasks.init();
         ExtraTasks.init();
     }
 }

@@ -421,7 +421,7 @@ public class EventCommand extends BaseModule {
     //        if (checkNull()) return;
     //        if (enable.get()
     //                && event.drawContext.getStatus() == EntityStatuses.USE_TOTEM_OF_UNDYING
-    //                && event.drawContext.getEntity(mc.level) == mc.player) {
+    //                && event.drawContext.getEntity(mc.world) == mc.player) {
     //            onEventType(EventType.TRIGGER_TOTEM, this::executeDelayed);
     //        }
     //    }

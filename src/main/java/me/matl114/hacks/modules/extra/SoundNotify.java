@@ -4,12 +4,12 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import me.matl114.accessors.access.PlayerInteractEntityC2SPacketAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
+import me.matl114.events.RenderListener;
 import me.matl114.events.impl.ChatRecv;
 import me.matl114.events.impl.MetadataUpdate;
 import me.matl114.gui.basic.ButtonAction;
@@ -17,9 +17,10 @@ import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.hacks.modules.move.PlayerStateManager;
+import me.matl114.hacks.modules.resources.CustomResources;
 import me.matl114.hacks.utils.DamageUtils;
+import me.matl114.hacks.utils.config.AssetPath;
 import me.matl114.hacks.utils.config.EntrySet;
-import me.matl114.hacks.utils.config.Holder;
 import me.matl114.hacks.utils.config.Regex;
 import me.matl114.hacks.utils.tasks.TimerExecutor;
 import me.matl114.hooks.BaritoneHooks;
@@ -29,15 +30,14 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
 import me.matl114.utils.ChatUtils;
 import me.matl114.versioned.api.VDataFlag;
-import net.minecraft.core.Registry;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -52,7 +52,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class SoundNotify extends BaseModule {
-    private static final String MOD_ID = "slimefunhelper";
     private static final int SOUND_COOLDOWN_TICKS = 10;
     public static SoundNotify INSTANCE;
 
@@ -66,6 +65,9 @@ public class SoundNotify extends BaseModule {
         super("SoundNotify");
         INSTANCE = this;
         bindFlag(enable);
+        for (NBTRef<AssetPath> soundRef : soundRefs()) {
+            soundRef.addUpdateListener(ignored -> preloadConfiguredSound(soundRef));
+        }
     }
 
     public final FlagRef enable = flagBuilder(path.addEnable()).build();
@@ -75,12 +77,12 @@ public class SoundNotify extends BaseModule {
             flagBuilder(entityLogPath.add("player-enter-range")).build();
     public final FlagRef playerLeave =
             flagBuilder(entityLogPath.add("player-leave-range")).build();
-    public final NBTRef<Holder<SoundEvent>> entityLogSound = soundBuilder(entityLogPath, ENTITY_LOG_SOUND);
+    public final NBTRef<AssetPath> entityLogSound = soundBuilder(entityLogPath, "entity-log");
 
     private final ModulePath totemPath = path.add("totem");
     public final FlagRef selfTotem = flagBuilder(totemPath.add("self-pop")).build();
     public final FlagRef otherTotem = flagBuilder(totemPath.add("other-pop")).build();
-    public final NBTRef<Holder<SoundEvent>> totemSound = soundBuilder(totemPath, TOTEM_SOUND);
+    public final NBTRef<AssetPath> totemSound = soundBuilder(totemPath, "totem");
 
     private final ModulePath effectWarnPath = path.add("effect-warn");
     public final FlagRef effectWarn = flagBuilder(effectWarnPath.addEnable()).build();
@@ -92,7 +94,7 @@ public class SoundNotify extends BaseModule {
             .defaultValue(200)
             .validator(Configs.INT_NONNEGATIVE)
             .build();
-    public final NBTRef<Holder<SoundEvent>> effectWarnSound = soundBuilder(effectWarnPath, EFFECT_WARN_SOUND);
+    public final NBTRef<AssetPath> effectWarnSound = soundBuilder(effectWarnPath, "effect-warn");
 
     private final ModulePath messagePath = path.add("message-detection");
     public final FlagRef messageDetection = flagBuilder(messagePath.addEnable()).build();
@@ -103,7 +105,7 @@ public class SoundNotify extends BaseModule {
     // Private-message detection stays inactive until a server-specific format is defined.
     public final FlagRef privateMessageSound =
             flagBuilder(messagePath.add("private-message-sound")).build();
-    public final NBTRef<Holder<SoundEvent>> messageDetectionSound = soundBuilder(messagePath, MESSAGE_DETECTION_SOUND);
+    public final NBTRef<AssetPath> messageDetectionSound = soundBuilder(messagePath, "message-detection");
 
     private final ModulePath itemSearchPath = path.add("item-search");
     public final FlagRef itemSearch = flagBuilder(itemSearchPath.addEnable()).build();
@@ -114,7 +116,7 @@ public class SoundNotify extends BaseModule {
                             "^(.*ton_skull|netherite.*|.*_star|.*_apple|.*potion|tot.*|end_c.*l|obsi.*|.*anchor|expe.*|mace|ely.*|.*shulker.*|trident)$"),
                     BuiltInRegistries.ITEM))
             .build();
-    public final NBTRef<Holder<SoundEvent>> itemSearchSound = soundBuilder(itemSearchPath, ITEM_SEARCH_SOUND);
+    public final NBTRef<AssetPath> itemSearchSound = soundBuilder(itemSearchPath, "item-search");
 
     private final ModulePath durabilityPath = path.add("durability");
     public final FlagRef durabilityWarn =
@@ -128,57 +130,52 @@ public class SoundNotify extends BaseModule {
             .defaultValue(0.1)
             .validator(Configs.doubleRange(0.0D, 1.0D))
             .build();
-    public final NBTRef<Holder<SoundEvent>> durabilitySound = soundBuilder(durabilityPath, DURABILITY_SOUND);
+    public final NBTRef<AssetPath> durabilitySound = soundBuilder(durabilityPath, "durability");
 
     private final ModulePath baritonePath = path.add("baritone");
     public final FlagRef baritoneLanding =
             flagBuilder(baritonePath.add("landing")).build();
-    public final NBTRef<Holder<SoundEvent>> baritoneSound = soundBuilder(baritonePath, BARITONE_SOUND);
+    public final NBTRef<AssetPath> baritoneSound = soundBuilder(baritonePath, "baritone");
 
     private final ModulePath attackPath = path.add("attack");
     public final FlagRef clientMaceAttack =
             flagBuilder(attackPath.add("client-mace")).build();
     public final FlagRef serverMaceAttack =
             flagBuilder(attackPath.add("server-mace")).build();
-    public final NBTRef<Holder<SoundEvent>> attackSound = soundBuilder(attackPath, ATTACK_SOUND);
+    public final NBTRef<AssetPath> attackSound = soundBuilder(attackPath, "attack");
 
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ENTITY_LOG_SOUND =
-            registerSound("event.entity-log.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> TOTEM_SOUND =
-            registerSound("event.totem.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> EFFECT_WARN_SOUND =
-            registerSound("event.effect-warn.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> MESSAGE_DETECTION_SOUND =
-            registerSound("event.message-detection.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ITEM_SEARCH_SOUND =
-            registerSound("event.item-search.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> DURABILITY_SOUND =
-            registerSound("event.durability.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> BARITONE_SOUND =
-            registerSound("event.baritone.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> ATTACK_SOUND =
-            registerSound("event.attack.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> SEARCH_LABEL_SOUND =
-            registerSound("event.search-label.notify");
-    public static final Optional<net.minecraft.core.Holder<SoundEvent>> TEST_SOUND = registerSound("event.test");
+    private NBTRef<AssetPath> soundBuilder(ModulePath soundPath, String defaultName) {
+        return builder(soundPath.add("sound"), AssetPath.class)
+                .defaultValue(AssetPath.of("sounds/event/" + defaultName + ".ogg"))
+                .build();
+    }
 
-    private static Optional<net.minecraft.core.Holder<SoundEvent>> registerSound(String path) {
-        Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, path);
-        try {
-            return Optional.of(Registry.registerForHolder(
-                    BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id)));
-        } catch (Exception ignored) {
-            return Optional.empty();
+    private List<NBTRef<AssetPath>> soundRefs() {
+        return List.of(
+                entityLogSound,
+                totemSound,
+                effectWarnSound,
+                messageDetectionSound,
+                itemSearchSound,
+                durabilitySound,
+                baritoneSound,
+                attackSound);
+    }
+
+    public void preloadConfiguredSounds() {
+        for (NBTRef<AssetPath> soundRef : soundRefs()) {
+            preloadConfiguredSound(soundRef);
         }
     }
 
-    private NBTRef<Holder<SoundEvent>> soundBuilder(
-            ModulePath soundPath, Optional<net.minecraft.core.Holder<SoundEvent>> defaultSound) {
-        return builder(soundPath.add("sound"), Holder.<SoundEvent>parameter())
-                .defaultValue(Holder.of(
-                        BuiltInRegistries.SOUND_EVENT,
-                        defaultSound.map(net.minecraft.core.Holder::value).orElse(null)))
-                .build();
+    private void preloadConfiguredSound(NBTRef<AssetPath> soundRef) {
+        AssetPath sound = soundRef.get();
+        if (sound.isEmpty()) return;
+        CustomResources.preloadSound(sound, error -> {
+            if (sound.equals(soundRef.get())) {
+                soundRef.set(AssetPath.EMPTY);
+            }
+        });
     }
 
     private enum Cue {
@@ -202,13 +199,16 @@ public class SoundNotify extends BaseModule {
         soundTimers = timers;
     }
 
-    private final Set<net.minecraft.core.Holder<MobEffect>> alertedEffects = new HashSet<>();
+    private final Set<Holder<MobEffect>> alertedEffects = new HashSet<>();
+    private final Set<SoundInstance> playingNotifySounds = new HashSet<>();
     private final Set<EquipmentSlot> lowDurabilitySlots = new HashSet<>();
     private boolean durabilityInitialized;
+    private boolean soundPlaybackPaused;
 
     @Override
     public void registerAll() {
         super.registerAll();
+        registerListener(RenderListener.getSoundApply(), this::preloadConfiguredSounds);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundAddEntityPacket.class), this::onEntitySpawn);
         registerListener(
@@ -284,6 +284,7 @@ public class SoundNotify extends BaseModule {
     }
 
     public void onPostTick() {
+        if (soundPlaybackPaused) playingNotifySounds.forEach(CustomResources::pauseSound);
         if (checkNull()) return;
         if (!enable.get()) {
             alertedEffects.clear();
@@ -299,10 +300,10 @@ public class SoundNotify extends BaseModule {
             alertedEffects.clear();
             return;
         }
-        Set<net.minecraft.core.Holder<MobEffect>> activeConfiguredEffects = new HashSet<>();
+        Set<Holder<MobEffect>> activeConfiguredEffects = new HashSet<>();
         int threshold = Math.max(0, effectWarnDuration.get());
         for (MobEffectInstance instance : mc.player.getActiveEffects()) {
-            net.minecraft.core.Holder<MobEffect> effect = instance.getEffect();
+            Holder<MobEffect> effect = instance.getEffect();
             if (!warnedEffects.get().test(effect.value())) continue;
             activeConfiguredEffects.add(effect);
             int duration = instance.getDuration();
@@ -406,6 +407,7 @@ public class SoundNotify extends BaseModule {
 
     public void onDisconnect() {
         alertedEffects.clear();
+        playingNotifySounds.clear();
         resetDurabilityTracking();
         for (TimerExecutor timer : soundTimers.values()) {
             timer.mark(-SOUND_COOLDOWN_TICKS);
@@ -422,52 +424,78 @@ public class SoundNotify extends BaseModule {
         super.addCustomWidgets(acceptor, dx, dy, dblank, factory);
         acceptor.accept(factory.createExecuteButton(
                 "widget.sound-notify.test-usage", ButtonAction.run(this::playTestSound), 0, dblank, dx, dy));
+        acceptor.accept(factory.createExecuteButton(
+                "widget.sound-notify.pause-usage",
+                ButtonAction.run(this::pauseSoundPlayback),
+                () -> !soundPlaybackPaused,
+                0,
+                dblank + dy,
+                dx,
+                dy));
+        acceptor.accept(factory.createExecuteButton(
+                "widget.sound-notify.resume-usage",
+                ButtonAction.run(this::resumeSoundPlayback),
+                () -> soundPlaybackPaused,
+                0,
+                dblank + 2 * dy,
+                dx,
+                dy));
     }
 
     private void playTestSound() {
-        playSound(TEST_SOUND);
+        playSound(AssetPath.of("sounds/event/test.ogg"));
     }
 
     private void play(Cue cue) {
         if (!enable.get() || checkNull()) return;
-        soundTimers.get(cue).run(SOUND_COOLDOWN_TICKS, () -> playSound(soundFor(cue)));
+        soundTimers.get(cue).run(SOUND_COOLDOWN_TICKS, () -> playSound(soundRefFor(cue)));
     }
 
-    public void playSound(Optional<net.minecraft.core.Holder<SoundEvent>> sound) {
-        if (checkNull()) return;
-        sound.ifPresent(soundEvent -> mc.level.playSound(
-                mc.player,
-                mc.player.getX(),
-                mc.player.getY(),
-                mc.player.getZ(),
-                soundEvent,
-                mc.player.getSoundSource(),
-                1.0F,
-                1.0F));
+    public void playSound(AssetPath sound) {
+        if (checkNull() || soundPlaybackPaused || sound == null || sound.isEmpty()) return;
+        trackNotifySound(CustomResources.playSoundInstance(sound, null));
+    }
+
+    private void playSound(NBTRef<AssetPath> soundRef) {
+        if (checkNull() || soundPlaybackPaused) return;
+        AssetPath sound = soundRef.get();
+        if (sound.isEmpty()) return;
+        trackNotifySound(CustomResources.playSoundInstance(sound, error -> {
+            if (sound.equals(soundRef.get())) soundRef.set(AssetPath.EMPTY);
+        }));
+    }
+
+    private void trackNotifySound(SoundInstance sound) {
+        if (sound == null) return;
+        playingNotifySounds.removeIf(existing -> !CustomResources.isPlayingOrScheduled(existing));
+        playingNotifySounds.add(sound);
+        if (soundPlaybackPaused) CustomResources.pauseSound(sound);
+    }
+
+    private void pauseSoundPlayback() {
+        soundPlaybackPaused = true;
+        playingNotifySounds.forEach(CustomResources::pauseSound);
+    }
+
+    private void resumeSoundPlayback() {
+        soundPlaybackPaused = false;
+        playingNotifySounds.forEach(CustomResources::resumeSound);
     }
 
     private boolean loginServerCheck() {
         return mc.level.getWorldBorder().getSize() < 100;
     }
 
-    private Optional<net.minecraft.core.Holder<SoundEvent>> soundFor(Cue cue) {
+    private NBTRef<AssetPath> soundRefFor(Cue cue) {
         return switch (cue) {
-            case ENTITY_LOG -> configuredSound(entityLogSound);
-            case TOTEM -> configuredSound(totemSound);
-            case EFFECT_WARN -> configuredSound(effectWarnSound);
-            case MESSAGE_DETECTION -> configuredSound(messageDetectionSound);
-            case ITEM_SEARCH -> configuredSound(itemSearchSound);
-            case DURABILITY -> configuredSound(durabilitySound);
-            case BARITONE -> configuredSound(baritoneSound);
-            case ATTACK -> configuredSound(attackSound);
+            case ENTITY_LOG -> entityLogSound;
+            case TOTEM -> totemSound;
+            case EFFECT_WARN -> effectWarnSound;
+            case MESSAGE_DETECTION -> messageDetectionSound;
+            case ITEM_SEARCH -> itemSearchSound;
+            case DURABILITY -> durabilitySound;
+            case BARITONE -> baritoneSound;
+            case ATTACK -> attackSound;
         };
-    }
-
-    private Optional<net.minecraft.core.Holder<SoundEvent>> configuredSound(NBTRef<Holder<SoundEvent>> soundRef) {
-        Holder<SoundEvent> holder = soundRef.get();
-        if (holder == null || holder.entry() == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(holder.registry().wrapAsHolder(holder.entry()));
     }
 }
