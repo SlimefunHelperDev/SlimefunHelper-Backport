@@ -15,7 +15,7 @@ public abstract class EntityIdFixMixin {
     @Shadow
     private int id;
 
-    @Inject(method = "getId", at = @At("HEAD"))
+    @Inject(method = "getId", at = @At("HEAD"), cancellable = true)
     private void onSkipIdCheck(CallbackInfoReturnable<Integer> cir) {
         cir.setReturnValue(this.id);
     }
