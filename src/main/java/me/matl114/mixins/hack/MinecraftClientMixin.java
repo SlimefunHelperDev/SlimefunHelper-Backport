@@ -6,16 +6,15 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import me.matl114.accessors.access.ClientAccess;
-import me.matl114.events.Listener;
 import me.matl114.hacks.InteractionTasks;
 import me.matl114.hacks.InvTasks;
+import me.matl114.hacks.ResourceTasks;
 import me.matl114.hacks.modules.combat.CombatExtra;
 import me.matl114.hacks.modules.interact.InteractExtra;
 import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.modules.inv.InventoryManager;
 import me.matl114.hacks.modules.mine.MineExtra;
 import me.matl114.hacks.modules.render.RenderExtra;
-import me.matl114.managers.ScheduleService;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
@@ -27,10 +26,10 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -38,16 +37,22 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
 @Mixin(Minecraft.class)
 public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
 
-    @Inject(method = "close", at = @At("HEAD"))
-    private void shutdownScheduledTasks(CallbackInfo ci) {
-        ScheduleService.shutdown();
+    @ModifyArg(
+            method = "<init>",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/server/packs/repository/PackRepository;<init>([Lnet/minecraft/server/packs/repository/RepositorySource;)V"),
+            index = 0)
+    private RepositorySource[] addLocalAssetsProvider(RepositorySource[] providers) {
+        return ResourceTasks.addLocalAssetsProvider(providers, ((Minecraft) (Object) this).gameDirectory.toPath());
     }
 
     @Shadow
@@ -88,7 +93,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V"))
+                                    "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V",
+                            ordinal = 1))
     public Screen onRedirectInventoryKeyPress(Screen screen) {
         if (InvExtra.INSTANCE.enableKeepInv.get()) {
             LocalPlayer player = Minecraft.getInstance().player;
@@ -103,17 +109,6 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             }
         }
         return screen;
-    }
-
-    @WrapWithCondition(
-            method = "handleKeybinds",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;dropItem(Lnet/minecraft/client/player/LocalPlayer;Z)V"))
-    private boolean onDropSelected(MultiPlayerGameMode gameMode, LocalPlayer player, boolean entireStack) {
-        return Listener.getPlayerDropSelectedItem().fireEvent(entireStack);
     }
 
     @ModifyExpressionValue(
@@ -228,6 +223,10 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
     protected abstract boolean startAttack();
 
     @Shadow
+    @Nullable
+    public Screen screen;
+
+    @Shadow
     public int missTime;
 
     @Unique
@@ -256,6 +255,13 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
         }
     }
 
+    @Inject(method = "getTickTargetMillis", at = @At("RETURN"), cancellable = true)
+    private void onTimerMillisPerTick(float millis, CallbackInfoReturnable<Float> cir) {
+        if (me.matl114.hacks.modules.extra.Timer.INSTANCE != null) {
+            cir.setReturnValue(me.matl114.hacks.modules.extra.Timer.INSTANCE.modifyMillisPerTick(cir.getReturnValue()));
+        }
+    }
+
     @Inject(method = "showOnlyReducedInfo", at = @At("HEAD"), cancellable = true)
     private void onEnhanceDebug(CallbackInfoReturnable<Boolean> cir) {
         if (RenderExtra.INSTANCE.enhancedDebugHud.get()) {
@@ -280,8 +286,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             InteractionResult actionResult3 = this.gameMode.useItem(this.player, hand);
             if (actionResult3 instanceof InteractionResult.Success) {
                 InteractionResult.Success success3 = (InteractionResult.Success) actionResult3;
-                if (success3.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-                    this.player.swing(hand, itemStack.getInteractAnimation(), false);
+                if (success3.swingSource() == InteractionResult.SwingSource.CLIENT) {
+                    this.player.swing(hand);
                 }
             }
             return actionResult3;
@@ -295,9 +301,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean handleBlockBreakingNoSwing(
-            LocalPlayer instance, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity) {
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
+    private boolean handleBlockBreakingNoSwing(LocalPlayer instance, InteractionHand hand) {
         if (MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }
@@ -329,9 +334,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean handleBlockAttackNoSwing(
-            LocalPlayer instance, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity) {
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
+    private boolean handleBlockAttackNoSwing(LocalPlayer instance, InteractionHand hand) {
         if (blockAttack) {
             blockAttack = false;
             if (MineExtra.INSTANCE.noSwing.get()) {

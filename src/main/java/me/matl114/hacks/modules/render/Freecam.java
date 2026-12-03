@@ -128,7 +128,7 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
     public void onTick() {
         if (checkNull() || camera == null) return;
         // nop
-        // mc.level.tickEntity(camera);
+        // mc.world.tickEntity(camera);
     }
 
     public void onPosResync(Event<Teleportation> resync) {

@@ -290,10 +290,11 @@ public class AutoTrap extends BaseModule {
                 }
             }
             boolean completed = InteractionTasks.handlePlaceMode(
-                    mode.get(),
-                    hitResult.val(),
-                    handIsOffhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                    swingHand.get());
+                            mode.get(),
+                            hitResult.val(),
+                            handIsOffhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                            swingHand.get())
+                    .isFinished();
             placed++;
             if (!completed || placed >= maxPlaces) {
                 break;
@@ -393,7 +394,8 @@ public class AutoTrap extends BaseModule {
             return 0;
         }
         InteractionHand hand = handIsOffhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        boolean completed = InteractionTasks.handlePlaceMode(mode.get(), hitResult.val(), hand, swingHand.get());
+        boolean completed = InteractionTasks.handlePlaceMode(mode.get(), hitResult.val(), hand, swingHand.get())
+                .isFinished();
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         return completed || (trapdoor && autoCrawlZeroTickInteract.get()) ? 1 : 0;
     }
@@ -405,10 +407,11 @@ public class AutoTrap extends BaseModule {
             return 0;
         }
         return InteractionTasks.handlePlaceMode(
-                        mode.get(),
-                        hitResult,
-                        offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                        swingHand.get())
+                                mode.get(),
+                                hitResult,
+                                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                                swingHand.get())
+                        .isFinished()
                 ? 1
                 : 0;
     }

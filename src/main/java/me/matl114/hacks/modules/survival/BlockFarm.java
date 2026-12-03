@@ -133,11 +133,12 @@ public class BlockFarm extends BaseModule {
 
                 textRenderer.submit(
                         new RenderElements.Text(
-                                Component.literal("Farm: %s"
-                                        .formatted(BuiltInRegistries.ITEM
+                                Component.translatable(
+                                        "message.module.block-farm.current-item",
+                                        BuiltInRegistries.ITEM
                                                 .getKey(currentPlacingItem)
-                                                .getPath())),
-                                net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0, 0.6, 0),
+                                                .getPath()),
+                                pos.getCenter().add(0, 0.6, 0),
                                 0.66F),
                         -1);
             }
@@ -177,7 +178,7 @@ public class BlockFarm extends BaseModule {
                     }
                     var entry = supplyItems(blockItem);
                     if (entry != null) {
-                        callback = InvExtra.INSTANCE.swapItemToHand(entry.index(), false);
+                        callback = InvExtra.INSTANCE.swapItemToHotbarCache(entry.index());
                     } else {
                         break;
                     }

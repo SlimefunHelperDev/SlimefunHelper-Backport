@@ -14,8 +14,8 @@ import javax.annotation.Nullable;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import me.matl114.SlimefunHelper;
-import me.matl114.accessors.access.ClientPlayerAccess;
 import me.matl114.accessors.access.PlayerInteractEntityC2SPacketAccess;
+import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.accessors.hacks.EntityInternalAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
@@ -61,6 +61,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class ElytraBot extends BaseModule {
     public final ModulePath combatBot = makePath(Configs.COMBAT_CONFIG, "combat-bot");
@@ -188,7 +190,7 @@ public class ElytraBot extends BaseModule {
             .defaultValue(new LabelVec2(
                     "widget.elytra-bot.mace-fix.extra-bonus",
                     "widget.elytra-bot.mace-fix.predict-multiply",
-                    new Vec2(0.0D, 1.0D)))
+                    new me.matl114.hacks.utils.config.Vec2(0.0D, 1.0D)))
             .show(() -> mode.get().isIn(Mode.MACE_ARUA))
             .build();
 
@@ -281,12 +283,14 @@ public class ElytraBot extends BaseModule {
             .validator(Configs.doubleRange(-100.0D, 100.0D))
             .build();
 
-    public final NBTRef<OptionalPrimitive<Vec3>> combatSmoothCircleDynamicRangeByHeight = builder(
-                    maceHeightAndChase.add("combat-smooth-flight-dynamic-circle-extra-range"),
-                    OptionalPrimitive.type(Vec3.class))
-            .show(() -> mode.get().isIn(Mode.MACE_ARUA))
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.VEC3_TYPE, new Vec3(10, 0.3, 20)))
-            .build();
+    public final NBTRef<OptionalPrimitive<me.matl114.hacks.utils.config.Vec3>> combatSmoothCircleDynamicRangeByHeight =
+            builder(
+                            maceHeightAndChase.add("combat-smooth-flight-dynamic-circle-extra-range"),
+                            OptionalPrimitive.type(me.matl114.hacks.utils.config.Vec3.class))
+                    .show(() -> mode.get().isIn(Mode.MACE_ARUA))
+                    .defaultValue(new OptionalPrimitive<>(
+                            false, NBTTypes.VEC3_TYPE, new me.matl114.hacks.utils.config.Vec3(10, 0.3, 20)))
+                    .build();
 
     public final DoubleRef combatSmoothOutPullRatio = doubleBuilder(
                     maceHeightAndChase.add("combat-smooth-flight-out-pull-ratio"))
@@ -453,6 +457,13 @@ public class ElytraBot extends BaseModule {
             .show(() -> mode.get().isIn(Mode.MACE_ARUA) && netherOptimizationEnabled.get())
             .build();
 
+    public final NBTRef<OptionalPrimitive<WrapEnum<ElytraExtra.Al>>> netherAlgorithmOverride = builder(
+                    netherOptimization.add("override-axis-limit"),
+                    (Class<OptionalPrimitive<WrapEnum<ElytraExtra.Al>>>) (Class) OptionalPrimitive.class)
+            .defaultValue(
+                    new OptionalPrimitive<>(false, NBTTypes.CONFIG_ENUM_TYPE.cast(), new WrapEnum<>(ElytraExtra.Al.V5)))
+            .build();
+
     public final ModulePath spear = elytraBot.add("spear-mode");
 
     public final IntRef spearPullawayCooldown = intBuilder(spear.add("cooldown"))
@@ -561,7 +572,7 @@ public class ElytraBot extends BaseModule {
                     "widget.elytra-bot.angle.normal-flight",
                     "widget.elytra-bot.angle.spear-flight",
                     "widget.elytra-bot.angle.anti-spear-flight",
-                    new Vec3(4.0, 4.0, 4.0)))
+                    new me.matl114.hacks.utils.config.Vec3(4.0, 4.0, 4.0)))
             .show(() -> mode.get().isIn(Mode.MACE_ARUA))
             .build();
 
@@ -710,11 +721,11 @@ public class ElytraBot extends BaseModule {
 
     Entity target;
 
-    net.minecraft.world.phys.Vec3 getCurrentSyncedPos() {
+    Vec3 getCurrentSyncedPos() {
         return EntityInternalAccess.of(target).getPositionPredictor().getCurrentSyncedPos();
     }
 
-    net.minecraft.world.phys.Vec3 getCurrentPos() {
+    Vec3 getCurrentPos() {
         return target.position(); // EntityInternalAccess.of(target).getPositionPredictor().getCurrentPos();
     }
 
@@ -741,7 +752,11 @@ public class ElytraBot extends BaseModule {
     boolean heightLimitEnvironment = false;
 
     public boolean isNoPullUpEnvironment() {
-        return (heightLimitEnvironment && netherOptimizationEnabled.get()) || currentOnGround;
+        return isNetherEnabled() || currentOnGround;
+    }
+
+    public boolean isNetherEnabled() {
+        return (heightLimitEnvironment && netherOptimizationEnabled.get());
     }
 
     public boolean isTargetUsingSpear() {
@@ -786,17 +801,7 @@ public class ElytraBot extends BaseModule {
         if (currentBehaviour != null) {
             refreshTarget();
             updateTargetAction();
-            currentBehaviour.movementDirection = new ElytraMotion(
-                    overrideAxisLimit
-                            .get()
-                            .asOptional()
-                            .map(WrapEnum::get)
-                            .orElseGet(() -> ElytraExtra.INSTANCE.autoRescale.get()
-                                    ? ElytraExtra.INSTANCE.autoRescaleAl.get()
-                                    : null),
-                    new net.minecraft.world.phys.Vec2(mc.player.getXRot(), mc.player.getYRot()),
-                    0,
-                    10.0D);
+            currentBehaviour.resetMovementDirection();
             currentBehaviour.onUpdate();
         }
     }
@@ -843,11 +848,9 @@ public class ElytraBot extends BaseModule {
                             currentAction = TargetAction.AFK;
                         } else {
                             // 相邻点距离检查
-                            net.minecraft.world.phys.Vec3 pos0 = oldest.vec3d();
-                            net.minecraft.world.phys.Vec3 pos1 =
-                                    knownPositions.get(1).vec3d();
-                            net.minecraft.world.phys.Vec3 pos2 =
-                                    knownPositions.get(2).vec3d();
+                            Vec3 pos0 = oldest.vec3d();
+                            Vec3 pos1 = knownPositions.get(1).vec3d();
+                            Vec3 pos2 = knownPositions.get(2).vec3d();
 
                             double dist01 = pos0.distanceTo(pos1);
                             double dist12 = pos1.distanceTo(pos2);
@@ -859,8 +862,8 @@ public class ElytraBot extends BaseModule {
                                 currentAction = TargetAction.SLOW_SPEED;
                             } else if (knownPositions.size() >= 3) {
                                 // 3. 计算向量 ab 和 bc 的夹角
-                                net.minecraft.world.phys.Vec3 ab = pos1.subtract(pos0);
-                                net.minecraft.world.phys.Vec3 bc = pos2.subtract(pos1);
+                                Vec3 ab = pos1.subtract(pos0);
+                                Vec3 bc = pos2.subtract(pos1);
                                 double dot = ab.dot(bc);
                                 double magAB = ab.length();
                                 double magBC = bc.length();
@@ -869,9 +872,9 @@ public class ElytraBot extends BaseModule {
 
                                 if (angleDeg < 60.0) {
                                     // 方向变化小，判断朝向玩家还是远离玩家
-                                    net.minecraft.world.phys.Vec3 playerPos = mc.player.position();
+                                    Vec3 playerPos = mc.player.position();
                                     // 使用从最新点(pos2)指向玩家的向量
-                                    net.minecraft.world.phys.Vec3 toPlayer = playerPos.subtract(pos2);
+                                    Vec3 toPlayer = playerPos.subtract(pos2);
                                     // 如果 bc 方向（移动方向）与指向玩家的方向夹角小于90度，视为向玩家靠近
                                     double moveDot = bc.normalize().dot(toPlayer.normalize());
                                     if (moveDot > 0) {
@@ -901,7 +904,7 @@ public class ElytraBot extends BaseModule {
             try {
                 PoseStack stack = event.context.stack();
                 if (currentBehaviour != null) {
-                    net.minecraft.world.phys.Vec3 targetRender = currentBehaviour
+                    Vec3 targetRender = currentBehaviour
                             .movementDirection
                             .rotation()
                             .scale(currentBehaviour.movementDirection.speed())
@@ -959,7 +962,7 @@ public class ElytraBot extends BaseModule {
     }
 
     //    private boolean isConsideredAsAttackableEntity(Entity entity) {
-    //        if (!(entity instanceof Player) && playerOnly.get()) {
+    //        if (!(entity instanceof PlayerEntity) && playerOnly.get()) {
     //            return false;
     //        }
     //        var raycastResult = RaycastUtils.raycastSolidBlockResult(mc.player, mc.player.getPos(), entity.getPos());
@@ -1000,7 +1003,7 @@ public class ElytraBot extends BaseModule {
         FlightVelocity velocity = event.context().getValue();
         if (velocity.mode() != FlightVelocity.Mode.MOTION_FLIGHT) return;
 
-        net.minecraft.world.phys.Vec3 direction = behaviour.simulateMovement(behaviour.movementDirection);
+        Vec3 direction = behaviour.simulateMovement(behaviour.movementDirection);
         if (direction.lengthSqr() < 1E-12) return;
         direction = direction.normalize();
         if (direction.horizontalDistanceSqr() < 1E-12) {
@@ -1008,7 +1011,7 @@ public class ElytraBot extends BaseModule {
         } else {
             PlayerStateManager.setPlayerRotationSafe(player, direction);
         }
-        ClientPlayerAccess.of(player).getLegalMovementManager().markForResetRot();
+        ClientPlayerEntityAccess.of(player).getLegalMovementManager().markForResetRot();
         velocity.velocity(direction.scale(velocity.maxVelocity()));
     }
 
@@ -1078,9 +1081,23 @@ public class ElytraBot extends BaseModule {
         // todo： add target anaylsis
 
         ElytraBot base;
-        ElytraMotion movementDirection = new ElytraMotion(null, new net.minecraft.world.phys.Vec3(0, 1, 0), 0, 10.0D);
+        ElytraMotion movementDirection = new ElytraMotion(null, new Vec3(0, 1, 0), 0, 10.0D);
         // todo: update target considering blocks , can we async calculate to let
         // use pitch search
+
+        public void resetMovementDirection() {
+            this.movementDirection = new ElytraMotion(
+                    base.overrideAxisLimit
+                            .get()
+                            .asOptional()
+                            .map(WrapEnum::get)
+                            .orElseGet(() -> ElytraExtra.INSTANCE.autoRescale.get()
+                                    ? ElytraExtra.INSTANCE.autoRescaleAl.get()
+                                    : null),
+                    new Vec2(mc.player.getXRot(), mc.player.getYRot()),
+                    0,
+                    10.0D);
+        }
 
         // todo: calculate reachable, if entity can reach reach distance
         public void onElytra(Event<ElytraMotion> event) {
@@ -1092,14 +1109,14 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected void setRotation(net.minecraft.world.phys.Vec3 movement) {
-            net.minecraft.world.phys.Vec2 rotation = movement.horizontalDistanceSqr() < 1E-12
-                    ? new net.minecraft.world.phys.Vec2(movement.y >= 0.0 ? -90.0F : 90.0F, mc.player.getYRot())
+        protected void setRotation(Vec3 movement) {
+            Vec2 rotation = movement.horizontalDistanceSqr() < 1E-12
+                    ? new Vec2(movement.y >= 0.0 ? -90.0F : 90.0F, mc.player.getYRot())
                     : EntityUtils.rotationToPitchYaw(movement.normalize());
             movementDirection.rotation(rotation);
         }
 
-        protected void setRotation(net.minecraft.world.phys.Vec2 rotation) {
+        protected void setRotation(Vec2 rotation) {
             movementDirection.rotation(rotation);
         }
 
@@ -1107,7 +1124,7 @@ public class ElytraBot extends BaseModule {
             movementDirection.rotation(pitch, yaw);
         }
 
-        protected void setMovement(net.minecraft.world.phys.Vec3 movement, double speed) {
+        protected void setMovement(Vec3 movement, double speed) {
             setRotation(movement);
             movementDirection.speed(speed);
         }
@@ -1126,19 +1143,18 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected void update(Function<net.minecraft.world.phys.Vec2, net.minecraft.world.phys.Vec2> updater) {
+        protected void update(Function<Vec2, Vec2> updater) {
             movementDirection.rotation(updater.apply(movementDirection.rotationAngles()));
         }
 
-        protected net.minecraft.world.phys.Vec2 calculateBestPullupSpeed(ElytraMotion movement) {
+        protected Vec2 calculateBestPullupSpeed(ElytraMotion movement) {
             ElytraExtra.Al al = movement.algorithm();
             return al == null
                     ? movement.rotationAngles()
                     : ElytraOptimizeUtils.calculateBestPullupSpeed(movement.pitch(), movement.yaw(), al);
         }
 
-        protected net.minecraft.world.phys.Vec2 calculateBestDownForwardSpeed(
-                ElytraMotion movement, boolean natural, boolean downward) {
+        protected Vec2 calculateBestDownForwardSpeed(ElytraMotion movement, boolean natural, boolean downward) {
             ElytraExtra.Al al = movement.algorithm();
             return al == null
                     ? movement.rotationAngles()
@@ -1146,7 +1162,7 @@ public class ElytraBot extends BaseModule {
                             movement.pitch(), movement.yaw(), al, natural, downward);
         }
 
-        protected net.minecraft.world.phys.Vec3 calculateTargetDirection(net.minecraft.world.phys.Vec3 predictorPos) {
+        protected Vec3 calculateTargetDirection(Vec3 predictorPos) {
             if (movementDirection.algorithm() == null) {
                 //
                 if (SpearEnhance.isHoldingSpear(mc.player)) {
@@ -1158,11 +1174,10 @@ public class ElytraBot extends BaseModule {
                     return predictorPos.subtract(mc.player.position()).normalize();
                 }
             } else {
-                net.minecraft.world.phys.Vec3 legacy;
-                net.minecraft.world.phys.Vec3 forward;
+                Vec3 legacy;
+                Vec3 forward;
                 if (SpearEnhance.isHoldingSpear(mc.player)) {
-                    net.minecraft.world.phys.Vec3 targetPos =
-                            predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
+                    Vec3 targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
                     legacy = targetPos.subtract(mc.player.getEyePosition());
                     forward = ElytraOptimizeUtils.calculateLookTowardsTargetV3Direction(
                             movementDirection.algorithm(), legacy, 1.7);
@@ -1179,7 +1194,7 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected net.minecraft.world.phys.Vec3 simulateMovement(ElytraMotion motion) {
+        protected Vec3 simulateMovement(ElytraMotion motion) {
             if (motion.algorithm() == null || motion.algorithm().isIn(ElytraExtra.Al.V1, ElytraExtra.Al.V2)) {
                 return motion.rotation().scale(1.7);
             } else {
@@ -1209,8 +1224,7 @@ public class ElytraBot extends BaseModule {
 
         public void onPauseControl() {}
 
-        protected boolean willUseAntiSpear(
-                OptionalPrimitive<Double> op, double distance, net.minecraft.world.phys.Vec3 predictorPos) {
+        protected boolean willUseAntiSpear(OptionalPrimitive<Double> op, double distance, Vec3 predictorPos) {
             return (op.isPresent()
                     && (!(base.flyAntiSpearDisableWhenSpear.get() && SpearEnhance.isUsingSpear(mc.player)))
                     && Math.abs(op.getValue()) > 1E-6
@@ -1219,16 +1233,15 @@ public class ElytraBot extends BaseModule {
                     && (!base.flyAntiSpearOnlyWhenPredictedHit.get() || predictMayHitAntiSpear(predictorPos)));
         }
 
-        protected boolean predictMayHitAntiSpear(net.minecraft.world.phys.Vec3 predictor) {
+        protected boolean predictMayHitAntiSpear(Vec3 predictor) {
             AABB originalBox = mc.player.getBoundingBox();
-            net.minecraft.world.phys.Vec3 newVec3d = simulateMovement(movementDirection);
+            Vec3 newVec3d = simulateMovement(movementDirection);
             AABB currentBox = originalBox.move(newVec3d).inflate(0.3, 0.3, 0.3);
-            net.minecraft.world.phys.Vec3 originalVec = base.getCurrentSyncedPos();
-            net.minecraft.world.phys.Vec3 predictorMovement =
-                    predictor.subtract(originalVec).normalize();
-            net.minecraft.world.phys.Vec3 test = predictorMovement.scale(12);
-            net.minecraft.world.phys.Vec3 originalEye = originalVec.add(0, base.target.dimensions.eyeHeight(), 0);
-            net.minecraft.world.phys.Vec3 predictorEye = predictor.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 originalVec = base.getCurrentSyncedPos();
+            Vec3 predictorMovement = predictor.subtract(originalVec).normalize();
+            Vec3 test = predictorMovement.scale(12);
+            Vec3 originalEye = originalVec.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 predictorEye = predictor.add(0, base.target.dimensions.eyeHeight(), 0);
             if (currentBox.clip(originalEye, predictorEye).isEmpty()
                     && currentBox.clip(predictorEye, predictorEye.add(test)).isEmpty()) {
                 return false;
@@ -1238,17 +1251,16 @@ public class ElytraBot extends BaseModule {
 
         protected void antiSpear(OptionalPrimitive<Double> op) {
             ;
-            net.minecraft.world.phys.Vec3 originalLookHorizontal =
+            Vec3 originalLookHorizontal =
                     movementDirection.rotation().with(Direction.Axis.Y, 0).normalize();
             if (originalLookHorizontal.lengthSqr() < 1E-2) {
-                originalLookHorizontal = new net.minecraft.world.phys.Vec3(1, 0, 0);
+                originalLookHorizontal = new Vec3(1, 0, 0);
             }
-            net.minecraft.world.phys.Vec3 vertical = new net.minecraft.world.phys.Vec3(0, 1, 0);
-            net.minecraft.world.phys.Vec3 side =
-                    vertical.cross(originalLookHorizontal).normalize();
-            net.minecraft.world.phys.Vec3 origin = movementDirection.rotation();
+            Vec3 vertical = new Vec3(0, 1, 0);
+            Vec3 side = vertical.cross(originalLookHorizontal).normalize();
+            Vec3 origin = movementDirection.rotation();
 
-            net.minecraft.world.phys.Vec3 multiply = side.scale(op.getValue());
+            Vec3 multiply = side.scale(op.getValue());
             setRotation(origin.add(multiply));
         }
     }
@@ -1353,7 +1365,7 @@ public class ElytraBot extends BaseModule {
 
         public int onStatePullUp(StateMachine machine) {
             boolean shouldForcePullUp = shouldPullUpEating();
-            net.minecraft.world.phys.Vec3 predictor = base.maceUsePredictor.get()
+            Vec3 predictor = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             double pullupHeight = getPullUpHeight();
@@ -1395,8 +1407,7 @@ public class ElytraBot extends BaseModule {
             return mc.player.getY() < base.getCurrentPos().y - MAX_ATTACK_VERTICAL_REACH;
         }
 
-        protected abstract void setTargetToEat(
-                net.minecraft.world.phys.Vec3 predictor, boolean headSimulation, double height);
+        protected abstract void setTargetToEat(Vec3 predictor, boolean headSimulation, double height);
 
         public abstract int onStateFollow(StateMachine machine);
 
@@ -1407,7 +1418,7 @@ public class ElytraBot extends BaseModule {
             if (shouldPullUpEating()) {
                 return STATE_PULL_UP;
             }
-            net.minecraft.world.phys.Vec3 targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             setTargetToPlayer(targetPos, 0.0D);
@@ -1454,7 +1465,7 @@ public class ElytraBot extends BaseModule {
                 return STATE_PULL_UP;
             }
             tryPreSwapArmorForAttack();
-            net.minecraft.world.phys.Vec3 targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             boolean mayAttack = shouldAttackSimple() || shouldAttackMace();
@@ -1504,7 +1515,7 @@ public class ElytraBot extends BaseModule {
             }
             machine.markForEndState();
             // stay!
-            net.minecraft.world.phys.Vec3 targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE
                             .attackPredictArgument
                             .get()
@@ -1518,9 +1529,9 @@ public class ElytraBot extends BaseModule {
             return STATE_WAIT_ATTACK;
         }
 
-        protected abstract void setTargetToPlayerUpper(net.minecraft.world.phys.Vec3 predictor, double height);
+        protected abstract void setTargetToPlayerUpper(Vec3 predictor, double height);
 
-        protected abstract void setTargetToPlayer(net.minecraft.world.phys.Vec3 predictor, double yOffset);
+        protected abstract void setTargetToPlayer(Vec3 predictor, double yOffset);
 
         boolean thisTickStartFallFlying;
         boolean thisTickSimulationHead;
@@ -1528,24 +1539,20 @@ public class ElytraBot extends BaseModule {
         boolean thisTickSimulationFeet;
 
         protected boolean calculateSimulationFeet() {
-            net.minecraft.world.phys.Vec3 testMovement = new net.minecraft.world.phys.Vec3(0, -0.25, 0);
-            net.minecraft.world.phys.Vec3 simulation =
-                    MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            Vec3 testMovement = new Vec3(0, -0.25, 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
             return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
         protected boolean calculateSimulationHead() {
-            net.minecraft.world.phys.Vec3 testMovement = new net.minecraft.world.phys.Vec3(0, 0.25, 0);
-            net.minecraft.world.phys.Vec3 simulation =
-                    MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            Vec3 testMovement = new Vec3(0, 0.25, 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
             return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
         protected boolean calculateNearCeiling() {
-            net.minecraft.world.phys.Vec3 testMovement =
-                    new net.minecraft.world.phys.Vec3(0, base.ceilingFallHeight.get(), 0);
-            net.minecraft.world.phys.Vec3 simulation =
-                    MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            Vec3 testMovement = new Vec3(0, base.ceilingFallHeight.get(), 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
             return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
@@ -1690,7 +1697,7 @@ public class ElytraBot extends BaseModule {
         int lastMaceAttackSuccessTick;
         double lastFallDistance;
 
-        protected net.minecraft.world.phys.Vec3 calculateTargetDirection(net.minecraft.world.phys.Vec3 predictorPos) {
+        protected Vec3 calculateTargetDirection(Vec3 predictorPos) {
             if (base.shouldUseMaceFix()) {
                 if (movementDirection.algorithm() == null) {
                     //
@@ -1708,11 +1715,10 @@ public class ElytraBot extends BaseModule {
                         return predictorPos.subtract(mc.player.position()).normalize();
                     }
                 } else {
-                    net.minecraft.world.phys.Vec3 legacy;
-                    net.minecraft.world.phys.Vec3 forward;
+                    Vec3 legacy;
+                    Vec3 forward;
                     if (SpearEnhance.isHoldingSpear(mc.player)) {
-                        net.minecraft.world.phys.Vec3 targetPos =
-                                predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
+                        Vec3 targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
                         legacy = targetPos.subtract(mc.player
                                 .position()
                                 .add(0, mc.player.getEyeHeight(ElytraExtra.INSTANCE.serverSidePose), 0));
@@ -1759,7 +1765,7 @@ public class ElytraBot extends BaseModule {
                                                         .y()))) {
                     return ElytraExtra.INSTANCE.requestManualArmorSwapAndResetFallFlying(50);
                 }
-                net.minecraft.world.phys.Vec3 predictedPosition = PositionPredict.INSTANCE
+                Vec3 predictedPosition = PositionPredict.INSTANCE
                         .attackPredictArgument
                         .get()
                         .predict0(base.target, base.maceSwapTargetPredictTicks.get());
@@ -1814,7 +1820,7 @@ public class ElytraBot extends BaseModule {
 
         public int onStatePullUp(StateMachine machine) {
             boolean shouldForcePullUp = shouldPullUpEating();
-            net.minecraft.world.phys.Vec3 predictor = base.maceUsePredictor.get()
+            Vec3 predictor = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             double pullupHeight = getPullUpHeight();
@@ -1870,7 +1876,7 @@ public class ElytraBot extends BaseModule {
             if (shouldPullUpEating()) {
                 return STATE_PULL_UP;
             }
-            net.minecraft.world.phys.Vec3 targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             setTargetToPlayer(targetPos, followYOffset());
@@ -1927,7 +1933,7 @@ public class ElytraBot extends BaseModule {
                 return STATE_PULL_UP;
             }
 
-            net.minecraft.world.phys.Vec3 targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             if (shouldPullUpEating()) {
@@ -1960,10 +1966,10 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToEat(net.minecraft.world.phys.Vec3 predictor, boolean headSimulation, double height) {
+        protected void setTargetToEat(Vec3 predictor, boolean headSimulation, double height) {
             if (headSimulation) {
-                net.minecraft.world.phys.Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
-                setMovement(new net.minecraft.world.phys.Vec3(-vec3d.x, 0, -vec3d.z), 10);
+                Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
+                setMovement(new Vec3(-vec3d.x, 0, -vec3d.z), 10);
             } else {
                 setTargetToPlayerUpper(predictor, height);
             }
@@ -1973,13 +1979,13 @@ public class ElytraBot extends BaseModule {
             return base.currentOnGround ? base.followOnGroundHeight.get().orElse(0.0D) : 0.0D;
         }
 
-        protected void setTargetToPlayerUpper(net.minecraft.world.phys.Vec3 predictor, double height) {
+        protected void setTargetToPlayerUpper(Vec3 predictor, double height) {
             if (base.macePullupUseV5.get()
                     && mc.player.position().subtract(predictor).horizontalDistance()
                             <= base.macePullupUseV5Distance.get()) {
                 movementDirection.algorithm(ElytraExtra.Al.V5_PULLUP_ONLY);
             }
-            net.minecraft.world.phys.Vec3 movement = null;
+            Vec3 movement = null;
             boolean onGroundSupport = base.currentOnGround;
             boolean executeSmoothHideFlight = false;
             boolean antiSpear =
@@ -1991,7 +1997,7 @@ public class ElytraBot extends BaseModule {
             if (base.combatSmoothFlightPullup.get() && !onGroundSupport) {
                 double combatRange = base.combatMaceRange.get();
                 if (base.combatSmoothCircleDynamicRangeByHeight.get().isPresent()) {
-                    Vec3 arguments =
+                    me.matl114.hacks.utils.config.Vec3 arguments =
                             base.combatSmoothCircleDynamicRangeByHeight.get().getValue();
                     double predictorYL = predictor.y - mc.player.getY();
                     if (predictorYL > arguments.x()) {
@@ -1999,15 +2005,15 @@ public class ElytraBot extends BaseModule {
                     }
                 }
                 if (yLow) {
-                    net.minecraft.world.phys.Vec3 center =
+                    Vec3 center =
                             base.target.dimensions.makeBoundingBox(predictor).getCenter();
                     {
                         double radius = combatRange + base.combatSmoothCircleExtraRange.get();
-                        Pair<net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3> tangents =
+                        Pair<Vec3, Vec3> tangents =
                                 MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePosition());
-                        net.minecraft.world.phys.Vec3 vec3d = tangents.getFirst();
-                        net.minecraft.world.phys.Vec3 vec3d2 = tangents.getSecond();
-                        net.minecraft.world.phys.Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
+                        Vec3 vec3d = tangents.getFirst();
+                        Vec3 vec3d2 = tangents.getSecond();
+                        Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
                         // go upper not horizontal
                         vec3d3 = vec3d3.add(0, 1E-2, 0);
                         if (Math.abs(base.combatSmoothOutPullRatio.get()) > 1E-6
@@ -2018,10 +2024,8 @@ public class ElytraBot extends BaseModule {
                                         < MathUtils.s2(base.combatSmoothOutPullRatioEnableDistance.get())) {
                             // 垂线
                             vec3d3 = vec3d3.normalize();
-                            net.minecraft.world.phys.Vec3 delta =
-                                    mc.player.getEyePosition().subtract(center);
-                            net.minecraft.world.phys.Vec3 horizontalMul = new net.minecraft.world.phys.Vec3(
-                                            delta.x, 0, delta.z)
+                            Vec3 delta = mc.player.getEyePosition().subtract(center);
+                            Vec3 horizontalMul = new Vec3(delta.x, 0, delta.z)
                                     .normalize()
                                     .scale(base.combatSmoothOutPullRatio.get());
                             vec3d3 = vec3d3.add(horizontalMul).normalize();
@@ -2035,16 +2039,16 @@ public class ElytraBot extends BaseModule {
                 }
             }
             if (movement == null && base.combatSmoothFlightPullupAttack.get() && !onGroundSupport) {
-                net.minecraft.world.phys.Vec3 direction = movementDirection.algorithm() != null
+                Vec3 direction = movementDirection.algorithm() != null
                         ? predictor.subtract(mc.player.position()).normalize().scale(10)
-                        : net.minecraft.world.phys.Vec3.ZERO;
+                        : Vec3.ZERO;
                 if (predictor.subtract(mc.player.position()).horizontalDistance()
                         < base.combatSmoothFlightPullupAttackMaxHorizontal.get()) {
                     if (predictor.y() + base.combatSmoothFlightPullupAttackMinRelativeY.get() > mc.player.getY()) {
-                        movement = new net.minecraft.world.phys.Vec3(-direction.x, 10, -direction.z);
+                        movement = new Vec3(-direction.x, 10, -direction.z);
                     } else if (predictor.y() + base.combatSmoothFlightPullupAttackMaxRelativeY.get()
                             > mc.player.getY()) {
-                        movement = new net.minecraft.world.phys.Vec3(direction.x, 10, direction.z);
+                        movement = new Vec3(direction.x, 10, direction.z);
                     }
                 }
             }
@@ -2060,8 +2064,8 @@ public class ElytraBot extends BaseModule {
             if (base.pullupPersistentDirection.get().isPresent() && !onGroundSupport && !executeSmoothHideFlight) {
                 double horizontalDistance = movement.horizontalDistance();
                 if (horizontalDistance > 1E-1) {
-                    net.minecraft.world.phys.Vec3 lastMovement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
-                    net.minecraft.world.phys.Vec3 lastHorizontal = lastMovement.with(Direction.Axis.Y, 0);
+                    Vec3 lastMovement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
+                    Vec3 lastHorizontal = lastMovement.with(Direction.Axis.Y, 0);
                     double distance = base.pullupPersistentDirection.get().getValue();
                     if (distance > horizontalDistance) {
                         if (lastHorizontal.dot(movement) < 0) {
@@ -2079,8 +2083,7 @@ public class ElytraBot extends BaseModule {
             if (base.angleOptimizePullUp.get()) {
                 if (movementDirection.rotation().y > 1E-6) {
                     double horizontal = mc.player.position().subtract(predictor).horizontalDistance();
-                    net.minecraft.world.phys.Vec3 targetVec =
-                            mc.player.position().subtract(predictor).with(Direction.Axis.Y, 0);
+                    Vec3 targetVec = mc.player.position().subtract(predictor).with(Direction.Axis.Y, 0);
                     boolean out = movementDirection.rotation().dot(targetVec) > 0;
 
                     if (base.angleOptimizeRadicalPullup.get()
@@ -2088,7 +2091,7 @@ public class ElytraBot extends BaseModule {
                             && yLow
                             && base.angleOptimizePullRange.get().isPresent()
                             && horizontal < base.angleOptimizePullRange.get().getValue()) {
-                        net.minecraft.world.phys.Vec3 rotation = mc.player
+                        Vec3 rotation = mc.player
                                 .position()
                                 .subtract(predictor)
                                 .with(Direction.Axis.Y, 0)
@@ -2096,7 +2099,7 @@ public class ElytraBot extends BaseModule {
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
                         setRotation(rotation.with(Direction.Axis.Y, horizontal2));
                     } else {
-                        net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+                        Vec3 rotation = movementDirection.rotation();
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
                         setRotation(rotation.with(Direction.Axis.Y, horizontal2));
                     }
@@ -2105,12 +2108,11 @@ public class ElytraBot extends BaseModule {
                                     < (out
                                             ? base.angleOptimizeAxisXZOutRange.get()
                                             : base.angleOptimizeAxisXZInRange.get()))) {
-                        net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+                        Vec3 rotation = movementDirection.rotation();
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
                         double sgnX = MathUtils.sgn(rotation.x);
                         double sgnZ = MathUtils.sgn(rotation.z);
-                        setRotation(
-                                new net.minecraft.world.phys.Vec3(sgnX * horizontal2, rotation.y, sgnZ * horizontal2));
+                        setRotation(new Vec3(sgnX * horizontal2, rotation.y, sgnZ * horizontal2));
                     }
                     setRotation(calculateBestPullupSpeed(movementDirection));
                 }
@@ -2122,26 +2124,26 @@ public class ElytraBot extends BaseModule {
                     && base.target instanceof Player pl
                     && SpearEnhance.isUsingSpear(pl)
                     && predictMayHitAntiSpear(predictor)) {
-                net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
-                setRotation(new net.minecraft.world.phys.Vec3(-rotation.x, rotation.y, -rotation.z));
+                Vec3 rotation = movementDirection.rotation();
+                setRotation(new Vec3(-rotation.x, rotation.y, -rotation.z));
             }
             if (base.flyAntiSpearRotateFlyWhenPredictHit.get()
                     && base.target instanceof Player pl
                     && SpearEnhance.isUsingSpear(pl)
                     && predictMayHitAntiSpear(predictor)) {
-                net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
-                setRotation(new net.minecraft.world.phys.Vec3(rotation.z, rotation.y, -rotation.x));
+                Vec3 rotation = movementDirection.rotation();
+                setRotation(new Vec3(rotation.z, rotation.y, -rotation.x));
             }
         }
 
-        protected void setTargetToPlayer(net.minecraft.world.phys.Vec3 predictor, double yOffset) {
+        protected void setTargetToPlayer(Vec3 predictor, double yOffset) {
             double lerpY = base.maceYLevelWeight.get();
             // use real y, because player may want to hit the target
             double realY = base.getCurrentPos().y;
             double baseY = realY + yOffset;
 
             double yLerp = predictor.y * lerpY + realY * (1.0D - lerpY) + yOffset;
-            net.minecraft.world.phys.Vec3 targetPos = predictor.with(Direction.Axis.Y, yLerp);
+            Vec3 targetPos = predictor.with(Direction.Axis.Y, yLerp);
             if (base.flyAntiSpearUseSpearResetWhenFollow.get()) {
                 SpearEnhance.INSTANCE.setForceSpearReset(true);
             }
@@ -2152,7 +2154,7 @@ public class ElytraBot extends BaseModule {
                 }
                 float pitch = EntityUtils.rotationToPitch(vec3.rotation());
                 if (pitch < base.minPitchDownwards.get()) {
-                    net.minecraft.world.phys.Vec3 predictorMovement = simulateMovement(vec3);
+                    Vec3 predictorMovement = simulateMovement(vec3);
                     if (!TargetSelector.INSTANCE.isWithinAttackRange(
                             mc.player.position().add(predictorMovement), base.target)) {
                         return false;
@@ -2169,13 +2171,13 @@ public class ElytraBot extends BaseModule {
                                 (distance - base.maceFollowStartPredictDistance.get())
                                         * base.maceFollowPredictTicksPerDistance.get(),
                                 base.maceFollowMaxPredictionTicks.get());
-                        net.minecraft.world.phys.Vec3 predictionPosition = PositionPredict.INSTANCE
+                        Vec3 predictionPosition = PositionPredict.INSTANCE
                                 .attackPredictArgument
                                 .get()
                                 .predictWithExtraTicks(base.target, predictionTicks);
                         predictionPosition = predictionPosition.with(
                                 Direction.Axis.Y, predictionPosition.y * lerpY + realY * (1.0D - lerpY) + yOffset);
-                        net.minecraft.world.phys.Vec3 untrustedDirection = calculateTargetDirection(predictionPosition);
+                        Vec3 untrustedDirection = calculateTargetDirection(predictionPosition);
                         if (untrustedDirection.y < 0
                                 && conditionMovement.test(movementDirection.withRotation(untrustedDirection))) {
                             setRotation(untrustedDirection);
@@ -2249,7 +2251,7 @@ public class ElytraBot extends BaseModule {
                                 Math.abs(movementDirection.rotation().x), Math.abs(movementDirection.rotation().z));
                         if (horizontal2 > 0.1) {
                             // rescale
-                            net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+                            Vec3 rotation = movementDirection.rotation();
                             if (!base.angleOptimizeFollowPitchLimit.get().isPresent()
                                     || EntityUtils.rotationToPitch(rotation)
                                             < base.angleOptimizeFollowPitchLimit
@@ -2306,6 +2308,18 @@ public class ElytraBot extends BaseModule {
     }
 
     public static class MaceAuraGround extends AbstractMaceBehaviour implements HitListener {
+        public void resetMovementDirection() {
+            if (base.isNetherEnabled() && base.netherAlgorithmOverride.get().isPresent()) {
+                this.movementDirection = new ElytraMotion(
+                        base.netherAlgorithmOverride.get().getValue().get(),
+                        new Vec2(mc.player.getXRot(), mc.player.getYRot()),
+                        0,
+                        10.0D);
+            } else {
+                super.resetMovementDirection();
+            }
+        }
+
         @Override
         protected double getPullUpHeight() {
             return base.heightLimitEnvironment && base.netherOptimizationEnabled.get()
@@ -2321,13 +2335,13 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToEat(net.minecraft.world.phys.Vec3 predictor, boolean headSimulation, double height) {
+        protected void setTargetToEat(Vec3 predictor, boolean headSimulation, double height) {
             if (headSimulation) {
-                net.minecraft.world.phys.Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
+                Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
                 if (vec3d.horizontalDistance() > base.combatRange()) {
                     setTargetToPlayerUpper(predictor, height);
                 } else {
-                    setMovement(new net.minecraft.world.phys.Vec3(-vec3d.x, 0, -vec3d.z).normalize(), 10);
+                    setMovement(new Vec3(-vec3d.x, 0, -vec3d.z).normalize(), 10);
                 }
 
             } else {
@@ -2375,10 +2389,8 @@ public class ElytraBot extends BaseModule {
                 machine.markForEndState();
                 return STATE_FOLLOW;
             } else {
-                net.minecraft.world.phys.Vec3 testMovement =
-                        movementDirection.rotation().scale(0.1);
-                net.minecraft.world.phys.Vec3 simulation =
-                        MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+                Vec3 testMovement = movementDirection.rotation().scale(0.1);
+                Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
                 boolean simulationFeet = simulation.distanceToSqr(testMovement) > 1E-4;
                 if (movementDirection.rotation().y >= 0) {
                     return onUpwardFollow(machine);
@@ -2395,7 +2407,7 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToPlayerUpper(net.minecraft.world.phys.Vec3 predictor, double height) {
+        protected void setTargetToPlayerUpper(Vec3 predictor, double height) {
             if (base.macePullupUseV5.get()
                     && mc.player.position().subtract(predictor).horizontalDistance()
                             <= base.macePullupUseV5Distance.get()) {
@@ -2408,12 +2420,12 @@ public class ElytraBot extends BaseModule {
                             .with(Direction.Axis.Y, (predictor.y() + height))
                             .subtract(mc.player.position()));
                 } else {
-                    net.minecraft.world.phys.Vec3 delta = mc.player.position().subtract(predictor);
+                    Vec3 delta = mc.player.position().subtract(predictor);
                     double horizontal = delta.horizontalDistance();
                     if (horizontal < height && delta.y > horizontal) {
                         setRotation(delta);
                     } else {
-                        net.minecraft.world.phys.Vec3 targetPos = delta.with(Direction.Axis.Y, 0)
+                        Vec3 targetPos = delta.with(Direction.Axis.Y, 0)
                                 .normalize()
                                 .scale(height)
                                 .with(Direction.Axis.Y, height);
@@ -2421,20 +2433,19 @@ public class ElytraBot extends BaseModule {
                     }
                 }
             } else {
-                net.minecraft.world.phys.Vec3 testVelocity = new net.minecraft.world.phys.Vec3(0, 1, 0);
-                net.minecraft.world.phys.Vec3 simulation =
-                        MovTasks.simulateMovement(base.target, predictor, testVelocity, false);
+                Vec3 testVelocity = new Vec3(0, 1, 0);
+                Vec3 simulation = MovTasks.simulateMovement(base.target, predictor, testVelocity, false);
                 boolean targetHeadSimulation = simulation.distanceToSqr(testVelocity) > 1E-4;
                 // no space above target
                 if (targetHeadSimulation) {
                     setRotation(predictor.add(testVelocity).subtract(mc.player.position()));
                 } else {
-                    net.minecraft.world.phys.Vec3 movement = null;
+                    Vec3 movement = null;
                     boolean yLow = predictor.y() >= mc.player.getY();
                     if (base.combatSmoothFlightPullup.get()) {
                         double combatRange = base.combatMaceRange.get();
                         if (base.combatSmoothCircleDynamicRangeByHeight.get().isPresent()) {
-                            Vec3 arguments = base.combatSmoothCircleDynamicRangeByHeight
+                            me.matl114.hacks.utils.config.Vec3 arguments = base.combatSmoothCircleDynamicRangeByHeight
                                     .get()
                                     .getValue();
                             double predictorYL = predictor.y - mc.player.getY();
@@ -2444,16 +2455,16 @@ public class ElytraBot extends BaseModule {
                         }
                         combatRange = combatRange / 2;
                         if (yLow) {
-                            net.minecraft.world.phys.Vec3 center = base.target
+                            Vec3 center = base.target
                                     .dimensions
                                     .makeBoundingBox(predictor)
                                     .getCenter();
                             double radius = combatRange + base.combatSmoothCircleExtraRange.get();
-                            Pair<net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3> tangents =
+                            Pair<Vec3, Vec3> tangents =
                                     MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePosition());
-                            net.minecraft.world.phys.Vec3 vec3d = tangents.getFirst();
-                            net.minecraft.world.phys.Vec3 vec3d2 = tangents.getSecond();
-                            net.minecraft.world.phys.Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
+                            Vec3 vec3d = tangents.getFirst();
+                            Vec3 vec3d2 = tangents.getSecond();
+                            Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
                             // go upper not horizontal
                             vec3d3 = vec3d3.add(0, 1E-2, 0);
                             if (Math.abs(base.combatSmoothOutPullRatio.get()) > 1E-6
@@ -2464,10 +2475,8 @@ public class ElytraBot extends BaseModule {
                                             < MathUtils.s2(base.combatSmoothOutPullRatioEnableDistance.get()))) {
                                 // 垂线
                                 vec3d3 = vec3d3.normalize();
-                                net.minecraft.world.phys.Vec3 delta =
-                                        mc.player.getEyePosition().subtract(center);
-                                net.minecraft.world.phys.Vec3 horizontalMul = new net.minecraft.world.phys.Vec3(
-                                                delta.x, 0, delta.z)
+                                Vec3 delta = mc.player.getEyePosition().subtract(center);
+                                Vec3 horizontalMul = new Vec3(delta.x, 0, delta.z)
                                         .normalize()
                                         .scale(base.combatSmoothOutPullRatio.get());
                                 vec3d3 = vec3d3.add(horizontalMul).normalize();
@@ -2496,9 +2505,9 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToPlayer(net.minecraft.world.phys.Vec3 targetPos, double yOffset) {
-            net.minecraft.world.phys.Vec3 playerPos = mc.player.position();
-            net.minecraft.world.phys.Vec3 fallbackTargetPos = base.currentOnGround
+        protected void setTargetToPlayer(Vec3 targetPos, double yOffset) {
+            Vec3 playerPos = mc.player.position();
+            Vec3 fallbackTargetPos = base.currentOnGround
                     ? targetPos.add(0, yOffset, 0)
                     : targetPos.with(
                             Direction.Axis.Y,
@@ -2517,8 +2526,7 @@ public class ElytraBot extends BaseModule {
             boolean found = false;
             if (base.currentOnGround) {
                 double attackAtTargetRange = CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target);
-                net.minecraft.world.phys.Vec3 targetEyePos =
-                        base.getCurrentPos().add(0, base.target.dimensions.eyeHeight(), 0);
+                Vec3 targetEyePos = base.getCurrentPos().add(0, base.target.dimensions.eyeHeight(), 0);
                 BlockHitResult raycastResult = mc.level.clip(new ClipContext(
                         mc.player.getEyePosition(),
                         targetEyePos,
@@ -2539,10 +2547,10 @@ public class ElytraBot extends BaseModule {
                             }
                         }
                     }
-                    searchPoses.sort(Comparator.comparingDouble(
-                            pos -> net.minecraft.world.phys.Vec3.atCenterOf(pos).distanceToSqr(targetEyePos)));
+                    searchPoses.sort(
+                            Comparator.comparingDouble(pos -> pos.getCenter().distanceToSqr(targetEyePos)));
                     for (BlockPos pos : searchPoses) {
-                        net.minecraft.world.phys.Vec3 centerPos = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+                        Vec3 centerPos = pos.getCenter();
                         if (!TargetSelector.INSTANCE.isWithinAttackRange(
                                 centerPos, base.target, attackAtTargetRange + 0.5D)) {
                             continue;
@@ -2637,7 +2645,7 @@ public class ElytraBot extends BaseModule {
             return STATE_NONE;
         }
 
-        private net.minecraft.world.phys.Vec3 getTargetPosition() {
+        private Vec3 getTargetPosition() {
             return base.spearUsePredictor.get()
                     ? PositionPredict.INSTANCE
                             .getPredictor(base.target)
@@ -2646,8 +2654,8 @@ public class ElytraBot extends BaseModule {
         }
 
         public int onStateFollow(StateMachine machine) {
-            net.minecraft.world.phys.Vec3 targetPos = getTargetPosition();
-            net.minecraft.world.phys.Vec3 targetEyePos = targetPos.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 targetPos = getTargetPosition();
+            Vec3 targetEyePos = targetPos.add(0, base.target.dimensions.eyeHeight(), 0);
             if (base.spearAntiSpearPullOverWhenPredictHit.get() && predictMayHitAntiSpear(targetPos)) {
                 return STATE_PULL_OVER;
             }
@@ -2661,8 +2669,8 @@ public class ElytraBot extends BaseModule {
         }
 
         public int onStateNearFollow(StateMachine machine) {
-            net.minecraft.world.phys.Vec3 targetPosition = getTargetPosition();
-            net.minecraft.world.phys.Vec3 targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 targetPosition = getTargetPosition();
+            Vec3 targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
             if (base.spearAntiSpearPullOverWhenPredictHit.get() && predictMayHitAntiSpear(targetPosition)) {
                 return STATE_PULL_OVER;
             }
@@ -2689,14 +2697,13 @@ public class ElytraBot extends BaseModule {
 
         // todo: howto when combating
         public int onStatePullOver(StateMachine machine) {
-            net.minecraft.world.phys.Vec3 targetPosition;
+            Vec3 targetPosition;
             boolean predictMayHit;
             if (++pullOverTimer > getCooldown()) {
                 return STATE_FOLLOW;
             } else {
                 targetPosition = getTargetPosition();
-                net.minecraft.world.phys.Vec3 targetEyePos =
-                        targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
+                Vec3 targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
                 predictMayHit = predictMayHitAntiSpear((targetPosition));
                 // calculate left time
                 if (!predictMayHit && base.currentAction != null) {
@@ -2707,8 +2714,8 @@ public class ElytraBot extends BaseModule {
                         // stable
                         double canChaseDistance = getMinRange();
                         if (mc.player.getEyePosition().distanceToSqr(targetEyePos) > MathUtils.s2(canChaseDistance)) {
-                            net.minecraft.world.phys.Vec3 currentPos = base.getCurrentPos();
-                            net.minecraft.world.phys.Vec3 predictMovement = targetPosition.subtract(currentPos);
+                            Vec3 currentPos = base.getCurrentPos();
+                            Vec3 predictMovement = targetPosition.subtract(currentPos);
                             if (predictMovement.y < -predictMovement.horizontalDistance()) {
                                 return STATE_FOLLOW;
                             } else if (predictMovement.y < predictMovement.horizontalDistance()
@@ -2730,7 +2737,7 @@ public class ElytraBot extends BaseModule {
                 }
             }
             machine.markForEndState();
-            net.minecraft.world.phys.Vec3 look = targetPosition.subtract(mc.player.getEyePosition());
+            Vec3 look = targetPosition.subtract(mc.player.getEyePosition());
             if (base.currentOnGround) {
                 if (look.lengthSqr() < getMinRange()) {
                     setRotation(look.reverse().add(0, 1, 0));
@@ -2742,23 +2749,22 @@ public class ElytraBot extends BaseModule {
             }
             setSpeed(10);
             if (predictMayHit && base.spearAntiSpearPullOverWhenPredictHit.get()) {
-                net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+                Vec3 rotation = movementDirection.rotation();
                 setRotation(
                         Tasks.getTick() % 2 == 0
-                                ? new net.minecraft.world.phys.Vec3(rotation.z, rotation.y, -rotation.x)
-                                : new net.minecraft.world.phys.Vec3(-rotation.z, rotation.y, rotation.x));
+                                ? new Vec3(rotation.z, rotation.y, -rotation.x)
+                                : new Vec3(-rotation.z, rotation.y, rotation.x));
             }
-            net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+            Vec3 rotation = movementDirection.rotation();
             if (rotation.y < 0) {
                 setRotation(rotation.with(Direction.Axis.Y, Math.abs(rotation.y)));
             } else if (rotation.y == 0) {
                 setRotation(rotation.with(Direction.Axis.Y, 1));
             }
             rotation = movementDirection.rotation();
-            net.minecraft.world.phys.Vec3 test = rotation.normalize().scale(0.5D);
-            net.minecraft.world.phys.Vec3 simulate =
-                    MovTasks.simulateMovement(mc.player, mc.player.position(), test, true);
-            net.minecraft.world.phys.Vec3 delta = simulate.subtract(test);
+            Vec3 test = rotation.normalize().scale(0.5D);
+            Vec3 simulate = MovTasks.simulateMovement(mc.player, mc.player.position(), test, true);
+            Vec3 delta = simulate.subtract(test);
             if (delta.horizontalDistanceSqr() > 1E-2) {
                 machine.markForEndState();
                 return STATE_FOLLOW;
@@ -2771,13 +2777,13 @@ public class ElytraBot extends BaseModule {
             return STATE_PULL_OVER;
         }
 
-        public void setTargetToPlayer(net.minecraft.world.phys.Vec3 targetPosition, boolean through) {
-            net.minecraft.world.phys.Vec3 look;
+        public void setTargetToPlayer(Vec3 targetPosition, boolean through) {
+            Vec3 look;
             look = calculateTargetDirection(targetPosition);
             setSpeed(10.0);
             if (through) {
-                net.minecraft.world.phys.Vec3 lookHorizontal = look.with(Direction.Axis.Y, 0);
-                net.minecraft.world.phys.Vec3 lastMoveHorizontal =
+                Vec3 lookHorizontal = look.with(Direction.Axis.Y, 0);
+                Vec3 lastMoveHorizontal =
                         PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.with(Direction.Axis.Y, 0);
                 double dotValue = lookHorizontal.dot(lastMoveHorizontal);
                 if (dotValue < 0) {
@@ -2792,7 +2798,7 @@ public class ElytraBot extends BaseModule {
 
         public void angleOptimize() {
             if (base.spearHideAngleOptimize.get()) {
-                net.minecraft.world.phys.Vec3 rotation = movementDirection.rotation();
+                Vec3 rotation = movementDirection.rotation();
                 if (rotation.y >= 0) {
                     setRotation(rotation.with(Direction.Axis.Y, 1));
                     setRotation(calculateBestPullupSpeed(movementDirection));

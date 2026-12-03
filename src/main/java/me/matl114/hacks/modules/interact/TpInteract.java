@@ -6,9 +6,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
-import me.matl114.accessors.access.ClientPlayerAccess;
 import me.matl114.accessors.access.PlayerInteractEntityC2SPacketAccess;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
+import me.matl114.accessors.hacks.PlayerNoFallStatusAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
@@ -77,7 +77,7 @@ public class TpInteract extends BaseModule {
         if (event.isCancelled()) return;
         if (enable.get()) {
             var packetToSend = event.context;
-            BlockHitResult hit = event.context.hitResult();
+            BlockHitResult hit = event.context.getHitResult();
             BlockPos blockPos = hit.getBlockPos();
             double distance = InteractExtra.INSTANCE.getBlockReachDistance() + ENABLE_NO_TP_DISTANCE;
             if (new AABB(blockPos).distanceToSqr(mc.player.getEyePosition()) > MathUtils.s2(distance)) {
@@ -195,13 +195,14 @@ public class TpInteract extends BaseModule {
         // compat Freecam
         Vec3 selectedPos = RenderUtils.getCameraEntityPos();
         double eyeHeight = mc.player.getEyeHeight(mc.player.getPose());
-        if (MineTasks.distanceOutOfReach(pos, selectedPos.add(0, eyeHeight, 0))
+        if (new AABB(pos).distanceToSqr(selectedPos.add(0, eyeHeight, 0))
+                        > MathUtils.s2(InteractExtra.INSTANCE.getBlockReachAttribute() + 1)
                 || MovTasks.ENGIN.checkEnvironmentCollision(mc.player, selectedPos, true)) {
             selectedPos = null;
             for (var deltaPos : InteractExtra.INSTANCE.getBlocksAround()) {
-                Vec3 checkPos = net.minecraft.world.phys.Vec3.atBottomCenterOf(pos.offset(deltaPos))
-                        .add(0, 1E-4, 0);
-                if (!MineTasks.distanceOutOfReach(pos, checkPos.add(0, eyeHeight, 0))
+                Vec3 checkPos = pos.offset(deltaPos).getBottomCenter().add(0, 1E-4, 0);
+                if (new AABB(pos).distanceToSqr(checkPos.add(0, eyeHeight, 0))
+                                <= MathUtils.s2(InteractExtra.INSTANCE.getBlockReachAttribute() + 1)
                         && !MovTasks.ENGIN.checkEnvironmentCollision(mc.player, checkPos, true)) {
                     selectedPos = checkPos;
                     break;
@@ -227,8 +228,7 @@ public class TpInteract extends BaseModule {
             BlockPos entityPos = pos.blockPosition();
             // todo: move this to CombatExtra or PositionPredictor or something
             for (var deltaPos : InteractExtra.INSTANCE.getBlocksAround()) {
-                Vec3 checkPos = net.minecraft.world.phys.Vec3.atBottomCenterOf(entityPos.offset(deltaPos))
-                        .add(0, 1E-4, 0);
+                Vec3 checkPos = entityPos.offset(deltaPos).getBottomCenter().add(0, 1E-4, 0);
                 if (entityBox.distanceToSqr(checkPos.add(0, eyeHeight, 0)) < MathUtils.s2(attackRange)
                         && !MovTasks.ENGIN.checkEnvironmentCollision(mc.player, checkPos, true)) {
                     selectedPos = checkPos;
@@ -283,7 +283,7 @@ public class TpInteract extends BaseModule {
                 }
             }
             MovTasks.setupAutoResync();
-            ClientPlayerAccess.of(mc.player).setForceNoFall(true);
+            PlayerNoFallStatusAccess.of(mc.player).setForceNoFall(true);
             return true;
         }
     }

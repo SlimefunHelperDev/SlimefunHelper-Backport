@@ -24,7 +24,7 @@ import me.matl114.hacks.modules.interact.SequencedActionManager;
 import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.modules.mine.MiningProgressManager;
 import me.matl114.hacks.modules.move.LegacySnapRotManager;
-import me.matl114.hacks.modules.move.PlayerInputManager;
+import me.matl114.hacks.modules.move.RotationManager;
 import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.ExplosionUtils;
 import me.matl114.hacks.utils.InteractUtils;
@@ -44,7 +44,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ArrowItem;
@@ -171,7 +170,7 @@ public class AntiCrystal extends BaseModule {
 
     private boolean checkNoEntity(BlockPos pos) {
         AABB boxbox = new AABB(pos).expandTowards(0, 1, 0);
-        var entities = mc.level.getEntities((Entity) null, boxbox, (en) -> {
+        var entities = mc.level.getEntities((net.minecraft.world.entity.Entity) null, boxbox, (en) -> {
             if (en instanceof FireworkRocketEntity firework) {
                 // try escape
                 if (!MathUtils.isInXZBox(boxbox, firework.position())) {
@@ -255,11 +254,8 @@ public class AntiCrystal extends BaseModule {
                             var pitchYaw = EntityUtils.rotationToPitchYaw(targetPoint
                                     .subtract(mc.player.getEyePosition())
                                     .normalize());
-                            PlayerInputManager.INSTANCE.addInputModifier(
-                                    PlayerInputManager.Modifier.empty(0)
-                                            .withPitch(pitchYaw.x)
-                                            .withYaw(pitchYaw.y),
-                                    0);
+                            RotationManager.INSTANCE.request(RotationManager.ofDirection(pitchYaw.x, pitchYaw.y)
+                                    .priority(Integer.MIN_VALUE));
                         }
                     }
                 } else {

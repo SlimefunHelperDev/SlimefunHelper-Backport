@@ -5,19 +5,17 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
-import me.matl114.accessors.access.ClientPlayerAccess;
+import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
-import me.matl114.hacks.MineTasks;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.hacks.api.ModulePreset;
 import me.matl114.hacks.modules.interact.InteractExtra;
 import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.utils.EntityUtils;
-import me.matl114.hacks.utils.WorldUtils;
 import me.matl114.hacks.utils.config.EntrySet;
 import me.matl114.hacks.utils.config.Regex;
 import me.matl114.hacks.utils.enums.GhostHandMode;
@@ -31,15 +29,10 @@ import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -177,32 +170,6 @@ public class MineBot extends BaseModule {
         ;
     }
 
-    public static final int durMultiply = 4;
-    public static final int minDurLimit = 9;
-
-    public boolean isDurabilityOk(ItemStack item) {
-        if (item.isEmpty()) return true;
-        int durabilityLimit;
-        if (item.get(DataComponents.UNBREAKABLE) != null) {
-            return true;
-        } else if (item.get(DataComponents.MAX_DAMAGE) != null) {
-            Holder<Enchantment> unbreaking =
-                    RegistryUtils.getRegistryEntry(ItemStackUtils.registry(), Enchantments.UNBREAKING);
-            int multiply = 1;
-            if (unbreaking != null) {
-                multiply = EnchantmentHelper.getItemEnchantmentLevel(unbreaking, item) + 1;
-            }
-            durabilityLimit = (durMultiply * (2)) / multiply;
-        } else {
-            return true;
-        }
-        int max = Math.max(minDurLimit, durabilityLimit);
-        if (item.getDamageValue() > item.getMaxDamage() - max) {
-            return false;
-        }
-        return true;
-    }
-
     private final TimerExecutor noBlocksAround = new TimerExecutor();
     private final TimerExecutor instantMineTimer = new TimerExecutor();
     private boolean instantMineIntervalActive;
@@ -238,7 +205,7 @@ public class MineBot extends BaseModule {
         if (mc.player.getXRot() != originPy.x || mc.player.getYRot() != originPy.y) {
             mc.player.setXRot(originPy.x);
             mc.player.setYRot(originPy.y);
-            ClientPlayerAccess.of(mc.player).resyncRot();
+            ClientPlayerEntityAccess.of(mc.player).resyncRot();
         }
         if (tryMine == 0) {
             noBlocksAround.run(NO_BLOCK_MENTION_LIMIT, () -> logI18N("message.module.mine-bot.no-blocks"));
@@ -292,9 +259,7 @@ public class MineBot extends BaseModule {
             return TickMineResult.STOP;
         }
         if (settings.rotate()) {
-            Vec3 facing = net.minecraft.world.phys.Vec3.atCenterOf(bp)
-                    .subtract(mc.player.getEyePosition())
-                    .normalize();
+            Vec3 facing = bp.getCenter().subtract(mc.player.getEyePosition()).normalize();
             Vec2 pitchYaw = EntityUtils.rotationToPitchYaw(facing);
             if (Math.abs(EntityUtils.getSafeYawDiff(mc.player.getYRot(), pitchYaw.y)) > 30) {
                 mc.player.setXRot(pitchYaw.x);
@@ -312,30 +277,27 @@ public class MineBot extends BaseModule {
         }
 
         PlayerInteractionAccess access = PlayerInteractionAccess.of(mc.gameMode);
-        access.setMiningCooldown(0);
+
         BlockState mineState = mc.level.getBlockState(bp);
         IndexEntry<ItemStack> bestStack = settings.autoSwap() && mineState.getDestroySpeed(mc.level, bp) > 0
                 ? InventoryUtils.findBestPlayerItem(
-                        item -> isDurabilityOk(item)
-                                ? (double) WorldUtils.getPlayerBlockBreakingSpeedWithCanMineMultiply(
-                                        mc.player, mineState, item, false)
+                        item -> MineExtra.hasEnoughDurability(item)
+                                ? MineExtra.scoreTool(mineState, item, false)
                                 : null,
                         settings.ghostHand().getSearchSize(false),
                         false,
                         true)
                 : InventoryUtils.getSelectedItem();
-        if (bestStack == null || !isDurabilityOk(bestStack.val())) {
+        if (bestStack == null || !MineExtra.hasEnoughDurability(bestStack.val())) {
             if (settings.toolProtect()) {
                 return TickMineResult.TOOL_PROTECTED;
             }
             bestStack = InventoryUtils.getSelectedItem();
         }
         InvExtra.INSTANCE.swapItemToHand(bestStack.index(), false, settings.ghostHand());
-        Vec3 shouldFacing = net.minecraft.world.phys.Vec3.atCenterOf(bp).subtract(mc.player.getEyePosition());
-        Direction dir = Direction.getApproximateNearest(shouldFacing).getOpposite();
-        mc.gameMode.continueDestroyBlock(bp, dir);
+        MineExtra.INSTANCE.tickUpdateMiningProgress(bp, false);
         if (settings.swingHand()) {
-            me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
         }
 
         boolean miningComplete = mc.level.getBlockState(bp).isAir() || !mc.gameMode.isDestroying();
@@ -413,7 +375,7 @@ public class MineBot extends BaseModule {
         if (Objects.equals(access.getCurrentFailBreakPos(), newPos)) {
             return false;
         }
-        if (MineTasks.distanceOutOfReach(newPos, mc.player.getEyePosition())) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), newPos)) {
             return false;
         }
         if (!isMineable(mc.level.getBlockState(newPos))) {

@@ -8,7 +8,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.function.Predicate;
 import me.matl114.hacks.modules.move.ElytraExtra;
-import me.matl114.hacks.modules.move.FloatingUtils;
 import me.matl114.hacks.modules.survival.BaritoneFix;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,23 +20,23 @@ import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Pseudo
 @Environment(EnvType.CLIENT)
 @Mixin(ElytraBehavior.class)
 public abstract class ElytraBehaviourMixin {
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
     @WrapOperation(
             method = {
                 "a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V",
-                "tickUseFireworks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V"
+                "tickUseFireworks(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V"
             },
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lbaritone/api/utils/IPlayerController;processRightClick(Lnet/minecraft/client/network/ClientPlayerEntity;Lnet/minecraft/world/World;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;"),
+                                    "Lbaritone/api/utils/IPlayerController;processRightClick(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"),
             require = 0)
     public InteractionResult onUseFireworks(
             IPlayerController instance,
@@ -73,8 +72,10 @@ public abstract class ElytraBehaviourMixin {
         return original.call(instance, b, predicate);
     }
 
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
     @WrapOperation(
-            method = "tickUseFireworks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V",
+            method = "tickUseFireworks(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
             at =
                     @At(
                             value = "INVOKE",
@@ -93,9 +94,13 @@ public abstract class ElytraBehaviourMixin {
         return original.call(instance, b, predicate);
     }
 
+    // TODO(Ravel): target method simulate with the signature not found
+    // TODO(Ravel): target method a with the signature not found
+    // TODO(Ravel): target method simulate with the signature not found
+    // TODO(Ravel): target method a with the signature not found
     @WrapOperation(
             method = {
-                "a(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/world/phys/Vec3;ILit/unimi/dsi/fastutil/floats/FloatArrayList;III)Lbaritone/process/elytra/ElytraBehavior$PitchResult;",
+                "a(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/util/math/Vec3d;ILit/unimi/dsi/fastutil/floats/FloatArrayList;III)Lbaritone/process/elytra/ElytraBehavior$PitchResult;",
                 "Lbaritone/process/elytra/ElytraBehavior;simulate(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/world/phys/Vec3;FIII)Ljava/util/List;"
             },
             at =
@@ -125,6 +130,8 @@ public abstract class ElytraBehaviourMixin {
     //        }catch (Throwable e){
     //            throw new RuntimeException(e);
     //        }
+    // TODO(Ravel): target method pathTo with the signature not found
+    // TODO(Ravel): target method pathTo with the signature not found
     ////    }
     //    @Unique
     //    Box cachedBox;
@@ -179,38 +186,6 @@ public abstract class ElytraBehaviourMixin {
     //            cachedBox = null;
     //        }
     //    }
-
-    @Inject(
-            method = "Lbaritone/process/elytra/ElytraBehavior;tick()V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lbaritone/process/elytra/ElytraBehavior;logVerbose(Ljava/lang/String;)V",
-                            ordinal = 2),
-            require = 0,
-            remap = false)
-    private void onNoSolution3(CallbackInfo ci) {
-        if (BaritoneFix.INSTANCE.freezeWhenFailCalculate.get()) {
-            BaritoneFix.INSTANCE.logI18N("message.module.baritone-fix.freeze-all");
-            FloatingUtils.INSTANCE.setGrimFloatingTick(true);
-        }
-    }
-
-    @Inject(
-            method = "Lbaritone/process/elytra/ElytraBehavior;tick()V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lbaritone/process/elytra/ElytraBehavior;logVerbose(Ljava/lang/String;)V",
-                            ordinal = 3),
-            require = 0,
-            remap = false)
-    private void onNoSolution4(CallbackInfo ci) {
-        if (BaritoneFix.INSTANCE.freezeWhenFailCalculate.get()) {
-            BaritoneFix.INSTANCE.logI18N("message.module.baritone-fix.freeze-pitch");
-            FloatingUtils.INSTANCE.setGrimFloatingTick(true);
-        }
-    }
 
     @ModifyExpressionValue(
             method = {"a()V", "Lbaritone/process/elytra/ElytraBehavior;pathTo()V"},

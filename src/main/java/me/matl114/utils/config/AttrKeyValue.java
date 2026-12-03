@@ -10,7 +10,6 @@ import me.matl114.gui.basic.*;
 import me.matl114.gui.complex.config.KeyValueInputWidget;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.ReflectUtils;
-import me.matl114.utils.config.kv.AttrKeyValues.ClampedIntAttrKeyValue;
 import me.matl114.utils.config.kv.EnumAttrKeyValue;
 import me.matl114.utils.config.kv.RegistryAttrKeyValue;
 import me.matl114.utils.config.kv.StringListAttrKeyValue;

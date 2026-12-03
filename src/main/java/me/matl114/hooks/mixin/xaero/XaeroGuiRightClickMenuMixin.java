@@ -27,7 +27,7 @@ import xaero.map.mods.gui.Waypoint;
 public abstract class XaeroGuiRightClickMenuMixin {
     @WrapOperation(
             method =
-                    "Lxaero/map/gui/dropdown/rightclick/GuiRightClickMenu;getMenu(Lxaero/map/gui/IRightClickableElement;Lxaero/map/gui/GuiMap;III)Lxaero/map/gui/dropdown/rightclick/GuiRightClickMenu;",
+                    "getMenu(Lxaero/map/gui/IRightClickableElement;Lxaero/map/gui/GuiMap;III)Lxaero/map/gui/dropdown/rightclick/GuiRightClickMenu;",
             at =
                     @At(
                             value = "INVOKE",

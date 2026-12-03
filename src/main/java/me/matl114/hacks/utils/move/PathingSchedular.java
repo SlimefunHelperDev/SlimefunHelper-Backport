@@ -15,15 +15,15 @@ import me.matl114.events.impl.Render3D;
 import me.matl114.hacks.modules.interact.Interact;
 import me.matl114.hacks.modules.interact.InteractExtra;
 import me.matl114.hacks.modules.interact.SequencedActionManager;
-import me.matl114.hacks.modules.inv.ChestHistory;
+import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.modules.inv.KitReplenish;
 import me.matl114.hacks.modules.survival.SchedularSettings;
 import me.matl114.hacks.utils.RenderUtils;
-import me.matl114.hacks.utils.config.Vec3;
 import me.matl114.hacks.utils.move.goal.GoalDirection;
 import me.matl114.hacks.utils.move.goal.GoalNear;
 import me.matl114.hacks.utils.move.goal.IPathGoal;
 import me.matl114.hacks.utils.render.RenderCollectors;
+import me.matl114.hacks.utils.survival.StorageManager;
 import me.matl114.hooks.BaritoneHooks;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.InventoryUtils;
@@ -48,12 +48,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 @Accessors(fluent = true)
@@ -128,6 +125,21 @@ public class PathingSchedular {
     @Setter
     Supplier<Iterable<ContainerPosition>> containerSourceOverride;
 
+    // centre of the container scan (scannChestRange around it); null, or supplying null, scans around the player
+    @Nullable
+    @Setter
+    Supplier<BlockPos> storageOrigin;
+
+    // false: containers are not scanned, explored, stored into, expanded or taken from; a storage state in progress
+    // is left at once (its container screen closed). Null: always active
+    @Nullable
+    @Setter
+    BooleanSupplier storageActive;
+
+    private boolean isStorageActive() {
+        return storageActive == null || storageActive.getAsBoolean();
+    }
+
     @Nullable
     @Setter
     BiPredicate<ContainerPosition, Container> replenishmentSourcePredicate;
@@ -163,14 +175,36 @@ public class PathingSchedular {
     @Getter
     HashSet<ContainerPosition> optionalHasShulkerBoxOrChestSource = new HashSet<>();
 
+    @Getter
+    final StorageManager storageManager = new StorageManager();
+
+    final HashSet<ContainerPosition> classifiedSource = new HashSet<>();
+    boolean storageScanned = false;
+
+    // walking to a container: it is given up when Baritone shows no reaction to it (engine.isGoalUnreachable), or, as a
+    // fallback, when Baritone is idle (not searching or walking) while the player is out of interact range and has
+    // not got closer for CONTAINER_REACH_IDLE_TICKS; a long walk or dig toward it is never cut short
+    private static final int CONTAINER_REACH_IDLE_TICKS = 100;
+    private static final double CONTAINER_REACH_PROGRESS = 0.3D;
+    private ContainerPosition reachTarget;
+    private int reachStallTicks;
+    private double reachBestDistance;
+
     RenderCollector<AABB> renderCollector = RenderCollectors.createBoxCollector(true, false, false);
 
     @Setter
     @Getter
     boolean autoAfk = false;
 
+    private BooleanSupplier canMine = () -> false;
+
     public PathingSchedular mine(boolean bool) {
-        engine.setCanMine(bool);
+        canMine = () -> bool;
+        return this;
+    }
+
+    public PathingSchedular mine(BooleanSupplier supplier) {
+        canMine = supplier;
         return this;
     }
 
@@ -178,6 +212,21 @@ public class PathingSchedular {
         if (!enable) {
             machine.markForEndState();
             return State.NONE.ordinal();
+        }
+        if (!isStorageActive()
+                && (state == State.INITIALIZE_EXPLORE.ordinal()
+                        || state == State.REPLENISH.ordinal()
+                        || state == State.DISCHARGE.ordinal()
+                        || state == State.REPLENISH_CHEST_OR_SHULKER.ordinal())) {
+            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+                screen.onClose();
+            }
+            currentDischargeActionTarget = null;
+            currentReplenishActionTarget = null;
+            currentExpansionActionTarget = null;
+            currentWaitingOpenContainer = null;
+            resetContainerReach();
+            return State.PROCESS.ordinal();
         }
         return state;
     }
@@ -187,38 +236,83 @@ public class PathingSchedular {
             replenishSource.clear();
             dischargeSource.clear();
             optionalHasShulkerBoxOrChestSource.clear();
-            exploreChestBlock = null;
+            storageManager.clear();
+            classifiedSource.clear();
+            storageScanned = false;
             renderCollector.clear();
             startPos = BlockPos.ZERO;
-            pendingExploreBlocks = null;
-            exploreChestBlock = null;
             currentDischargeActionTarget = null;
             currentReplenishActionTarget = null;
             currentWaitingOpenContainer = null;
             currentExpansionActionTarget = null;
+            resetContainerReach();
             engine.sumitGoal(null);
         }
+    }
+
+    /**
+     * Walks toward {@code target} until it is within interact range. Returns false and marks the container
+     * unreachable once Baritone shows no reaction to it (see {@link PathingEngine#isGoalUnreachable()}), or once
+     * Baritone has stayed idle without the player getting closer for CONTAINER_REACH_IDLE_TICKS; true while it is in
+     * range or still being approached.
+     */
+    private boolean reachContainer(ContainerPosition target) {
+        BlockPos pos = target.getFirst().getPos();
+        if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), pos)) {
+            // in range: opening may take a while, which is not a walking stall
+            resetContainerReach();
+            return true;
+        }
+        // submit first: the failure state below must belong to this container's goal, not a previous one
+        pathToOrNearStop(pos, 1.5);
+        double distance = player.position().distanceTo(pos.getCenter());
+        if (!Objects.equals(reachTarget, target)) {
+            reachTarget = target;
+            reachStallTicks = 0;
+            reachBestDistance = distance;
+        } else if (distance < reachBestDistance - CONTAINER_REACH_PROGRESS) {
+            reachBestDistance = distance;
+            reachStallTicks = 0;
+        } else if (engine.isPathing()) {
+            // Baritone is searching or walking (or digging) toward it: not stuck
+            reachStallTicks = 0;
+        } else {
+            reachStallTicks++;
+        }
+        if (engine.isGoalUnreachable() || reachStallTicks > CONTAINER_REACH_IDLE_TICKS) {
+            storageManager.markUnreachable(target);
+            SchedularSettings.INSTANCE.logUnreachableContainer(pos);
+            resetContainerReach();
+            engine.sumitGoal(null);
+            return false;
+        }
+        return true;
+    }
+
+    private void resetContainerReach() {
+        reachTarget = null;
+        reachStallTicks = 0;
+        reachBestDistance = 0.0D;
     }
 
     public int onStateNone(StateMachine machine) {
         startPos = player.getOnPos().offset(0, 1, 0);
         if (enable) {
-            return State.INITIALIZE_EXPLORE.ordinal();
+            // storage off: no scan yet (onStateProcess scans once storage is turned on)
+            return isStorageActive() ? State.INITIALIZE_EXPLORE.ordinal() : State.PROCESS.ordinal();
         }
         return State.NONE.ordinal();
     }
 
-    HashSet<ContainerPosition> pendingExploreBlocks;
-    ContainerPosition exploreChestBlock;
-
+    // a freshly crafted shulker box carries no container component at all, which also means empty
     private boolean isEmptyShulkerBox(ItemStack stack) {
         return stack.getItem() instanceof BlockItem bi
                 && bi.getBlock() instanceof ShulkerBoxBlock
-                && ItemStackUtils.hasInPatch(stack, DataComponents.CONTAINER)
-                && stack.get(DataComponents.CONTAINER)
-                        .nonEmptyItemCopyStream()
-                        .findFirst()
-                        .isEmpty();
+                && (!ItemStackUtils.hasInPatch(stack, DataComponents.CONTAINER)
+                        || stack.get(DataComponents.CONTAINER)
+                                .nonEmptyItemCopyStream()
+                                .findFirst()
+                                .isEmpty());
     }
 
     private void analysisContainer(ContainerPosition pos, Container handledScreen) {
@@ -249,55 +343,14 @@ public class PathingSchedular {
         }
     }
 
-    public void tickExplore() {
-        if (exploreChestBlock == null) {
-            return;
-        }
-        if (!isContainerStillValid(exploreChestBlock)) {
-            exploreChestBlock = null;
-            return;
-        }
-        ChestHistory.Entry history = ChestHistory.INSTANCE.getEntry(exploreChestBlock);
-        if (history != null) {
-            analysisContainer(exploreChestBlock, history.getInventory());
-            exploreChestBlock = null;
-            return;
-        }
-        if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen
-                && screen instanceof TileInventory tileInventoryScreen
-                && Objects.equals(tileInventoryScreen.getContainerPosition(), exploreChestBlock)) {
-            analysisContainer(exploreChestBlock, InventoryUtils.getTopInventory(screen));
-            screen.onClose();
-            exploreChestBlock = null;
-            return;
-        }
-        pathToOrNearStop(exploreChestBlock.getFirst().getPos(), 1.5);
-        if (InteractExtra.INSTANCE.isWithinInteractRange(
-                mc.player.position(), exploreChestBlock.getFirst().getPos())) {
-            BlockPos pos = exploreChestBlock.getFirst().getPos();
-            if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)) {
-                Interact.INSTANCE.interactBlock(pos);
-            }
-        }
-    }
-
-    public void onSwitchInitialize(boolean bl) {
-        pendingExploreBlocks = null;
-    }
+    public void onSwitchInitialize(boolean bl) {}
 
     private boolean isContainerStillValid(ContainerPosition pos) {
-        BlockPos left = pos.getFirst().getPos();
-        BlockEntity be = mc.level.getBlockEntity(left);
-        return be instanceof BarrelBlockEntity || be instanceof ChestBlockEntity || be instanceof ShulkerBoxBlockEntity;
+        return storageManager.contains(pos);
     }
 
     public int onStateInitializeAndExploreEnvironment(StateMachine machine) {
-        if (exploreChestBlock != null) {
-            tickExplore();
-            machine.markForEndState();
-            return State.INITIALIZE_EXPLORE.ordinal();
-        }
-        if (pendingExploreBlocks == null) {
+        if (!storageScanned) {
             boolean needCalculateReplenishment = false;
             if (replenish != null) {
                 needCalculateReplenishment = SchedularSettings.INSTANCE.enableAutoReplenish.get();
@@ -306,16 +359,16 @@ public class PathingSchedular {
             if (discharge != null) {
                 needCalculateDischarge = SchedularSettings.INSTANCE.enableAutoDischarge.get();
             }
-            pendingExploreBlocks = new HashSet<>();
             if (needCalculateReplenishment || needCalculateDischarge) {
                 if (containerSourceOverride != null) {
-                    containerSourceOverride.get().forEach(pendingExploreBlocks::add);
+                    storageManager.addStorages(containerSourceOverride.get());
                 } else {
-                    net.minecraft.world.phys.Vec3 currentPos = player.position();
-                    Vec3 expansion = SchedularSettings.INSTANCE.scannChestRange.get();
+                    BlockPos origin = storageOrigin != null ? storageOrigin.get() : null;
+                    Vec3 currentPos = origin != null ? origin.getBottomCenter() : player.position();
+                    me.matl114.hacks.utils.config.Vec3 expansion = SchedularSettings.INSTANCE.scannChestRange.get();
                     AABB box = new AABB(currentPos, currentPos).inflate(expansion.x(), expansion.y(), expansion.z());
-                    net.minecraft.world.phys.Vec3 pos0 = box.getMinPosition();
-                    net.minecraft.world.phys.Vec3 pos1 = box.getMaxPosition();
+                    Vec3 pos0 = box.getMinPosition();
+                    Vec3 pos1 = box.getMaxPosition();
                     ChunkPos chunk0 = MathUtils.toChunkPos(pos0);
                     ChunkPos chunk1 = MathUtils.toChunkPos(pos1);
                     for (var x = chunk0.x(); x <= chunk1.x(); x++) {
@@ -326,9 +379,8 @@ public class PathingSchedular {
                                 for (var re : ChunkAccess.of(chunk).blockEntityEntries()) {
                                     BlockPos pos = re.getKey();
                                     ContainerPosition containerPosition = ContainerPosition.resolve(mc.level, pos);
-                                    if (isContainerStillValid(containerPosition)
-                                            && box.intersects(containerPosition.getBoundingBox())) {
-                                        pendingExploreBlocks.add(containerPosition);
+                                    if (box.intersects(containerPosition.getBoundingBox())) {
+                                        storageManager.addStorage(containerPosition);
                                     }
                                 }
                             }
@@ -336,50 +388,58 @@ public class PathingSchedular {
                     }
                 }
             }
-            var iter = pendingExploreBlocks.iterator();
-            while (iter.hasNext()) {
-                var container = iter.next();
-                ChestHistory.Entry currentAvailableEntry = ChestHistory.INSTANCE.getEntry(container);
-                if (currentAvailableEntry != null) {
-                    iter.remove();
-                    analysisContainer(container, currentAvailableEntry.getInventory());
-                }
+            // the cached contents (ChestHistory) may be stale: other players, hoppers or the user may have changed a
+            // container since it was last opened, so every container is re-opened once at the start of a session
+            storageManager.invalidateAll();
+            storageScanned = true;
+        }
+        for (ContainerPosition pos : storageManager.accessibleStream().toList()) {
+            if (!classifiedSource.contains(pos)) {
+                analysisContainer(pos, storageManager.getCachedInventory(pos));
+                classifiedSource.add(pos);
             }
         }
-        if (pendingExploreBlocks.isEmpty()) {
+        ContainerPosition target = storageManager.nearest(storageManager.exploreStream());
+        if (target == null && !storageManager.hasPendingExplore()) {
+            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+                screen.onClose();
+            }
             return State.PROCESS.ordinal();
-        } else {
-            exploreChestBlock = pendingExploreBlocks.stream()
-                    .min(Comparator.comparingDouble(s -> s.getCenterPosition().distanceToSqr(mc.player.position())))
-                    .orElse(null);
-            pendingExploreBlocks.remove(exploreChestBlock);
+        }
+        if (target == null) {
+            machine.markForEndState();
             return State.INITIALIZE_EXPLORE.ordinal();
         }
+        if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+            screen.onClose();
+        }
+        // an unreachable container leaves the explore stream; the next tick takes the next one
+        if (reachContainer(target)
+                && InteractExtra.INSTANCE.isWithinInteractRange(
+                        mc.player.position(), target.getFirst().getPos())) {
+            storageManager.explore(target);
+        }
+        machine.markForEndState();
+        return State.INITIALIZE_EXPLORE.ordinal();
     }
 
     ContainerPosition currentReplenishActionTarget;
 
     public int onStateReplenish(StateMachine machine) {
         if (currentReplenishActionTarget != null && !isContainerStillValid(currentReplenishActionTarget)) {
-            if (!currentReplenishActionTarget.isDouble()) {
-                ContainerPosition tryResolve = ContainerPosition.resolve(
-                        mc.level, currentReplenishActionTarget.getFirst().getPos());
-                if (tryResolve.isDouble()) {
-                    replenishSource.add(tryResolve);
-                }
-            }
             replenishSource.remove(currentReplenishActionTarget);
             currentReplenishActionTarget = null;
         }
         if (replenishSource != null && !replenishSource.isEmpty()) {
             if (currentReplenishActionTarget == null) {
-                currentReplenishActionTarget = replenishSource.stream()
-                        .min(Comparator.comparingDouble(
-                                s -> mc.player.position().distanceToSqr(s.getCenterPosition())))
-                        .orElseThrow();
+                currentReplenishActionTarget = storageManager.nearest(storageManager
+                        .queryContainers(stack -> !stack.isEmpty())
+                        .filter(replenishSource::contains));
             }
+        }
+        if (currentReplenishActionTarget != null) {
             BlockPos leftPos = currentReplenishActionTarget.getFirst().getPos();
-            if (mc.gui.screen() instanceof TileInventory tile
+            if (mc.screen instanceof TileInventory tile
                     && Objects.equals(tile.getContainerPosition(), currentReplenishActionTarget)) {
                 AbstractContainerScreen<?> screen = tile.castHandled();
                 if (replenishAction != null) {
@@ -407,30 +467,40 @@ public class PathingSchedular {
                         }
                     }
                 }
-            } else {
-                pathToOrNearStop(leftPos, 1.5);
-                if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), leftPos)) {
-                    BlockPos pos = leftPos;
-                    if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)) {
-                        Interact.INSTANCE.interactBlock(pos);
-                    }
-                }
+            } else if (!reachContainer(currentReplenishActionTarget)) {
+                replenishSource.remove(currentReplenishActionTarget);
+                currentReplenishActionTarget = null;
+            } else if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), leftPos)) {
+                storageManager.explore(currentReplenishActionTarget);
             }
             machine.markForEndState();
             return State.PROCESS.ordinal();
-        } else {
-            SchedularSettings.INSTANCE.logNoContainer();
+        }
+        if (storageManager.exploreStream().findAny().isPresent()) {
             machine.markForEndState();
-            if (SchedularSettings.INSTANCE.containerSourceHotReload.get()) {
-                SchedularSettings.INSTANCE.logReloadContainer();
-                return State.NONE.ordinal();
-            } else {
-                return State.PROCESS.ordinal();
-            }
+            return State.INITIALIZE_EXPLORE.ordinal();
+        }
+        SchedularSettings.INSTANCE.logNoContainer();
+        machine.markForEndState();
+        if (SchedularSettings.INSTANCE.containerSourceHotReload.get()) {
+            SchedularSettings.INSTANCE.logReloadContainer();
+            return State.NONE.ordinal();
+        } else {
+            return State.PROCESS.ordinal();
         }
     }
 
     public int onStateProcess(StateMachine machine) {
+        if (isStorageActive() && !storageScanned) {
+            // the scan was skipped while storage was off: scan before any storage action
+            return State.INITIALIZE_EXPLORE.ordinal();
+        }
+        if (!isStorageActive()) {
+            IPathGoal goalBlock = processGoal != null ? processGoal.get() : null;
+            engine.sumitGoal(goalBlock);
+            machine.markForEndState();
+            return State.PROCESS.ordinal();
+        }
         if (discharge != null && discharge.getAsBoolean()) {
             return State.DISCHARGE.ordinal();
         }
@@ -453,27 +523,89 @@ public class PathingSchedular {
 
     ContainerPosition currentDischargeActionTarget;
 
+    private Predicate<ItemStack> dischargeStackPredicate() {
+        return dischargePlayerInventory != null
+                ? dischargePlayerInventory
+                : stack -> !stack.isEmpty() && stack.getMaxDamage() == 0;
+    }
+
+    private boolean hasDischargeableInventoryStack(Predicate<ItemStack> stackPredicate) {
+        Predicate<IndexEntry<ItemStack>> combinedPlayerInventoryFinder =
+                entry -> entry.index() >= SchedularSettings.INSTANCE.hotbarProtectRange.get()
+                        && stackPredicate.test(entry.val());
+        return InventoryUtils.findInventory(mc.player.getInventory(), combinedPlayerInventoryFinder, false) != null;
+    }
+
+    private ContainerPosition findDischargeActionTarget(Predicate<ItemStack> stackPredicate) {
+        if (dischargeSource == null || dischargeSource.isEmpty()) {
+            return null;
+        }
+        return storageManager.nearest(storageManager
+                .queryContainers(stack -> stack.isEmpty()
+                        || (stack.getCount() < stack.getMaxStackSize()
+                                && InventoryUtils.streamInventory(mc.player.getInventory())
+                                        .filter(stackPredicate)
+                                        .anyMatch(sample -> ItemStack.isSameItemSameComponents(stack, sample))))
+                .filter(dischargeSource::contains));
+    }
+
+    /** Returns whether storage, exploration, or enabled expansion can accept a dischargeable inventory stack. */
+    public boolean canStoreMore() {
+        if (mc.player == null) {
+            return false;
+        }
+        Predicate<ItemStack> stackPredicate = dischargeStackPredicate();
+        if (!hasDischargeableInventoryStack(stackPredicate)) {
+            return false;
+        }
+        if (findDischargeActionTarget(stackPredicate) != null
+                || storageManager.exploreStream().findAny().isPresent()) {
+            return true;
+        }
+        boolean expansionEnabled = SchedularSettings.INSTANCE.enableAutoExpandChest.get()
+                || SchedularSettings.INSTANCE.enableAutoExpandShulker.get();
+        if (!expansionEnabled) {
+            return false;
+        }
+        return InventoryUtils.findPlayerItem(this::canUseToExpandStorage, false, false) != null
+                || (optionalHasShulkerBoxOrChestSource != null && !optionalHasShulkerBoxOrChestSource.isEmpty());
+    }
+
+    /** Average centre of the known storage containers in the current world, or null when none is known. */
+    @Nullable
+    public net.minecraft.world.phys.Vec3 storageCenter() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) {
+            return null;
+        }
+        double x = 0.0D;
+        double y = 0.0D;
+        double z = 0.0D;
+        int count = 0;
+        for (ContainerPosition storage : storageManager.getStorages()) {
+            if (!Objects.equals(storage.world(), client.level.dimension())) {
+                continue;
+            }
+            Vec3 center = storage.getCenterPosition();
+            x += center.x;
+            y += center.y;
+            z += center.z;
+            count++;
+        }
+        return count == 0 ? null : new Vec3(x / count, y / count, z / count);
+    }
+
     public int onStateDischarge(StateMachine machine) {
         if (currentDischargeActionTarget != null && !isContainerStillValid(currentDischargeActionTarget)) {
-            if (!currentDischargeActionTarget.isDouble()) {
-                ContainerPosition tryResolve = ContainerPosition.resolve(
-                        mc.level, currentDischargeActionTarget.getFirst().getPos());
-                if (tryResolve.isDouble()) {
-                    dischargeSource.add(tryResolve);
-                }
-            }
             dischargeSource.remove(currentDischargeActionTarget);
             currentDischargeActionTarget = null;
         }
-        Predicate<ItemStack> stackPredicate = dischargePlayerInventory != null
-                ? dischargePlayerInventory
-                : (stack) -> {
-                    return !stack.isEmpty() && stack.getMaxDamage() == 0;
-                };
-        Predicate<IndexEntry<ItemStack>> combinedPlayerInventoryFinder =
-                (entry) -> entry.index() >= SchedularSettings.INSTANCE.hotbarProtectRange.get()
-                        && stackPredicate.test(entry.val());
-        if (InventoryUtils.findInventory(mc.player.getInventory(), combinedPlayerInventoryFinder, false) == null) {
+        Predicate<ItemStack> stackPredicate = dischargeStackPredicate();
+        if (!hasDischargeableInventoryStack(stackPredicate)) {
+            // everything is stored: close the container this discharge opened, or the caller stays blocked by it
+            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+                screen.onClose();
+            }
             currentDischargeActionTarget = null;
             machine.markForEndState();
             return State.PROCESS.ordinal();
@@ -481,35 +613,11 @@ public class PathingSchedular {
 
         if (dischargeSource != null && !dischargeSource.isEmpty()) {
             if (currentDischargeActionTarget == null) {
-                currentDischargeActionTarget = dischargeSource.stream()
-                        .filter(s -> {
-                            ChestHistory.Entry entry = ChestHistory.INSTANCE.getEntry(s);
-                            if (entry == null) return true;
-                            Container inventory = entry.getInventory();
-                            if (InventoryUtils.findItem(inventory, Items.AIR) != null) {
-                                return true;
-                            }
-                            return InventoryUtils.streamInventory(mc.player.getInventory())
-                                    .filter(stackPredicate)
-                                    .anyMatch(sample -> InventoryUtils.findItem(
-                                                    inventory,
-                                                    stack -> {
-                                                        if (stack.isEmpty()) return true;
-                                                        return stack.getCount() < stack.getMaxStackSize()
-                                                                && ItemStack.isSameItemSameComponents(stack, sample);
-                                                    },
-                                                    true)
-                                            != null);
-                        })
-                        .min(Comparator.comparingDouble(
-                                s -> mc.player.position().distanceToSqr(s.getCenterPosition())))
-                        .orElse(null);
+                currentDischargeActionTarget = findDischargeActionTarget(stackPredicate);
             }
-            if (currentDischargeActionTarget == null) {
-                SchedularSettings.INSTANCE.logNoSuitableContainer();
-            } else {
+            if (currentDischargeActionTarget != null) {
                 BlockPos leftPos = currentDischargeActionTarget.getFirst().getPos();
-                if (mc.gui.screen() instanceof TileInventory tile
+                if (mc.screen instanceof TileInventory tile
                         && Objects.equals(tile.getContainerPosition(), currentDischargeActionTarget)) {
                     AbstractContainerScreen<?> screen = tile.castHandled();
                     Container topInventory = InventoryUtils.getTopInventory(screen);
@@ -555,17 +663,26 @@ public class PathingSchedular {
                         currentDischargeActionTarget = null;
                         screen.onClose();
                     }
-                } else {
-                    pathToOrNearStop(leftPos, 1.5);
-                    if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), leftPos)) {
-                        BlockPos pos = leftPos;
-                        if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)) {
-                            Interact.INSTANCE.interactBlock(pos);
-                        }
-                    }
+                } else if (!reachContainer(currentDischargeActionTarget)) {
+                    dischargeSource.remove(currentDischargeActionTarget);
+                    currentDischargeActionTarget = null;
+                } else if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), leftPos)) {
+                    storageManager.explore(currentDischargeActionTarget);
                 }
                 return State.DISCHARGE.ordinal();
             }
+        }
+        if (storageManager.exploreStream().findAny().isPresent()) {
+            machine.markForEndState();
+            return State.INITIALIZE_EXPLORE.ordinal();
+        }
+        // containers in reach that were never scanned (placed later, or outside the scan range) come before a box
+        if (addContainersInReach()) {
+            machine.markForEndState();
+            return State.INITIALIZE_EXPLORE.ordinal();
+        }
+        if (dischargeSource != null && !dischargeSource.isEmpty()) {
+            SchedularSettings.INSTANCE.logNoSuitableContainer();
         } else {
             SchedularSettings.INSTANCE.logNoContainer();
         }
@@ -583,6 +700,50 @@ public class PathingSchedular {
         }
     }
 
+    /**
+     * Adds the containers within interact range of the player that the StorageManager does not manage yet (it only
+     * takes valid containers that can be opened); true when one was added, so it is explored next.
+     */
+    private boolean addContainersInReach() {
+        if (mc.level == null || player == null) {
+            return false;
+        }
+        Vec3 playerPos = player.position();
+        double reach = InteractExtra.INSTANCE.getBlockReachDistance() + 1.0D;
+        ChunkPos chunk0 = MathUtils.toChunkPos(playerPos.add(-reach, 0.0D, -reach));
+        ChunkPos chunk1 = MathUtils.toChunkPos(playerPos.add(reach, 0.0D, reach));
+        boolean added = false;
+        for (int x = chunk0.x(); x <= chunk1.x(); x++) {
+            for (int z = chunk0.z(); z <= chunk1.z(); z++) {
+                net.minecraft.world.level.chunk.ChunkAccess chunk =
+                        mc.level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) {
+                    continue;
+                }
+                for (var entry : ChunkAccess.of(chunk).blockEntityEntries()) {
+                    BlockPos pos = entry.getKey();
+                    if (!InteractExtra.INSTANCE.isWithinInteractRange(playerPos, pos)) {
+                        continue;
+                    }
+                    ContainerPosition containerPosition = ContainerPosition.resolve(mc.level, pos);
+                    if (!storageManager.contains(containerPosition) && storageManager.addStorage(containerPosition)) {
+                        added = true;
+                    }
+                }
+            }
+        }
+        return added;
+    }
+
+    private int findHotbarSlot(ItemStack stackToFind) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (ItemStack.isSameItemSameComponents(mc.player.getInventory().getItem(slot), stackToFind)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
     private boolean canUseToExpandStorage(ItemStack stack) {
         if (SchedularSettings.INSTANCE.enableAutoExpandShulker.get() && isEmptyShulkerBox(stack)) {
             return true;
@@ -597,6 +758,8 @@ public class PathingSchedular {
 
     ContainerPosition currentExpansionActionTarget;
     BlockPos currentWaitingOpenContainer;
+    int waitingOpenTicks;
+    private static final int PLACE_WAIT_TICKS = 10;
 
     public int onStateExpandStorage(StateMachine machine) {
         if (currentExpansionActionTarget != null && !isContainerStillValid(currentExpansionActionTarget)) {
@@ -605,10 +768,11 @@ public class PathingSchedular {
         }
         if (currentWaitingOpenContainer != null) {
             if (mc.level.getBlockEntity(currentWaitingOpenContainer) != null) {
-                if (mc.gui.screen() instanceof TileInventory tileInventory
+                if (mc.screen instanceof TileInventory tileInventory
                         && tileInventory.getContainerPosition() != null
                         && tileInventory.getContainerPosition().contains(currentWaitingOpenContainer)) {
                     currentWaitingOpenContainer = null;
+                    storageManager.addStorage(tileInventory.getContainerPosition());
                     dischargeSource.add(tileInventory.getContainerPosition());
                     machine.markForEndState();
                     return State.DISCHARGE.ordinal();
@@ -619,9 +783,18 @@ public class PathingSchedular {
                     }
                 }
                 return State.REPLENISH_CHEST_OR_SHULKER.ordinal();
-            } else {
+            } else if (++waitingOpenTicks > PLACE_WAIT_TICKS) {
+                // placement was rejected or never arrived: try again (another spot may be found)
                 currentWaitingOpenContainer = null;
+            } else {
+                machine.markForEndState();
+                return State.REPLENISH_CHEST_OR_SHULKER.ordinal();
             }
+        }
+        // explorable containers within interact range go into the StorageManager first; a box is placed only after
+        if (addContainersInReach()) {
+            machine.markForEndState();
+            return State.INITIALIZE_EXPLORE.ordinal();
         }
         IndexEntry<ItemStack> container = InventoryUtils.findPlayerItem(this::canUseToExpandStorage, false, false);
         if (container != null) {
@@ -632,8 +805,18 @@ public class PathingSchedular {
                     .findFirst()
                     .orElse(null);
             if (searchPos != null) {
-                Interact.INSTANCE.interactBlock(searchPos.getSecond());
-                currentWaitingOpenContainer = searchPos.getFirst();
+                // Keep the expansion item in a hotbar cache slot and hold it for placement.
+                ItemStack expansionStack = container.val().copy();
+                Runnable hotbarSwap = InvExtra.INSTANCE.swapItemToHotbarCache(container.index());
+                if (hotbarSwap != null) {
+                    int hotbarSlot = findHotbarSlot(expansionStack);
+                    if (hotbarSlot >= 0) {
+                        InventoryUtils.setSelectedSlot(hotbarSlot);
+                        Interact.INSTANCE.interactBlock(searchPos.getSecond());
+                        currentWaitingOpenContainer = searchPos.getFirst();
+                        waitingOpenTicks = 0;
+                    }
+                }
                 machine.markForEndState();
             } else {
                 engine.sumitGoal(new GoalDirection(Direction.NORTH));
@@ -647,12 +830,9 @@ public class PathingSchedular {
             }
             if (optionalHasShulkerBoxOrChestSource != null && !optionalHasShulkerBoxOrChestSource.isEmpty()) {
                 if (currentExpansionActionTarget == null) {
-                    currentExpansionActionTarget = optionalHasShulkerBoxOrChestSource.stream()
-                            .min(Comparator.comparingDouble(
-                                    s -> s.getCenterPosition().distanceToSqr(mc.player.position())))
-                            .orElseThrow();
+                    currentExpansionActionTarget = storageManager.nearest(optionalHasShulkerBoxOrChestSource.stream());
                 }
-                if (mc.gui.screen() instanceof TileInventory tileInventory
+                if (mc.screen instanceof TileInventory tileInventory
                         && Objects.equals(tileInventory.getContainerPosition(), currentExpansionActionTarget)) {
                     AbstractContainerScreen<?> screen = tileInventory.castHandled();
                     Container topInventory = InventoryUtils.getTopInventory(screen);
@@ -662,8 +842,7 @@ public class PathingSchedular {
                         ItemStack stack = topInventory.getItem(i);
                         if (canUseToExpandStorage(stack)) {
                             hasExpansion = true;
-                            mc.gameMode.handleContainerInput(
-                                    screen.getMenu().containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
+                            takeExpansionItem(screen, i, size);
                             break;
                         }
                     }
@@ -675,10 +854,7 @@ public class PathingSchedular {
                     BlockPos leftPos = currentExpansionActionTarget.getFirst().getPos();
                     pathToOrNearStop(leftPos, 1.5);
                     if (InteractExtra.INSTANCE.isWithinInteractRange(player.position(), leftPos)) {
-                        BlockPos pos = leftPos;
-                        if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)) {
-                            Interact.INSTANCE.interactBlock(pos);
-                        }
+                        storageManager.explore(currentExpansionActionTarget);
                     }
                 }
                 machine.markForEndState();
@@ -691,14 +867,46 @@ public class PathingSchedular {
         }
     }
 
+    /**
+     * Moves the chest / shulker box in container slot {@code slot} into the player inventory. A full inventory
+     * (the usual case: expansion starts when nothing is left to store into) cannot take it by quick-move, so it is
+     * swapped with a stack the discharge would store anyway: pick the box up, click that stack (cursor now holds it)
+     * and put it down into the freed container slot.
+     */
+    private void takeExpansionItem(AbstractContainerScreen<?> screen, int slot, int topSize) {
+        int syncId = screen.getMenu().containerId;
+        Container bottom = InventoryUtils.getBottomInventory(screen);
+        boolean hasEmpty = false;
+        int swapSlot = -1;
+        Predicate<ItemStack> storable = dischargePlayerInventory != null
+                ? dischargePlayerInventory
+                : stack -> !stack.isEmpty() && stack.getMaxDamage() == 0;
+        for (int j = 0; j < bottom.getContainerSize(); ++j) {
+            ItemStack stack = bottom.getItem(j);
+            if (stack.isEmpty()) {
+                hasEmpty = true;
+                break;
+            }
+            if (swapSlot < 0 && storable.test(stack)) {
+                swapSlot = j;
+            }
+        }
+        if (hasEmpty || swapSlot < 0) {
+            mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.QUICK_MOVE, mc.player);
+            return;
+        }
+        mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, topSize + swapSlot, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.PICKUP, mc.player);
+    }
+
     public static IPathGoal pathToOrNearStopGoal(BlockPos pos, double distance) {
         if (pos == null) {
             return null;
         }
         BlockPos stopPos = findNearbyStandableStop(pos);
         if (stopPos != null) {
-            if (net.minecraft.world.phys.Vec3.atCenterOf(stopPos).distanceToSqr(mc.player.position())
-                    < MathUtils.s2(distance)) {
+            if (stopPos.getCenter().distanceToSqr(mc.player.position()) < MathUtils.s2(distance)) {
                 return null;
             }
             return new GoalNear(stopPos, distance);
@@ -747,9 +955,7 @@ public class PathingSchedular {
                         if (!isValidLandingSpot(supportPos, standPos) || !acceptable.test(standPos)) {
                             continue;
                         }
-                        double score = net.minecraft.world.phys.Vec3.atCenterOf(standPos)
-                                        .distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(targetPos))
-                                + radius * 0.01;
+                        double score = standPos.getCenter().distanceToSqr(targetPos.getCenter()) + radius * 0.01;
                         if (score < bestScore) {
                             bestScore = score;
                             bestPos = standPos.immutable();
@@ -809,6 +1015,32 @@ public class PathingSchedular {
         return engine.isPathing();
     }
 
+    /** Whether {@code goal} is the current goal and Baritone found no path to it. */
+    public boolean isGoalUnreachable(IPathGoal goal) {
+        return Objects.equals(engine.getCurrentGoal(), goal) && engine.isGoalUnreachable();
+    }
+
+    /**
+     * Whether a discharge can still find a place for the items: storage not scanned yet, containers left to
+     * explore, a current or known discharge container, or a chest / empty shulker box to expand the storage.
+     */
+    public boolean hasDischargeContainer() {
+        if (!storageScanned || currentDischargeActionTarget != null || !dischargeSource.isEmpty()) {
+            return true;
+        }
+        if (storageManager.hasPendingExplore()
+                || storageManager.exploreStream().findAny().isPresent()) {
+            return true;
+        }
+        if (!SchedularSettings.INSTANCE.enableAutoExpandChest.get()
+                && !SchedularSettings.INSTANCE.enableAutoExpandShulker.get()) {
+            return false;
+        }
+        return currentWaitingOpenContainer != null
+                || !optionalHasShulkerBoxOrChestSource.isEmpty()
+                || InventoryUtils.findPlayerItem(this::canUseToExpandStorage, false, false) != null;
+    }
+
     public static boolean isCurrentPathing() {
         return currentWorkingInstance != null && currentWorkingInstance.val().isPathing();
     }
@@ -829,6 +1061,7 @@ public class PathingSchedular {
             return;
         }
         if (canRun()) {
+            engine.setCanMine(canMine.getAsBoolean());
             ensureStart(this);
         } else {
             engine.sumitGoal(null);
@@ -838,6 +1071,7 @@ public class PathingSchedular {
             this.player = player;
             machine.setState(State.NONE.ordinal());
         }
+        storageManager.tick();
         if (SchedularSettings.INSTANCE.holdReset.get().isAllPressed()) {
             reset();
             SchedularSettings.INSTANCE.logHoldReset();
@@ -847,6 +1081,10 @@ public class PathingSchedular {
         } else {
             machine.step();
         }
+        replenishSource.removeIf(pos -> !storageManager.contains(pos));
+        dischargeSource.removeIf(pos -> !storageManager.contains(pos));
+        optionalHasShulkerBoxOrChestSource.removeIf(pos -> !storageManager.contains(pos));
+        classifiedSource.removeIf(pos -> !storageManager.contains(pos));
         if (SchedularSettings.INSTANCE.enableRender.get()) {
             int replenishColor =
                     SchedularSettings.INSTANCE.colorReplenishment.get().withAlpha(255);
@@ -865,7 +1103,7 @@ public class PathingSchedular {
             }
             IPathGoal goal = engine.getCurrentGoal();
             if (goal != null) {
-                net.minecraft.world.phys.Vec3 sample = goal.sample();
+                Vec3 sample = goal.sample();
                 if (sample != null) {
                     renderCollector.submit(new AABB(sample.add(-0.4, 0, -0.4), sample.add(0.4, 0.8, 0.4)), goalColor);
                 }
@@ -907,6 +1145,15 @@ public class PathingSchedular {
 
         boolean isPathing();
 
+        /**
+         * True once the submitted goal counts as unreachable: Baritone has shown no reaction to it (no rotation
+         * override, no WASD control) for NO_REACTION_MILLIS of real time since it was submitted or last reacted.
+         * Cleared by submitting a different goal.
+         */
+        default boolean isGoalUnreachable() {
+            return false;
+        }
+
         void setCanMine(boolean canMine);
     }
 
@@ -943,26 +1190,78 @@ public class PathingSchedular {
     }
 
     public static class BaritonePathingEngine implements PathingEngine {
+        // a submitted goal Baritone shows no reaction to (no rotation override, no WASD control) for this long in
+        // real time counts as unreachable: it is not resubmitted again until another goal is submitted
+        static final long NO_REACTION_MILLIS = 5000L;
+        // a goal Baritone dropped (idle, goal not reached) is resubmitted at most this often
+        static final long RESUBMIT_MILLIS = 250L;
         IPathGoal lastSumitGoal = null;
         boolean canMine = false;
         boolean storedValue;
         boolean started = false;
+        long submitMillis;
+        long lastReactionMillis;
 
         @Override
         public void tick() {}
+
+        /** Baritone steers the player: it overrides the move rotation or drives the movement keys. */
+        private static boolean isBaritoneReacting(BaritoneHooks hooks) {
+            if (mc.player == null) {
+                return false;
+            }
+            if (hooks.isBaritoneControllingMovement()) {
+                return true;
+            }
+            Rotation rotation = hooks.getBaritoneCurrentMoveRot(mc.player);
+            return rotation.yaw() != null || rotation.pitch() != null;
+        }
+
+        private void observeReaction(BaritoneHooks hooks, long now) {
+            if (lastSumitGoal != null && isBaritoneReacting(hooks)) {
+                lastReactionMillis = now;
+            }
+        }
 
         @Override
         public void sumitGoal(IPathGoal pos) {
             if (pos != null && pos.isInGoal(mc.player.position())) {
                 pos = null;
             }
+            BaritoneHooks hooks = BaritoneHooks.getInstance();
+            long now = System.currentTimeMillis();
             if (Objects.equals(pos, lastSumitGoal)) {
-                if ((pos != null) == BaritoneHooks.getInstance().isBaritoneGoalPathingActive()) {
-                    return;
+                if (pos == null) {
+                    if (!hooks.isBaritoneGoalPathingActive()) {
+                        return;
+                    }
+                } else {
+                    observeReaction(hooks, now);
+                    if (now - lastReactionMillis >= NO_REACTION_MILLIS) {
+                        // given up: no reaction for NO_REACTION_MILLIS since the submit / the last reaction
+                        return;
+                    }
+                    if (hooks.isBaritoneGoalPathingActive() || now - submitMillis < RESUBMIT_MILLIS) {
+                        return;
+                    }
                 }
+            } else {
+                // a new goal: the no-reaction time counts from its submit
+                lastReactionMillis = now;
             }
             lastSumitGoal = pos;
-            BaritoneHooks.getInstance().setBaritoneCurrentGoal(pos);
+            submitMillis = now;
+            hooks.setBaritoneCurrentGoal(pos);
+        }
+
+        @Override
+        public boolean isGoalUnreachable() {
+            if (lastSumitGoal == null) {
+                return false;
+            }
+            long now = System.currentTimeMillis();
+            observeReaction(BaritoneHooks.getInstance(), now);
+            return now - lastReactionMillis >= NO_REACTION_MILLIS;
         }
 
         @Override
@@ -996,7 +1295,14 @@ public class PathingSchedular {
 
         @Override
         public void setCanMine(boolean canMine) {
+            if (this.canMine == canMine) {
+                return;
+            }
             this.canMine = canMine;
+            if (started) {
+                ValueAccessor<Boolean> bl = BaritoneHooks.getInstance().getSetting("allowBreak");
+                bl.setValue(canMine);
+            }
         }
     }
 }

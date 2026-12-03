@@ -482,7 +482,7 @@ public final class VanillaGoldenAppleLootPredictor {
             stack.update(
                     DataComponents.SUSPICIOUS_STEW_EFFECTS,
                     SuspiciousStewEffects.EMPTY,
-                    new SuspiciousStewEffects.Entry(
+                    new net.minecraft.world.item.component.SuspiciousStewEffects.Entry(
                             nightVision ? MobEffects.NIGHT_VISION : MobEffects.BLINDNESS, duration),
                     SuspiciousStewEffects::withEffectAdded);
             count += random.nextInt(entry.maxCount() - entry.minCount() + 1);

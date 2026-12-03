@@ -32,6 +32,7 @@ import me.matl114.utils.config.ValueAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,6 +40,8 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 
@@ -149,7 +152,9 @@ public class SleepMode extends BaseModule {
 
     public void onGameRender(Event<GameRenderer> rendererEvent) {
         if (isScreenSleeping()) {
-            sleepingRenderTick(rendererEvent.context(), rendererEvent.getArgs(0));
+            if (sleepingRenderTick(rendererEvent.context(), rendererEvent.getArgs(0))) {
+                rendererEvent.cancel();
+            }
         }
     }
 
@@ -178,12 +183,14 @@ public class SleepMode extends BaseModule {
                 // sleeping = false;
                 sleepingLevel = s;
                 // 递归关闭全部sleepingScreen
-                //                while (mc.gui.screen() != null && mc.gui.screen() == sleepingScreenInstance){
+                //                while (mc.currentScreen != null && mc.currentScreen == sleepingScreenInstance){
                 //                    sleepingScreenInstance.close();
                 //                }
                 sleepingScreenInstance = null;
                 currentRenderingSleeping = null;
-                if (mc.gui.screen() instanceof SleepOverlay) mc.gui.setScreen(null);
+                if (mc.screen == null) {
+                    mc.setScreen(null);
+                }
             }
             return true;
         }
@@ -238,7 +245,7 @@ public class SleepMode extends BaseModule {
             if (sleepingScreenInstance != this) {
                 super.onClose();
             }
-            //            if(mc.gui.screen() == this){
+            //            if(mc.currentScreen == this){
             //                super.close();
             //                return;
             //            }
@@ -324,7 +331,7 @@ public class SleepMode extends BaseModule {
 
     private static interface SafeSleepingScreen extends SleepOverlay {
         // screen which implement this can keep even when player exit game, which means it does not need mc.player or
-        // mc.level or sth
+        // mc.world or sth
     }
     //
     public void setUpSleepingScreen(Component display) {
@@ -351,7 +358,7 @@ public class SleepMode extends BaseModule {
         } else {
             currentRenderingSleeping = null;
             // reset cursor and keybinds
-            if (mc.gui.screen() != null) {
+            if (mc.screen != null) {
                 mc.mouseHandler.releaseMouse();
                 KeyMapping.releaseAll();
             } else {
@@ -381,7 +388,7 @@ public class SleepMode extends BaseModule {
             // clear current  view
             RenderSystem.getDevice()
                     .createCommandEncoder()
-                    .clearDepthTexture(mc.gameRenderer.mainRenderTarget().getDepthTexture(), 1.0);
+                    .clearDepthTexture(mc.getMainRenderTarget().getDepthTexture(), 1.0);
             //            mc.getFramebuffer().clear(true);
             //            mc.getFramebuffer().endRead();
             //            mc.getFramebuffer().beginWrite(true);
@@ -399,16 +406,54 @@ public class SleepMode extends BaseModule {
     }
 
     public boolean sleepingRenderTick(GameRenderer gameRenderer, DeltaTracker tickCounter) {
-        if (!ensureSleepingScreen()) return false;
-        if (currentRenderingSleeping == null) setUpSleepingScreen(getDefaultDisplayText());
-        if (currentRenderingSleeping != null && mc.gui.screen() != currentRenderingSleeping) {
-            mc.gui.setScreen(currentRenderingSleeping);
+
+        if (ensureSleepingScreen()) {
+            if (currentRenderingSleeping != null) {
+                shouldFreshSleepScreen = true;
+                if (shouldFreshSleepScreen) {
+                    shouldFreshSleepScreen = false;
+                    mc.gameRenderer
+                            .getGlobalSettingsUniform()
+                            .update(
+                                    mc.getWindow().getWidth(),
+                                    mc.getWindow().getHeight(),
+                                    (Double) mc.options.glintStrength().get(),
+                                    mc.level == null ? 0L : mc.level.getGameTime(),
+                                    tickCounter,
+                                    mc.options.getMenuBackgroundBlurriness(),
+                                    mc.gameRenderer.getMainCamera().position(),
+                                    mc.options.textureFiltering().get() == TextureFilteringMethod.RGSS);
+
+                    int i = (int) (mc.mouseHandler.xpos()
+                            * (double) mc.getWindow().getGuiScaledWidth()
+                            / (double) mc.getWindow().getScreenWidth());
+                    int j = (int) (mc.mouseHandler.ypos()
+                            * (double) mc.getWindow().getGuiScaledHeight()
+                            / (double) mc.getWindow().getScreenHeight());
+
+                    RenderSystem.getDevice()
+                            .createCommandEncoder()
+                            .clearDepthTexture(mc.getMainRenderTarget().getDepthTexture(), 1.0);
+                    GuiGraphicsExtractor drawContext = new GuiGraphicsExtractor(mc, new GuiRenderState(), i, j);
+
+                    currentRenderingSleeping.extractRenderStateWithTooltipAndSubtitles(
+                            drawContext, i, j, tickCounter.getGameTimeDeltaTicks());
+                    mc.gameRenderer.guiRenderer.render(mc.gameRenderer.fogRenderer.getBuffer(FogRenderer.FogMode.NONE));
+                    drawContext.applyCursor(mc.getWindow());
+                    mc.gameRenderer.getSubmitNodeStorage().endFrame();
+                    mc.gameRenderer.getFeatureRenderDispatcher().endFrame();
+                    mc.gameRenderer.resourcePool.endFrame();
+                }
+            } else {
+                setUpSleepingScreen(getDefaultDisplayText());
+            }
+            return true;
         }
         return false;
     }
 
     public void interceptScreenSetup(Event<Screen> event) {
-        if (isScreenSleeping() && !(event.context instanceof SleepOverlay)) {
+        if (isScreenSleeping()) {
             event.cancel();
         }
     }
@@ -493,10 +538,10 @@ public class SleepMode extends BaseModule {
     }
 
     public void interceptSetScreen(Event<Screen> setScreen) {
-        if (!isScreenSleeping() && setScreen.context instanceof SleepOverlay) {
+        if (setScreen.context instanceof SleepOverlay) {
             setScreen.cancel();
             //
-            mc.gui.setScreen(null);
+            mc.setScreen(null);
         }
     }
 

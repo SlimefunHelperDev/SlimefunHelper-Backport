@@ -1,6 +1,7 @@
 package me.matl114.hacks.modules.interact;
 
 import java.util.*;
+import java.util.List;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
@@ -113,10 +114,11 @@ public class Scaffold extends BaseModule {
         }
         try {
             return InteractionTasks.handlePlaceMode(
-                    legalMode.get(),
-                    result,
-                    offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                    swingHand.get());
+                            legalMode.get(),
+                            result,
+                            offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                            swingHand.get())
+                    .isFinished();
         } finally {
             InteractionTasks.finishInteractGhostHand(legalMode.get(), callback);
         }

@@ -34,7 +34,6 @@ import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.RenderCollector;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
@@ -61,7 +60,6 @@ public class AutoSlab extends BaseModule {
     public final KeyBindRef hotkey = moduleEntry(autoPlate.addHotkey(), new MultiKeyBind(), autoPlate.addEnable())
             .build();
 
-    public List<Vec3i> blocksSeq = new ArrayList<>();
     public final EnumRef<LegalInteractMode> mode = builder(autoPlate.add("mode"), LegalInteractMode.class)
             .defaultValue(LegalInteractMode.NONE)
             .build();
@@ -76,12 +74,6 @@ public class AutoSlab extends BaseModule {
     public final IntRef mul = intBuilder(autoPlate.add("multiply"))
             .defaultValue(1)
             .validator(Configs.INT_POSITIVE)
-            .build();
-
-    public final DoubleRef range = doubleBuilder(autoPlate.add("interact-range"))
-            .defaultValue(5.0D)
-            .validator(Configs.doubleRange(0.0D, 100.0D))
-            .updateListener(s -> blocksSeq = MathUtils.create3DPointListAroundPlayer(s))
             .build();
 
     public final FlagRef slabOnly = flagBuilder(autoPlate.add("slab-only")).build();
@@ -211,9 +203,7 @@ public class AutoSlab extends BaseModule {
 
     public void refreshBlocks() {
         fillBlockPoses.clear();
-        BlockPos pos = mc.player.blockPosition();
-        for (var re : blocksSeq) {
-            BlockPos testPos = pos.offset(re);
+        for (var testPos : InteractExtra.INSTANCE.getCurrentBlocksAround(mc.player.position())) {
             BlockState testState = mc.level.getBlockState(testPos);
             if (testState.isAir() || testState.liquid() || testState.canBeReplaced()) {
                 if (WorldUtils.canEntitySpawnAt(mc.level, testPos, net.minecraft.world.entity.EntityTypes.CREEPER)) {
@@ -268,14 +258,17 @@ public class AutoSlab extends BaseModule {
                     if (!InteractionTasks.canHandleInteract(mode.get(), hitResult.val())) break;
                     if (InvExtra.INSTANCE.swapItemToHotbarCache(entry.index()) == null) break;
                     boolean completed = useBlockRotate.get()
-                            ? BlockRotate.INSTANCE.handleYawDeceivePlace(
-                                    mode.get(),
-                                    hitResult.val(),
-                                    InteractionHand.MAIN_HAND,
-                                    targetState,
-                                    swingHand.get())
+                            ? BlockRotate.INSTANCE
+                                    .handleYawDeceivePlace(
+                                            mode.get(),
+                                            hitResult.val(),
+                                            InteractionHand.MAIN_HAND,
+                                            targetState,
+                                            swingHand.get())
+                                    .isFinished()
                             : InteractionTasks.handlePlaceMode(
-                                    mode.get(), hitResult.val(), InteractionHand.MAIN_HAND, swingHand.get());
+                                            mode.get(), hitResult.val(), InteractionHand.MAIN_HAND, swingHand.get())
+                                    .isFinished();
                     cnt += 1;
                     if (!completed || cnt >= multiply) {
                         break;

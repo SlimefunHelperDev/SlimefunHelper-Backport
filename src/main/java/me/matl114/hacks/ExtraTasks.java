@@ -5,6 +5,7 @@ import me.matl114.hacks.api.ModuleGroup;
 import me.matl114.hacks.api.ModuleManager;
 import me.matl114.hacks.modules.HackModules;
 import me.matl114.hacks.modules.extra.*;
+import me.matl114.hacks.modules.extra.AutoLogout;
 
 public class ExtraTasks {
     public static void init() {}
@@ -73,6 +74,9 @@ public class ExtraTasks {
     private static NoSound noSound;
 
     @Getter
+    private static Timer timer;
+
+    @Getter
     public static FakePlayer fakePlayer;
 
     @Getter
@@ -101,6 +105,7 @@ public class ExtraTasks {
         eventNotify = new EventNotify().register(m);
         soundNotify = new SoundNotify().register(m);
         noSound = new NoSound().register(m);
+        timer = new Timer().register(m);
         fakePlayer = new FakePlayer().register(m);
         fakeLag = new FakeLag().register(m);
     }

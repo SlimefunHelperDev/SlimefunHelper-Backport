@@ -141,8 +141,12 @@ public class PlayerChat extends BaseModule {
                     mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(senderUuid);
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(List.of(
-                            Component.literal("玩家:" + (entry == null ? "未知" : VRecord.getName(entry.getProfile()))),
-                            Component.literal("玩家UUID:" + senderUuid))))
+                            Component.translatable(
+                                    "message.module.player-chat.hover.player",
+                                    entry == null
+                                            ? Component.translatable("message.module.player-chat.unknown")
+                                            : VRecord.getName(entry.getProfile())),
+                            Component.translatable("message.module.player-chat.hover.player-uuid", senderUuid))))
                     .withContent(content)
                     .withStyle(Style.EMPTY);
         }
@@ -150,8 +154,8 @@ public class PlayerChat extends BaseModule {
             ObjectContents content = new ObjectContents(
                     new PlayerSprite(ResolvableProfile.createUnresolved(playerName), false), Optional.empty());
             mutableBoolean.setTrue();
-            return builder -> builder.withHoverEvent(
-                            ChatUtils.getHoverShowText(List.of(Component.literal("玩家:" + playerName))))
+            return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(
+                            List.of(Component.translatable("message.module.player-chat.hover.player", playerName))))
                     .withContent(content)
                     .withStyle(Style.EMPTY);
         }

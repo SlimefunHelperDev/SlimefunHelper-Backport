@@ -4,6 +4,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import me.matl114.gui.basic.*;
 import me.matl114.gui.elements.*;
+import me.matl114.gui.elements.BoxElement;
+import me.matl114.gui.elements.RawTextElement;
 import me.matl114.hacks.utils.widgets.GuiColorSamplier;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;

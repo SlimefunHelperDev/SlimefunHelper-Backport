@@ -7,7 +7,6 @@ import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
-import me.matl114.utils.Debug;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.ClickEvent;
@@ -57,16 +56,14 @@ public class RenderExtra extends BaseModule {
                     sendPacket.id(), ServerboundResourcePackPacket.Action.DOWNLOADED));
             connection.send(new ServerboundResourcePackPacket(
                     sendPacket.id(), ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED));
-            Debug.chat(
-                    Component.literal("Successfully reject server resourcepack").withStyle(ChatFormatting.GREEN),
-                    sendPacket.id());
+            logI18N("message.module.render-extra.resource-pack-rejected", sendPacket.id());
             Style st = Style.EMPTY;
             try {
                 st = st.withClickEvent(new ClickEvent.OpenUrl(URI.create(sendPacket.url())));
             } catch (Exception e) {
             }
-            Debug.chat(
-                    Component.literal("Download url:").withStyle(ChatFormatting.GREEN),
+            logI18N(
+                    "message.module.render-extra.resource-pack-url",
                     Component.literal(sendPacket.url()).setStyle(st).withStyle(ChatFormatting.YELLOW));
             resourceEvent.cancel();
         }

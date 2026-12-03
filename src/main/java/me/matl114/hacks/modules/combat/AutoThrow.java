@@ -272,7 +272,7 @@ public class AutoThrow extends BaseModule {
         for (var re : keepPotions.get().set()) {
             var entry = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(re);
             var statusInstance = mc.player.getEffect(entry);
-            if (statusInstance == null || !statusInstance.isInfiniteDuration() && statusInstance.getDuration() <= 20) {
+            if (statusInstance == null || statusInstance.endsWithin(20)) {
                 onePotion.add(entry);
             }
         }

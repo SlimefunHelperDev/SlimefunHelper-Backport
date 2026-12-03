@@ -2,7 +2,7 @@ package me.matl114.hacks.modules.interact;
 
 import java.awt.*;
 import java.util.function.Consumer;
-import me.matl114.accessors.access.ClientPlayerAccess;
+import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.RenderListener;
@@ -129,13 +129,13 @@ public class NoInteract extends BaseModule {
     int lastStartRenderFailPlace = 0;
 
     public void onPreInteractBlock(Event<UseItemOnBlock> event) {
-        if (enable.get() && (!vanillaOnly.get() || InteractManager.INSTANCE.duringVanillaInput)) {
+        if (enable.get() && (!vanillaOnly.get() || InteractTweaks.INSTANCE.duringVanillaInput)) {
             InteractionHand hand = event.context.hand();
             ItemStack stack = mc.player.getItemInHand(hand);
             BlockHitResult hitResult = event.context.hitResult();
             if (autoDisableSameTickOffHand.get()
                     && hand == InteractionHand.OFF_HAND
-                    && InteractManager.INSTANCE.duringVanillaInput
+                    && InteractTweaks.INSTANCE.duringVanillaInput
                     && Tasks.getTick() == lastCancelMainHandVanillaInputTick) {
                 event.cancel();
                 event.context.actionResult(InteractionResult.TRY_WITH_EMPTY_HAND);
@@ -159,7 +159,7 @@ public class NoInteract extends BaseModule {
                                     .sneak(true)
                                     .sendPlayerSneakUpdatePacket()
                                     .applyInput(mc.player);
-                            ClientPlayerAccess.of(mc.player).setLastSneakFlag(true);
+                            ClientPlayerEntityAccess.of(mc.player).setLastSneakFlag(true);
 
                             return;
                         }
@@ -190,7 +190,7 @@ public class NoInteract extends BaseModule {
 
                     event.cancel();
                     event.context.actionResult(InteractionResult.TRY_WITH_EMPTY_HAND);
-                    if (InteractManager.INSTANCE.duringVanillaInput && hand == InteractionHand.MAIN_HAND) {
+                    if (InteractTweaks.INSTANCE.duringVanillaInput && hand == InteractionHand.MAIN_HAND) {
                         lastCancelMainHandVanillaInputTick = Tasks.getTick();
                     }
                 }

@@ -33,12 +33,10 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.item.BlockItem;
@@ -46,13 +44,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class AutoSurround extends BaseModule {
     public static AutoSurround INSTANCE;
@@ -351,15 +346,6 @@ public class AutoSurround extends BaseModule {
         return result;
     }
 
-    private boolean canCubePlace(LocalPlayer player, BlockPos pos, Set<EndCrystal> pendingRemove) {
-        BlockState state = Blocks.OBSIDIAN.defaultBlockState();
-        VoxelShape shape = state.getCollisionShape(mc.level, pos, CollisionContext.of(mc.player))
-                .move(pos.getX(), pos.getY(), pos.getZ());
-
-        return !CollisionUtil.hasAnyIntersects(
-                mc.level, (entity) -> entity instanceof EndCrystal end && pendingRemove.contains(end), shape);
-    }
-
     public boolean checkSurround() {
         if (onlyGround.get() && !mc.player.onGround() && !CollisionUtil.isEntitySupported(mc.player, 1.5D)) {
             return false;
@@ -382,7 +368,6 @@ public class AutoSurround extends BaseModule {
 
         int placeCnt = 0;
         Runnable invCallback = null;
-        Set<EndCrystal> pendingRemoval = new HashSet<>();
         boolean offhandOk = offhand.get();
         var resultPoses = getTargetingPos();
         Set<BlockPos> bbs = Set.of();
@@ -415,6 +400,7 @@ public class AutoSurround extends BaseModule {
         Set<BlockPos> orderedResultPoses = new LinkedHashSet<>(resultPoses.size() + fillMinePoses.size());
         orderedResultPoses.addAll(resultPoses);
         orderedResultPoses.addAll(fillMinePoses);
+        boolean attack = false;
         for (var test : orderedResultPoses) {
             BlockState state = mc.level.getBlockState(test);
             if ((state.isAir() || state.canBeReplaced())) {
@@ -434,16 +420,19 @@ public class AutoSurround extends BaseModule {
                 boolean canPlace = InteractUtils.canInteractAndPlace(mc.player, hitResult);
                 if (canPlace) {
                     if (autoAttackCrystals.get()) {
-                        mc.level
-                                .getEntities((Entity) null, MathUtils.getBlockBox(test), (e) -> e instanceof EndCrystal)
-                                .forEach(endCrystalEntity -> {
-                                    if (endCrystalEntity instanceof EndCrystal endCrystal
-                                            && CombatManager.INSTANCE.attackCrystal(endCrystalEntity)) {
-                                        pendingRemoval.add(endCrystal);
-                                    }
-                                });
+                        for (var entity : mc.level.getEntities(
+                                (net.minecraft.world.entity.Entity) null,
+                                MathUtils.getBlockBox(test),
+                                (e) -> e instanceof EndCrystal)) {
+                            if (entity instanceof EndCrystal endend) {
+                                attack = true;
+                                if (!CombatManager.INSTANCE.attackCrystal(endend)) {
+                                    break;
+                                }
+                            }
+                        }
                     }
-                    if (canCubePlace(mc.player, test, pendingRemoval)) {
+                    if (CombatManager.INSTANCE.canCubePlace(mc.player, test)) {
                         if (placeCnt == 0) {
                             var supply = supplyBlocks();
                             if (supply == null) {
@@ -457,10 +446,11 @@ public class AutoSurround extends BaseModule {
                             invCallback = InvExtra.INSTANCE.swapItemToHand(supply.index(), offhandOk, ghostHand.get());
                         }
                         boolean completed = InteractionTasks.handlePlaceMode(
-                                mode.get(),
-                                hitResult.val(),
-                                offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                                swingHand.get());
+                                        mode.get(),
+                                        hitResult.val(),
+                                        offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                                        swingHand.get())
+                                .isFinished();
                         placeCnt += 1;
                         if (!completed || placeCnt >= mul) {
                             break;
@@ -470,7 +460,10 @@ public class AutoSurround extends BaseModule {
             } else if (antiPacketMine.get()
                     && bbs.contains(test)
                     && mc.level
-                            .getEntities((Entity) null, new AABB(test), predicate -> !(predicate instanceof EndCrystal))
+                            .getEntities(
+                                    (net.minecraft.world.entity.Entity) null,
+                                    new AABB(test),
+                                    predicate -> !(predicate instanceof EndCrystal))
                             .isEmpty()) {
                 pendingMine.add(test);
             }
@@ -491,10 +484,11 @@ public class AutoSurround extends BaseModule {
                     invCallback = InvExtra.INSTANCE.swapItemToHand(supply.index(), offhandOk, ghostHand.get());
                 }
                 boolean completed = InteractionTasks.handlePlaceMode(
-                        mode.get(),
-                        selfHitResult,
-                        offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                        swingHand.get());
+                                mode.get(),
+                                selfHitResult,
+                                offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                                swingHand.get())
+                        .isFinished();
                 placeCnt += 1;
                 if (!completed || placeCnt >= mul) {
                     break;
@@ -504,7 +498,7 @@ public class AutoSurround extends BaseModule {
         if (invCallback != null) {
             InteractionTasks.finishInteractGhostHand(mode.get(), invCallback);
         }
-        return placeCnt > 0 || !pendingRemoval.isEmpty();
+        return placeCnt > 0 || attack;
     }
 
     public IndexEntry<ItemStack> supplyBlocks() {

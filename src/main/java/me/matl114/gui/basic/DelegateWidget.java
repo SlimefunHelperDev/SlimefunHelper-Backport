@@ -3,6 +3,7 @@ package me.matl114.gui.basic;
 import javax.annotation.Nullable;
 import lombok.Getter;
 import me.matl114.versioned.api.VDrawContext;
+import net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority;
 import net.minecraft.client.gui.screens.Screen;
 
 public class DelegateWidget extends DrawableWidget implements Draggable {

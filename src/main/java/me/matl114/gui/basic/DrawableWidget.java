@@ -3,16 +3,11 @@ package me.matl114.gui.basic;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import me.matl114.accessors.gui.ScreenAccess;
-import me.matl114.accessors.gui.TextFieldAccess;
-import me.matl114.gui.GenericScreen;
-import me.matl114.gui.WidgetUtils;
-import me.matl114.gui.interfaces.InputElement;
-import me.matl114.managers.input.KeyCode;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -61,8 +56,6 @@ public abstract class DrawableWidget
     private RenderHandler renderHandler;
     protected boolean currentMouseHighlighting;
     protected boolean interacting;
-    private static DrawableWidget inputing;
-    private static Screen inputingScreen;
 
     public RenderHandler getRenderHandler() {
         return this.renderHandler;
@@ -221,34 +214,6 @@ public abstract class DrawableWidget
 
     public void setFocused(boolean bl) {
         setSelected(bl);
-        syncTextInput();
-    }
-
-    private void syncTextInput() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (!(minecraft.gui.screen() instanceof GenericScreen)) {
-            return;
-        }
-        if (inputingScreen != minecraft.gui.screen()) {
-            inputing = null;
-            inputingScreen = minecraft.gui.screen();
-        }
-        DrawableWidget leaf = WidgetUtils.getFocusedWidget(this);
-        boolean acceptsText = leaf != null
-                && leaf.isSelected()
-                && (leaf instanceof ExecutableWidget executable && executable.getHandler() instanceof InputElement
-                        || leaf instanceof ContentDelegateWidget<?> delegate
-                                && delegate.getDelegate() instanceof TextFieldAccess);
-        DrawableWidget nextInputing = acceptsText ? this : null;
-        if (inputing != nextInputing) {
-            if (inputing != null) {
-                minecraft.onTextInputFocusChange(inputing, false);
-            }
-            inputing = nextInputing;
-            if (inputing != null) {
-                minecraft.onTextInputFocusChange(inputing, true);
-            }
-        }
     }
 
     // coord api
@@ -419,53 +384,30 @@ public abstract class DrawableWidget
     public static int THREAD_SAFE_MODIFIER_CACHE = 0;
     public static boolean THREAD_SAFE_DOUBLE_CLICK = false;
 
-    /** Translate SDL mouse buttons to the GLFW numbering used by our handlers. */
-    public static int legacyMouseButton(int button) {
-        return switch (button) {
-            case 1 -> 0; // left
-            case 2 -> 2; // middle
-            case 3 -> 1; // right
-            default -> button - 1;
-        };
-    }
-
-    public static int nativeMouseButton(int button) {
-        return switch (button) {
-            case 0 -> 1; // left
-            case 1 -> 3; // right
-            case 2 -> 2; // middle
-            default -> button + 1;
-        };
-    }
-
     public final boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
         THREAD_SAFE_DOUBLE_CLICK = doubled;
-        boolean handled = this.onMouseClicked(click.x(), click.y(), legacyMouseButton(click.button()));
-        if (handled) {
-            syncTextInput();
-        }
-        return handled;
+        return this.onMouseClicked(click.x(), click.y(), click.button());
     }
 
     public final boolean mouseReleased(MouseButtonEvent click) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseReleased(click.x(), click.y(), legacyMouseButton(click.button()));
+        return this.onMouseReleased(click.x(), click.y(), click.button());
     }
 
     public final boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseDragged(click.x(), click.y(), legacyMouseButton(click.button()), offsetX, offsetY);
+        return this.onMouseDragged(click.x(), click.y(), click.button(), offsetX, offsetY);
     }
 
     public final boolean keyPressed(KeyEvent input) {
         THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyPressed(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
+        return this.onKeyPressed(input.key(), input.scancode(), input.modifiers());
     }
 
     public final boolean keyReleased(KeyEvent input) {
         THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyReleased(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
+        return this.onKeyReleased(input.key(), input.scancode(), input.modifiers());
     }
 
     public final boolean charTyped(CharacterEvent input) {

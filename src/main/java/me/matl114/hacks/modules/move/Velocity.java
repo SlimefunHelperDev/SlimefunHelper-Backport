@@ -1,7 +1,6 @@
 package me.matl114.hacks.modules.move;
 
 import java.util.Objects;
-import me.matl114.accessors.access.ClientPlayerAccess;
 import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
@@ -261,7 +260,7 @@ public class Velocity extends BaseModule {
         markForCancelVelocity();
         flagLegacy = true;
         // who 'd fuck write this shit?
-        //        mc.getConnection()
+        //        mc.getNetworkHandler()
         //                .sendPacket(VPacket.newLookAndOnGround(
         //                        mc.player.getYaw(),
         //                        mc.player.getPitch(),
@@ -316,7 +315,7 @@ public class Velocity extends BaseModule {
                     mc.player.setOnGround(true);
                     PlayerInputManager.INSTANCE.addSprintModifier(0, false, 0);
                 } else {
-                    ClientPlayerAccess.of(mc.player).resyncPos();
+                    ClientPlayerEntityAccess.of(mc.player).resyncPos();
                     mc.player.setOnGround(true);
                 }
                 // FloatingUtils.INSTANCE.setGrimFloatingTick(true);

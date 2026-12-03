@@ -224,7 +224,7 @@ public class ElytraGrimAccelerate extends BaseModule implements LegalMovementMan
             storedPacket = null;
         }
         if (storedPacket != null) {
-            // mc.getConnection().sendPacket(new TeleportConfirmC2SPacket(-rand.nextInt(0, Integer.MAX_VALUE - 1)));
+            // mc.getNetworkHandler().sendPacket(new TeleportConfirmC2SPacket(-rand.nextInt(0, Integer.MAX_VALUE - 1)));
             mc.getConnection().send(storedPacket);
             lastSendMoveAndWaitSetBackTick = Tasks.getTick();
             storedPacket = null;

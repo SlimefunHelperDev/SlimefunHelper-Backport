@@ -3,18 +3,14 @@ package me.matl114.hooks.mixin.baritone;
 import baritone.api.utils.BetterBlockPos;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.UnpackedSegment;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.UnaryOperator;
-import me.matl114.hacks.modules.survival.BaritoneFix;
 import me.matl114.hooks.BaritoneHooks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,24 +30,8 @@ public abstract class ElytraBehaviourPathManagerMixin {
             remap = false)
     protected abstract void a(UnpackedSegment unpackedSegment);
 
-    @WrapOperation(
-            method = {"b()V", "Lbaritone/process/elytra/ElytraBehavior$PathManager;pathfindAroundObstacles()V"},
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lbaritone/process/elytra/ElytraBehavior;a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Z)Z",
-                            ordinal = 2),
-            require = 0)
-    private boolean b(ElytraBehavior instance, Vec3 start, Vec3 to, boolean b, Operation<Boolean> original) {
-        if (!b && BaritoneFix.INSTANCE.baritoneExperimental1.get()) {
-            if (to.y < BaritoneFix.INSTANCE.baritoneExperimentHeight.get()) {
-                return false;
-            }
-        }
-        return original.call(instance, start, to, b);
-    }
-
+    // TODO(Ravel): target method path0 with the signature not found
+    // TODO(Ravel): target method path0 with the signature not found
     @Inject(
             method =
                     "Lbaritone/process/elytra/ElytraBehavior$PathManager;path0(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Ljava/util/function/UnaryOperator;)Ljava/util/concurrent/CompletableFuture;",
@@ -80,6 +60,8 @@ public abstract class ElytraBehaviourPathManagerMixin {
         }
     }
 
+    // TODO(Ravel): target method a with the signature not found
+    // TODO(Ravel): target method a with the signature not found
     @Inject(
             method =
                     "Lbaritone/process/elytra/ElytraBehavior$PathManager;a(Lbaritone/api/utils/BetterBlockPos;Lbaritone/api/utils/BetterBlockPos;Ljava/util/function/UnaryOperator;)Ljava/util/concurrent/CompletableFuture;",
@@ -108,6 +90,8 @@ public abstract class ElytraBehaviourPathManagerMixin {
         }
     }
 
+    // TODO(Ravel): target method setPath with the signature not found
+    // TODO(Ravel): target method setPath with the signature not found
     @ModifyArg(
             method = {
                 "a(Lbaritone/process/elytra/UnpackedSegment;)V",
@@ -122,6 +106,8 @@ public abstract class ElytraBehaviourPathManagerMixin {
         return list;
     }
 
+    // TODO(Ravel): target method clear with the signature not found
+    // TODO(Ravel): target method clear with the signature not found
     @Inject(
             method = {"a()V", "Lbaritone/process/elytra/ElytraBehavior$PathManager;clear()V"},
             at = @At("HEAD"),

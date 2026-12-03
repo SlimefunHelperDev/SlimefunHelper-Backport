@@ -591,7 +591,7 @@ public class PearlBot extends BaseModule {
             return;
         }
 
-        Entity loadedPearl = task.world.getEntities().get(task.pearlUuid);
+        Entity loadedPearl = task.world.getEntity(task.pearlUuid);
         if (loadedPearl instanceof ThrownEnderpearl currentPearl) {
             task.setPearl(currentPearl);
         }
@@ -642,8 +642,9 @@ public class PearlBot extends BaseModule {
                     && SequencedActionManager.INSTANCE.isWaitingBlockResponse(task.upperBlockPos)) {
                 return;
             }
-            boolean actionStarted =
-                    task.placeBlock ? placeBlockAtTarget(task) : Interact.INSTANCE.interactBlock(task.upperBlockPos);
+            boolean actionStarted = task.placeBlock
+                    ? placeBlockAtTarget(task)
+                    : Interact.INSTANCE.interactBlock(task.upperBlockPos).isSuccess();
             if (actionStarted) {
                 task.interactionTick = Tasks.getTick();
             }

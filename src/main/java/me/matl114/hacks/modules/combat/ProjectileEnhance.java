@@ -7,6 +7,7 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.EventContainer;
 import me.matl114.hacks.CombatTasks;
+import me.matl114.hacks.InvTasks;
 import me.matl114.hacks.MovTasks;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
@@ -18,10 +19,8 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.Tasks;
 import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
-import me.matl114.utils.Debug;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.ItemStackUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -112,19 +111,19 @@ public class ProjectileEnhance extends BaseModule {
                 && tridentDupe.get()
                 && mc.player.getMainHandItem().getItem() instanceof TridentItem trident) {
             // dupe trident
+            var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
             mc.gameMode.handleContainerInput(
-                    mc.player.containerMenu.containerId,
-                    3,
-                    InventoryUtils.getSelectedSlot(),
-                    ContainerInput.SWAP,
-                    mc.player);
+                    handler.containerId, 3, InventoryUtils.getSelectedSlot(), ContainerInput.SWAP, mc.player);
             Tasks.scheduleDelayed(
-                    () -> mc.gameMode.handleContainerInput(
-                            mc.player.containerMenu.containerId,
-                            3,
-                            InventoryUtils.getSelectedSlot(),
-                            ContainerInput.SWAP,
-                            mc.player),
+                    () -> {
+                        var currentHandler = InvTasks.getCurrentServerScreenHandler(mc.player);
+                        mc.gameMode.handleContainerInput(
+                                currentHandler.containerId,
+                                3,
+                                InventoryUtils.getSelectedSlot(),
+                                ContainerInput.SWAP,
+                                mc.player);
+                    },
                     1);
         }
     }
@@ -172,10 +171,14 @@ public class ProjectileEnhance extends BaseModule {
                     if (makeReaim) {
                         Entity target = CombatTasks.getTargetSelector().searchAimableEntity(false);
                         if (target != null) {
-                            Debug.chat(Component.literal("[Proj Aim] Aim at %s"
-                                            .formatted(target instanceof Player player ? "player " : "entity "))
-                                    .append(EntityUtils.getEntityDisplayable(target))
-                                    .withStyle(ChatFormatting.GREEN));
+                            logI18NSub(
+                                    "Proj Aim",
+                                    "message.module.projectile-enhance.aim-at",
+                                    Component.translatable(
+                                            target instanceof Player
+                                                    ? "message.module.target-kind.player"
+                                                    : "message.module.target-kind.entity"),
+                                    EntityUtils.getEntityDisplayable(target));
 
                             Vec3 facing = CombatTasks.getPositionPredict()
                                     .predictAimPositionForEntity(target, velocity)
@@ -185,14 +188,14 @@ public class ProjectileEnhance extends BaseModule {
                                     || Float.isInfinite(redirectTarget.x)
                                     || Float.isNaN(redirectTarget.y)
                                     || Float.isInfinite(redirectTarget.y)) {
-                                Debug.chat("[Proj Aim] Proj failed to reach the target");
+                                logI18NSub("Proj Aim", "message.module.projectile-enhance.failed-to-reach-target");
                             } else {
                                 // recreate packet to en, do something
                                 packet = new ServerboundUseItemPacket(
                                         hand, packet.sequence(), redirectTarget.y, redirectTarget.x);
                             }
                         } else {
-                            Debug.chat(Component.literal("[Proj Aim] Target absent"));
+                            logI18NSub("Proj Aim", "message.module.projectile-enhance.target-absent");
                         }
                     }
                 }
@@ -285,9 +288,10 @@ public class ProjectileEnhance extends BaseModule {
                                 List<Vec3> tpSequence = MovTasks.generateTpSequence(
                                         currentPlayerPos, currentPlayerPos.add(finalMove), false, 161, true);
                                 if (!tpSequence.isEmpty()) {
-                                    Debug.chat(Component.literal("[Proj TP] Projectile Velocity Simulate %.2f"
-                                                    .formatted(finalMove.length()))
-                                            .withStyle(ChatFormatting.GREEN));
+                                    logI18NSub(
+                                            "Proj TP",
+                                            "message.module.projectile-enhance.velocity-simulate",
+                                            finalMove.length());
                                     List<MovTasks.MovInfo> movements = new ArrayList<>();
                                     int size = tpSequence.size();
                                     for (int i = 0; i < size; ++i) {
@@ -307,7 +311,7 @@ public class ProjectileEnhance extends BaseModule {
 
                                 // send packets to simulate movements
                             }
-                            Debug.chat(Component.literal("[Proj TP] Projectile Velocity fail to simulate"));
+                            logI18NSub("Proj TP", "message.module.projectile-enhance.velocity-failed-to-simulate");
                         }
                     }
                 }

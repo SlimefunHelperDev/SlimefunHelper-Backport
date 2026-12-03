@@ -152,7 +152,7 @@ public class AutoCity extends BaseModule {
                 .sorted(Comparator.comparingInt(Vec3i::getY))
                 .toList());
 
-        Comparator<BlockPos> blockPosComparator = Comparator.comparingInt((BlockPos v) -> v.getY())
+        Comparator<BlockPos> blockPosComparator = Comparator.comparingInt((BlockPos p) -> p.getY())
                 .thenComparing(Comparator.comparingInt(this::countAirNeighbors).reversed())
                 .thenComparingDouble(v -> v.distSqr(targetEntityPos))
                 .thenComparingDouble(v -> MathUtils.getBlockBox(v).distanceToSqr(pos));
