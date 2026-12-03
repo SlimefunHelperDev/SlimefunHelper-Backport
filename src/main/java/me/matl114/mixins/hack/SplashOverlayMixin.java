@@ -35,8 +35,8 @@ public abstract class SplashOverlayMixin {
             CallbackInfo ci,
             @Local(ordinal = 3) float alpha) {
         if (RenderTasks.getCustomOverlay().enable.get()) {
-            ResourceLocation identifier = ResourceLocation.tryParse(
-                    RenderTasks.getCustomOverlay().texturePath.get());
+            ResourceLocation identifier =
+                    RenderTasks.getCustomOverlay().texturePath.get().id();
             int i = context.guiWidth();
             int j = context.guiHeight();
             int color = RenderTasks.getCustomOverlay().color.get();

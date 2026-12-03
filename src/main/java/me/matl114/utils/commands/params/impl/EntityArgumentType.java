@@ -181,7 +181,7 @@ public class EntityArgumentType extends AbstractArgumentType<EntitySelector> imp
         if (mc.level == null) {
             return List.of();
         }
-        Entity entity = mc.level.getEntities().get(uuid);
+        Entity entity = mc.level.getEntity(uuid);
         return entity == null ? List.of() : List.of(entity);
     }
 

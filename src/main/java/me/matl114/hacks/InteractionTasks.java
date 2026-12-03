@@ -6,6 +6,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import javax.annotation.Nonnull;
 import lombok.Getter;
+import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.UseItemOnBlock;
 import me.matl114.hacks.api.ModuleGroup;
@@ -21,6 +22,7 @@ import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.InteractUtils;
 import me.matl114.hacks.utils.RaycastUtils;
 import me.matl114.hacks.utils.enums.LegalInteractMode;
+import me.matl114.hacks.utils.player.InteractResult;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.*;
@@ -32,6 +34,7 @@ import net.minecraft.core.FrontAndTop;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -47,6 +50,7 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CreakingHeartBlock;
@@ -71,6 +75,7 @@ import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.TripWireHookBlock;
 import net.minecraft.world.level.block.VineBlock;
@@ -86,6 +91,7 @@ import net.minecraft.world.level.block.state.properties.BellAttachType;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -143,7 +149,7 @@ public class InteractionTasks {
             mc.player.setYRot(storePY.y);
             return actionResult.consumesAction();
         } else {
-            LegacySnapRotManager.INSTANCE.snapAt(pitch, yaw, false);
+            LegacySnapRotManager.INSTANCE.snapAt(pitch, yaw, true);
             return false;
         }
     }
@@ -162,19 +168,22 @@ public class InteractionTasks {
         }
     }
 
-    public static void interactEntity(Player player, Entity entity, InteractionHand hand, boolean swing) {
+    public static void interactEntity(Player player, Entity entity, boolean swing) {
         InteractionResult result = mc.gameMode.interactAt(
-                mc.player, entity, RaycastUtils.createRealHitResult(entity, player.getEyePosition()), hand);
+                mc.player,
+                entity,
+                RaycastUtils.createRealHitResult(entity, player.getEyePosition()),
+                InteractionHand.MAIN_HAND);
         if (!result.consumesAction()) {
-            result = mc.gameMode.interact(player, entity, hand);
+            result = mc.gameMode.interact(player, entity, InteractionHand.MAIN_HAND);
         }
         if (swing) {
-            InteractUtils.swingHandIfSuccess(result, hand);
+            InteractUtils.swingHandIfSuccess(result, InteractionHand.MAIN_HAND);
         }
     }
 
-    public static void addPostRotationCorrectTask(BlockPos pos, Runnable callback) {
-        RotationManager.INSTANCE.request(
+    public static boolean addPostRotationCorrectTask(BlockPos pos, Runnable callback) {
+        return RotationManager.INSTANCE.request(
                 RotationManager.ofBlock(() -> pos).applyMoveFix(true).postTickTask(callback));
     }
 
@@ -186,7 +195,7 @@ public class InteractionTasks {
         return InteractExtra.INSTANCE.getRaycast(playerPos, pos);
     }
 
-    public static boolean handlePlaceMode(LegalInteractMode mode, BlockHitResult result, InteractionHand hand) {
+    public static InteractResult handlePlaceMode(LegalInteractMode mode, BlockHitResult result, InteractionHand hand) {
         return handlePlaceMode(mode, result, hand, true);
     }
 
@@ -196,8 +205,7 @@ public class InteractionTasks {
         }
         return switch (mode) {
             case LEGACY_SLIENT_ROT, NONE -> true;
-            case DELAY_MOVEMENT -> !RotationManager.INSTANCE.isOccupied();
-            case MOVEMENT_POST -> false;
+            case DELAY_MOVEMENT, MOVEMENT_POST -> !RotationManager.INSTANCE.isOccupied();
         };
     }
 
@@ -210,7 +218,7 @@ public class InteractionTasks {
                 InteractExtra.INSTANCE.getBlockReachDistance());
     }
 
-    public static boolean handlePlaceMode(
+    public static InteractResult handlePlaceMode(
             LegalInteractMode mode, BlockHitResult result, InteractionHand hand, boolean swingHand) {
         boolean directlyHit = canDirectHit(result);
         switch (mode) {
@@ -218,22 +226,24 @@ public class InteractionTasks {
                 if (!directlyHit) {
                     if (!RotationManager.INSTANCE.request(
                             RotationManager.ofBlock(result::getBlockPos).applyMoveFix(true))) {
-                        return false;
+                        return InteractResult.ROTATION_CONFLICT;
                     }
                     RotationManager.INSTANCE.startQueuePacket();
                 }
                 InteractionTasks.interactBlock(hand, result, swingHand);
-                return true;
+                return InteractResult.SUCCESS;
             }
             case MOVEMENT_POST -> {
                 if (!directlyHit) {
-                    InteractionTasks.addPostRotationCorrectTask(result.getBlockPos(), () -> {
+                    if (!InteractionTasks.addPostRotationCorrectTask(result.getBlockPos(), () -> {
                         InteractionTasks.interactBlock(hand, result, swingHand);
-                    });
-                    return false;
+                    })) {
+                        return InteractResult.ROTATION_CONFLICT;
+                    }
+                    return InteractResult.PENDING_SUCCESS;
                 } else {
                     InteractionTasks.interactBlock(hand, result, swingHand);
-                    return true;
+                    return InteractResult.SUCCESS;
                 }
             }
             case LEGACY_SLIENT_ROT -> {
@@ -242,11 +252,11 @@ public class InteractionTasks {
                     LegacySnapRotManager.INSTANCE.snapAt(rotation.x, rotation.y, false);
                 }
                 InteractionTasks.interactBlock(hand, result, swingHand);
-                return true;
+                return InteractResult.SUCCESS;
             }
             case NONE -> {
                 InteractionTasks.interactBlock(hand, result, swingHand);
-                return true;
+                return InteractResult.SUCCESS;
             }
         }
         throw new IllegalStateException("Unhandled interaction mode: " + mode);
@@ -734,6 +744,23 @@ public class InteractionTasks {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof WallHangingSignBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
+        } else if (block instanceof StandingSignBlock) {
+            stateFilter = hit -> hit.getBlockPos().equals(placeTargetBlock) || hit.getDirection() == Direction.UP;
+        } else if (block instanceof CeilingHangingSignBlock) {
+            boolean targetAttached = targetState.getValue(CeilingHangingSignBlock.ATTACHED);
+            float targetYaw = Mth.wrapDegrees(
+                    RotationSegment.convertToDegrees(targetState.getValue(CeilingHangingSignBlock.ROTATION)) - 180.0F);
+            boolean attachedWithoutSneak = predictHangingSignAttached(placeTargetBlock, targetYaw, false);
+            Predicate<BlockHitResult> sideFilter =
+                    hit -> hit.getBlockPos().equals(placeTargetBlock) || hit.getDirection() == Direction.DOWN;
+            if (targetAttached) {
+                stateFilter = sideFilter;
+                forceSneak = !attachedWithoutSneak;
+            } else if (attachedWithoutSneak) {
+                stateFilter = hit -> false;
+            } else {
+                stateFilter = hit -> !mc.player.isSecondaryUseActive() && sideFilter.test(hit);
+            }
         } else if (block instanceof WallBannerBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof VineBlock) {
@@ -868,6 +895,29 @@ public class InteractionTasks {
                     }
                     return null;
                 });
+    }
+
+    private static boolean predictHangingSignAttached(BlockPos pos, float yaw, boolean sneaking) {
+        BlockPos abovePos = pos.above();
+        BlockState aboveState = mc.level.getBlockState(abovePos);
+        Direction direction = Direction.fromYRot(yaw);
+        boolean attached =
+                !Block.isFaceFull(aboveState.getCollisionShape(mc.level, abovePos), Direction.DOWN) || sneaking;
+        if (aboveState.is(BlockTags.ALL_HANGING_SIGNS) && !sneaking) {
+            if (aboveState.hasProperty(WallHangingSignBlock.FACING)) {
+                Direction facing = aboveState.getValue(WallHangingSignBlock.FACING);
+                if (facing.getAxis().test(direction)) {
+                    attached = false;
+                }
+            } else if (aboveState.hasProperty(CeilingHangingSignBlock.ROTATION)) {
+                Optional<Direction> aboveDirection =
+                        RotationSegment.convertToDirection(aboveState.getValue(CeilingHangingSignBlock.ROTATION));
+                if (aboveDirection.isPresent() && aboveDirection.get().getAxis().test(direction)) {
+                    attached = false;
+                }
+            }
+        }
+        return attached;
     }
 
     private static FlagEntry<BlockHitResult> createPlacementHitResult(
@@ -1628,7 +1678,8 @@ public class InteractionTasks {
     private static Entity lastInteractEntity = null;
     private static int lastInteractTimestamp = -1;
 
-    private static void listenInteractEntityPacket(ServerboundInteractPacket packet) {
+    private static void listenInteractEntityPacket(Event<ServerboundInteractPacket> packetEvent) {
+        var packet = packetEvent.context;
         if (((Enum) packet.action.getType()).name().equals("INTERACT")) {
             lastInteractEntity = mc.level.getEntity(packet.entityId);
             lastInteractTimestamp = Tasks.getTick();
@@ -1726,7 +1777,7 @@ public class InteractionTasks {
     private static AutoUse autoUse;
 
     @Getter
-    private static InteractManager interactManager;
+    private static InteractTweaks interactTweaks;
 
     private static void initModules(ModuleManager m) {
         interactExtra = new InteractExtra().register(m);
@@ -1747,13 +1798,14 @@ public class InteractionTasks {
         autoRide = new AutoRide().register(m);
         autoEat = new AutoEat().register(m);
         autoUse = new AutoUse().register(m);
-        interactManager = new InteractManager().register(m);
+        interactTweaks = new InteractTweaks().register(m);
     }
 
     static {
         moduleManager.registerFactories(InteractionTasks::initModules);
         HackModules.registerModuleGroup(moduleManager);
-        Listener.registerSinglePacketListener(
-                ServerboundInteractPacket.class, InteractionTasks::listenInteractEntityPacket);
+        Listener.getPacketPoint()
+                .getChannel(ServerboundInteractPacket.class)
+                .registerHandler(InteractionTasks::listenInteractEntityPacket);
     }
 }

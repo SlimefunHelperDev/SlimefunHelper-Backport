@@ -47,7 +47,6 @@ import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.RenderCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -90,12 +89,6 @@ public class CrystalAura extends BaseModule {
     public final IntRef range = intBuilder(root.add("range"))
             .defaultValue(10)
             .validator(Configs.INT_NONNEGATIVE)
-            .build();
-    private List<Vec3i> interactRangeBlocks = new ArrayList<>();
-    public final DoubleRef interactRange = doubleBuilder(root.add("interact-range"))
-            .defaultValue(4.5)
-            .validator(Configs.doubleRange(0.0D, 100.0D))
-            .updateListener(s -> interactRangeBlocks = MathUtils.create3DPointListAroundPlayer(s))
             .build();
 
     public final IntRef delay = intBuilder(root.add("delay"))
@@ -539,7 +532,7 @@ public class CrystalAura extends BaseModule {
         List<EndCrystal> currentInAttackRange = findAttackableCrystals();
         BlockPos currentPlayerPos = mc.player.blockPosition();
         double collisionDamage = -1.0D;
-        List<BlockPos> searchBlockPos = interactRangeBlocks.stream()
+        List<BlockPos> searchBlockPos = InteractExtra.INSTANCE.getBlocksAround().stream()
                 .map(currentPlayerPos::offset)
                 .filter(s -> InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), s))
                 .filter(this::isBasePlacedCrystalInAttackRange)
@@ -1130,10 +1123,11 @@ public class CrystalAura extends BaseModule {
             Runnable restore = InvExtra.INSTANCE.swapItemToHand(entry.index(), offhand.get(), ghostHand.get());
             if (restore == null) return false;
             boolean placed = InteractionTasks.handlePlaceMode(
-                    placeMode,
-                    hit,
-                    offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                    swingHand.get());
+                            placeMode,
+                            hit,
+                            offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                            swingHand.get())
+                    .isFinished();
             InteractionTasks.finishInteractGhostHand(placeMode, restore);
             if (placed && QueueMine.INSTANCE != null) QueueMine.INSTANCE.sumitMine(pos);
             return placed;
@@ -1263,10 +1257,11 @@ public class CrystalAura extends BaseModule {
             return false;
         }
         boolean completed = InteractionTasks.handlePlaceMode(
-                mode.get(),
-                hitResult,
-                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                swingHand.get());
+                        mode.get(),
+                        hitResult,
+                        offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                        swingHand.get())
+                .isFinished();
         if (!completed) {
             InteractionTasks.finishInteractGhostHand(mode.get(), callback);
             return false;
@@ -1292,10 +1287,11 @@ public class CrystalAura extends BaseModule {
             return false;
         }
         boolean completed = InteractionTasks.handlePlaceMode(
-                mode.get(),
-                autoBase.basePlaceResult(),
-                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                swingHand.get());
+                        mode.get(),
+                        autoBase.basePlaceResult(),
+                        offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                        swingHand.get())
+                .isFinished();
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         if (completed
                 && zeroTickBase.get()
@@ -1511,10 +1507,11 @@ public class CrystalAura extends BaseModule {
         }
         mc.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         boolean completed = InteractionTasks.handlePlaceMode(
-                mode.get(),
-                hitResult,
-                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                swingHand.get());
+                        mode.get(),
+                        hitResult,
+                        offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                        swingHand.get())
+                .isFinished();
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         if (completed) {
             trackedGlasses.put(pos, Tasks.getTick());

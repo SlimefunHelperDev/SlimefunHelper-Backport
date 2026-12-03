@@ -23,7 +23,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.contents.PlainTextContents;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 public class PlayerChat extends BaseModule {
@@ -137,17 +136,21 @@ public class PlayerChat extends BaseModule {
                     mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(senderUuid);
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(List.of(
-                            Component.literal("玩家:" + (entry == null ? "未知" : VRecord.getName(entry.getProfile()))),
-                            Component.literal("玩家UUID:" + senderUuid))))
-                    .withContent(PlainTextContents.create(
-                            entry == null ? "\u672a\u77e5" : VRecord.getName(entry.getProfile())))
+                            Component.translatable(
+                                    "message.module.player-chat.hover.player",
+                                    entry == null
+                                            ? Component.translatable("message.module.player-chat.unknown")
+                                            : VRecord.getName(entry.getProfile())),
+                            Component.translatable("message.module.player-chat.hover.player-uuid", senderUuid))))
+                    .withContent(net.minecraft.network.chat.contents.PlainTextContents.create(
+                            entry == null ? "未知" : VRecord.getName(entry.getProfile())))
                     .withStyle(Style.EMPTY);
         }
         if (playerName != null && pattern.matcher(playerName).matches()) {
             mutableBoolean.setTrue();
-            return builder -> builder.withHoverEvent(
-                            ChatUtils.getHoverShowText(List.of(Component.literal("玩家:" + playerName))))
-                    .withContent(PlainTextContents.create(playerName))
+            return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(
+                            List.of(Component.translatable("message.module.player-chat.hover.player", playerName))))
+                    .withContent(net.minecraft.network.chat.contents.PlainTextContents.create(playerName))
                     .withStyle(Style.EMPTY);
         }
         return null;

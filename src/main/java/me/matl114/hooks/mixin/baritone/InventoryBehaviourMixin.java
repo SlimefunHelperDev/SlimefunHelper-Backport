@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Environment(EnvType.CLIENT)
 @Mixin(InventoryBehavior.class)
 public abstract class InventoryBehaviourMixin {
+    // TODO(Ravel): target method throwaway with the signature not found
+    // TODO(Ravel): target method throwaway with the signature not found
     @ModifyExpressionValue(
             method = "a(ZLjava/util/function/Predicate;)Z",
             at = @At(value = "FIELD", target = "Lbaritone/api/Settings$Setting;value:Ljava/lang/Object;"),

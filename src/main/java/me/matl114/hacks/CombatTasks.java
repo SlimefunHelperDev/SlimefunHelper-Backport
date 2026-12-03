@@ -14,7 +14,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec2;
@@ -55,11 +54,6 @@ public class CombatTasks {
     @ApiMethod
     public static List<Entity> getBowAimableEntitiesForPlayer() {
         return getTargetSelector().getAimableEntities(true);
-    }
-
-    @ApiMethod
-    public static boolean attackEntity(Player player, Entity target) {
-        return attack.attackEntity(target);
     }
 
     // todo add Auto crystal

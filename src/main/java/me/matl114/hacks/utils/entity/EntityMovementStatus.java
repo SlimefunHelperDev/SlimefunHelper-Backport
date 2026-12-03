@@ -1,5 +1,6 @@
 package me.matl114.hacks.utils.entity;
 
+import me.matl114.accessors.hacks.PlayerInternalAccess;
 import me.matl114.hacks.modules.combat.CombatExtra;
 import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.hacks.utils.EntityUtils;
@@ -137,7 +138,7 @@ public class EntityMovementStatus<T extends Entity> implements Cloneable {
         }
 
         if (entity instanceof Player player && pos.equals(entity.position())) {
-            movement = player.maybeBackOffFromEdge(movement, MoverType.SELF);
+            movement = ((PlayerInternalAccess) player).invokeMaybeBackOffFromEdge(movement, MoverType.SELF);
         }
         AABB box = entity.getBoundingBox().move(pos.subtract(entity.position()));
         Vec3 adjusted = entity.noPhysics

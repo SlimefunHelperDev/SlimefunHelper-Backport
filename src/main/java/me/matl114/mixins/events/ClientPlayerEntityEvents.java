@@ -342,13 +342,4 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
             }
         }
     }
-
-    @Inject(method = "closeContainer", at = @At("HEAD"), cancellable = true)
-    private void onCloseHandledScreen(CallbackInfo ci) {
-        if (checkClientPlayer()) {
-            if (!Listener.getPlayerCloseHandledScreen().fireEvent(null)) {
-                ci.cancel();
-            }
-        }
-    }
 }

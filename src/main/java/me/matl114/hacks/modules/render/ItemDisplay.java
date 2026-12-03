@@ -21,7 +21,6 @@ import me.matl114.gui.presets.single.RegistryDisplays;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.hacks.modules.models.NewStyleModel;
-import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.managers.Configs;
 import me.matl114.managers.Tasks;
 import me.matl114.managers.config.ConfigEnum;
@@ -43,6 +42,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -50,10 +50,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.SpawnerBlock;
 
 public class ItemDisplay extends BaseModule {
     public final ModulePath modelConfig =
@@ -271,13 +273,52 @@ public class ItemDisplay extends BaseModule {
     public void onContainerSpawner(Event<List<GuiModel>> event) {
         if (infoDisplay.get()) {
             ItemStack stack = event.getArgs(0);
-            EntityType<?> typed = EntityUtils.getStoredEntityType(stack);
+            EntityType<?> typed = getStoredEntityType(stack);
             if (typed != null) {
                 ItemStack render = getRenderingEntityContent(typed);
                 if (render != null) {
                     event.context().add(GuiModel.of(render));
                 }
             }
+        }
+    }
+
+    public static EntityType<?> getStoredEntityType(ItemStack stack) {
+        if (stack != null
+                && stack.getItem() instanceof BlockItem block
+                && block.getBlock() instanceof SpawnerBlock spawner
+                && ItemStackUtils.hasInPatch(stack, DataComponents.BLOCK_ENTITY_DATA)) {
+            CustomData component = ItemStackUtils.getInPatch(stack, DataComponents.BLOCK_ENTITY_DATA);
+            return getSpawnerEntityType(component.copyTag());
+        }
+        return null;
+    }
+
+    public static EntityType<?> getSpawnerEntityType(CompoundTag spawnerCompound) {
+        return spawnerCompound == null
+                ? null
+                : BuiltInRegistries.ENTITY_TYPE
+                        .getOptional(getSpawnedEntityId(spawnerCompound, "SpawnData"))
+                        .orElse(null);
+    }
+
+    public static ResourceLocation getSpawnedEntityId(CompoundTag nbt, String spawnDataKey) {
+        if (nbt.contains(spawnDataKey)) {
+            if (nbt.get(spawnDataKey) instanceof CompoundTag cp1) {
+                if (cp1.get("entity") instanceof CompoundTag cp2) {
+                    if (cp2.get("id") instanceof StringTag nbt3) {
+                        String string = nbt3.value();
+                        if (string != null && !string.isEmpty()) {
+                            return ResourceLocation.tryParse(string);
+                        }
+                    }
+                }
+            }
+
+            return null;
+        } else {
+
+            return null;
         }
     }
     // TODO: add shulker storage display

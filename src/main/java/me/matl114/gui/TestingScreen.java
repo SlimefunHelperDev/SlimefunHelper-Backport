@@ -42,7 +42,8 @@ public class TestingScreen extends Screen {
         //            public void renderAtCentered(DrawableWidget element, VDrawContext drawContext, int mouseX, int
         // mouseY,
         // float delta, float alpha, boolean shouldHighlight) {
-        //                Identifier texture = new Identifier("slimefunhelper", "textures/custom/recipecontainer.png");
+        //                ResourceLocation texture = new ResourceLocation("slimefunhelper",
+        // "textures/custom/recipecontainer.png");
         //
         //                int xTextureOffset = 0;
         //                int yTextureOffset = 66;
@@ -116,13 +117,13 @@ public class TestingScreen extends Screen {
         //        element5 = new DisplayWidget(this.x + 72, this.y, 36, 72)
         //            .setTextureScale(2.0f)
         //            .setRenderHandler(RenderHandler.ofResource(new
-        // Identifier("minecraft","textures/item/barrier.png"),0,0,128,128,0.25f))
+        // ResourceLocation("minecraft","textures/item/barrier.png"),0,0,128,128,0.25f))
         //            .setExtraDepth(100)
         //        ;
         //        element6 = new DisplayWidget(this.x + 108, this.y, 36, 72)
         //            .setTextureScale(0.25f)
         //            .setRenderHandler(RenderHandler.ofMatchingElement(new
-        // Identifier("minecraft","textures/item/barrier.png"),0,0,256, 256))
+        // ResourceLocation("minecraft","textures/item/barrier.png"),0,0,256, 256))
         //            .setExtraDepth(100)
         //        ;
         //        addDrawableChild(element3);

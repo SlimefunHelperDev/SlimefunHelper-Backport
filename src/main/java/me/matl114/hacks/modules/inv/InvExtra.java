@@ -24,10 +24,10 @@ import me.matl114.managers.TaskManagers;
 import me.matl114.managers.Tasks;
 import me.matl114.managers.config.DoubleRef;
 import me.matl114.managers.config.FlagRef;
+import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.MultiKeyBind;
-import me.matl114.utils.Debug;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.collections.Point;
@@ -36,7 +36,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -54,6 +54,7 @@ public class InvExtra extends BaseModule {
     private final Deque<Runnable> nextTickGhostHandCallbacks = new ArrayDeque<>();
     private final Deque<Item> hotbarItemUsageWindow = new ArrayDeque<>(HOTBAR_ITEM_USAGE_WINDOW_SIZE);
     private final Map<Item, Integer> hotbarItemUsageCounts = new HashMap<>();
+    private int lastInvPacketTicks;
     public final ModulePath inventory = makePath(Configs.INV_CONFIG, "inventory");
 
     public InvExtra() {
@@ -65,6 +66,17 @@ public class InvExtra extends BaseModule {
             .defaultValue(40.0D)
             .validator(Configs.doubleRange(0.0, 1000.0))
             .build();
+
+    public final IntRef invPacketDelayLimitor =
+            intBuilder(inventory.add("packet-delay-limitor")).defaultValue(0).build();
+
+    public int getInventoryPacketDelay() {
+        return Math.max(0, lastInvPacketTicks + invPacketDelayLimitor.get() - Tasks.getTick());
+    }
+
+    public void markInventory() {
+        lastInvPacketTicks = Tasks.getTick();
+    }
 
     public final FlagRef invGrimFix =
             flagBuilder(inventory.add("move-click-grim-fix")).build();
@@ -91,6 +103,11 @@ public class InvExtra extends BaseModule {
         registerListener(Listener.getPreClickSlot(), this::onClickSlot);
         registerListener(
                 Listener.getPacketPoint().getChannel(ServerboundContainerClosePacket.class), this::onCloseScreen);
+        registerListener(Listener.getPacketPoint().getChannel(ClientboundContainerSetContentPacket.class), event -> {
+            if (event.context.containerId() != 0) {
+                markInventory();
+            }
+        });
         registerListener(Listener.getPostGameTick(), this::onClientTickEnd, Integer.MAX_VALUE);
         registerListener(Listener.getPostTick(), this::onClientPostTickEnd, Integer.MIN_VALUE);
         registerListener(Listener.getPreTick(), this::onNewTick, Integer.MIN_VALUE + 11);
@@ -134,13 +151,7 @@ public class InvExtra extends BaseModule {
     }
 
     public void clearKeepedInventory() {
-        LocalPlayer player = mc.player;
-        if (player == null) {
-            return;
-        }
-        int syncId = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player).containerId;
-        mc.getConnection().send(new ServerboundContainerClosePacket(syncId));
-        player.clientSideCloseContainer();
+        InventoryManager.INSTANCE.closeServerScreen();
     }
 
     List<Runnable> inventoryCallbacks = new ArrayList<>();
@@ -308,6 +319,28 @@ public class InvExtra extends BaseModule {
         return swapInventoryIndexToHand(hand);
     }
 
+    public Runnable swapInventoryToHand(int itemIndex, int hotbarIndex) {
+        if (mc.player == null
+                || hotbarIndex < 0
+                || hotbarIndex >= 9
+                || itemIndex < 0
+                || itemIndex >= InventoryUtils.getPlayerInvSize()) return null;
+        if (itemIndex == hotbarIndex) return Runnables.doNothing();
+        AbstractContainerMenu handler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), itemIndex);
+        if (slotIndex.isEmpty() || slotIndex.getAsInt() < 0) return null;
+        MovTasks.getMovExtra().sendPacketsForInventoryAction();
+        mc.gameMode.handleInventoryMouseClick(
+                handler.containerId, slotIndex.getAsInt(), hotbarIndex, ClickType.SWAP, mc.player);
+        return wrapInvTask(() -> {
+            AbstractContainerMenu currentHandler = InventoryManager.INSTANCE.getCurrentServerScreenHandler(mc.player);
+            currentHandler
+                    .findSlot(mc.player.getInventory(), itemIndex)
+                    .ifPresent(index -> mc.gameMode.handleInventoryMouseClick(
+                            currentHandler.containerId, index, hotbarIndex, ClickType.SWAP, mc.player));
+        });
+    }
+
     public Runnable swapItemToHand(int hand, boolean offhand, GhostHandMode mode) {
         if (offhand) {
             return swapInventoryIndexToOffhand(hand);
@@ -318,31 +351,35 @@ public class InvExtra extends BaseModule {
         return switch (mode) {
             case INV_SWAP, INV_CLICK -> swapInventoryIndexToHand(hand);
             case HOT_BAR_ONLY -> swapInventoryHotBar(hand);
+            case HOT_BAR_CACHED -> swapItemToHotbarCache(hand);
         };
     }
 
     public Runnable swapItemToHotbarCache(int inventoryIndex) {
-        if (mc.player == null || inventoryIndex < 0 || inventoryIndex >= 36) return null;
+        if (mc.player == null || inventoryIndex < 0) return null;
 
         if (inventoryIndex < 9) {
             return swapInventoryHotBar(inventoryIndex);
         }
-
+        ItemStack currentStack = mc.player.getInventory().getItem(inventoryIndex);
+        // use inv for tools
+        if (isToolsForHotbar(currentStack)) {
+            return swapInventoryIndexToHand(inventoryIndex);
+        }
+        // swap it to cache slots for non-tools
         int hotbarSlot = findHotbarCacheSlot();
         if (hotbarSlot < 0 || hotbarSlot >= 9) {
-            return null;
+            return swapInventoryIndexToHand(inventoryIndex);
         }
-        int current = InventoryUtils.getSelectedSlot();
-        try {
-            InventoryUtils.setSelectedSlot(hotbarSlot);
-            if (swapItemToHand(inventoryIndex, false) == null) {
-                return null;
-            }
-        } finally {
-            InventoryUtils.setSelectedSlot(current);
-        }
-
+        if (swapInventoryToHand(inventoryIndex, hotbarSlot) == null) return null;
         return swapInventoryHotBar(hotbarSlot);
+    }
+
+    private boolean isToolsForHotbar(ItemStack stack) {
+        if (stack.get(DataComponents.MAX_DAMAGE) != null || stack.is(Items.TOTEM_OF_UNDYING)) {
+            return true;
+        }
+        return false;
     }
 
     private int findHotbarCacheSlot() {
@@ -352,11 +389,18 @@ public class InvExtra extends BaseModule {
                 return slot;
             }
         }
+        Set<Item> seenItems = new HashSet<>();
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = playerInventory.getItem(slot);
+            if (!isToolsForHotbar(stack) && !seenItems.add(stack.getItem())) {
+                return slot;
+            }
+        }
         int leastUsedSlot = -1;
         int leastUsage = Integer.MAX_VALUE;
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = playerInventory.getItem(slot);
-            if (stack.get(DataComponents.MAX_DAMAGE) != null || stack.is(Items.TOTEM_OF_UNDYING)) {
+            if (isToolsForHotbar(stack)) {
                 continue;
             }
             int usage = hotbarItemUsageCounts.getOrDefault(stack.getItem(), 0);
@@ -365,7 +409,7 @@ public class InvExtra extends BaseModule {
                 leastUsage = usage;
             }
         }
-        return leastUsedSlot >= 0 ? leastUsedSlot : InventoryUtils.getSelectedSlot();
+        return leastUsedSlot;
     }
 
     private void onPostUseItemOnBlock(Event<UseItemOnBlock> event) {
@@ -574,7 +618,7 @@ public class InvExtra extends BaseModule {
 
     public void mergeScreenSlotTo(int from, int to) {
         if (from == to) return;
-        var handler = InvTasks.getCurrentServerScreenHandler(mc.player);
+        var handler = InvTasks.getCurrentHandler();
         var slots = handler.slots;
         if (slots.size() <= from || slots.size() <= to) {
             return;
@@ -652,7 +696,7 @@ public class InvExtra extends BaseModule {
             if (slot != null) {
                 if (slot.container instanceof Inventory) {
                     if (slot.getContainerSlot() >= 36) {
-                        Debug.chat("Invalid slot for player Inventory", slot.getContainerSlot());
+                        logI18N("message.module.inv-extra.invalid-player-slot", slot.getContainerSlot());
                     } else {
                         if (ViaFabricPlusHooks.getInstance().isViaEnabled()
                                 && ViaFabricPlusHooks.getInstance()
@@ -664,16 +708,17 @@ public class InvExtra extends BaseModule {
                                     ViaProtocols.V1_21_2_TO_1_21_4, "pick_item".toUpperCase(Locale.ROOT));
                             wrapper.write("VAR_INT", slot.getContainerSlot());
                             wrapper.scheduleSendToServer(ViaProtocols.V1_21_2_TO_1_21_4, true);
-                            Debug.chat("run pickup");
+                            logI18N("message.module.inv-extra.pickup-sent");
                         } else {
-                            Debug.chat("No Longer support this feat in version "
-                                    + ViaFabricPlusHooks.getInstance().getCurrentVersion());
+                            logI18N(
+                                    "message.module.inv-extra.unsupported-pickup-version",
+                                    ViaFabricPlusHooks.getInstance().getCurrentVersion());
                         }
                         // mc.interactionManager.pickFromInventory(slot.getIndex());
                     }
                     return true;
                 } else {
-                    Debug.chat("Invalid slot outside player Inventory");
+                    logI18N("message.module.inv-extra.invalid-outside-player-inventory");
                 }
             }
         }
@@ -684,7 +729,7 @@ public class InvExtra extends BaseModule {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             clearKeepedInventory();
-            Debug.chat(Component.literal("已清除界面历史记录"));
+            logI18N("message.module.inv-extra.history-cleared");
         }
     }
 

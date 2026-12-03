@@ -92,8 +92,7 @@ public class WorldHelper {
     public static Entity getEntityByUid(Object obj) throws ExecutionException, InterruptedException {
         UUID uuid = (obj instanceof UUID uid) ? uid : UUID.fromString(obj.toString());
 
-        FutureTask<Entity> futureTask =
-                new FutureTask<>(() -> mc.level.getEntities().get(uuid));
+        FutureTask<Entity> futureTask = new FutureTask<>(() -> mc.level.getEntity(uuid));
         mc.execute(futureTask);
         return futureTask.get();
     }
@@ -104,7 +103,7 @@ public class WorldHelper {
 
     public static Entity getEntityByUidUnsafe(Object obj) {
         UUID uuid = (obj instanceof UUID uid) ? uid : UUID.fromString(obj.toString());
-        return mc.level.getEntities().get(uuid);
+        return mc.level.getEntity(uuid);
     }
 
     public static List<Entity> getEntitiesByDistance() throws Throwable {
@@ -142,7 +141,7 @@ public class WorldHelper {
         AABB box = new AABB(centerPos.subtract(xhalf, yhalf, zhalf), centerPos.add(xhalf, yhalf, zhalf));
         List<Entity> list = new ArrayList<>();
         Future<Void> futureTask = new FutureTask<>(() -> {
-            mc.level.getEntities().get(box, list::add);
+            list.addAll(mc.level.getEntities((net.minecraft.world.entity.Entity) null, box, e -> true));
             return null;
         });
         futureTask.get();

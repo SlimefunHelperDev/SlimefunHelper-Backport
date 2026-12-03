@@ -255,8 +255,8 @@ public class SpearEnhance extends BaseModule {
         // 铜制（根据模组实际物品名调整）
         // Copper equipment was added after Minecraft 1.21.8.
         // 如果使用原版铜锭但剑来自其他模组，例如：
-        // put(Registry.ITEM.get(new Identifier("some_mod", "copper_sword")),
-        //     Registry.ITEM.get(new Identifier("some_mod", "copper_spear")));
+        // put(Registry.ITEM.get(new ResourceLocation("some_mod", "copper_sword")),
+        //     Registry.ITEM.get(new ResourceLocation("some_mod", "copper_spear")));
     }
 
     public void onReplaceSpearModel(Event<ResourceLocation> eventIdentifier) {
@@ -360,7 +360,7 @@ public class SpearEnhance extends BaseModule {
                     }
                 }
                 // reset speed and rotation
-                LegacySnapRotManager.INSTANCE.snapAt(look, true);
+                LegacySnapRotManager.INSTANCE.requestPostRotate(look);
             }
         }
     }

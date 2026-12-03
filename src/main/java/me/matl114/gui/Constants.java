@@ -27,6 +27,8 @@ public interface Constants {
 
     public static final ResourceLocation EDITOR_SPRITE = MainPlugin.identifier("gui/editor");
 
+    public static final ResourceLocation RUN_SPRITE = MainPlugin.identifier("gui/run");
+
     public static final ResourceLocation REMOVE_SPRITE = MainPlugin.identifier("gui/remove");
 
     public static final ResourceLocation SHIFT_UP_SPRITE = MainPlugin.identifier("gui/move_up");

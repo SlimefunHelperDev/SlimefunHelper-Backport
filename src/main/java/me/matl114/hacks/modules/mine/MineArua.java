@@ -2,7 +2,6 @@ package me.matl114.hacks.modules.mine;
 
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
-import me.matl114.hacks.MineTasks;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
 import me.matl114.hacks.modules.interact.InteractExtra;
@@ -15,12 +14,9 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.ChatUtils;
-import me.matl114.utils.Debug;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -74,9 +70,10 @@ public class MineArua extends BaseModule {
             BlockPos pos = refreshMineAruaTarget();
             if (pos != this.cachePosition) {
                 if (pos != null) {
-                    Debug.chat(Component.literal("[Mine Arua] Redirect mine target ")
-                            .append(ChatUtils.getDisplayedLocation(Vec3.atLowerCornerOf(pos)))
-                            .withStyle(ChatFormatting.GREEN));
+                    logI18NSub(
+                            "Mine Arua",
+                            "message.module.mine-arua.redirect-mine-target",
+                            ChatUtils.getDisplayedLocation(Vec3.atLowerCornerOf(pos)));
                 }
                 this.cachePosition = pos;
                 lastRefreshTick = Tasks.getTick();
@@ -113,15 +110,14 @@ public class MineArua extends BaseModule {
             Vec3 eyepos = mc.player.getEyePosition();
             if (this.cachePosition != null
                     && isMineAruaTarget(mc.level, this.cachePosition)
-                    && !MineTasks.distanceOutOfReach(this.cachePosition, eyepos)) {
+                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), this.cachePosition)) {
                 return this.cachePosition;
             }
             // refresh only 4 ticks once
             if (Tasks.getTick() >= lastRefreshTick + 4) {
-                BlockPos currentBlockPos = mc.player.blockPosition();
-                for (var vec : InteractExtra.INSTANCE.getBlocksAround()) {
-                    BlockPos pos = currentBlockPos.offset(vec);
-                    if (isMineAruaTarget(mc.level, pos) && !MineTasks.distanceOutOfReach(pos, eyepos)) {
+                for (var pos : InteractExtra.INSTANCE.getCurrentInteractBlocksAround(mc.player.position())) {
+                    if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)
+                            && isMineAruaTarget(mc.level, pos)) {
                         return pos;
                     }
                 }

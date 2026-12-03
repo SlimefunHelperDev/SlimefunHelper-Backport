@@ -25,6 +25,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Environment(EnvType.CLIENT)
 @Mixin(ElytraBehavior.class)
 public abstract class ElytraBehaviourMixin {
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
+    // TODO(Ravel): target method tickUseFireworks with the signature not found
     @WrapOperation(
             method = "a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V",
             at =
@@ -99,6 +101,8 @@ public abstract class ElytraBehaviourMixin {
     //        }catch (Throwable e){
     //            throw new RuntimeException(e);
     //        }
+    // TODO(Ravel): target method pathTo with the signature not found
+    // TODO(Ravel): target method pathTo with the signature not found
     ////    }
     //    @Unique
     //    Box cachedBox;

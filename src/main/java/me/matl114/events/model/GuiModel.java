@@ -62,7 +62,7 @@ public interface GuiModel {
 
     public static GuiModel of(ResourceLocation id) {
         if (id == null) return EMPTY;
-        return of(RenderListener.getCustomModelOf(id));
+        return of(RenderListener.getCustomModelOf(id).itemModel());
     }
 
     public static GuiModel ofSprite(ResourceLocation spriteId) {

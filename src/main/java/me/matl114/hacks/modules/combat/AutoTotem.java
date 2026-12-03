@@ -223,7 +223,7 @@ public class AutoTotem extends BaseModule {
     }
 
     private void swapTo(int toSlot) {
-        AbstractContainerMenu handled = InvTasks.getCurrentServerScreenHandler(mc.player);
+        AbstractContainerMenu handled = InvTasks.getCurrentHandler();
         List<Slot> slots = handled.slots;
         int offHandSlot = 40;
         boolean hasTotem = false;
@@ -240,7 +240,7 @@ public class AutoTotem extends BaseModule {
                     continue;
                 }
                 MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                InvTasks.clickSlotAsync(i, toSlot, ClickType.SWAP);
+                mc.gameMode.handleInventoryMouseClick(handled.containerId, i, toSlot, ClickType.SWAP, mc.player);
                 handleTotemSwapSuccess();
                 return;
             }
@@ -268,7 +268,7 @@ public class AutoTotem extends BaseModule {
             int consumeSlot =
                     stackInMainHand.getItem() == Items.TOTEM_OF_UNDYING ? InventoryUtils.getSelectedSlot() : 40;
             mc.player.getInventory().setItem(consumeSlot, ItemStack.EMPTY);
-            AbstractContainerMenu handled = InvTasks.getCurrentServerScreenHandler(mc.player);
+            AbstractContainerMenu handled = InvTasks.getCurrentHandler();
             List<Slot> slots = handled.slots;
             // revert usage to avoid conflict
             for (var i = slots.size() - 1; i >= 0; --i) {
@@ -285,7 +285,8 @@ public class AutoTotem extends BaseModule {
                         continue;
                     }
                     MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                    InvTasks.clickSlotAsync(i, consumeSlot, ClickType.SWAP);
+                    mc.gameMode.handleInventoryMouseClick(
+                            handled.containerId, i, consumeSlot, ClickType.SWAP, mc.player);
                     handleTotemSwapSuccess();
                     // pre tick
                     swap.mark(1);

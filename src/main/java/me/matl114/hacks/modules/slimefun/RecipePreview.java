@@ -2,7 +2,7 @@ package me.matl114.hacks.modules.slimefun;
 
 public class RecipePreview {
     //    public static final String[] HOTKEYS = {"  recipe-display-add: LEFT_CONTROL,BUTTON_1"};
-    //    private static final Identifier TEXTURE = new
+    //    private static final ResourceLocation TEXTURE = new
     //    private static final Map<Slot, RenderRecipeRecord> CURRENT = new Reference2ReferenceOpenHashMap<>(4);
     //    private static HandledScreen<?> CURRENT_HANDLING_SCREEN;
     //    private static interface RenderRecipeRecord{
