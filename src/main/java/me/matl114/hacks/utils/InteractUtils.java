@@ -48,7 +48,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 
 public class InteractUtils {
     private static final MinecraftClient mc = MinecraftClient.getInstance();
@@ -208,13 +207,7 @@ public class InteractUtils {
         if (!world.getDimension().hasCeiling()) {
             return true;
         }
-        if (world.getDimension().attributes().containsKey(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS_GAMEPLAY)
-                && world.getDimension()
-                                .attributes()
-                                .getEntry(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS_GAMEPLAY)
-                                .argument()
-                        instanceof Boolean bl
-                && bl) {
+        if (world.getDimension().respawnAnchorWorks()) {
             // may not explode
             return false;
         }
@@ -404,9 +397,7 @@ public class InteractUtils {
                         || entry instanceof RedstoneOreBlock
                         || entry instanceof NoteBlock
                         || entry instanceof ChiseledBookshelfBlock
-                        || entry instanceof ShelfBlock
                         || entry instanceof EnchantingTableBlock
-                        || entry instanceof CopperGolemStatueBlock
                         || entry instanceof ComparatorBlock
                         || entry instanceof RepeaterBlock
                         || entry instanceof DaylightDetectorBlock
@@ -719,7 +710,6 @@ public class InteractUtils {
         }
 
         if (interactStack.contains(DataComponentTypes.BLOCKS_ATTACKS)
-                || interactStack.contains(DataComponentTypes.KINETIC_WEAPON)
                 || VItem.getInstance().isSpear(interactStack)) {
             return true;
         }

@@ -748,9 +748,7 @@ public class TargetSelector extends BaseModule implements RayCastCalculator<Enti
                 if (e instanceof IronGolemEntity || e instanceof ZombifiedPiglinEntity) {
                     return ((MobEntity) e).isAttacking();
                 }
-                long time = anger.getAngerEndTime();
-                long currentTime = e.getEntityWorld().getTime();
-                return currentTime < time;
+                return anger.getAngerTime() > 0;
             }
             return false;
         } else {

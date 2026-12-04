@@ -37,7 +37,7 @@ public abstract class ItemAssetsLoaderEvents {
                                 id,
                                 new ItemAsset(
                                         new BasicItemModel.Unbaked(id, new ArrayList<>()),
-                                        new ItemAsset.Properties(true, true, 1.0F)));
+                                        new ItemAsset.Properties(true, true)));
                     }
                     return autoAssets;
                 },

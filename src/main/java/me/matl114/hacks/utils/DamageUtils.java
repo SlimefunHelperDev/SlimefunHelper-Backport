@@ -168,13 +168,7 @@ public class DamageUtils {
     }
 
     public static DamageSource createDamageSource(Entity source, PlayerEntity attacker, ItemStack weapon) {
-        DamageSource newSource;
-        try {
-            newSource = attacker.getDamageSource(weapon);
-        } catch (Throwable e) {
-            newSource = createDamageSource(DamageTypes.PLAYER_ATTACK, source, attacker);
-        }
-        return newSource;
+        return createDamageSource(DamageTypes.PLAYER_ATTACK, source, attacker);
     }
 
     public static boolean canDealCritical(LivingEntity attacker, double fallDistance) {

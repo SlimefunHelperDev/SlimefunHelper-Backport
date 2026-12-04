@@ -1,15 +1,11 @@
 package me.matl114.gui.basic;
 
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.Widget;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.input.MouseInput;
 
 /**
  * this class handles the delegate content's render and click behaviour, but the position and transformation is applied before the handle's
@@ -90,13 +86,7 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
                     return true;
                 }
             } else {
-                if (this.getDelegate()
-                        .mouseClicked(
-                                new Click(
-                                        translatedMouseX,
-                                        translatedMouseY,
-                                        new MouseInput(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
-                                DrawableWidget.THREAD_SAFE_DOUBLE_CLICK)) {
+                if (this.getDelegate().mouseClicked(translatedMouseX, translatedMouseY, button)) {
                     return true;
                 }
             }
@@ -121,11 +111,7 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
                     return true;
                 }
             } else {
-                if (this.getDelegate()
-                        .mouseReleased(new Click(
-                                translatedMouseX,
-                                translatedMouseY,
-                                new MouseInput(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)))) {
+                if (this.getDelegate().mouseReleased(translatedMouseX, translatedMouseY, button)) {
                     return true;
                 }
             }
@@ -172,10 +158,9 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
             } else {
                 if (this.getDelegate()
                         .mouseDragged(
-                                new Click(
-                                        translatedMouseX,
-                                        translatedMouseY,
-                                        new MouseInput(button, DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
+                                translatedMouseX,
+                                translatedMouseY,
+                                button,
                                 deltaX * textureScale,
                                 deltaY * textureScale)) {
                     return true;
@@ -210,24 +195,20 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
     public boolean onKeyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.getDelegate() instanceof DrawableWidget drawable) {
             return drawable.onKeyPressed(keyCode, scanCode, modifiers);
-        } else
-            return this.getDelegate() != null
-                    && this.getDelegate().keyPressed(new KeyInput(keyCode, scanCode, modifiers));
+        } else return this.getDelegate() != null && this.getDelegate().keyPressed(keyCode, scanCode, modifiers);
     }
 
     public boolean onKeyReleased(int keyCode, int scanCode, int modifiers) {
         if (this.getDelegate() instanceof DrawableWidget drawable) {
             return drawable.onKeyReleased(keyCode, scanCode, modifiers);
-        } else
-            return this.getDelegate() != null
-                    && this.getDelegate().keyReleased(new KeyInput(keyCode, scanCode, modifiers));
+        } else return this.getDelegate() != null && this.getDelegate().keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean onCharTyped(char chr, int modifiers) {
         if (this.getDelegate() instanceof DrawableWidget drawable) {
             return drawable.onCharTyped(chr, modifiers);
-        } else return this.getDelegate() != null && this.getDelegate().charTyped(new CharInput(chr, modifiers));
+        } else return this.getDelegate() != null && this.getDelegate().charTyped(chr, modifiers);
     }
 
     @Override

@@ -9,7 +9,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
-import me.matl114.versioned.impl.ItemUtils_v1_21_11;
+import me.matl114.versioned.impl.ItemUtils_v1_21_8;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.type.CustomModelDataComponent;
@@ -24,7 +24,7 @@ import net.minecraft.util.Unit;
 import org.jetbrains.annotations.Nullable;
 
 public interface VItem {
-    public static final VItem INSTANCE = new ItemUtils_v1_21_11();
+    public static final VItem INSTANCE = new ItemUtils_v1_21_8();
 
     public static VItem getInstance() {
         return INSTANCE;
@@ -47,6 +47,8 @@ public interface VItem {
     public boolean isEatable(ItemStack stack);
 
     public Integer getAttackDurabilityCost(ItemStack stack);
+
+    public float getUseSpeedMultiplier(ItemStack stack);
 
     // now we save DataVersion field
     public ItemStack fromNbt(NbtCompound tag, RegistryWrapper.WrapperLookup lookup);

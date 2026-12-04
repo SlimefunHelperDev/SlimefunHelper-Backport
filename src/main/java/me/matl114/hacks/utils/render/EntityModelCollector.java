@@ -19,15 +19,12 @@ import net.minecraft.client.render.OutlineVertexConsumerProvider;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
-import net.minecraft.client.render.command.RenderDispatcher;
-import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.Vector2f;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
@@ -39,7 +36,6 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
     protected final List<IndexEntry<Entity>> entities = new ArrayList<>();
     private final List<IndexEntry<CapturedQuad>> capturedQuads = new ArrayList<>();
     protected final MaskPostRenderer maskRenderer = new MaskPostRenderer();
-    private final OrderedRenderCommandQueueImpl commandQueue = new OrderedRenderCommandQueueImpl();
     private final EntityVertexConsumerProvider vertexConsumers;
     private final Supplier<OutlineVertexConsumerProvider> outlineVertexConsumers;
 
@@ -48,31 +44,8 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
     }
 
     protected EntityModelCollector(Supplier<OutlineVertexConsumerProvider> outlineVertexConsumers) {
-        this.vertexConsumers = new EntityVertexConsumerProvider(this::captureQuad);
         this.outlineVertexConsumers = outlineVertexConsumers;
-    }
-
-    private RenderDispatcher createDispatcher() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        OutlineVertexConsumerProvider outlineConsumers = outlineVertexConsumers.get();
-        return new RenderDispatcher(
-                commandQueue,
-                client.getBlockRenderManager(),
-                vertexConsumers,
-                client.getAtlasManager(),
-                outlineConsumers == NoopOutlineVertexConsumerProvider.INSTANCE
-                        ? outlineConsumers
-                        : new GuardedOutlineVertexConsumerProvider(outlineConsumers),
-                NoopImmediateVertexConsumerProvider.INSTANCE,
-                client.textRenderer);
-    }
-
-    private void renderCommands(RenderDispatcher dispatcher) {
-        try {
-            dispatcher.render();
-        } finally {
-            dispatcher.endLayeredCustoms();
-        }
+        this.vertexConsumers = new EntityVertexConsumerProvider(this::captureQuad, outlineVertexConsumers);
     }
 
     @Override
@@ -102,25 +75,23 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
     @Override
     public final void render3D(MatrixStack matrices, float partialTick) {
         if (entities.isEmpty()) return;
-        EntityRenderManager entityRenderManager = MinecraftClient.getInstance().getEntityRenderDispatcher();
-        if (entityRenderManager == null) return;
-        try (RenderDispatcher dispatcher = createDispatcher()) {
-            for (IndexEntry<Entity> entry : entities) {
-                clearCaptured();
-                try {
-                    try {
-                        vertexConsumers.setColor(entry.index());
-                        submitEntity(entityRenderManager, entry.val(), partialTick, entry.index());
-                        clearTextCommands();
-                        renderCommands(dispatcher);
-                    } finally {
-                        vertexConsumers.finishCapture();
-                    }
-                    renderCollected(matrices);
-                } finally {
-                    commandQueue.clear();
-                    clearCaptured();
+        EntityRenderDispatcher entityRenderDispatcher =
+                MinecraftClient.getInstance().getEntityRenderDispatcher();
+        for (IndexEntry<Entity> entry : entities) {
+            clearCaptured();
+            try {
+                OutlineVertexConsumerProvider outlineConsumers = outlineVertexConsumers.get();
+                if (outlineConsumers != NoopOutlineVertexConsumerProvider.INSTANCE) {
+                    int color = entry.index();
+                    outlineConsumers.setColor(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24 & 255);
                 }
+                vertexConsumers.setColor(entry.index());
+                submitEntity(entityRenderDispatcher, entry.val(), partialTick, entry.index());
+                vertexConsumers.finishCapture();
+                if (outlineConsumers != NoopOutlineVertexConsumerProvider.INSTANCE) outlineConsumers.draw();
+                renderCollected(matrices);
+            } finally {
+                clearCaptured();
             }
         }
     }
@@ -135,43 +106,32 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
     protected final void renderQuads2D(float partialTick, MaskConsumer consumer) {
         if (entities.isEmpty()) return;
 
-        EntityRenderManager entityRenderManager = MinecraftClient.getInstance().getEntityRenderDispatcher();
-        if (entityRenderManager == null) return;
+        EntityRenderDispatcher entityRenderDispatcher =
+                MinecraftClient.getInstance().getEntityRenderDispatcher();
         Matrix4f camera = RenderListener.getWorldModelViewMatrix();
         Matrix4f projection = RenderListener.getWorldBasicProjectionMatrix();
-        try (RenderDispatcher dispatcher = createDispatcher()) {
-            for (IndexEntry<Entity> entry : entities) {
-                clearCaptured();
-                try {
-                    try {
-                        vertexConsumers.setColor(entry.index());
-                        submitEntity(entityRenderManager, entry.val(), partialTick, entry.index());
-                        clearTextCommands();
-                        renderCommands(dispatcher);
-                    } finally {
-                        vertexConsumers.finishCapture();
-                    }
+        for (IndexEntry<Entity> entry : entities) {
+            clearCaptured();
+            try {
+                vertexConsumers.setColor(entry.index());
+                submitEntity(entityRenderDispatcher, entry.val(), partialTick, entry.index());
+                vertexConsumers.finishCapture();
 
-                    List<MaskPostRenderer.Quad> quads = new ArrayList<>();
-                    for (IndexEntry<CapturedQuad> captured : capturedQuads) {
-                        Vec3d[] vertices = captured.val().vertices();
-                        if (vertices.length == 4) {
-                            Identifier texture = captured.val().texture();
-                            if (texture == null && captured.val().sprite() != null) {
-                                texture = captured.val().sprite().getAtlasId();
-                            }
-                            quads.add(new MaskPostRenderer.Quad(
-                                    vertices,
-                                    captured.val().us(),
-                                    captured.val().vs(),
-                                    texture));
+                List<MaskPostRenderer.Quad> quads = new ArrayList<>();
+                for (IndexEntry<CapturedQuad> captured : capturedQuads) {
+                    Vec3d[] vertices = captured.val().vertices();
+                    if (vertices.length == 4) {
+                        Identifier texture = captured.val().texture();
+                        if (texture == null && captured.val().sprite() != null) {
+                            texture = captured.val().sprite().getAtlasId();
                         }
+                        quads.add(new MaskPostRenderer.Quad(
+                                vertices, captured.val().us(), captured.val().vs(), texture));
                     }
-                    consumer.accept(quads, camera, projection, entry.index());
-                } finally {
-                    commandQueue.clear();
-                    clearCaptured();
                 }
+                consumer.accept(quads, camera, projection, entry.index());
+            } finally {
+                clearCaptured();
             }
         }
     }
@@ -191,22 +151,15 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
         clearCollected();
     }
 
-    private void clearTextCommands() {
-        for (var queue : commandQueue.getBatchingQueues().values()) {
-            queue.getLabelCommands().clear();
-            queue.getTextCommands().clear();
-        }
-    }
-
-    private void submitEntity(EntityRenderManager entityRenderManager, Entity entity, float partialTick, int color) {
-        EntityRenderState state = entityRenderManager.getAndUpdateRenderState(entity, partialTick);
+    private void submitEntity(
+            EntityRenderDispatcher entityRenderDispatcher, Entity entity, float partialTick, int color) {
+        EntityRenderer renderer = entityRenderDispatcher.getRenderer(entity);
+        EntityRenderState state = renderer.getAndUpdateRenderState(entity, partialTick);
         state.displayName = null;
         state.leashDatas = null;
         state.onFire = false;
-        state.shadowPieces.clear();
         configureRenderState(state, color);
 
-        EntityRenderer renderer = entityRenderManager.getRenderer(state);
         Vec3d cameraPos = RenderUtils.getCameraPos();
         Vec3d positionOffset = renderer.getPositionOffset(state);
         MatrixStack entityMatrices = new MatrixStack();
@@ -218,10 +171,7 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
                 lerpedPos.z - cameraPos.z + positionOffset.z);
         try {
             renderer.render(
-                    state,
-                    entityMatrices,
-                    commandQueue,
-                    MinecraftClient.getInstance().gameRenderer.getEntityRenderStates().cameraRenderState);
+                    state, entityMatrices, vertexConsumers, entityRenderDispatcher.getLight(entity, partialTick));
         } finally {
             entityMatrices.pop();
         }
@@ -245,12 +195,15 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
     private static final class EntityVertexConsumerProvider extends VertexConsumerProvider.Immediate {
         private final Map<RenderLayer, VertexConsumer> buffers = new HashMap<>();
         private final QuadConsumer quadConsumer;
+        private final Supplier<OutlineVertexConsumerProvider> outlineVertexConsumers;
         private int color;
         private int itemCaptureDepth;
 
-        private EntityVertexConsumerProvider(QuadConsumer quadConsumer) {
+        private EntityVertexConsumerProvider(
+                QuadConsumer quadConsumer, Supplier<OutlineVertexConsumerProvider> outlineVertexConsumers) {
             super(null, Object2ObjectSortedMaps.emptyMap());
             this.quadConsumer = quadConsumer;
+            this.outlineVertexConsumers = outlineVertexConsumers;
         }
 
         private void setColor(int color) {
@@ -271,12 +224,18 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
                 Vec3d[] vertices = new Vec3d[4];
                 float[] us = new float[4];
                 float[] vs = new float[4];
+                int[] vertexData = baked.vertexData();
                 for (int i = 0; i < 4; i++) {
-                    Vector3f position = transform.transformPosition(baked.getPosition(i), new Vector3f());
+                    int offset = i * 8;
+                    Vector3f position = transform.transformPosition(
+                            new Vector3f(
+                                    Float.intBitsToFloat(vertexData[offset]),
+                                    Float.intBitsToFloat(vertexData[offset + 1]),
+                                    Float.intBitsToFloat(vertexData[offset + 2])),
+                            new Vector3f());
                     vertices[i] = new Vec3d(position.x, position.y, position.z);
-                    long packedUV = baked.getTexcoords(i);
-                    us[i] = Vector2f.getX(packedUV);
-                    vs[i] = Vector2f.getY(packedUV);
+                    us[i] = Float.intBitsToFloat(vertexData[offset + 4]);
+                    vs[i] = Float.intBitsToFloat(vertexData[offset + 5]);
                 }
                 quadConsumer.accept(
                         new CapturedQuad(vertices, new UV(us[0], vs[0], us[2], vs[2]), texture, baked.sprite(), us, vs),
@@ -290,6 +249,9 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
 
         @Override
         public VertexConsumer getBuffer(RenderLayer layer) {
+            if (layer.isOutline() || layer.getAffectedOutline().isPresent()) {
+                return outlineVertexConsumers.get().getBuffer(layer);
+            }
             if (itemCaptureDepth > 0 || layer.getDrawMode() != VertexFormat.DrawMode.QUADS) {
                 return new NoopVertexConsumer();
             }
@@ -386,7 +348,6 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
             currentVertex = 0;
         }
 
-        @Override
         public VertexConsumer lineWidth(float width) {
             return this;
         }
@@ -429,7 +390,6 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
             return this;
         }
 
-        @Override
         public VertexConsumer lineWidth(float width) {
             return this;
         }
@@ -461,6 +421,7 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
         private final OutlineVertexConsumerProvider delegate;
 
         private GuardedOutlineVertexConsumerProvider(OutlineVertexConsumerProvider delegate) {
+            super(MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers());
             this.delegate = delegate;
         }
 
@@ -473,8 +434,8 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
         }
 
         @Override
-        public void setColor(int color) {
-            delegate.setColor(color);
+        public void setColor(int red, int green, int blue, int alpha) {
+            delegate.setColor(red, green, blue, alpha);
         }
 
         @Override
@@ -485,6 +446,10 @@ public abstract class EntityModelCollector implements RenderCollector<Entity> {
 
     private static final class NoopOutlineVertexConsumerProvider extends OutlineVertexConsumerProvider {
         private static final NoopOutlineVertexConsumerProvider INSTANCE = new NoopOutlineVertexConsumerProvider();
+
+        private NoopOutlineVertexConsumerProvider() {
+            super(NoopImmediateVertexConsumerProvider.INSTANCE);
+        }
 
         @Override
         public VertexConsumer getBuffer(RenderLayer layer) {

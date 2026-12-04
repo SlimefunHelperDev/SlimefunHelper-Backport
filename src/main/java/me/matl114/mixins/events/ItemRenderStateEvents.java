@@ -6,7 +6,7 @@ import me.matl114.accessors.events.ItemRenderStateAccess;
 import me.matl114.events.model.GuiModel;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemDisplayContext;
@@ -52,12 +52,7 @@ public abstract class ItemRenderStateEvents implements ItemRenderStateAccess {
 
     @Inject(method = "render", at = @At("RETURN"))
     private void onRender1(
-            MatrixStack matrices,
-            OrderedRenderCommandQueue orderedRenderCommandQueue,
-            int light,
-            int overlay,
-            int i,
-            CallbackInfo ci) {
+            MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, CallbackInfo ci) {
         if (attachedRenders != null && !attachedRenders.isEmpty()) {
             matrices.push();
             try {
@@ -106,10 +101,10 @@ public abstract class ItemRenderStateEvents implements ItemRenderStateAccess {
                     if (entry.stackTransformer() != null) {
                         matrices.push();
                         entry.stackTransformer().apply(matrices);
-                        entry.state().render(matrices, orderedRenderCommandQueue, light, overlay, i);
+                        entry.state().render(matrices, vertexConsumers, light, overlay);
                         matrices.pop();
                     } else {
-                        entry.state().render(matrices, orderedRenderCommandQueue, light, overlay, i);
+                        entry.state().render(matrices, vertexConsumers, light, overlay);
                     }
                 }
             } finally {

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import lombok.AllArgsConstructor;
+import me.matl114.accessors.access.ParticleManagerAccess;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.gui.basic.RenderHandler;
 import me.matl114.gui.basic.TextAlign;
@@ -15,7 +16,6 @@ import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.particle.ParticleSpriteManager;
 import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
@@ -142,8 +142,8 @@ public class RegistryDisplays {
             }))
             .put(ParticleType.class, IIcon.<ParticleType<?>>renderSprite((v) -> {
                 Identifier id = Registries.PARTICLE_TYPE.getId(v);
-                ParticleSpriteManager manager = MinecraftClient.getInstance().particleSpriteManager;
-                var re = manager.spriteAwareParticleFactories;
+                var re = ParticleManagerAccess.of(MinecraftClient.getInstance().particleManager)
+                        .getSpriteAwareFactories();
                 var what = re.get(id);
                 if (what != null) {
                     return what.getSprite(RAND);

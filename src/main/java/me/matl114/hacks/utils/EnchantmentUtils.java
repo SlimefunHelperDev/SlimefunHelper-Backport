@@ -21,18 +21,23 @@ import org.apache.commons.lang3.mutable.MutableFloat;
 public class EnchantmentUtils {
     public static float calculate(ItemStack stack, Calculator<Float> consumer, float baseValue) {
         MutableFloat mutableFloat = new MutableFloat(baseValue);
-        EnchantmentHelper.forEachEnchantment(stack, (enchantment, level) -> {
-            mutableFloat.setValue(consumer.calculate(mutableFloat.getValue(), enchantment, level));
-        });
+        ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(stack);
+        for (var entry : enchantments.getEnchantmentEntries()) {
+            mutableFloat.setValue(consumer.calculate(mutableFloat.getValue(), entry.getKey(), entry.getIntValue()));
+        }
         return mutableFloat.getValue();
     }
 
     public static float calculate(LivingEntity stack, ContextAwareCalculator<Float> consumer, float baseValue) {
         MutableFloat mutableFloat = new MutableFloat(baseValue);
-        EnchantmentHelper.forEachEnchantment(stack, (enchantment, level, context) -> {
-            mutableFloat.setValue(
-                    consumer.calculate(mutableFloat.getValue(), enchantment, level, context.stack(), context.slot()));
-        });
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack item = stack.getEquippedStack(slot);
+            forEachEnchantments(
+                    item,
+                    slot,
+                    (enchantment, level) -> mutableFloat.setValue(
+                            consumer.calculate(mutableFloat.getValue(), enchantment, level, item, slot)));
+        }
         return mutableFloat.getValue();
     }
 
@@ -71,7 +76,7 @@ public class EnchantmentUtils {
         }
     }
 
-    private static void forEachEnchantments(ItemStack stack, EquipmentSlot slot, EnchantmentHelper.Consumer consumer) {
+    private static void forEachEnchantments(ItemStack stack, EquipmentSlot slot, EnchantmentConsumer consumer) {
         if (!stack.isEmpty()) {
             ItemEnchantmentsComponent itemEnchantmentsComponent =
                     (ItemEnchantmentsComponent) stack.get(DataComponentTypes.ENCHANTMENTS);
@@ -89,6 +94,11 @@ public class EnchantmentUtils {
 
     public interface Calculator<T> {
         public T calculate(T current, RegistryEntry<Enchantment> enchantment, int level);
+    }
+
+    @FunctionalInterface
+    private interface EnchantmentConsumer {
+        void accept(RegistryEntry<Enchantment> enchantment, int level);
     }
 
     public interface ContextAwareCalculator<T> {

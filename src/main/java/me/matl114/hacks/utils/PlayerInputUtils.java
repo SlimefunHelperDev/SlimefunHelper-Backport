@@ -188,6 +188,39 @@ public class PlayerInputUtils {
             return this.jump == this.sneak ? 0 : (this.jump ? 1 : -1);
         }
 
+        public boolean forward() {
+            return forward;
+        }
+
+        public boolean backward() {
+            return backward;
+        }
+
+        public boolean left() {
+            return left;
+        }
+
+        public boolean right() {
+            return right;
+        }
+
+        public boolean jump() {
+            return jump;
+        }
+
+        public boolean sneak() {
+            return sneak;
+        }
+
+        public boolean sprint() {
+            return sprint;
+        }
+
+        public Input sprint(boolean sprint) {
+            this.sprint = sprint;
+            return this;
+        }
+
         public Input applyInput(ClientPlayerEntity input) {
             applyInput(input.input);
             return this;

@@ -4,9 +4,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.matl114.events.RenderListener;
 import me.matl114.events.impl.RenderSlot;
+import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -43,14 +45,14 @@ public abstract class HandledScreenEvents extends Screen {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawSlot(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/screen/slot/Slot;II)V"))
-    public void onRenderSlot(
-            HandledScreen instance, DrawContext context, Slot slot, int mouseX, int mouseY, Operation<Void> original) {
+                                    "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawSlot(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/screen/slot/Slot;)V"))
+    public void onRenderSlot(HandledScreen instance, DrawContext context, Slot slot, Operation<Void> original) {
+        var mouse = ScreenUtils.getMouseCoord(MinecraftClient.getInstance());
         if (!RenderListener.getRenderSlot()
-                .fireEvent(new RenderSlot(VDrawContext.of(context), instance, slot, mouseX, mouseY))) {
+                .fireEvent(new RenderSlot(VDrawContext.of(context), instance, slot, mouse.x, mouse.y))) {
             return;
         }
-        original.call(instance, context, slot, mouseX, mouseY);
+        original.call(instance, context, slot);
     }
 
     // fix mouse scroll dispatch

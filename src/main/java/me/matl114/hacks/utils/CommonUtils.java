@@ -10,7 +10,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.dimension.DimensionOptions;
-import net.minecraft.world.dimension.DimensionType;
 
 @ApiMethod
 public class CommonUtils {
@@ -81,14 +80,10 @@ public class CommonUtils {
             }
             default -> {
                 // need fix
-                DimensionType type = mc.world.getDimension();
-                if (type.cardinalLightType() == DimensionType.CardinalLightType.NETHER || type.hasCeiling()) {
+                if (mc.world.getRegistryKey() == net.minecraft.world.World.NETHER) {
                     return DimensionOptions.NETHER;
                 }
-                if (type.hasSkyLight()) {
-                    return DimensionOptions.OVERWORLD;
-                }
-                if (type.skybox() == DimensionType.Skybox.END) return DimensionOptions.END;
+                if (mc.world.getRegistryKey() == net.minecraft.world.World.END) return DimensionOptions.END;
                 return DimensionOptions.OVERWORLD;
             }
         }

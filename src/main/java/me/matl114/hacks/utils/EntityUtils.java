@@ -10,7 +10,6 @@ import net.minecraft.block.SpawnerBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.UseEffectsComponent;
 import net.minecraft.entity.*;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffects;
@@ -94,8 +93,9 @@ public class EntityUtils {
                 && stack.getItem() instanceof BlockItem block
                 && block.getBlock() instanceof SpawnerBlock spawner
                 && ItemStackUtils.hasInPatch(stack, DataComponentTypes.BLOCK_ENTITY_DATA)) {
-            TypedEntityData<?> component = ItemStackUtils.getInPatch(stack, DataComponentTypes.BLOCK_ENTITY_DATA);
-            return getSpawnerEntityType(component.getNbtWithoutId());
+            net.minecraft.component.type.NbtComponent component =
+                    ItemStackUtils.getInPatch(stack, DataComponentTypes.BLOCK_ENTITY_DATA);
+            return getSpawnerEntityType(component.getNbt());
         }
         return null;
     }
@@ -529,9 +529,7 @@ public class EntityUtils {
         if (entity instanceof ClientPlayerEntity p) {
             vec2f = vec2f.multiply(0.98F);
             if (p.isUsingItem() && !p.hasVehicle()) {
-                vec2f = vec2f.multiply(p.getActiveItem()
-                        .getOrDefault(DataComponentTypes.USE_EFFECTS, UseEffectsComponent.DEFAULT)
-                        .speedMultiplier());
+                vec2f = vec2f.multiply(ItemStackUtils.getUseSpeedMultiplier(p.getActiveItem()));
             }
             if (p.shouldSlowDown()) {
                 float f = (float) p.getAttributeValue(EntityAttributes.SNEAKING_SPEED);

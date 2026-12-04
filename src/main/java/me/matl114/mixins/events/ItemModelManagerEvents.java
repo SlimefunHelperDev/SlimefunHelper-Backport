@@ -13,9 +13,9 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +33,7 @@ public abstract class ItemModelManagerEvents {
             ItemStack stack,
             ItemDisplayContext displayContext,
             @Nullable World world,
-            @Nullable HeldItemContext heldItemContext,
+            @Nullable LivingEntity entity,
             int seed);
 
     @Inject(method = "update", at = @At("HEAD"))
@@ -42,7 +42,7 @@ public abstract class ItemModelManagerEvents {
             ItemStack stack,
             ItemDisplayContext displayContext,
             World world,
-            HeldItemContext heldItemContext,
+            LivingEntity entity,
             int seed,
             CallbackInfo ci,
             @Local(argsOnly = true) LocalRef<ItemStack> argument) {
@@ -79,13 +79,13 @@ public abstract class ItemModelManagerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/item/model/ItemModel;update(Lnet/minecraft/client/render/item/ItemRenderState;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/item/ItemModelManager;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/world/ClientWorld;Lnet/minecraft/util/HeldItemContext;I)V"))
+                                    "Lnet/minecraft/client/render/item/model/ItemModel;update(Lnet/minecraft/client/render/item/ItemRenderState;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/item/ItemModelManager;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/world/ClientWorld;Lnet/minecraft/entity/LivingEntity;I)V"))
     public void onItemRenderDetached(
             ItemRenderState renderState,
             ItemStack stack,
             ItemDisplayContext displayContext,
             World world,
-            HeldItemContext heldItemContext,
+            LivingEntity entity,
             int seed,
             CallbackInfo ci) {
         List<GuiModel> info = RenderListener.getContainedItemInfo(stack);
@@ -96,7 +96,7 @@ public abstract class ItemModelManagerEvents {
                 (ItemModelManager) (Object) this,
                 displayContext,
                 world instanceof ClientWorld cli ? cli : null,
-                heldItemContext,
+                entity,
                 seed);
     }
 }

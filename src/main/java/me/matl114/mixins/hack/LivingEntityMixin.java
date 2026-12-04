@@ -18,7 +18,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.*;
-import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -72,9 +71,6 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
 
     @Shadow
     public abstract void equipStack(EquipmentSlot slot, ItemStack stack);
-
-    @Shadow
-    protected abstract boolean isTravellingInFluid(FluidState state);
 
     @Shadow
     protected ItemStack activeItemStack;

@@ -48,8 +48,8 @@ public abstract class ClientPlayNetworkHandlerEvents {
         }
     }
 
-    @Inject(method = "onOpenMountScreen", at = @At("RETURN"))
-    private void onPostMountInventoryOpen(OpenMountScreenS2CPacket packet, CallbackInfo ci) {
+    @Inject(method = "onOpenHorseScreen", at = @At("RETURN"))
+    private void onPostMountInventoryOpen(OpenHorseScreenS2CPacket packet, CallbackInfo ci) {
         if (MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen) {
             Listener.getPostOpenHandledScreen().broadcast(screen);
         }
@@ -275,12 +275,9 @@ public abstract class ClientPlayNetworkHandlerEvents {
 
     @WrapOperation(
             method = "onEntityVelocityUpdate",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/entity/Entity;setVelocityClient(Lnet/minecraft/util/math/Vec3d;)V"))
-    private void onEntityVelocityUpdate(Entity instance, Vec3d clientVelocity, Operation<Void> original) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;setVelocityClient(DDD)V"))
+    private void onEntityVelocityUpdate(Entity instance, double x, double y, double z, Operation<Void> original) {
+        Vec3d clientVelocity = new Vec3d(x, y, z);
         if (!Listener.getEntityClientVelocityUpdate().isEmpty()) {
             Event<Vec3d> vcUpdate = new Event<>(clientVelocity, true, true, instance);
             Listener.getEntityClientVelocityUpdate().handleValue(vcUpdate);
@@ -288,10 +285,10 @@ public abstract class ClientPlayNetworkHandlerEvents {
                 return;
             } else {
                 Vec3d vec3d1 = vcUpdate.context();
-                original.call(instance, vec3d1);
+                original.call(instance, vec3d1.x, vec3d1.y, vec3d1.z);
             }
         } else {
-            original.call(instance, clientVelocity);
+            original.call(instance, x, y, z);
         }
     }
 

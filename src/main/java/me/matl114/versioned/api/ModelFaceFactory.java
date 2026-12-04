@@ -1,18 +1,18 @@
 package me.matl114.versioned.api;
 
-import me.matl114.versioned.impl.HandFaceRenderer_v1_21_11;
+import me.matl114.versioned.impl.HandFaceRendererFactory;
 
 /** Factory for the model-face renderer selected for the running game version. */
 public final class ModelFaceFactory {
-    private static final HandFaceRenderer_v1_21_11 INSTANCE = create();
+    private static final VHandFaceRenderer INSTANCE = HandFaceRendererFactory.create();
 
     private ModelFaceFactory() {}
 
-    public static HandFaceRenderer_v1_21_11 getInstance() {
+    public static VHandFaceRenderer getInstance() {
         return INSTANCE;
     }
 
-    public static HandFaceRenderer_v1_21_11 create() {
-        return new HandFaceRenderer_v1_21_11();
+    public static VHandFaceRenderer create() {
+        return HandFaceRendererFactory.create();
     }
 }

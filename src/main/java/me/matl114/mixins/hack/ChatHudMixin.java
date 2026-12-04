@@ -1,7 +1,5 @@
 package me.matl114.mixins.hack;
 
-import com.llamalad7.mixinextras.sugar.Local;
-import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import java.util.List;
 import me.matl114.hacks.ChatTasks;
 import me.matl114.hacks.modules.chat.ChatExtra;
@@ -11,7 +9,6 @@ import me.matl114.hooks.XaeroHooks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.DrawnTextConsumer;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.client.gui.screen.ChatScreen;
@@ -20,6 +17,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -37,11 +35,7 @@ public abstract class ChatHudMixin {
     // mixin for chatHistoryLength override
     @Inject(
             method = "addVisibleMessage",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Ljava/util/List;removeLast()Ljava/lang/Object;",
-                            shift = At.Shift.BEFORE),
+            at = @At(value = "INVOKE", target = "Ljava/util/List;remove(I)Ljava/lang/Object;", shift = At.Shift.BEFORE),
             cancellable = true)
     private void resizeChatHistoryMaxLength(ChatHudLine message, CallbackInfo ci) {
         if (ChatExtra.INSTANCE.overrideChatHistoryLength.get()) {
@@ -66,18 +60,13 @@ public abstract class ChatHudMixin {
         }
     }
 
-    @Inject(method = "render(Lnet/minecraft/client/font/DrawnTextConsumer;IIZ)V", at = @At("HEAD"))
-    private void onRenderChatScreen(
-            DrawnTextConsumer textConsumer,
-            int windowHeight,
-            int currentTick,
-            boolean expanded,
-            CallbackInfo ci,
-            @Local(argsOnly = true) LocalBooleanRef expanding) {
+    @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private boolean onRenderChatScreen(boolean focused) {
         if (XaeroHelper.INSTANCE.transparentGuiMapFix.get()
                 && XaeroHooks.getInstance().isXaeroWorldMapEnable()
                 && XaeroHooks.getInstance().isGuiMap(client.currentScreen)) {
-            expanding.set(true);
+            return true;
         }
+        return focused;
     }
 }

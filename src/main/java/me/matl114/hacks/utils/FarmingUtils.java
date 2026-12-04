@@ -12,7 +12,6 @@ import net.minecraft.block.*;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.mob.CamelHuskEntity;
 import net.minecraft.entity.mob.ZombieHorseEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.HappyGhastEntity;
@@ -112,7 +111,7 @@ public class FarmingUtils {
             Items.CACTUS_FLOWER);
 
     private static final Set<Class<? extends Entity>> FOOD_ONLY_ENTITY_TYPES =
-            Set.of(CamelHuskEntity.class, HappyGhastEntity.class, ZombieHorseEntity.class);
+            Set.of(HappyGhastEntity.class, ZombieHorseEntity.class);
 
     private static final Predicate<ItemStack> ALWAYS_TRUE = stack -> true;
 
@@ -294,14 +293,6 @@ public class FarmingUtils {
                 if (level1 == 8 && level2 == 0) {
                     return Pair.of(ALWAYS_TRUE, null);
                 }
-            }
-
-            if (block1 instanceof CopperGolemStatueBlock
-                    && state1.get(CopperGolemStatueBlock.POSE).getNext() == state2.get(CopperGolemStatueBlock.POSE)
-                    && state1.get(CopperGolemStatueBlock.FACING) == state2.get(CopperGolemStatueBlock.FACING)
-                    && state1.get(CopperGolemStatueBlock.WATERLOGGED)
-                            == state2.get(CopperGolemStatueBlock.WATERLOGGED)) {
-                return Pair.of(FarmingUtils::isStatuePoseSwitchItem, null);
             }
         }
 

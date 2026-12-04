@@ -6,7 +6,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.storage.NbtWriteView;
 import net.minecraft.util.ErrorReporter;
 
-public class Entity_v1_21_11 implements VEntity {
+public class Entity_v1_21_8 implements VEntity {
     @Override
     public NbtCompound serializeNBT(Entity entity) {
         var writeView = NbtWriteView.create(ErrorReporter.EMPTY);

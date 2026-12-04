@@ -2,11 +2,12 @@ package me.matl114.mixins.events;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
+import me.matl114.accessors.access.MouseAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.MouseDragAction;
 import me.matl114.events.impl.MouseMoveAction;
+import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.managers.input.SimpleInputManager;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.collections.FPoint;
@@ -15,11 +16,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
 @Mixin(value = Mouse.class, priority = 1)
-public abstract class MouseEvents {
+public abstract class MouseEvents implements MouseAccess {
     @Shadow
     @Final
     private MinecraftClient client;
@@ -53,7 +53,17 @@ public abstract class MouseEvents {
     //    }
 
     @Shadow
-    public MouseInput activeButton;
+    private int activeButton;
+
+    @Override
+    public int slimefunhelper$getActiveButton() {
+        return this.activeButton;
+    }
+
+    @Override
+    public void slimefunhelper$setActiveButton(int button) {
+        this.activeButton = button;
+    }
 
     @Inject(
             method = "onMouseScroll",
@@ -81,14 +91,23 @@ public abstract class MouseEvents {
                                     "Lnet/minecraft/client/MinecraftClient;getOverlay()Lnet/minecraft/client/gui/screen/Overlay;",
                             ordinal = 0,
                             shift = At.Shift.BEFORE))
-    private void onMouseClick(
-            long window, MouseInput input, int action, CallbackInfo ci, @Local(ordinal = 1) MouseInput input2) {
+    private void onMouseClick(long window, int button, int action, int modifiers, CallbackInfo ci) {
         Point coord = ScreenUtils.getMouseCoord(this.client, (Mouse) (Object) this);
-        if (SimpleInputManager.getInstance()
-                .onMouseClick(coord.x, coord.y, input2.button(), action, input2.modifiers())) {
+        DrawableWidget.THREAD_SAFE_MODIFIER_CACHE = modifiers;
+        if (action == 1) {
+            long now = Util.getMeasuringTimeMs();
+            DrawableWidget.THREAD_SAFE_DOUBLE_CLICK = button == lastClickButton && now - lastClickTime < 250L;
+            lastClickButton = button;
+            lastClickTime = now;
+        }
+        if (SimpleInputManager.getInstance().onMouseClick(coord.x, coord.y, button, action, modifiers)) {
             ci.cancel();
         }
     }
+
+    private static int lastClickButton = -1;
+
+    private static long lastClickTime;
 
     @WrapOperation(
             method = "tick",
@@ -103,17 +122,20 @@ public abstract class MouseEvents {
 
     @WrapOperation(
             method = "tick",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/gui/screen/Screen;mouseDragged(Lnet/minecraft/client/gui/Click;DD)Z"))
-    private boolean onMouseDrag(Screen instance, Click click, double v1, double v2, Operation<Boolean> original) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;mouseDragged(DDIDD)Z"))
+    private boolean onMouseDrag(
+            Screen instance,
+            double x,
+            double y,
+            int button,
+            double deltaX,
+            double deltaY,
+            Operation<Boolean> original) {
         Event<MouseDragAction> event =
-                new Event<>(new MouseDragAction((Mouse) (Object) this, click.x(), click.y(), v1, v2), true, false);
+                new Event<>(new MouseDragAction((Mouse) (Object) this, x, y, deltaX, deltaY), true, false);
         Listener.getMouseDrag().handleValue(event);
         if (!event.isCancelled()) {
-            return original.call(instance, click, v1, v2);
+            return original.call(instance, x, y, button, deltaX, deltaY);
         }
         return false;
     }
@@ -135,7 +157,7 @@ public abstract class MouseEvents {
             Event<MouseMoveAction> event = new Event<>(new MouseMoveAction((Mouse) (Object) this, f, g), true, false);
             Listener.getMouseMove().handleValue(event);
 
-            if (this.activeButton != null) {
+            if (this.activeButton != -1) {
                 double h = this.cursorDeltaX
                         * (double) this.client.getWindow().getScaledWidth()
                         / (double) this.client.getWindow().getWidth();

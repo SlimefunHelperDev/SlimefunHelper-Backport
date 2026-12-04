@@ -79,7 +79,7 @@ public class VanillaTextDrawer implements TextDrawer {
     @Override
     public GlyphDrawable prepare(
             OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor) {
-        return delegate.prepare(text, x, y, color, shadow, trackEmpty, backgroundColor);
+        return delegate.prepare(text, x, y, color, shadow, backgroundColor);
     }
 
     @Override

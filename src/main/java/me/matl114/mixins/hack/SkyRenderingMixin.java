@@ -9,15 +9,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.SkyRendering;
 import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.state.SkyRenderState;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.joml.Vector4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +24,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
@@ -54,9 +54,11 @@ public abstract class SkyRenderingMixin {
                     @At(
                             value = "FIELD",
                             target =
-                                    "Lnet/minecraft/client/render/SkyRendering;endSkyTexture:Lnet/minecraft/client/texture/AbstractTexture;"))
-    private AbstractTexture skyRender$backgroundTexture(AbstractTexture original) {
-        return skyRender$loadedBackgroundTexture != null ? skyRender$loadedBackgroundTexture : original;
+                                    "Lnet/minecraft/client/render/SkyRendering;END_SKY_TEXTURE:Lnet/minecraft/util/Identifier;"))
+    private Identifier skyRender$backgroundTexture(Identifier original) {
+        var module = SkyRender.INSTANCE;
+        Identifier background = module != null ? module.getBackground() : null;
+        return background != null ? background : original;
     }
 
     @ModifyArg(
@@ -79,18 +81,21 @@ public abstract class SkyRenderingMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gl/DynamicUniforms;write(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
+                                    "Lnet/minecraft/client/gl/DynamicUniforms;write(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;F)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
             index = 1)
     private Vector4fc tintEndSky(Vector4fc original) {
         var module = SkyRender.INSTANCE;
-        return module != null && module.hasCustomColor()
-                ? ColorHelper.toRgbaVector(module.color.get().withAlpha(255))
-                : original;
+        if (module == null || !module.hasCustomColor()) return original;
+        int color = module.color.get().withAlpha(255);
+        return new Vector4f(
+                ColorHelper.getRed(color) / 255.0F,
+                ColorHelper.getGreen(color) / 255.0F,
+                ColorHelper.getBlue(color) / 255.0F,
+                ColorHelper.getAlpha(color) / 255.0F);
     }
 
-    @Inject(method = "updateRenderState", at = @At("RETURN"))
-    private void updateCustomSky(
-            ClientWorld world, float tickProgress, Camera camera, SkyRenderState state, CallbackInfo ci) {
+    @Inject(method = "renderTopSky", at = @At("HEAD"))
+    private void updateCustomSky(float red, float green, float blue, CallbackInfo ci) {
         var module = SkyRender.INSTANCE;
         var background = module != null ? module.getBackground() : null;
         skyRender$loadedBackgroundTexture = background != null
@@ -115,18 +120,34 @@ public abstract class SkyRenderingMixin {
                 }
             }
         }
-        if (module == null) return;
-        if (module.hasCustomColor()) {
-            state.skyColor = module.color.get().withAlpha(255);
-        }
-        if (module.hasCustomColor() || skyRender$loadedBackgroundTexture != null) {
-            state.sunriseAndSunsetColor = 0;
-            state.shouldRenderSkyDark = false;
-        }
+    }
+
+    @ModifyVariable(method = "renderTopSky", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private float skyRender$red(float original) {
+        var module = SkyRender.INSTANCE;
+        return module != null && module.hasCustomColor()
+                ? ColorHelper.getRed(module.color.get().withAlpha(255)) / 255.0F
+                : original;
+    }
+
+    @ModifyVariable(method = "renderTopSky", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private float skyRender$green(float original) {
+        var module = SkyRender.INSTANCE;
+        return module != null && module.hasCustomColor()
+                ? ColorHelper.getGreen(module.color.get().withAlpha(255)) / 255.0F
+                : original;
+    }
+
+    @ModifyVariable(method = "renderTopSky", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+    private float skyRender$blue(float original) {
+        var module = SkyRender.INSTANCE;
+        return module != null && module.hasCustomColor()
+                ? ColorHelper.getBlue(module.color.get().withAlpha(255)) / 255.0F
+                : original;
     }
 
     @Inject(method = "renderTopSky", at = @At("TAIL"))
-    private void renderCustomBackground(int color, CallbackInfo ci) {
+    private void renderCustomBackground(float red, float green, float blue, CallbackInfo ci) {
         if (skyRender$loadedBackgroundTexture != null) {
             renderEndSky();
         }
@@ -135,8 +156,8 @@ public abstract class SkyRenderingMixin {
     @Unique
     private GpuBuffer skyRender$createBackgroundVertices(int textureWidth, int textureHeight) {
         boolean sixTileAtlas = textureWidth % 3 == 0 && textureHeight % 2 == 0 && textureWidth / 3 == textureHeight / 2;
-        try (var allocator = BufferAllocator.fixedSized(
-                skyRender$FACE_COUNT * 4 * VertexFormats.POSITION_TEXTURE_COLOR.getVertexSize())) {
+        try (var allocator =
+                new BufferAllocator(skyRender$FACE_COUNT * 4 * VertexFormats.POSITION_TEXTURE_COLOR.getVertexSize())) {
             var builder =
                     new BufferBuilder(allocator, VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
             for (int face = 0; face < skyRender$FACE_COUNT; face++) {

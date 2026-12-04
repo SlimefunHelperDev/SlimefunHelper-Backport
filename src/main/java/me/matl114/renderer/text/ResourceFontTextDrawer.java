@@ -10,7 +10,6 @@ import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextVisitFactory;
 import net.minecraft.util.Identifier;
@@ -28,7 +27,7 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
     public ResourceFontTextDrawer(net.minecraft.client.font.TextRenderer delegate, Identifier fontId) {
         super(delegate);
         this.fontId = fontId;
-        this.fontStyle = Style.EMPTY.withFont(new StyleSpriteSource.Font(fontId));
+        this.fontStyle = Style.EMPTY.withFont(fontId);
     }
 
     public Identifier fontId() {
@@ -81,13 +80,13 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
         if (text == null) {
             return null;
         }
-        return delegate.prepare(formattedString(text, true), x, y, color, shadow, false, backgroundColor);
+        return delegate.prepare(formattedString(text, true), x, y, color, shadow, backgroundColor);
     }
 
     @Override
     public GlyphDrawable prepare(
             OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor) {
-        return delegate.prepare(withFont(text), x, y, color, shadow, trackEmpty, backgroundColor);
+        return delegate.prepare(withFont(text), x, y, color, shadow, backgroundColor);
     }
 
     @Override
@@ -219,7 +218,7 @@ public class ResourceFontTextDrawer extends VanillaTextDrawer {
     }
 
     private Style withFont(Style style) {
-        return style.withFont(new StyleSpriteSource.Font(fontId));
+        return style.withFont(fontId);
     }
 
     private record FormattedCharacter(int index, Style style, int codePoint) {}

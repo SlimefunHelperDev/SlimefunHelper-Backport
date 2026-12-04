@@ -343,7 +343,7 @@ public class FakePlayer extends BaseModule {
             return;
         }
         BlockPos explodeCenter = BlockPos.ofFloored(event.context.center());
-        float radius = event.context.radius();
+        float radius = -1.0F;
         BlockState explosionState = mc.world.getBlockState(explodeCenter);
         boolean centeredExplosion = Objects.equals(event.context.center(), explodeCenter.toCenterPos());
         boolean respawnAnchor = centeredExplosion && explosionState.getBlock() instanceof RespawnAnchorBlock;

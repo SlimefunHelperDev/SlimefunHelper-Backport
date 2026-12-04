@@ -29,14 +29,10 @@ import me.matl114.utils.commands.commandGroup.SubCommand;
 import me.matl114.utils.commands.params.ArgumentInputStream;
 import me.matl114.utils.commands.params.SimpleCommandArgs;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.TextureFilteringMode;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.fog.FogRenderer;
@@ -205,7 +201,7 @@ public class SleepMode extends BaseModule {
         Text displayMessage;
 
         public SleepingChatScreen(String originalChatText, Text displayMessage) {
-            super(originalChatText, false);
+            super(originalChatText);
             this.displayMessage = displayMessage;
         }
 
@@ -225,15 +221,15 @@ public class SleepMode extends BaseModule {
             shouldFreshSleepScreen = true;
         }
 
-        public boolean keyPressed(KeyInput input) {
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             // fix: SleepingScreen may be wrongly set on currentScreen
-            if (sleepingScreenInstance == this && input.isEnter()) {
+            if (sleepingScreenInstance == this && (keyCode == 257 || keyCode == 335)) {
                 // intercept send, else left for super
                 this.sendMessage(this.chatField.getText(), true);
                 this.chatField.setText("");
                 ChatScreenAccess.of(this).resetMessageHistoryIndex();
                 return true;
-            } else return super.keyPressed(input);
+            } else return super.keyPressed(keyCode, scanCode, modifiers);
         }
 
         @Override
@@ -350,7 +346,7 @@ public class SleepMode extends BaseModule {
             KeyBinding.unpressAll();
             currentRenderingSleeping = screen;
             currentRenderingSleeping.init(
-                    mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
+                    mc, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
 
         } else {
             currentRenderingSleeping = null;
@@ -399,7 +395,7 @@ public class SleepMode extends BaseModule {
 
     public void onSleepingResizeScreen(Event<Point> event) {
         if (currentRenderingSleeping != null) {
-            currentRenderingSleeping.resize(event.context.x, event.context.y);
+            currentRenderingSleeping.resize(mc, event.context.x, event.context.y);
         }
     }
 
@@ -418,9 +414,7 @@ public class SleepMode extends BaseModule {
                                     (Double) mc.options.getGlintStrength().getValue(),
                                     mc.world == null ? 0L : mc.world.getTime(),
                                     tickCounter,
-                                    mc.options.getMenuBackgroundBlurrinessValue(),
-                                    mc.gameRenderer.getCamera(),
-                                    mc.options.getTextureFiltering().getValue() == TextureFilteringMode.RGSS);
+                                    mc.options.getMenuBackgroundBlurrinessValue());
 
                     int i = (int) (mc.mouse.getX()
                             * (double) mc.getWindow().getScaledWidth()
@@ -433,16 +427,12 @@ public class SleepMode extends BaseModule {
                             .createCommandEncoder()
                             .clearDepthTexture(mc.getFramebuffer().getDepthAttachment(), 1.0);
                     mc.gameRenderer.guiState.clear();
-                    DrawContext drawContext = new DrawContext(mc, mc.gameRenderer.guiState, i, j);
+                    DrawContext drawContext = new DrawContext(mc, mc.gameRenderer.guiState);
 
                     currentRenderingSleeping.renderWithTooltip(drawContext, i, j, tickCounter.getDynamicDeltaTicks());
                     mc.gameRenderer.guiRenderer.render(
                             mc.gameRenderer.fogRenderer.getFogBuffer(FogRenderer.FogType.NONE));
                     mc.gameRenderer.guiRenderer.incrementFrame();
-                    drawContext.applyCursorTo(mc.getWindow());
-                    mc.gameRenderer.getEntityRenderCommandQueue().onNextFrame();
-                    mc.gameRenderer.getEntityRenderDispatcher().endLayeredCustoms();
-                    mc.gameRenderer.pool.decrementLifespan();
                 }
             } else {
                 setUpSleepingScreen(getDefaultDisplayText());
@@ -504,7 +494,7 @@ public class SleepMode extends BaseModule {
         if (isScreenSleeping()) {
             event.cancel();
             if (sleepingScreenInstance != null) {
-                sleepingScreenInstance.charTyped(new CharInput(event.context.chr(), event.context.codepoint()));
+                sleepingScreenInstance.charTyped(event.context.chr(), event.context.modifiers());
             }
         }
     }
@@ -523,7 +513,10 @@ public class SleepMode extends BaseModule {
             event.cancel();
             if (sleepingScreenInstance != null) {
                 sleepingScreenInstance.mouseDragged(
-                        new Click(event.context.mouseX(), event.context.mouseY(), event.context.mouse().activeButton),
+                        event.context.mouseX(),
+                        event.context.mouseY(),
+                        ((me.matl114.accessors.access.MouseAccess) (Object) event.context.mouse())
+                                .slimefunhelper$getActiveButton(),
                         event.context.deltaX(),
                         event.context.deltaY());
             }

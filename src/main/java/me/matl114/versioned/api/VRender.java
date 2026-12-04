@@ -1,34 +1,41 @@
 package me.matl114.versioned.api;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import java.awt.*;
 import java.util.List;
 import lombok.With;
 import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.utils.render.UV;
-import me.matl114.versioned.impl.Render_v1_21_11;
+import me.matl114.versioned.impl.VRenderFactory;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.OutlineVertexConsumerProvider;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.OrderedText;
-import net.minecraft.util.Atlases;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 public interface VRender {
-    public static final VRender INSTANCE = new Render_v1_21_11();
+    public static final VRender INSTANCE = VRenderFactory.create();
 
     public static VRender getInstance() {
         return INSTANCE;
     }
 
     public VertexConsumer getSpriteVertexConsumer(VertexConsumer vertexConsumer, Sprite sprite);
+
+    public VertexConsumerProvider.Immediate getEntityVertexConsumers();
+
+    public OutlineVertexConsumerProvider getOutlineVertexConsumers();
+
+    public RenderPipeline getDebugLinePipeline();
 
     // *********************************** layers *****************************
     @LimitOperation(layer = "Lines", format = "PositionColorNormalLineWidth")
@@ -148,9 +155,7 @@ public interface VRender {
      * @param color
      */
     default void drawGuiSpriteQuadCameraCoord(Identifier path, MatrixStack stack, Quad quad, UV uv, ColorQuad color) {
-        SpriteAtlasTexture spriteAtlasTexture =
-                MinecraftClient.getInstance().getAtlasManager().getAtlasTexture(Atlases.GUI);
-        Sprite sprite = spriteAtlasTexture.getSprite(path);
+        Sprite sprite = MinecraftClient.getInstance().getGuiAtlasManager().getSprite(path);
         drawSpriteQuadCameraCoord(sprite, stack, quad, uv, color);
     }
 

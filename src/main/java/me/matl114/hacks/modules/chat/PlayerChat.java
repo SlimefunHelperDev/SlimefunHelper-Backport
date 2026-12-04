@@ -20,11 +20,9 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.utils.ChatUtils;
 import me.matl114.versioned.api.VRecord;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.component.type.ProfileComponent;
-import net.minecraft.text.ObjectTextContent;
+import net.minecraft.text.PlainTextContent;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
-import net.minecraft.text.object.PlayerTextObjectContents;
 import net.minecraft.util.Formatting;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
@@ -135,8 +133,6 @@ public class PlayerChat extends BaseModule {
             return null;
         }
         if (senderUuid != null) {
-            ObjectTextContent content =
-                    new ObjectTextContent(new PlayerTextObjectContents(ProfileComponent.ofDynamic(senderUuid), false));
             PlayerListEntry entry = mc.getNetworkHandler() == null
                     ? null
                     : mc.getNetworkHandler().getPlayerListEntry(senderUuid);
@@ -144,16 +140,15 @@ public class PlayerChat extends BaseModule {
             return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(List.of(
                             Text.literal("玩家:" + (entry == null ? "未知" : VRecord.getName(entry.getProfile()))),
                             Text.literal("玩家UUID:" + senderUuid))))
-                    .withContent(content)
+                    .withContent(
+                            PlainTextContent.of(entry == null ? "\u672a\u77e5" : VRecord.getName(entry.getProfile())))
                     .withStyle(Style.EMPTY);
         }
         if (playerName != null && pattern.matcher(playerName).matches()) {
-            ObjectTextContent content =
-                    new ObjectTextContent(new PlayerTextObjectContents(ProfileComponent.ofDynamic(playerName), false));
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(
                             ChatUtils.getHoverShowText(List.of(Text.literal("玩家:" + playerName))))
-                    .withContent(content)
+                    .withContent(PlainTextContent.of(playerName))
                     .withStyle(Style.EMPTY);
         }
         return null;

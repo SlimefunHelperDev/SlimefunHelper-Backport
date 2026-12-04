@@ -53,7 +53,7 @@ public abstract class BlockModelRendererXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/VertexConsumer;quad(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/model/BakedQuad;[FFFFF[II)V"),
+                                    "Lnet/minecraft/client/render/VertexConsumer;quad(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/model/BakedQuad;[FFFFF[IIZ)V"),
             index = 6)
     private float slimefunhelper$modifyAlpha(float original) {
         int alpha = slimefunhelper$xrayAlpha.get();

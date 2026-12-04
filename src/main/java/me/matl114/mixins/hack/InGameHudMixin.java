@@ -49,9 +49,9 @@ public abstract class InGameHudMixin {
             this.tmpValue3 = true;
             this.tmpValue2 = MinecraftClient.getInstance().options.hudHidden;
             client.options.hudHidden = false;
-            if (!this.client.debugHudEntryList.isF3Enabled()) {
+            if (!this.client.getDebugHud().shouldShowDebugHud()) {
                 this.tmpValue = true;
-                this.client.debugHudEntryList.f3Enabled = true; // setF3Enabled(true);
+                this.client.getDebugHud().toggleDebugHud();
             } else {
                 this.tmpValue = false;
             }
@@ -71,7 +71,7 @@ public abstract class InGameHudMixin {
             tmpValue3 = false;
             client.options.hudHidden = this.tmpValue2;
             if (this.tmpValue) {
-                client.debugHudEntryList.f3Enabled = false;
+                client.getDebugHud().toggleDebugHud();
             }
         }
     }

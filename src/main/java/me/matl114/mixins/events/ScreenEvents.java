@@ -60,13 +60,13 @@ public abstract class ScreenEvents extends AbstractParentElement implements Meta
     }
 
     @Inject(
-            method = "init(II)V",
+            method = "init(Lnet/minecraft/client/MinecraftClient;II)V",
             at =
                     @At(
                             value = "INVOKE",
                             target = "Lnet/minecraft/client/gui/screen/Screen;setInitialFocus()V",
                             shift = At.Shift.AFTER))
-    public void onPostInitialization(int width, int height, CallbackInfo ci) {
+    public void onPostInitialization(MinecraftClient client, int width, int height, CallbackInfo ci) {
         // first initialize
         Listener.getPostInitializeScreen().broadcast((Screen) (AbstractParentElement) this);
         if (initializeTasks != null) {
@@ -77,7 +77,7 @@ public abstract class ScreenEvents extends AbstractParentElement implements Meta
     }
 
     @Inject(
-            method = "init(II)V",
+            method = "init(Lnet/minecraft/client/MinecraftClient;II)V",
             at =
                     @At(
                             value = "INVOKE",
@@ -99,7 +99,7 @@ public abstract class ScreenEvents extends AbstractParentElement implements Meta
                             value = "INVOKE",
                             target = "Lnet/minecraft/client/gui/screen/Screen;refreshWidgetPositions()V",
                             shift = At.Shift.AFTER))
-    public void onResize(int width, int height, CallbackInfo ci) {
+    public void onResize(MinecraftClient client, int width, int height, CallbackInfo ci) {
         Listener.getPostInitializeScreen().broadcast((Screen) (AbstractParentElement) this);
         if (initializeTasks != null) {
             for (Consumer<Screen> runnable : initializeTasks) {
@@ -236,7 +236,7 @@ public abstract class ScreenEvents extends AbstractParentElement implements Meta
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/client/gui/DrawContext;drawDeferredElements()V",
+                            target = "Lnet/minecraft/client/gui/DrawContext;renderTooltip()V",
                             shift = At.Shift.BEFORE),
             cancellable = true)
     private void onRenderPost(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {

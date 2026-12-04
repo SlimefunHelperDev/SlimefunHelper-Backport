@@ -48,6 +48,7 @@ scripts/
 
 .codex/skills/
 .claude/skills/
+.gemini/skills/
 
 lang_scripts/
 log_analysis/

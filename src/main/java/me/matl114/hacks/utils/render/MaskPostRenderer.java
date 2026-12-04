@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.HashMap;
 import java.util.List;
@@ -17,10 +16,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.OutputTarget;
 import net.minecraft.client.render.RawProjectionMatrix;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.RenderPhase;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexFormats;
@@ -51,7 +49,7 @@ public final class MaskPostRenderer {
 
     private final Map<Identifier, RenderLayer> texturedLayers = new HashMap<>();
     private SimpleFramebuffer framebuffer;
-    private final OutputTarget target = new OutputTarget("model_mask", () -> framebuffer);
+    private final RenderPhase.Target target = new RenderPhase.Target("model_mask", () -> framebuffer);
     private RenderLayer solidLayer;
     private RawProjectionMatrix projection;
 
@@ -60,7 +58,7 @@ public final class MaskPostRenderer {
     private static RenderPipeline postPipeline(String location, String fragment) {
         return RenderPipelines.register(RenderPipeline.builder()
                 .withLocation(MainPlugin.identifier(location))
-                .withVertexShader("core/screenquad")
+                .withVertexShader(MainPlugin.identifier("core/mask_screenquad"))
                 .withFragmentShader(MainPlugin.identifier(fragment))
                 .withSampler("InSampler")
                 .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
@@ -116,7 +114,9 @@ public final class MaskPostRenderer {
             projection = new RawProjectionMatrix("model mask");
             solidLayer = RenderLayer.of(
                     "model_mask_solid",
-                    RenderSetup.builder(SOLID).outputTarget(target).build());
+                    256,
+                    SOLID,
+                    RenderLayer.MultiPhaseParameters.builder().target(target).build(false));
         } else if (framebuffer.textureWidth != width || framebuffer.textureHeight != height) {
             framebuffer.resize(width, height);
         }
@@ -127,10 +127,12 @@ public final class MaskPostRenderer {
                 texture,
                 id -> RenderLayer.of(
                         "model_mask/" + id,
-                        RenderSetup.builder(CAPTURE)
-                                .texture("Sampler0", id)
-                                .outputTarget(target)
-                                .build()));
+                        256,
+                        CAPTURE,
+                        RenderLayer.MultiPhaseParameters.builder()
+                                .texture(new RenderPhase.Texture(id, false))
+                                .target(target)
+                                .build(false)));
     }
 
     private void composite(MinecraftClient mc, RenderPipeline pipeline, int color) {
@@ -143,7 +145,8 @@ public final class MaskPostRenderer {
                                 ColorHelper.getBlue(color) / 255.0F,
                                 ColorHelper.getAlpha(color) / 255.0F),
                         new Vector3f(),
-                        new Matrix4f());
+                        new Matrix4f(),
+                        0.0F);
         try (RenderPass pass = RenderSystem.getDevice()
                 .createCommandEncoder()
                 .createRenderPass(
@@ -153,10 +156,7 @@ public final class MaskPostRenderer {
             pass.setPipeline(pipeline);
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("DynamicTransforms", slice);
-            pass.bindTexture(
-                    "InSampler",
-                    framebuffer.getColorAttachmentView(),
-                    RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+            pass.bindSampler("InSampler", framebuffer.getColorAttachmentView());
             pass.draw(0, 3);
         }
     }

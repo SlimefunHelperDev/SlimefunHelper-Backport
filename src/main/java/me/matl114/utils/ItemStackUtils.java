@@ -16,7 +16,7 @@ import javax.annotation.Nonnull;
 import me.matl114.bukkit.BukkitItemStackUtils;
 import me.matl114.versioned.api.VHideFlag;
 import me.matl114.versioned.api.VItem;
-import me.matl114.versioned.impl.TooltipHideFlag_v1_21_11;
+import me.matl114.versioned.impl.TooltipHideFlag_v1_21_8;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientDynamicRegistryType;
 import net.minecraft.component.ComponentType;
@@ -25,6 +25,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.*;
+import net.minecraft.item.consume.UseAction;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtInt;
@@ -46,7 +47,11 @@ public class ItemStackUtils {
     }
 
     public static VHideFlag[] getHideFlags() {
-        return TooltipHideFlag_v1_21_11.values();
+        return TooltipHideFlag_v1_21_8.values();
+    }
+
+    public static float getUseSpeedMultiplier(ItemStack stack) {
+        return stack.getItem().getUseAction(stack) == UseAction.NONE ? 1.0F : 0.2F;
     }
 
     public static Predicate<ItemStack> componentPredicate(ComponentType<?> type) {

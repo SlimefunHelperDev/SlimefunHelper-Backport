@@ -32,8 +32,7 @@ import me.matl114.versioned.SupportVersion;
 import me.matl114.versioned.api.VDataFlag;
 import me.matl114.versioned.api.VItem;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.KineticWeaponComponent;
+import net.minecraft.component.ComponentType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -45,7 +44,7 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Formatting;
@@ -186,9 +185,10 @@ public class SpearEnhance extends BaseModule {
     public static boolean canSpearKineticAttack(PlayerEntity player) {
         if (isUsingSpear(player)) {
             ItemStack stack = getSpear();
-            KineticWeaponComponent kineticWeaponComponent = stack.get(DataComponentTypes.KINETIC_WEAPON);
+            Object kineticWeaponComponent = getComponent(stack, "kinetic_weapon");
             if (kineticWeaponComponent != null) {
-                if (player.getItemUseTime() < kineticWeaponComponent.delayTicks() - ((player == mc.player) ? 0 : 4)) {
+                if (player.getItemUseTime()
+                        < intProperty(kineticWeaponComponent, "delayTicks", 8) - ((player == mc.player) ? 0 : 4)) {
                     return false;
                 }
             } else {
@@ -207,10 +207,11 @@ public class SpearEnhance extends BaseModule {
     }
 
     public static int getMaxKineticTime(ItemStack stack) {
-        KineticWeaponComponent kineticWeaponComponent = stack.get(DataComponentTypes.KINETIC_WEAPON);
+        Object kineticWeaponComponent = getComponent(stack, "kinetic_weapon");
         if (kineticWeaponComponent != null) {
-            if (kineticWeaponComponent.damageConditions().isPresent()) {
-                return kineticWeaponComponent.damageConditions().get().maxDurationTicks();
+            Object damageConditions = property(kineticWeaponComponent, "damageConditions");
+            if (damageConditions instanceof Optional<?> conditions && conditions.isPresent()) {
+                return intProperty(conditions.get(), "maxDurationTicks", 0);
             }
             return 0;
         } else {
@@ -222,8 +223,6 @@ public class SpearEnhance extends BaseModule {
                 lastingSec = 8.75f;
             } else if (item == Items.IRON_SWORD) {
                 lastingSec = 11.25f;
-            } else if (item == Items.COPPER_SWORD) {
-                lastingSec = 12.5f;
             } else if (item == Items.STONE_SWORD || item == Items.GOLDEN_SWORD) {
                 lastingSec = 13.75f;
             } else if (item == Items.WOODEN_SWORD) {
@@ -239,20 +238,20 @@ public class SpearEnhance extends BaseModule {
 
     {
         // 木制
-        materialSwordToSpearMap.put(Items.WOODEN_SWORD, Items.WOODEN_SPEAR);
+        mapSpearItem(Items.WOODEN_SWORD, "wooden_spear");
         // 石制
-        materialSwordToSpearMap.put(Items.STONE_SWORD, Items.STONE_SPEAR);
+        mapSpearItem(Items.STONE_SWORD, "stone_spear");
         // 铁制
-        materialSwordToSpearMap.put(Items.IRON_SWORD, Items.IRON_SPEAR);
+        mapSpearItem(Items.IRON_SWORD, "iron_spear");
         // 金制
-        materialSwordToSpearMap.put(Items.GOLDEN_SWORD, Items.GOLDEN_SPEAR);
+        mapSpearItem(Items.GOLDEN_SWORD, "golden_spear");
         // 钻石
-        materialSwordToSpearMap.put(Items.DIAMOND_SWORD, Items.DIAMOND_SPEAR);
+        mapSpearItem(Items.DIAMOND_SWORD, "diamond_spear");
         // 下界合金
-        materialSwordToSpearMap.put(Items.NETHERITE_SWORD, Items.NETHERITE_SPEAR);
+        mapSpearItem(Items.NETHERITE_SWORD, "netherite_spear");
 
         // 铜制（根据模组实际物品名调整）
-        materialSwordToSpearMap.put(Items.COPPER_SWORD, Items.COPPER_SPEAR);
+        // Copper equipment was added after Minecraft 1.21.8.
         // 如果使用原版铜锭但剑来自其他模组，例如：
         // put(Registry.ITEM.get(new Identifier("some_mod", "copper_sword")),
         //     Registry.ITEM.get(new Identifier("some_mod", "copper_spear")));
@@ -266,7 +265,8 @@ public class SpearEnhance extends BaseModule {
                     && VItem.getInstance().isSpear(origin)) {
                 Item item = materialSwordToSpearMap.get(origin.getItem());
                 if (item != null) {
-                    eventIdentifier.context(item.getComponents().get(DataComponentTypes.ITEM_MODEL));
+                    eventIdentifier.context(
+                            item.getComponents().get(net.minecraft.component.DataComponentTypes.ITEM_MODEL));
                 }
             }
         }
@@ -278,13 +278,37 @@ public class SpearEnhance extends BaseModule {
         return trans == null ? ItemStack.EMPTY : new ItemStack(trans);
     }
 
-    public KineticWeaponComponent getRealComponent(ItemStack stack) {
+    public Object getRealComponent(ItemStack stack) {
         Item item = stack.getItem();
         Item trans = materialSwordToSpearMap.get(item);
         if (trans != null && VItem.getInstance().isSpear(stack)) {
-            return trans.getComponents().get(DataComponentTypes.KINETIC_WEAPON);
+            return getComponent(new ItemStack(trans), "kinetic_weapon");
         }
-        return stack.get(DataComponentTypes.KINETIC_WEAPON);
+        return getComponent(stack, "kinetic_weapon");
+    }
+
+    private void mapSpearItem(Item sword, String spearPath) {
+        Item spear = Registries.ITEM.get(Identifier.of("minecraft", spearPath));
+        if (spear != null && spear != Items.AIR) materialSwordToSpearMap.put(sword, spear);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Object getComponent(ItemStack stack, String path) {
+        ComponentType<?> component = Registries.DATA_COMPONENT_TYPE.get(Identifier.of("minecraft", path));
+        return component == null ? null : stack.get((ComponentType<Object>) component);
+    }
+
+    private static Object property(Object value, String name) {
+        try {
+            return value.getClass().getMethod(name).invoke(value);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
+    }
+
+    private static int intProperty(Object value, String name, int defaultValue) {
+        Object property = property(value, name);
+        return property instanceof Number number ? number.intValue() : defaultValue;
     }
 
     @Setter
@@ -362,7 +386,7 @@ public class SpearEnhance extends BaseModule {
 
     public boolean onPiercing(IntSupplier seq) {
         ItemStack stack = mc.player.getStackInHand(Hand.MAIN_HAND);
-        if ((stack.contains(DataComponentTypes.PIERCING_WEAPON)
+        if ((getComponent(stack, "piercing_weapon") != null
                         || VItem.getInstance().isSpear(stack))
                 && ViaFabricPlusHooks.getInstance().isViaEnabled()) {
             if (SupportVersion.CURRENT.isHigherOrEqualTo(21, 6)) {
@@ -402,10 +426,9 @@ public class SpearEnhance extends BaseModule {
         return false;
     }
 
-    private static final Optional<RegistryEntry<SoundEvent>> currentSpearHitSoundEvent =
-            Optional.of(SoundEvents.ITEM_SPEAR_HIT);
-    private static final Optional<RegistryEntry<SoundEvent>> currentSpearUseSoundEvent =
-            Optional.of(SoundEvents.ITEM_SPEAR_USE);
+    private static final Optional<SoundEvent> currentSpearHitSoundEvent = Optional.of(SoundEvents.ITEM_TRIDENT_HIT);
+    private static final Optional<SoundEvent> currentSpearUseSoundEvent =
+            Optional.of(SoundEvents.ITEM_TRIDENT_THROW.value());
 
     public void onSpearEntity(Event<EntityStatusS2CPacket> eventPost) {
         if (checkNull()) return;
@@ -416,7 +439,7 @@ public class SpearEnhance extends BaseModule {
                 if (materialSwordToSpearMap.containsKey(stack.getItem())
                         && VItem.getInstance().isSpear(stack)) {
                     currentSpearHitSoundEvent.ifPresent((hitSound) -> {
-                        mc.world.playSoundFromEntityClient(lv, hitSound.value(), entity.getSoundCategory(), 1.0F, 1.0F);
+                        mc.world.playSoundFromEntityClient(lv, hitSound, entity.getSoundCategory(), 1.0F, 1.0F);
                     });
                 }
             }

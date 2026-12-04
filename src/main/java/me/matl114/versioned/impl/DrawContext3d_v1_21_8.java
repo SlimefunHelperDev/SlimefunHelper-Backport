@@ -15,19 +15,19 @@ import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TextGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TexturedQuadGuiElementRenderState;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.TexturedRenderLayers;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
 
 /** Replays the GUI element states used by NameTag on its world-facing plane. */
-public final class DrawContext3d_v1_21_11 extends DrawContext implements VDrawContext3d {
+public final class DrawContext3d_v1_21_8 extends DrawContext implements VDrawContext3d {
     private static final int FULL_BRIGHT = 15728880;
     private final MatrixStack worldMatrices;
 
-    public DrawContext3d_v1_21_11(MatrixStack matrices) {
-        super(MinecraftClient.getInstance(), new GuiRenderState(), 0, 0);
+    public DrawContext3d_v1_21_8(MatrixStack matrices) {
+        super(MinecraftClient.getInstance(), new GuiRenderState());
         this.worldMatrices = matrices;
         MinecraftClient client = MinecraftClient.getInstance();
         getMatrices()
@@ -48,8 +48,9 @@ public final class DrawContext3d_v1_21_11 extends DrawContext implements VDrawCo
             // Items are behind their durability bars and count text. NameTag's sprites do not overlap items.
             GuiRenderState state = this.state;
             state.forEachItemElement(item -> renderItem(item, matrices));
-            Render_v1_21_11.getVCP().draw();
-            state.forEachSimpleElement(simple -> renderSimple(simple, matrices), GuiRenderState.LayerFilter.ALL);
+            VRender.getInstance().getEntityVertexConsumers().draw();
+            state.forEachSimpleElement(
+                    (simple, layer) -> renderSimple(simple, matrices), GuiRenderState.LayerFilter.ALL);
             state.forEachTextElement(text -> renderText(text, matrices));
         } finally {
             matrices.pop();
@@ -68,13 +69,13 @@ public final class DrawContext3d_v1_21_11 extends DrawContext implements VDrawCo
             matrices.translate(item.x() + 8, item.y() + 8, 0);
             // Keep vanilla GUI display transforms while flattening the item onto the name tag.
             matrices.scale(16, -16, 0.016F);
-            item.state().render(matrices, Render_v1_21_11.QUEUE, FULL_BRIGHT, OverlayTexture.DEFAULT_UV, 0);
-            var vertices = Render_v1_21_11.getVCP();
-            var outlineVertices = Render_v1_21_11.getOutlineVCP();
-            for (var entry : Render_v1_21_11.QUEUE.getBatchingQueues().values()) {
-                Render_v1_21_11.ITEM_RENDERER.render(entry, vertices, outlineVertices);
-                entry.clear();
-            }
+            item.state()
+                    .render(
+                            matrices,
+                            VRender.getInstance().getEntityVertexConsumers(),
+                            FULL_BRIGHT,
+                            OverlayTexture.DEFAULT_UV);
+            VRender.getInstance().getEntityVertexConsumers().draw();
         } finally {
             matrices.pop();
         }
@@ -88,7 +89,7 @@ public final class DrawContext3d_v1_21_11 extends DrawContext implements VDrawCo
                 matrices.multiplyPositionMatrix(toMatrix4f(texture.pose()));
                 VRender.getInstance()
                         .drawTexturedQuadCameraCoord(
-                                TexturedRenderLayers.GUI_ATLAS_TEXTURE,
+                                Atlases.GUI,
                                 matrices,
                                 quad(texture.x1(), texture.y1(), texture.x2(), texture.y2()),
                                 new UV(texture.u1(), texture.v1(), texture.u2(), texture.v2()),
@@ -124,11 +125,11 @@ public final class DrawContext3d_v1_21_11 extends DrawContext implements VDrawCo
                     text.color,
                     text.shadow,
                     matrices.peek().getPositionMatrix(),
-                    Render_v1_21_11.getVCP(),
+                    VRender.getInstance().getEntityVertexConsumers(),
                     TextLayerType.SEE_THROUGH,
                     text.backgroundColor,
                     FULL_BRIGHT);
-            Render_v1_21_11.getVCP().draw();
+            VRender.getInstance().getEntityVertexConsumers().draw();
         } finally {
             matrices.pop();
         }

@@ -5,7 +5,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
 
-public class Packet_v1_21_11 implements VPacket {
+public class Packet_v1_21_8 implements VPacket {
 
     @Override
     public PlayerMoveC2SPacket createOnGroundOnly(boolean isOnGround, boolean collision) {

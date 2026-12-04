@@ -8,7 +8,6 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import java.io.File;
 import java.util.Objects;
-import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.events.Event;
 import me.matl114.events.GlobalEventVars;
 import me.matl114.events.Listener;
@@ -103,8 +102,10 @@ public abstract class MinecraftClientEvents {
                 ci.cancel();
                 // FIX: even if post set is cancelled , the screen must be initialized or exception will be thrown
                 if (this.currentScreen != null) {
-                    (this.currentScreen)
-                            .init(getWindow().getScaledWidth(), getWindow().getScaledHeight());
+                    this.currentScreen.init(
+                            MinecraftClient.getInstance(),
+                            getWindow().getScaledWidth(),
+                            getWindow().getScaledHeight());
                 }
                 Listener.getPostSetScreen().broadcast(this.currentScreen);
                 return;
@@ -118,13 +119,12 @@ public abstract class MinecraftClientEvents {
     }
 
     @Inject(
-            method = "disconnect(Lnet/minecraft/client/gui/screen/Screen;ZZ)V",
+            method = "disconnect(Lnet/minecraft/client/gui/screen/Screen;Z)V",
             at =
                     @At(
                             value = "INVOKE",
                             target = "Lnet/minecraft/client/network/ClientPlayNetworkHandler;unloadWorld()V"))
-    public void onServerDisconnect(
-            Screen disconnectionScreen, boolean transferring, boolean stopSounds, CallbackInfo ci) {
+    public void onServerDisconnect(Screen disconnectionScreen, boolean transferring, CallbackInfo ci) {
         // origin exit
         // ensure that player is exiting from PLAY stage , we inject before the unloadWorld
         Listener.getServerLeavePoint().handleValue(new Event<>(null, false, false, true));
@@ -342,7 +342,7 @@ public abstract class MinecraftClientEvents {
                             target =
                                     "Lnet/minecraft/client/MinecraftClient;overlay:Lnet/minecraft/client/gui/screen/Overlay;",
                             shift = At.Shift.BEFORE,
-                            ordinal = 2))
+                            ordinal = 0))
     public void onInputEventIfScreenOpen(CallbackInfo ci, @Local Profiler profiler) {
         if (MinecraftClient.getInstance().currentScreen != null
                 || MinecraftClient.getInstance().getOverlay() != null) {
@@ -465,7 +465,7 @@ public abstract class MinecraftClientEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/item/ItemStack;get(Lnet/minecraft/component/ComponentType;)Ljava/lang/Object;",
+                                    "Lnet/minecraft/item/ItemStack;isItemEnabled(Lnet/minecraft/resource/featuretoggle/FeatureSet;)Z",
                             ordinal = 0,
                             shift = At.Shift.BEFORE),
             locals = LocalCapture.CAPTURE_FAILHARD,
@@ -528,19 +528,5 @@ public abstract class MinecraftClientEvents {
         Listener.getPlayerScrollHotBar().handleValue(hotBar);
         if (hotBar.isCancelled()) return;
         original.call(instance, (int) hotBar.context());
-    }
-
-    @Inject(
-            method = "tick",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lnet/minecraft/client/world/ClientWorld;tickBlockEntities()V",
-                            shift = At.Shift.BEFORE))
-    private void onPostPlayerUpdate(CallbackInfo ci) {
-        if (this.player != null) {
-            Listener.getClientPlayerPostUpdatePoint().broadcast(this.player);
-            ClientPlayerEntityAccess.of(this.player).getLegalMovementManager().postTickEntities();
-        }
     }
 }

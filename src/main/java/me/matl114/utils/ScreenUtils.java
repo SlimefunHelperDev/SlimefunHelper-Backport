@@ -7,20 +7,17 @@ import javax.annotation.Nonnull;
 import me.matl114.accessors.access.HandledScreenAccess;
 import me.matl114.events.Listener;
 import me.matl114.events.catchers.PacketCatcherImpl;
+import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.collections.Point;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.navigation.GuiNavigationType;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.*;
 import net.minecraft.client.gui.screen.option.KeybindsScreen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.Window;
@@ -51,6 +48,8 @@ public class ScreenUtils {
     }
 
     private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static long lastMouseClickTime;
+    private static int lastMouseClickButton = -1;
 
     public static Slot getSelectingOrHandSlot() {
         if (mc.player == null) return null;
@@ -123,27 +122,31 @@ public class ScreenUtils {
     }
 
     public static boolean hasShiftDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 340)
-                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 344);
+        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), 340)
+                || InputUtil.isKeyPressed(
+                        MinecraftClient.getInstance().getWindow().getHandle(), 344);
     }
 
     public static boolean hasCtrlDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 341)
-                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 345);
+        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), 341)
+                || InputUtil.isKeyPressed(
+                        MinecraftClient.getInstance().getWindow().getHandle(), 345);
     }
 
     public static boolean hasAltDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 342)
-                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 346);
+        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), 342)
+                || InputUtil.isKeyPressed(
+                        MinecraftClient.getInstance().getWindow().getHandle(), 346);
     }
 
     public static boolean hasEnterDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 257)
-                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 355);
+        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), 257)
+                || InputUtil.isKeyPressed(
+                        MinecraftClient.getInstance().getWindow().getHandle(), 355);
     }
 
     public static boolean hasKeyPressed(int keyCode) {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), keyCode);
+        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), keyCode);
     }
 
     public static boolean isToggle(int keyCode) {
@@ -192,11 +195,9 @@ public class ScreenUtils {
     }
 
     public static void openChatScreen(String originalText) {
-        ChatHud.ChatMethod method =
-                originalText.startsWith("/") ? ChatHud.ChatMethod.COMMAND : ChatHud.ChatMethod.MESSAGE;
-        mc.openChatScreen(method);
+        mc.setScreen(new ChatScreen(originalText));
         if (mc.currentScreen instanceof ChatScreen chat) {
-            chat.insertText(originalText, true);
+            me.matl114.accessors.access.ChatScreenAccess.of(chat).slimefunhelper$insertText(originalText, true);
         }
     }
 
@@ -288,11 +289,11 @@ public class ScreenUtils {
                     mc.setNavigationType(GuiNavigationType.KEYBOARD_ARROW);
             }
         }
-        KeyInput keyInput = new KeyInput(key, scancode, modifiers);
+        DrawableWidget.THREAD_SAFE_MODIFIER_CACHE = modifiers;
         if (action == 1
                 && (!(screen instanceof KeybindsScreen)
                         || ((KeybindsScreen) screen).lastKeyCodeUpdateTime <= Util.getMeasuringTimeMs() - 20L)) {
-            if (mc.options.fullscreenKey.matchesKey(keyInput)) {
+            if (mc.options.fullscreenKey.matchesKey(key, scancode)) {
                 mc.getWindow().toggleFullscreen();
                 mc.options.getFullscreen().setValue(mc.getWindow().isFullscreen());
                 return;
@@ -307,18 +308,11 @@ public class ScreenUtils {
                     () -> {
                         if (action != 1 && action != 2) {
                             if (action == 0) {
-                                bls[0] = screen.keyReleased(keyInput);
+                                bls[0] = screen.keyReleased(key, scancode, modifiers);
                             }
                         } else {
-                            InputUtil.Key key2;
                             screen.applyKeyPressNarratorDelay();
-                            bls[0] = screen.keyPressed(keyInput);
-                            if (bls[0]) {
-                                if (mc.currentScreen == null) {
-                                    key2 = InputUtil.fromKeyCode(keyInput);
-                                    KeyBinding.setKeyPressed(key2, false);
-                                }
-                            }
+                            bls[0] = screen.keyPressed(key, scancode, modifiers);
                         }
                     },
                     "keyPressed event handler",
@@ -333,7 +327,7 @@ public class ScreenUtils {
         boolean var10000;
         label184:
         {
-            key2 = InputUtil.fromKeyCode(keyInput);
+            key2 = InputUtil.fromKeyCode(key, scancode);
             bl3 = screen == null;
             if (!bl3) {
                 label180:
@@ -359,7 +353,8 @@ public class ScreenUtils {
             KeyBinding.setKeyPressed(key2, false);
 
         } else {
-            boolean bl5 = InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 292);
+            boolean bl5 = InputUtil.isKeyPressed(
+                    MinecraftClient.getInstance().getWindow().getHandle(), 292);
 
             if (bl3) {
                 if (bl5) {
@@ -376,16 +371,18 @@ public class ScreenUtils {
         if (screen != null) {
             mc.setNavigationType(GuiNavigationType.MOUSE);
         }
-        MouseInput mouseInput = new MouseInput(button, mods);
+        DrawableWidget.THREAD_SAFE_MODIFIER_CACHE = mods;
         boolean bl = action == 1;
         final Mouse mouse = mc.mouse;
-        MouseInput i = mouse.modifyMouseInput(mouseInput, bl);
+        int i = button;
         if (bl) {
-
-            mouse.activeButton = i;
-        } else if (mouse.activeButton != null) {
-
-            mouse.activeButton = null;
+            ((me.matl114.accessors.access.MouseAccess) (Object) mouse).slimefunhelper$setActiveButton(i);
+            long now = Util.getMeasuringTimeMs();
+            DrawableWidget.THREAD_SAFE_DOUBLE_CLICK = lastMouseClickButton == button && now - lastMouseClickTime < 250L;
+            lastMouseClickTime = now;
+            lastMouseClickButton = button;
+        } else if (((me.matl114.accessors.access.MouseAccess) (Object) mouse).slimefunhelper$getActiveButton() != -1) {
+            ((me.matl114.accessors.access.MouseAccess) (Object) mouse).slimefunhelper$setActiveButton(-1);
         }
 
         boolean[] bls = new boolean[] {false};
@@ -396,30 +393,18 @@ public class ScreenUtils {
             double e = mouse.getY()
                     * (double) mc.getWindow().getScaledHeight()
                     / (double) mc.getWindow().getHeight();
-            Click click = new Click(d, e, mouseInput);
             if (bl) {
                 screen.applyMousePressScrollNarratorDelay();
                 wrapScreenError(
                         () -> {
-                            long l = Util.getMeasuringTimeMs();
-                            boolean bl2 = mouse.lastMouseClick != null
-                                    && l - mouse.lastMouseClick.time() < 250L
-                                    &&
-                                    // remove screen check
-                                    // mouse.lastMouseClick.screen() == screen &&
-                                    mouse.lastMouseButton == button;
-                            bls[0] = screen.mouseClicked(click, bl2);
-                            if (bls[0]) {
-                                mouse.lastMouseClick = new Mouse.MouseClickTime(l, screen);
-                                mouse.lastMouseButton = button;
-                            }
+                            bls[0] = screen.mouseClicked(d, e, i);
                         },
                         "mouseClicked event handler",
                         screen.getClass().getCanonicalName());
             } else {
                 wrapScreenError(
                         () -> {
-                            bls[0] = screen.mouseReleased(click);
+                            bls[0] = screen.mouseReleased(d, e, i);
                         },
                         "mouseReleased event handler",
                         screen.getClass().getCanonicalName());

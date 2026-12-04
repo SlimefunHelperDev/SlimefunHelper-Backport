@@ -5,33 +5,23 @@ import me.matl114.accessors.access.RenderLayerAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.RenderPhase;
 import net.minecraft.util.Identifier;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
 @Mixin(RenderLayer.class)
 public abstract class RenderLayerMixin implements RenderLayerAccess {
-    @Shadow
-    @Final
-    private RenderSetup renderSetup;
-
-    @Unique
-    Optional<Identifier> optionalRenderTexture;
-
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void onInit(CallbackInfo ci) {
-        optionalRenderTexture =
-                this.renderSetup.textures.values().stream().findFirst().map(RenderSetup.TextureSpec::location);
-    }
-
+    @Override
     public Optional<Identifier> getRenderTexture() {
-        return optionalRenderTexture;
+        if ((Object) this instanceof RenderLayer.MultiPhase multiPhase) {
+            RenderPhase.TextureBase texture = ((RenderLayerParametersAccess)
+                            (Object) ((RenderLayerMultiPhaseAccess) (Object) multiPhase).getPhases())
+                    .getTexture();
+            if (texture instanceof RenderPhase.Texture) {
+                return ((RenderPhaseTextureAccess) texture).getId();
+            }
+        }
+        return Optional.empty();
     }
 }

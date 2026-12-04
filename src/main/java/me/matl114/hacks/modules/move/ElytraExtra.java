@@ -494,9 +494,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             Tasks.scheduleRepeated(
                     () -> {
                         if (mc.player == joinServer.context) {
-                            if (mc.player.networkHandler.isLoaded()
-                                    && WorldUtils.isChunkLoaded(mc.player.getBlockPos())
-                                    && loadTicks.incrementAndGet() > 2) {
+                            if (WorldUtils.isChunkLoaded(mc.player.getBlockPos()) && loadTicks.incrementAndGet() > 2) {
                                 if (!mc.player.isOnGround() && !mc.player.isFallFlying()) {
                                     autoTakeoff();
                                 }

@@ -2201,7 +2201,7 @@ public final class CollisionUtil {
         private boolean delegated;
 
         public LazyEntityCollisionContext(final net.minecraft.entity.Entity entity) {
-            super(false, false, 0.0, null, false, entity);
+            super(entity, false, false);
         }
 
         public boolean isDelegated() {

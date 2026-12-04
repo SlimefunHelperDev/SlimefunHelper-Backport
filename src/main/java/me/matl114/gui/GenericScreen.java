@@ -6,13 +6,11 @@ import me.matl114.gui.basic.Draggable;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.hooks.IMBlockerHooks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.MustBeInvokedByOverriders;
 
@@ -96,24 +94,24 @@ public class GenericScreen extends Screen implements Selectable, Draggable {
     protected boolean doubleClicking = false;
 
     @Override
-    public final boolean mouseReleased(Click click) {
-        if (click.button() == this.draggingButton) {
-            releaseDrag(this, click.x(), click.y());
+    public final boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == this.draggingButton) {
+            releaseDrag(this, mouseX, mouseY);
             this.draggingButton = -1;
         }
-        return super.mouseReleased(click);
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     boolean lastFocusedOnChatIMBlocker = false;
 
     @Override
-    public final boolean mouseClicked(Click click, boolean input) {
+    public final boolean mouseClicked(double mouseX, double mouseY, int button) {
         // remove the fucking super method
         boolean val = false;
         for (Element element : this.children()) {
-            if (element.mouseClicked(click, input)) {
+            if (element.mouseClicked(mouseX, mouseY, button)) {
                 this.setFocused(element);
-                if (click.button() == 0) {
+                if (button == 0) {
                     this.setDragging(true);
                 }
 
@@ -121,9 +119,9 @@ public class GenericScreen extends Screen implements Selectable, Draggable {
                 break;
             }
         }
-        if (click.button() == 0 || click.button() == 1) {
-            if (startDrag(this, click.x(), click.y())) {
-                this.draggingButton = click.button();
+        if (button == 0 || button == 1) {
+            if (startDrag(this, mouseX, mouseY)) {
+                this.draggingButton = button;
             }
         }
         IMBlockerHooks imBlockerHooks = IMBlockerHooks.getInstance();
@@ -148,18 +146,18 @@ public class GenericScreen extends Screen implements Selectable, Draggable {
     }
 
     @Override
-    public final boolean mouseDragged(Click click, double deltaX, double deltaY) {
+    public final boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
         return this.draggingElement != null
-                && click.button() == this.draggingButton
-                && this.draggingElement.mouseDragged(click, deltaX, deltaY);
+                && button == this.draggingButton
+                && this.draggingElement.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
 
-    public final boolean keyPressed(KeyInput click) {
-        if (super.keyPressed(click)) {
+    public final boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (super.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
             // we mixin the input field of these
             // it will return tru at keyPressed
-        } else if (this.client.options.inventoryKey.matchesKey(click)) {
+        } else if (this.client.options.inventoryKey.matchesKey(keyCode, scanCode)) {
             this.close();
             return true;
         }
@@ -183,7 +181,7 @@ public class GenericScreen extends Screen implements Selectable, Draggable {
     }
 
     public final void resizeScreen(int width, int height) {
-        this.init(width, height);
+        this.init(this.client, width, height);
     }
 
     @Override

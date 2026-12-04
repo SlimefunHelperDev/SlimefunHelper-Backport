@@ -1,7 +1,5 @@
 accessWidener	v1	named
 
-accessible field net/minecraft/client/font/TextRenderer fonts Lnet/minecraft/client/font/TextRenderer$GlyphsProvider;
-
 accessible method net/minecraft/client/world/ClientWorld getPendingUpdateManager ()Lnet/minecraft/client/network/PendingUpdateManager;
 accessible method net/minecraft/client/network/ClientPlayerInteractionManager sendSequencedPacket (Lnet/minecraft/client/world/ClientWorld;Lnet/minecraft/client/network/SequencedPacketCreator;)V
 accessible class net/minecraft/network/packet/c2s/play/PlayerInteractEntityC2SPacket$InteractTypeHandler
@@ -57,16 +55,10 @@ accessible field net/minecraft/client/world/ClientChunkManager chunks Lnet/minec
 accessible field net/minecraft/client/world/ClientChunkManager$ClientChunkMap chunks Ljava/util/concurrent/atomic/AtomicReferenceArray;
 accessible field net/minecraft/client/gui/widget/ScrollableWidget scrollbarDragged Z
 accessible field net/minecraft/network/ClientConnection channel Lio/netty/channel/Channel;
-accessible field net/minecraft/client/Mouse activeButton Lnet/minecraft/client/input/MouseInput;
-accessible method net/minecraft/client/Mouse modifyMouseInput (Lnet/minecraft/client/input/MouseInput;Z)Lnet/minecraft/client/input/MouseInput;
-accessible field net/minecraft/client/Mouse lastMouseClick Lnet/minecraft/client/Mouse$MouseClickTime;
-accessible class net/minecraft/client/Mouse$MouseClickTime
-accessible field net/minecraft/client/Mouse lastMouseButton I
 accessible method net/minecraft/client/gui/DrawContext drawTexturedQuad (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIIIFFFFI)V
 
 
 
-accessible method net/minecraft/client/Keyboard onKey (JILnet/minecraft/client/input/KeyInput;)V
 accessible field net/minecraft/client/recipebook/ClientRecipeBook recipes Ljava/util/Map;
 
 accessible field net/minecraft/client/render/GameRenderer guiState Lnet/minecraft/client/gui/render/state/GuiRenderState;
@@ -74,7 +66,6 @@ accessible field net/minecraft/client/render/GameRenderer guiRenderer Lnet/minec
 accessible field net/minecraft/client/render/GameRenderer fogRenderer Lnet/minecraft/client/render/fog/FogRenderer;
 accessible field net/minecraft/client/render/GameRenderer pool Lnet/minecraft/client/util/Pool;
 
-accessible class net/minecraft/network/PacketApplyBatcher$Entry
 accessible field net/minecraft/client/gui/DrawContext tooltipDrawer Ljava/lang/Runnable;
 accessible field net/minecraft/client/render/model/BakedModelManager missingModels Lnet/minecraft/client/render/model/ModelBaker$BlockItemModels;
 
@@ -94,7 +85,6 @@ accessible field net/minecraft/client/gui/screen/DisconnectedScreen grid Lnet/mi
 accessible field net/minecraft/client/network/PendingUpdateManager sequence I
 accessible method net/minecraft/client/render/GameRenderer getFov (Lnet/minecraft/client/render/Camera;FZ)F
 accessible method net/minecraft/item/BlockItem getPlacementState (Lnet/minecraft/item/ItemPlacementContext;)Lnet/minecraft/block/BlockState;
-accessible field net/minecraft/client/gui/DrawContext spriteAtlasTexture Lnet/minecraft/client/texture/SpriteAtlasTexture;
 accessible class net/minecraft/client/gui/render/state/GuiRenderState$Layer
 accessible field net/minecraft/client/gui/render/state/GuiRenderState currentLayer Lnet/minecraft/client/gui/render/state/GuiRenderState$Layer;
 accessible field net/minecraft/client/gui/render/state/GuiRenderState currentLayerBounds Lnet/minecraft/client/gui/ScreenRect;
@@ -106,7 +96,6 @@ accessible field net/minecraft/client/world/ClientChunkManager$ClientChunkMap ce
 accessible method net/minecraft/client/world/ClientChunkManager$ClientChunkMap getIndex (II)I
 accessible field net/minecraft/client/world/ClientChunkManager$ClientChunkMap radius I
 accessible field net/minecraft/particle/TintedParticleEffect color I
-accessible field net/minecraft/client/gui/hud/debug/DebugHudProfile f3Enabled Z
 accessible field net/minecraft/client/render/item/ItemRenderState displayContext Lnet/minecraft/item/ItemDisplayContext;
 accessible field net/minecraft/entity/Entity touchingWater Z
 accessible field net/minecraft/entity/Entity submergedInWater Z
@@ -117,19 +106,13 @@ accessible field net/minecraft/block/AbstractCauldronBlock behaviorMap Lnet/mine
 accessible method net/minecraft/entity/passive/AllayEntity canDuplicate ()Z
 accessible method net/minecraft/entity/passive/OcelotEntity isTrusting ()Z
 accessible field net/minecraft/client/option/KeyBinding timesPressed I
-accessible field net/minecraft/client/MinecraftClient particleSpriteManager Lnet/minecraft/client/particle/ParticleSpriteManager;
-accessible field net/minecraft/client/particle/ParticleSpriteManager spriteAwareParticleFactories Ljava/util/Map;
-accessible class net/minecraft/client/particle/ParticleSpriteManager$SimpleSpriteProvider
 accessible field net/minecraft/component/type/ContainerComponent stacks Lnet/minecraft/util/collection/DefaultedList;
 accessible field net/minecraft/loot/condition/AlternativeLootCondition terms Ljava/util/List;
 accessible method net/minecraft/entity/LivingEntity tryUseDeathProtector (Lnet/minecraft/entity/damage/DamageSource;)Z
-accessible method net/minecraft/entity/player/PlayerEntity getDamageSource (Lnet/minecraft/item/ItemStack;)Lnet/minecraft/entity/damage/DamageSource;
 accessible field net/minecraft/entity/Entity movementMultiplier Lnet/minecraft/util/math/Vec3d;
 accessible method net/minecraft/block/vault/VaultSharedData getConnectedPlayers ()Ljava/util/Set;
 accessible field net/minecraft/network/packet/s2c/play/EntityS2CPacket id I
 accessible class net/minecraft/client/network/PendingUpdateManager$PendingUpdate
 accessible field net/minecraft/client/network/PendingUpdateManager$PendingUpdate blockState Lnet/minecraft/block/BlockState;
 accessible field net/minecraft/client/network/PendingUpdateManager$PendingUpdate sequence I
-accessible field net/minecraft/client/render/RenderSetup textures Ljava/util/Map;
-accessible method net/minecraft/client/render/RenderSetup$TextureSpec location ()Lnet/minecraft/util/Identifier;
 accessible method net/minecraft/network/ClientConnection sendInternal (Lnet/minecraft/network/packet/Packet;Lio/netty/channel/ChannelFutureListener;Z)V

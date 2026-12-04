@@ -10,7 +10,6 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.client.input.AbstractInput;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -56,13 +55,13 @@ public class BeaconEffectSelectButton extends PressableWidget {
     }
 
     @Override
-    public void onPress(AbstractInput input) {
+    public void onPress() {
         currentIndex = currentIndex + EFFECTS_BEACON.size() + 1 + (ScreenUtils.hasShiftDown() ? -1 : 1);
         updateCurrentEffect();
     }
 
     @Override
-    protected void drawIcon(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Identifier identifier;
         if (this.isSelected()) {
             identifier = BUTTON_HIGHLIGHTED_TEXTURE;

@@ -33,7 +33,7 @@ public abstract class SectionBuilderXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/BlockRenderLayers;getBlockLayer(Lnet/minecraft/block/BlockState;)Lnet/minecraft/client/render/BlockRenderLayer;"))
+                                    "Lnet/minecraft/client/render/RenderLayers;getBlockLayer(Lnet/minecraft/block/BlockState;)Lnet/minecraft/client/render/BlockRenderLayer;"))
     private BlockRenderLayer slimefunhelper$makeBlockLayerTranslucent(
             BlockState state, Operation<BlockRenderLayer> original, @Local(ordinal = 2) BlockPos pos) {
         int alpha = Xray.getAlpha(state, pos);
@@ -47,7 +47,7 @@ public abstract class SectionBuilderXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/BlockRenderLayers;getFluidLayer(Lnet/minecraft/fluid/FluidState;)Lnet/minecraft/client/render/BlockRenderLayer;"))
+                                    "Lnet/minecraft/client/render/RenderLayers;getFluidLayer(Lnet/minecraft/fluid/FluidState;)Lnet/minecraft/client/render/BlockRenderLayer;"))
     private BlockRenderLayer slimefunhelper$makeFluidLayerTranslucent(
             FluidState state, Operation<BlockRenderLayer> original, @Local(ordinal = 2) BlockPos pos) {
         int alpha = Xray.getFluidAlpha(state, pos);

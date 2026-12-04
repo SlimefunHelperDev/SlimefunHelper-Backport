@@ -25,7 +25,6 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.command.permission.PermissionPredicate;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttribute;
@@ -157,7 +156,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
     }
 
     @ModifyExpressionValue(
-            method = "isBlockedFromSprinting",
+            method = "canStartSprinting",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/network/ClientPlayerEntity;isUsingItem()Z"))
     private boolean noSlowUsingItemDoNotBlockSprint(boolean original) {
         if (NoSlowDown.INSTANCE.workNoSlowItemThisTick) {
@@ -282,9 +281,9 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         return super.getVelocityMultiplier();
     }
 
-    @Inject(method = "getPermissions", at = @At("HEAD"), cancellable = true)
-    protected void grantAllClientPermissions(CallbackInfoReturnable<PermissionPredicate> cir) {
-        cir.setReturnValue(PermissionPredicate.ALL);
+    @Inject(method = "getPermissionLevel", at = @At("HEAD"), cancellable = true)
+    protected void grantAllClientPermissions(CallbackInfoReturnable<Integer> cir) {
+        cir.setReturnValue(4);
     }
 
     @WrapOperation(
@@ -334,14 +333,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
         if (shouldDirectionalSprint()) {
             return true;
         }
-        return original;
-    }
-
-    @ModifyExpressionValue(
-            method = "tickNausea",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;keepOpenThroughPortal()Z"))
-    private boolean onPortalGui(boolean original) {
-        if (ExtraTasks.getClientExtra().portalGui.get()) return true;
         return original;
     }
 

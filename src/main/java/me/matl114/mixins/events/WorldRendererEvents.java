@@ -9,7 +9,7 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.util.ObjectAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -29,14 +29,13 @@ public abstract class WorldRendererEvents {
             boolean renderBlockOutline,
             Camera camera,
             Matrix4f positionMatrix,
-            Matrix4f basicProjectionMatrix,
             Matrix4f projectionMatrix,
-            GpuBufferSlice fogBuffer,
+            GpuBufferSlice fog,
             Vector4f fogColor,
-            boolean renderSky,
+            boolean shouldRenderSky,
             CallbackInfo ci) {
         RenderListener.setWorldModelViewMatrix(new Matrix4f(positionMatrix));
-        RenderListener.setWorldBasicProjectionMatrix(new Matrix4f(basicProjectionMatrix));
+        RenderListener.setWorldBasicProjectionMatrix(new Matrix4f(projectionMatrix));
         RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
         MatrixStack matrixStack = new MatrixStack();
         matrixStack.multiplyPositionMatrix(positionMatrix);
@@ -44,14 +43,14 @@ public abstract class WorldRendererEvents {
     }
 
     @WrapOperation(
-            method = "fillEntityRenderStates",
+            method = "getEntitiesToRender",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/entity/EntityRenderManager;shouldRender(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z"))
+                                    "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z"))
     public boolean onEntityRenderEvent(
-            EntityRenderManager instance,
+            EntityRenderDispatcher instance,
             Entity entity,
             Frustum frustum,
             double x,

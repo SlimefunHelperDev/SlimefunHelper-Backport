@@ -240,7 +240,7 @@ public class LegalMovementManager {
         default boolean shouldApply(Event<LegalMovementManager> movementManagerEvent) {
             // two modifying hacks may clash with each other, so we
             preTick(movementManagerEvent);
-            LegalMovementManager movementManager = movementManagerEvent.context();
+            LegalMovementManager movementManager = movementManagerEvent.context;
             if (false) {
                 return false;
             }

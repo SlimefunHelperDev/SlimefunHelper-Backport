@@ -10,6 +10,8 @@ public interface ChatScreenAccess extends ScreenAccess {
 
     public void resetMessageHistoryIndex();
 
+    public void slimefunhelper$insertText(String text, boolean override);
+
     public ChatInputSuggestor getSuggestor();
 
     static ChatScreenAccess of(ChatScreen screen) {

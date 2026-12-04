@@ -3,6 +3,7 @@ package me.matl114.gui.basic;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import me.matl114.accessors.gui.ScreenAccess;
+import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -13,8 +14,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.Widget;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(EnvType.CLIENT)
@@ -372,35 +371,34 @@ public abstract class DrawableWidget implements Element, Drawable, Widget, Selec
     public static int THREAD_SAFE_MODIFIER_CACHE = 0;
     public static boolean THREAD_SAFE_DOUBLE_CLICK = false;
 
-    public final boolean mouseClicked(Click click, boolean doubled) {
-        THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        THREAD_SAFE_DOUBLE_CLICK = doubled;
-        return this.onMouseClicked(click.x(), click.y(), click.button());
+    public final boolean mouseClicked(double mouseX, double mouseY, int button) {
+        THREAD_SAFE_MODIFIER_CACHE = ScreenUtils.getCurrentModifiers();
+        return this.onMouseClicked(mouseX, mouseY, button);
     }
 
-    public final boolean mouseReleased(Click click) {
-        THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseReleased(click.x(), click.y(), click.button());
+    public final boolean mouseReleased(double mouseX, double mouseY, int button) {
+        THREAD_SAFE_MODIFIER_CACHE = ScreenUtils.getCurrentModifiers();
+        return this.onMouseReleased(mouseX, mouseY, button);
     }
 
-    public final boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseDragged(click.x(), click.y(), click.button(), offsetX, offsetY);
+    public final boolean mouseDragged(double mouseX, double mouseY, int button, double offsetX, double offsetY) {
+        THREAD_SAFE_MODIFIER_CACHE = ScreenUtils.getCurrentModifiers();
+        return this.onMouseDragged(mouseX, mouseY, button, offsetX, offsetY);
     }
 
-    public final boolean keyPressed(KeyInput input) {
-        THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyPressed(input.key(), input.scancode(), input.modifiers());
+    public final boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        THREAD_SAFE_MODIFIER_CACHE = modifiers;
+        return this.onKeyPressed(keyCode, scanCode, modifiers);
     }
 
-    public final boolean keyReleased(KeyInput input) {
-        THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyReleased(input.key(), input.scancode(), input.modifiers());
+    public final boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        THREAD_SAFE_MODIFIER_CACHE = modifiers;
+        return this.onKeyReleased(keyCode, scanCode, modifiers);
     }
 
-    public final boolean charTyped(CharInput input) {
-        THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onCharTyped((char) input.codepoint(), input.modifiers());
+    public final boolean charTyped(char chr, int modifiers) {
+        THREAD_SAFE_MODIFIER_CACHE = modifiers;
+        return this.onCharTyped(chr, modifiers);
     }
 
     public final void mouseMoved(double mouseX, double mouseY) {

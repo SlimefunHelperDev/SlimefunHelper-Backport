@@ -1,6 +1,5 @@
 package me.matl114.versioned.api;
 
-import com.google.common.collect.LinkedHashMultimap;
 import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -10,48 +9,53 @@ import net.minecraft.component.type.ProfileComponent;
 
 public interface VRecord {
     public static UUID getId(GameProfile profile) {
-        return profile.id();
+        return profile.getId();
     }
 
     public static String getName(GameProfile profile) {
-        return profile.name();
+        return profile.getName();
     }
 
     public static PropertyMap getProperties(GameProfile profile) {
-        return profile.properties();
+        return profile.getProperties();
     }
 
     public static UUID getGameProfileId(ProfileComponent profileComponent) {
-        return profileComponent.getGameProfile().id();
+        return profileComponent.uuid().orElse(new UUID(0L, 0L));
     }
 
     public static String getGameProfileName(ProfileComponent profileComponent) {
-        return profileComponent.getGameProfile().name();
+        return profileComponent.name().orElse("");
     }
 
     public static PropertyMap getGameProfileProperties(ProfileComponent profileComponent) {
-        return profileComponent.getGameProfile().properties();
+        return profileComponent.properties();
     }
 
     public static ProfileComponent staticProfile(UUID uuid, String name, PropertyMap properties) {
 
-        return ProfileComponent.ofStatic(new GameProfile(uuid, name, properties));
+        GameProfile profile = new GameProfile(uuid, name);
+        profile.getProperties().putAll(properties);
+        return new ProfileComponent(profile);
     }
 
     public static ProfileComponent dynamicProfile(String name) {
-        return ProfileComponent.ofDynamic(name);
+        return new ProfileComponent(java.util.Optional.of(name), java.util.Optional.empty(), new PropertyMap());
     }
 
     public static ProfileComponent withProperty(ProfileComponent component, PropertyMap properties) {
-        return ProfileComponent.ofStatic(new GameProfile(
-                component.getGameProfile().id(), component.getGameProfile().name(), properties));
+        PropertyMap copy = new PropertyMap();
+        copy.putAll(properties);
+        return new ProfileComponent(component.name(), component.uuid(), copy);
     }
 
     public static PropertyMap createProperty(Multimap<String, Property> ppt) {
-        return new PropertyMap(LinkedHashMultimap.create(ppt));
+        PropertyMap properties = new PropertyMap();
+        properties.putAll(ppt);
+        return properties;
     }
 
     public static PropertyMap createProperty() {
-        return new PropertyMap(LinkedHashMultimap.create());
+        return new PropertyMap();
     }
 }

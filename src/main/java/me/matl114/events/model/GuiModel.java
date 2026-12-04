@@ -12,23 +12,20 @@ import me.matl114.accessors.events.ItemRenderStateAccess;
 import me.matl114.events.RenderListener;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
-import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.Vector2f;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.util.Atlases;
-import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 
 public interface GuiModel {
     public static final GuiModel EMPTY = new BlankGuiModel();
@@ -78,9 +75,9 @@ public interface GuiModel {
             ItemModelManager resolver,
             ItemDisplayContext displayContext,
             @Nullable ClientWorld world,
-            @Nullable HeldItemContext heldItemContext,
+            @Nullable LivingEntity entity,
             int seed) {
-        Entry entry = updateAndSubmit(renderState, stack, resolver, displayContext, world, heldItemContext, seed);
+        Entry entry = updateAndSubmit(renderState, stack, resolver, displayContext, world, entity, seed);
         if (entry != null) {
             var lst = ItemRenderStateAccess.of(renderState).getAttachedRenderState();
             lst.clear();
@@ -97,7 +94,7 @@ public interface GuiModel {
             ItemModelManager resolver,
             ItemDisplayContext displayContext,
             @Nullable ClientWorld world,
-            @Nullable HeldItemContext heldItemContext,
+            @Nullable LivingEntity entity,
             int seed);
 
     public static class BlankGuiModel implements GuiModel {
@@ -108,7 +105,7 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             return null;
         }
@@ -125,13 +122,13 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             if (itemStack != null && !itemStack.isEmpty()) {
                 ItemRenderState state2 = new ItemRenderState();
 
                 // init attached info
-                resolver.clearAndUpdate(state2, itemStack, displayContext, world, heldItemContext, seed);
+                resolver.clearAndUpdate(state2, itemStack, displayContext, world, entity, seed);
                 return new Entry(null, state2);
             }
             return null;
@@ -149,7 +146,7 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             if (itemModel == null) {
                 return null;
@@ -159,8 +156,7 @@ public interface GuiModel {
             state2.clear();
             ItemRenderStateAccess.of(state2).setDisplayContext(displayContext);
             state2.setOversizedInGui(false);
-            itemModel.update(
-                    state2, new ItemStack(Items.BARRIER), resolver, displayContext, world, heldItemContext, seed);
+            itemModel.update(state2, new ItemStack(Items.BARRIER), resolver, displayContext, world, entity, seed);
             return new Entry(null, state2);
         }
     }
@@ -176,16 +172,13 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
-            Sprite sprite = MinecraftClient.getInstance()
-                    .getAtlasManager()
-                    .getAtlasTexture(Atlases.GUI)
-                    .getSprite(spriteId);
+            Sprite sprite = MinecraftClient.getInstance().getGuiAtlasManager().getSprite(spriteId);
             ItemRenderState state = new ItemRenderState();
             ItemRenderStateAccess.of(state).setDisplayContext(displayContext);
             ItemRenderState.LayerRenderState layer = state.newLayer();
-            layer.setRenderLayer(RenderLayers.entityTranslucent(sprite.getAtlasId()));
+            layer.setRenderLayer(RenderLayer.getEntityTranslucent(sprite.getAtlasId()));
             layer.setUseLight(false);
 
             float minU = sprite.getMinU();
@@ -193,28 +186,26 @@ public interface GuiModel {
             float minV = sprite.getMinV();
             float maxV = sprite.getMaxV();
             float z = 8.5F / 16.0F;
-            Vector3fc[] vertices = {
+            Vector3f[] vertices = {
                 new Vector3f(0.0F, 1.0F, z),
                 new Vector3f(0.0F, 0.0F, z),
                 new Vector3f(1.0F, 0.0F, z),
                 new Vector3f(1.0F, 1.0F, z)
             };
             layer.setVertices(() -> vertices);
-            layer.getQuads()
-                    .add(new BakedQuad(
-                            vertices[0],
-                            vertices[1],
-                            vertices[2],
-                            vertices[3],
-                            Vector2f.toLong(minU, minV),
-                            Vector2f.toLong(minU, maxV),
-                            Vector2f.toLong(maxU, maxV),
-                            Vector2f.toLong(maxU, minV),
-                            -1,
-                            Direction.SOUTH,
-                            sprite,
-                            false,
-                            0));
+            int[] vertexData = new int[32];
+            float[] us = {minU, minU, maxU, maxU};
+            float[] vs = {minV, maxV, maxV, minV};
+            for (int i = 0; i < 4; i++) {
+                int offset = i * 8;
+                vertexData[offset] = Float.floatToRawIntBits(vertices[i].x);
+                vertexData[offset + 1] = Float.floatToRawIntBits(vertices[i].y);
+                vertexData[offset + 2] = Float.floatToRawIntBits(vertices[i].z);
+                vertexData[offset + 3] = -1;
+                vertexData[offset + 4] = Float.floatToRawIntBits(us[i]);
+                vertexData[offset + 5] = Float.floatToRawIntBits(vs[i]);
+            }
+            layer.getQuads().add(new BakedQuad(vertexData, -1, Direction.SOUTH, sprite, false, 0));
             return new Entry(null, state);
         }
     }
@@ -230,10 +221,10 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             List<Entry> updatedList =
-                    updateAndSubmitList(renderState, stack, resolver, displayContext, world, heldItemContext, seed);
+                    updateAndSubmitList(renderState, stack, resolver, displayContext, world, entity, seed);
             if (updatedList != null && !updatedList.isEmpty()) {
                 // arrange positions
                 List<Entry> arranged = arrangeEntries(updatedList);
@@ -251,18 +242,18 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             return guiModelList.stream()
                     .flatMap(s -> {
                         if (s instanceof PackingModel pack) {
                             return pack
                                     .updateAndSubmitList(
-                                            renderState, stack, resolver, displayContext, world, heldItemContext, seed)
+                                            renderState, stack, resolver, displayContext, world, entity, seed)
                                     .stream();
                         } else {
                             return Stream.of(s.updateAndSubmit(
-                                    renderState, stack, resolver, displayContext, world, heldItemContext, seed));
+                                    renderState, stack, resolver, displayContext, world, entity, seed));
                         }
                     })
                     .toList();
@@ -275,7 +266,7 @@ public interface GuiModel {
                 ItemModelManager resolver,
                 ItemDisplayContext displayContext,
                 @Nullable ClientWorld world,
-                @Nullable HeldItemContext heldItemContext,
+                @Nullable LivingEntity entity,
                 int seed) {
             throw new UnsupportedOperationException("DO NOT CALL");
         }

@@ -3,6 +3,7 @@ package me.matl114.mixins.events;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.List;
+import javax.annotation.Nullable;
 import me.matl114.events.RenderListener;
 import me.matl114.events.impl.TooltipsRender;
 import me.matl114.versioned.api.VDrawContext;
@@ -22,7 +23,7 @@ public abstract class DrawContextEvents {
             int x,
             int y,
             TooltipPositioner positioner,
-            @org.jspecify.annotations.Nullable Identifier texture,
+            @Nullable Identifier texture,
             Operation<Void> original) {
         TooltipsRender tooltipRender =
                 new TooltipsRender(VDrawContext.of((DrawContext) (Object) this), components, x, y, positioner, texture);

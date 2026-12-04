@@ -4,7 +4,7 @@ import java.util.List;
 import me.matl114.hacks.modules.render.HandView;
 import me.matl114.hacks.utils.render.EntityModelCollector;
 import me.matl114.versioned.api.ModelFaceFactory;
-import me.matl114.versioned.impl.HandFaceRenderer_v1_21_11;
+import me.matl114.versioned.api.VHandFaceRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Environment(EnvType.CLIENT)
 @Mixin(ItemRenderer.class)
 public abstract class ItemRendererMixin {
-    private static final HandFaceRenderer_v1_21_11 MODEL_FACE = ModelFaceFactory.getInstance();
+    private static final VHandFaceRenderer MODEL_FACE = ModelFaceFactory.getInstance();
 
     @Inject(
             method =

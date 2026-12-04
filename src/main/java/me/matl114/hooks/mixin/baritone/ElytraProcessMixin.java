@@ -32,12 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ElytraProcess.class)
 public abstract class ElytraProcessMixin {
 
-    @Inject(
-            method = {"a()Z", "shouldLandForSafety()Z"},
-            at = @At("HEAD"),
-            require = 0,
-            cancellable = true,
-            remap = false)
+    @Inject(method = "a()Z", at = @At("HEAD"), require = 0, cancellable = true, remap = false)
     private void hookShouldLandForSafety(CallbackInfoReturnable<Boolean> ci) {
         if (BaritoneFix.INSTANCE.disableInventoryCheck.get()) {
             ci.setReturnValue(!BaritoneFix.INSTANCE.checkCanContinueFlyingCustom());
@@ -61,7 +56,7 @@ public abstract class ElytraProcessMixin {
     }
 
     @ModifyExpressionValue(
-            method = {"a(Lnet/minecraft/util/math/BlockPos;Z)V", "pathTo0(Lnet/minecraft/util/math/BlockPos;Z)V"},
+            method = "a(Lnet/minecraft/util/math/BlockPos;Z)V",
             at =
                     @At(
                             value = "INVOKE",

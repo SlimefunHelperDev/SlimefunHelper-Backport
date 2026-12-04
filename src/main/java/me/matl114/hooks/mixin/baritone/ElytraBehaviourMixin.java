@@ -8,7 +8,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.function.Predicate;
 import me.matl114.hacks.modules.move.ElytraExtra;
-import me.matl114.hacks.modules.move.FloatingUtils;
 import me.matl114.hacks.modules.survival.BaritoneFix;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,18 +20,13 @@ import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Pseudo
 @Environment(EnvType.CLIENT)
 @Mixin(ElytraBehavior.class)
 public abstract class ElytraBehaviourMixin {
     @WrapOperation(
-            method = {
-                "a(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
-                "tickUseFireworks(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V"
-            },
+            method = "a(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
             at =
                     @At(
                             value = "INVOKE",
@@ -74,30 +68,8 @@ public abstract class ElytraBehaviourMixin {
     }
 
     @WrapOperation(
-            method = "tickUseFireworks(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lbaritone/behavior/InventoryBehavior;throwaway(ZLjava/util/function/Predicate;)Z"),
-            require = 0,
-            remap = false)
-    private boolean onCancelInventorySwap2(
-            InventoryBehavior instance,
-            boolean b,
-            Predicate<? super ItemStack> predicate,
-            Operation<Boolean> original) {
-        if (BaritoneFix.INSTANCE.enableGhostHandFireworks.get()) {
-            return true;
-        }
-        return original.call(instance, b, predicate);
-    }
-
-    @WrapOperation(
-            method = {
-                "a(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/util/math/Vec3d;ILit/unimi/dsi/fastutil/floats/FloatArrayList;III)Lbaritone/process/elytra/ElytraBehavior$PitchResult;",
-                "Lbaritone/process/elytra/ElytraBehavior;simulate(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/world/phys/Vec3;FIII)Ljava/util/List;"
-            },
+            method =
+                    "a(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/util/math/Vec3d;ILit/unimi/dsi/fastutil/floats/FloatArrayList;III)Lbaritone/process/elytra/ElytraBehavior$PitchResult;",
             at =
                     @At(
                             value = "INVOKE",
@@ -180,40 +152,8 @@ public abstract class ElytraBehaviourMixin {
     //        }
     //    }
 
-    @Inject(
-            method = "Lbaritone/process/elytra/ElytraBehavior;tick()V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lbaritone/process/elytra/ElytraBehavior;logVerbose(Ljava/lang/String;)V",
-                            ordinal = 2),
-            require = 0,
-            remap = false)
-    private void onNoSolution3(CallbackInfo ci) {
-        if (BaritoneFix.INSTANCE.freezeWhenFailCalculate.get()) {
-            BaritoneFix.INSTANCE.logI18N("message.module.baritone-fix.freeze-all");
-            FloatingUtils.INSTANCE.setGrimFloatingTick(true);
-        }
-    }
-
-    @Inject(
-            method = "Lbaritone/process/elytra/ElytraBehavior;tick()V",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lbaritone/process/elytra/ElytraBehavior;logVerbose(Ljava/lang/String;)V",
-                            ordinal = 3),
-            require = 0,
-            remap = false)
-    private void onNoSolution4(CallbackInfo ci) {
-        if (BaritoneFix.INSTANCE.freezeWhenFailCalculate.get()) {
-            BaritoneFix.INSTANCE.logI18N("message.module.baritone-fix.freeze-pitch");
-            FloatingUtils.INSTANCE.setGrimFloatingTick(true);
-        }
-    }
-
     @ModifyExpressionValue(
-            method = {"a()V", "Lbaritone/process/elytra/ElytraBehavior;pathTo()V"},
+            method = "a()V",
             at = @At(value = "FIELD", target = "Lbaritone/api/Settings$Setting;value:Ljava/lang/Object;"),
             require = 0,
             remap = false)

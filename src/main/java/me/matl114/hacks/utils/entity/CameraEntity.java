@@ -68,7 +68,7 @@ public class CameraEntity extends AbstractClientPlayerEntity {
 
     @Override
     public void tick() {
-        if ((!(this.player instanceof ClientPlayerEntity clientPlayer) || clientPlayer.networkHandler.isLoaded())) {
+        if (!(this.player instanceof ClientPlayerEntity) || MinecraftClient.getInstance().world != null) {
             this.setHealth(this.player.getHealth());
             if (!this.moveable) {
                 this.setPitch(this.player.getPitch());

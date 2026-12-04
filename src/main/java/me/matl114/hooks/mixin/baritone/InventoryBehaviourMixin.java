@@ -6,16 +6,15 @@ import me.matl114.hacks.modules.survival.BaritoneFix;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
+@Pseudo
 @Environment(EnvType.CLIENT)
 @Mixin(InventoryBehavior.class)
 public abstract class InventoryBehaviourMixin {
     @ModifyExpressionValue(
-            method = {
-                "a(ZLjava/util/function/Predicate;)Z",
-                "Lbaritone/behavior/InventoryBehavior;throwaway(ZLjava/util/function/Predicate;)Z"
-            },
+            method = "a(ZLjava/util/function/Predicate;)Z",
             at = @At(value = "FIELD", target = "Lbaritone/api/Settings$Setting;value:Ljava/lang/Object;"),
             require = 0,
             remap = false)

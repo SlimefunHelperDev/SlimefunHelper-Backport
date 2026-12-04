@@ -11,6 +11,7 @@ import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.accessors.GuiRendererStateAccess;
 import me.matl114.versioned.api.MatrixStack;
 import me.matl114.versioned.api.VDrawContext;
+import me.matl114.versioned.api.VRender;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.font.TextRenderer.TextLayerType;
@@ -38,11 +39,11 @@ import org.joml.Matrix3x2fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-public class DrawContext_v1_21_11 implements VDrawContext {
+public class DrawContext_v1_21_8 implements VDrawContext {
     private final DrawContext drawContext;
     private final MatrixStackImpl matrixStack;
 
-    public DrawContext_v1_21_11(DrawContext context) {
+    public DrawContext_v1_21_8(DrawContext context) {
         this.drawContext = context;
         this.matrixStack = new MatrixStackImpl(context.getMatrices());
     }
@@ -188,7 +189,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
     public Sprite getGuiSprite(Identifier id) {
         var context = pushMatrix();
         try {
-            return context.spriteAtlasTexture.getSprite(id);
+            return MinecraftClient.getInstance().getGuiAtlasManager().getSprite(id);
         } finally {
             popMatrix();
         }
@@ -300,7 +301,6 @@ public class DrawContext_v1_21_11 implements VDrawContext {
                 color,
                 0,
                 shadow,
-                false,
                 drawContext.scissorStack.peekLast()));
     }
 
@@ -423,11 +423,12 @@ public class DrawContext_v1_21_11 implements VDrawContext {
         }
 
         @Override
-        public void setupVertices(VertexConsumer vertices) {
-            vertices.vertex(this.pose(), (float) this.x0(), (float) this.y0()).color(this.col1());
-            vertices.vertex(this.pose(), (float) this.x0(), (float) this.y1()).color(this.col2());
-            vertices.vertex(this.pose(), (float) this.x1(), (float) this.y1()).color(this.col3());
-            vertices.vertex(this.pose(), (float) this.x1(), (float) this.y0()).color(this.col4());
+        public void setupVertices(VertexConsumer vertices, float depth) {
+            Matrix3x2f pose = new Matrix3x2f(this.pose());
+            vertices.vertex(pose, (float) this.x0(), (float) this.y0(), depth).color(this.col1());
+            vertices.vertex(pose, (float) this.x0(), (float) this.y1(), depth).color(this.col2());
+            vertices.vertex(pose, (float) this.x1(), (float) this.y1(), depth).color(this.col3());
+            vertices.vertex(pose, (float) this.x1(), (float) this.y0(), depth).color(this.col4());
         }
     }
 
@@ -471,22 +472,21 @@ public class DrawContext_v1_21_11 implements VDrawContext {
         }
 
         @Override
-        public void setupVertices(VertexConsumer vertices) {
+        public void setupVertices(VertexConsumer vertices, float depth) {
             Vector3f normal = new Vector3f(x2() - x1(), y2() - y1(), 0).normalize();
-            vertices.vertex(this.pose(), (float) this.x1(), (float) this.y1())
+            Matrix3x2f pose = new Matrix3x2f(this.pose());
+            vertices.vertex(pose, (float) this.x1(), (float) this.y1(), depth)
                     .color(this.color1())
-                    .normal(normal.x, normal.y, normal.z)
-                    .lineWidth(2);
-            vertices.vertex(this.pose(), (float) this.x2(), (float) this.y2())
+                    .normal(normal.x, normal.y, normal.z);
+            vertices.vertex(pose, (float) this.x2(), (float) this.y2(), depth)
                     .color(this.color2())
-                    .normal(normal.x, normal.y, normal.z)
-                    .lineWidth(2);
+                    .normal(normal.x, normal.y, normal.z);
         }
     }
 
     private static @Nullable ScreenRect createBounds(
             int x0, int y0, int x1, int y1, Matrix3x2fc pose, @Nullable ScreenRect scissorArea) {
-        ScreenRect screenRect = (new ScreenRect(x0, y0, x1 - x0, y1 - y0)).transformEachVertex(pose);
+        ScreenRect screenRect = (new ScreenRect(x0, y0, x1 - x0, y1 - y0)).transformEachVertex(new Matrix3x2f(pose));
         return scissorArea != null ? scissorArea.intersection(screenRect) : screenRect;
     }
 
@@ -517,7 +517,7 @@ public class DrawContext_v1_21_11 implements VDrawContext {
             }
             try {
                 context.state.addSimpleElement(new ColoredLine2DGuiElementRenderState(
-                        Render_v1_21_11.DEBUG_LINES,
+                        VRender.getInstance().getDebugLinePipeline(),
                         TextureSetup.empty(),
                         new Matrix3x2f(context.getMatrices()),
                         x1,

@@ -10,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -25,7 +26,6 @@ import net.minecraft.world.biome.source.MultiNoiseBiomeSource;
 import net.minecraft.world.biome.source.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.biome.source.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.PalettesFactory;
 import net.minecraft.world.chunk.ProtoChunk;
 import net.minecraft.world.chunk.UpgradeData;
 import net.minecraft.world.gen.StructureWeightSampler;
@@ -64,6 +64,7 @@ public final class OverworldTerrainContext {
 
     private final long seed;
     private final DynamicRegistryManager registries;
+    private final Registry<net.minecraft.world.biome.Biome> biomeRegistry;
     private final RegistryEntry<ChunkGeneratorSettings> settings;
     private final BiomeSource biomeSource;
     private final NoiseConfig noiseConfig;
@@ -72,17 +73,17 @@ public final class OverworldTerrainContext {
     private final AquiferSampler.FluidLevelSampler fluidLevelSampler;
     private final List<ConfiguredCarver<?>> carvers;
     private final BiomeAccess biomeAccess;
-    private final PalettesFactory palettes;
-    /** Sections default to stone, so carvers can record every point they would carve. */
-    private final PalettesFactory stonePalettes;
 
-    private final StructureWeightSampler noStructures = new StructureWeightSampler(List.of(), List.of(), null);
+    private final StructureWeightSampler noStructures = new StructureWeightSampler(
+            new it.unimi.dsi.fastutil.objects.ObjectArrayList().listIterator(),
+            new it.unimi.dsi.fastutil.objects.ObjectArrayList().listIterator());
     private final Map<Block, Boolean> cannotReplace = new ConcurrentHashMap<>();
     private final Map<Block, Boolean> carverReplaceable = new ConcurrentHashMap<>();
 
     private OverworldTerrainContext(long seed) {
         this.seed = seed;
         this.registries = DefaultWorldgenRegistryManager.registry();
+        this.biomeRegistry = registries.getOptional(RegistryKeys.BIOME).orElseThrow();
         RegistryEntry<MultiNoiseBiomeSourceParameterList> biomeParameters =
                 RegistryUtils.getRegistryEntry(registries, MultiNoiseBiomeSourceParameterLists.OVERWORLD);
         RegistryEntry<ChunkGeneratorSettings> generatorSettings =
@@ -106,14 +107,6 @@ public final class OverworldTerrainContext {
                 (biomeX, biomeY, biomeZ) ->
                         biomeSource.getBiome(biomeX, biomeY, biomeZ, noiseConfig.getMultiNoiseSampler()),
                 BiomeAccess.hashSeed(seed));
-        this.palettes = PalettesFactory.fromRegistryManager(registries);
-        this.stonePalettes = new PalettesFactory(
-                palettes.blockStatesStrategy(),
-                Blocks.STONE.getDefaultState(),
-                palettes.blockStatesContainerCodec(),
-                palettes.biomeStrategy(),
-                palettes.defaultBiome(),
-                palettes.biomeContainerCodec());
     }
 
     public static OverworldTerrainContext create(long seed) {
@@ -134,7 +127,7 @@ public final class OverworldTerrainContext {
      * in {@code NoiseChunkGenerator.carve}.
      */
     public ProtoChunk generateChunk(ChunkPos pos) {
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.NO_UPGRADE_DATA, heightLimitView, palettes, null);
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.NO_UPGRADE_DATA, heightLimitView, biomeRegistry, null);
         ChunkNoiseSampler sampler = chunk.getOrCreateChunkNoiseSampler(created -> ChunkNoiseSampler.create(
                 created,
                 noiseConfig,
@@ -277,10 +270,8 @@ public final class OverworldTerrainContext {
      * median, up to about 100 on jagged peaks), so callers add a safety margin.
      */
     public double preliminarySurface(int x, int z) {
-        return noiseConfig
-                .getNoiseRouter()
-                .preliminarySurfaceLevel()
-                .sample(new DensityFunction.UnblendedNoisePos(x, 0, z));
+        return generator.getHeight(
+                x, z, net.minecraft.world.Heightmap.Type.WORLD_SURFACE_WG, heightLimitView, noiseConfig);
     }
 
     /**
@@ -295,11 +286,15 @@ public final class OverworldTerrainContext {
      * {@code layer == stone || !carvable(noise) ? noise : layer == CARVED ? aquifer(pos) ?? noise : layer}.
      */
     public ProtoChunk carveLayer(ChunkPos pos) {
-        // Every section starts as stone (the stonePalettes default). Sections created from a palette
-        // count as empty until recounted, and ProtoChunk.getBlockState reports empty sections as air,
-        // which carvers would refuse to carve; recounting makes them read as stone.
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.NO_UPGRADE_DATA, heightLimitView, stonePalettes, null);
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.NO_UPGRADE_DATA, heightLimitView, biomeRegistry, null);
         for (ChunkSection section : chunk.getSectionArray()) {
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        section.setBlockState(x, y, z, Blocks.STONE.getDefaultState());
+                    }
+                }
+            }
             section.calculateCounts();
         }
         // Stone is carvable everywhere, so the layer records every point a carver reaches, whatever

@@ -16,10 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(WorldProvider.class)
 public abstract class BaritoneWorldSaveMixin {
     @WrapOperation(
-            method = {
-                "a(Lnet/minecraft/world/World;)V",
-                "Lbaritone/cache/WorldProvider;getSaveDirectories(Lnet/minecraft/world/World;)Ljava/util/Optional;"
-            },
+            method = "a(Lnet/minecraft/world/World;)V",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/network/ServerInfo;address:Ljava/lang/String;"),
             require = 0,
             expect = 0)

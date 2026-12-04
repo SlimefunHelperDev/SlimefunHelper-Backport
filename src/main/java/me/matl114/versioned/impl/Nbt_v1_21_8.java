@@ -8,7 +8,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.nbt.visitor.StringNbtWriter;
 
-public class Nbt_v1_21_11 implements VNbt {
+public class Nbt_v1_21_8 implements VNbt {
     @Override
     public String writeNbt(NbtElement element) {
         StringNbtWriter writer = new StringNbtWriter();

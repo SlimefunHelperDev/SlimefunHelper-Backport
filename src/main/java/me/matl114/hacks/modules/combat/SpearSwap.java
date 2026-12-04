@@ -17,19 +17,14 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
-import me.matl114.utils.RegistryUtils;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PiercingWeaponComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 
 public class SpearSwap extends BaseModule {
@@ -122,7 +117,7 @@ public class SpearSwap extends BaseModule {
     }
 
     private boolean isPiercingWeapon(ItemStack stack) {
-        return stack.contains(DataComponentTypes.PIERCING_WEAPON)
+        return SpearEnhance.getComponent(stack, "piercing_weapon") != null
                 || VItem.getInstance().isSpear(stack);
     }
 
@@ -144,8 +139,11 @@ public class SpearSwap extends BaseModule {
     }
 
     private IndexEntry<ItemStack> findBestLungeSpear() {
-        RegistryEntry<Enchantment> lunge =
-                RegistryUtils.getRegistryEntry(mc.world.getRegistryManager(), Enchantments.LUNGE);
+        RegistryEntry<Enchantment> lunge = mc.world
+                .getRegistryManager()
+                .getOptional(net.minecraft.registry.RegistryKeys.ENCHANTMENT)
+                .flatMap(registry -> registry.getEntry(net.minecraft.util.Identifier.of("minecraft:lunge")))
+                .orElse(null);
         return InventoryUtils.findBestPlayerItem(
                 stack -> isPiercingWeapon(stack)
                         ? 2.0D * (lunge == null ? 0 : EnchantmentHelper.getLevel(lunge, stack))
@@ -176,13 +174,7 @@ public class SpearSwap extends BaseModule {
             return false;
         }
 
-        PiercingWeaponComponent piercing = spear.get(DataComponentTypes.PIERCING_WEAPON);
-        if (piercing == null) {
-            return false;
-        }
-        mc.interactionManager.attackWithPiercingWeapon(piercing);
-        mc.player.swingHand(Hand.MAIN_HAND);
-        return true;
+        return SpearEnhance.INSTANCE.onPiercing(() -> 0);
     }
 
     private void restoreSwap() {

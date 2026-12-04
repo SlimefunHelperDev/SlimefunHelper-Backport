@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
@@ -49,6 +50,9 @@ public abstract class ChatScreenMixin extends Screen implements CustomFocusBehav
 
     @Accessor("chatInputSuggestor")
     public abstract ChatInputSuggestor getSuggestor();
+
+    @Invoker("insertText")
+    public abstract void slimefunhelper$insertText(String text, boolean override);
 
     public TextFieldWidget getInputWidget() {
         return chatField;

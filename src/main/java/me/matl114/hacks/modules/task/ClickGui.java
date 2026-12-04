@@ -589,7 +589,7 @@ public class ClickGui extends BaseModule {
 
     public DrawableWidget createConfig(ClickGuiMetaData meta, int width, int height) {
         var screen = new ConfigMultiLevelListScreen(Config.REGISTRY.stream().toList(), CONFIG_FACTORY);
-        screen.init(width, height);
+        screen.init(mc, width, height);
         return new ContentDelegateWidget<>(0, 0, 0, 0).setContentDelegate(screen);
     }
 
