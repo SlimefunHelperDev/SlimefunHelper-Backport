@@ -388,7 +388,7 @@ public class EnchantHelper extends BaseModule {
         if (!(serverHandler instanceof AnvilMenu)) {
             clearPlanCache();
         }
-        if (mc.screen instanceof AnvilScreen anvil) {
+        if (mc.gui.screen() instanceof AnvilScreen anvil) {
             var metadata = ScreenAccess.of(anvil).getMetadata();
             VisualizationPanels panels = metadata.get(this, VISUALIZATION_PANELS_KEY);
             if (panels != null) {

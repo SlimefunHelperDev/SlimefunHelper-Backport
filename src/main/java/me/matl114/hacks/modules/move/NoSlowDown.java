@@ -34,12 +34,11 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -68,10 +67,14 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
     public void registerAll() {
         super.registerAll();
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
-        registerListener(Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::onServerSyncSneak);
+        registerListener(
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onServerSyncSneak);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onInteractSend);
         registerListener(Listener.getPlayerSlowedByBlockPoint(), this::onWeb);
-        registerListener(Listener.getEntityTrackDataUpdate().getChannel(EntityType.PLAYER), this::onEntityDataUpdate);
+        registerListener(
+                Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
+                this::onEntityDataUpdate);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundEntityEventPacket.class), this::onConsume);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class), this::onSendStartUse);
@@ -342,8 +345,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                                             // to trigger plugin events
                                             input.sneak(true).sendPlayerSneakUpdatePacket();
                                             input.sneak(false).sendPlayerSneakUpdatePacket();
-                                            mc.getConnection()
-                                                    .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                                            mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
                                             mc.gameMode.startPrediction(
                                                     mc.level,
                                                     seq -> new ServerboundInteractPacket(
@@ -351,8 +353,7 @@ public class NoSlowDown extends BaseModule implements LegalMovementManager.Movem
                                                             InteractionHand.MAIN_HAND,
                                                             mc.player.position(),
                                                             true));
-                                            mc.getConnection()
-                                                    .send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                                            mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
                                             Debug.chat("[NoSlow] 成功伪造状态");
                                             sneakStatus = true;
                                         },

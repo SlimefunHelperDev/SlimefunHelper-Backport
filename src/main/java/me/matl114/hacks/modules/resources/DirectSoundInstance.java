@@ -69,7 +69,7 @@ public final class DirectSoundInstance extends SimpleSoundInstance {
     }
 
     @Override
-    public WeighedSoundEvents resolve(SoundManager soundManager) {
+    public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
         this.sound = soundSet.getSound(random);
         return soundSet;
     }

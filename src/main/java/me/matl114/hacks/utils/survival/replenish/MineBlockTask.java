@@ -15,7 +15,6 @@ import me.matl114.hacks.modules.interact.SequencedActionManager;
 import me.matl114.hacks.modules.mine.QueueMine;
 import me.matl114.hacks.utils.survival.ReplenishManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -69,7 +68,9 @@ public class MineBlockTask implements Task {
             ticks = 0;
             if (pickItem) {
                 pickTask.add(mc.level.getEntities(
-                        EntityType.ITEM, new AABB(done).inflate(DROP_CAPTURE_RADIUS), entity -> !entity.isRemoved()));
+                        net.minecraft.world.entity.EntityTypes.ITEM,
+                        new AABB(done).inflate(DROP_CAPTURE_RADIUS),
+                        entity -> !entity.isRemoved()));
             }
         }
         boolean picking = pickItem && !pickTask.onTick(manager);

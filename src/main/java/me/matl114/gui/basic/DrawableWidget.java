@@ -3,6 +3,7 @@ package me.matl114.gui.basic;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import me.matl114.accessors.gui.ScreenAccess;
+import me.matl114.managers.input.KeyCode;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -402,12 +403,30 @@ public abstract class DrawableWidget
 
     public final boolean keyPressed(KeyEvent input) {
         THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyPressed(input.key(), input.scancode(), input.modifiers());
+        return this.onKeyPressed(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
     }
 
     public final boolean keyReleased(KeyEvent input) {
         THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
-        return this.onKeyReleased(input.key(), input.scancode(), input.modifiers());
+        return this.onKeyReleased(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
+    }
+
+    public static int nativeMouseButton(int button) {
+        return switch (button) {
+            case 0 -> 1;
+            case 1 -> 3;
+            case 2 -> 2;
+            default -> button;
+        };
+    }
+
+    public static int legacyMouseButton(int button) {
+        return switch (button) {
+            case 1 -> 0;
+            case 3 -> 1;
+            case 2 -> 2;
+            default -> button;
+        };
     }
 
     public final boolean charTyped(CharacterEvent input) {

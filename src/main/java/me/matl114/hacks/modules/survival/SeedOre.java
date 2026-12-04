@@ -67,9 +67,8 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.feature.AbstractOreFeature;
 import net.minecraft.world.level.levelgen.feature.ScatteredOreFeature;
-import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
-import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.placement.CountPlacement;
 import net.minecraft.world.level.levelgen.placement.HeightRangePlacement;
@@ -287,8 +286,8 @@ public class SeedOre extends BaseModule {
         Packet<?> packet1 = packet.context;
         if (enable.get()) {
             var dataS2CPacket = packet.context;
-            int x = dataS2CPacket.getX();
-            int z = dataS2CPacket.getZ();
+            int x = dataS2CPacket.x();
+            int z = dataS2CPacket.z();
             Tasks.scheduleDelayed(
                     () -> {
                         updateChunk(mc.level.getChunk(x, z));
@@ -353,7 +352,7 @@ public class SeedOre extends BaseModule {
                 if (oreRenders.getKey().active.get() == Boolean.TRUE) {
                     Color color = oreRenders.getKey().color;
                     for (Vec3 pos : oreRenders.getValue()) {
-                        Vec3 centerPos = BlockPos.containing(pos).getCenter();
+                        Vec3 centerPos = Vec3.atCenterOf(BlockPos.containing(pos));
 
                         // event.renderer.boxLines(pos.x, pos.y, pos.z, pos.x + 1, pos.y + 1, pos.z + 1,
                         // oreRenders.getKey().color, 0);
@@ -827,7 +826,7 @@ public class SeedOre extends BaseModule {
 
         public static Map<ResourceKey<Biome>, List<Ore>> getRegistry() {
 
-            HolderLookup.Provider registry = VanillaRegistries.createLookup();
+            HolderLookup.Provider registry = VanillaRegistries.createWorldLookup();
             HolderLookup.RegistryLookup<PlacedFeature> features = registry.lookupOrThrow(Registries.PLACED_FEATURE);
             var reg = registry.lookupOrThrow(Registries.WORLD_PRESET)
                     .getOrThrow(WorldPresets.NORMAL)
@@ -1015,16 +1014,14 @@ public class SeedOre extends BaseModule {
                 }
             }
 
-            FeatureConfiguration featureConfig = feature.feature().value().config();
-
-            if (featureConfig instanceof OreConfiguration oreFeatureConfig) {
-                this.discardOnAirChance = oreFeatureConfig.discardChanceOnAirExposure;
-                this.size = oreFeatureConfig.size;
+            if (feature.feature().value() instanceof AbstractOreFeature oreFeature) {
+                this.discardOnAirChance = oreFeature.discardChanceOnAirExposure();
+                this.size = oreFeature.size();
             } else {
-                throw new IllegalStateException("config for " + feature + "is not OreFeatureConfig.class");
+                throw new IllegalStateException("feature " + feature + " is not an ore feature");
             }
 
-            if (feature.feature().value().feature() instanceof ScatteredOreFeature) {
+            if (feature.feature().value() instanceof ScatteredOreFeature) {
                 this.scattered = true;
             }
         }

@@ -242,7 +242,7 @@ public class RecipeDatabase extends BaseModule {
         if (handler == mc.player.inventoryMenu || handler.containerId != event.context.getContainerId()) {
             return;
         }
-        Screen screen = mc.screen;
+        Screen screen = mc.gui.screen();
         if (screen == null) {
             return;
         }

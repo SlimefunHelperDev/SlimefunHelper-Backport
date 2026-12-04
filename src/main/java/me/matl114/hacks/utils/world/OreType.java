@@ -76,7 +76,7 @@ public enum OreType implements ConfigEnum {
     COPPER(
             List.of(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE),
             List.of(Items.RAW_COPPER),
-            Blocks.COPPER_BLOCK,
+            Blocks.COPPER_BLOCK.weathering().unaffected(),
             Blocks.RAW_COPPER_BLOCK,
             null,
             Items.COPPER_INGOT,

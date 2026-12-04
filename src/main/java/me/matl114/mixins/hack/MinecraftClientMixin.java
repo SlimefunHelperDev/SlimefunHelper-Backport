@@ -93,8 +93,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V",
-                            ordinal = 1))
+                                    "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V",
+                            ordinal = 0))
     public Screen onRedirectInventoryKeyPress(Screen screen) {
         if (InvExtra.INSTANCE.enableKeepInv.get()) {
             LocalPlayer player = Minecraft.getInstance().player;
@@ -223,10 +223,6 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
     protected abstract boolean startAttack();
 
     @Shadow
-    @Nullable
-    public Screen screen;
-
-    @Shadow
     public int missTime;
 
     @Unique
@@ -286,8 +282,8 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             InteractionResult actionResult3 = this.gameMode.useItem(this.player, hand);
             if (actionResult3 instanceof InteractionResult.Success) {
                 InteractionResult.Success success3 = (InteractionResult.Success) actionResult3;
-                if (success3.swingSource() == InteractionResult.SwingSource.CLIENT) {
-                    this.player.swing(hand);
+                if (success3.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                    me.matl114.utils.SwingUtils.swing(this.player, hand);
                 }
             }
             return actionResult3;
@@ -301,8 +297,12 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
-    private boolean handleBlockBreakingNoSwing(LocalPlayer instance, InteractionHand hand) {
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
+    private boolean handleBlockBreakingNoSwing(
+            LocalPlayer instance,
+            InteractionHand hand,
+            net.minecraft.world.item.component.SwingAnimation animation,
+            boolean force) {
         if (MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }
@@ -334,8 +334,12 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
-    private boolean handleBlockAttackNoSwing(LocalPlayer instance, InteractionHand hand) {
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
+    private boolean handleBlockAttackNoSwing(
+            LocalPlayer instance,
+            InteractionHand hand,
+            net.minecraft.world.item.component.SwingAnimation animation,
+            boolean force) {
         if (blockAttack) {
             blockAttack = false;
             if (MineExtra.INSTANCE.noSwing.get()) {

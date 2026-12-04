@@ -60,8 +60,8 @@ public class EntityTypeRegex extends RegistryRegex<EntityType<?>>
             if (Pattern.matches(value, "monster")) {
                 for (net.minecraft.world.entity.EntityType<?> entityType : BuiltInRegistries.ENTITY_TYPE) {
                     if (entityType.getCategory() == MobCategory.MONSTER) {
-                        if (!(entityType == EntityType.ZOMBIFIED_PIGLIN)
-                                && !(entityType == net.minecraft.world.entity.EntityType.ENDERMAN)) {
+                        if (!(entityType == net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN)
+                                && !(entityType == net.minecraft.world.entity.EntityTypes.ENDERMAN)) {
                             collection.add(entityType);
                         }
                     }

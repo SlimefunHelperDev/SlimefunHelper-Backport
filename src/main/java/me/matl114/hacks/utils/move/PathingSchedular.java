@@ -218,7 +218,7 @@ public class PathingSchedular {
                         || state == State.REPLENISH.ordinal()
                         || state == State.DISCHARGE.ordinal()
                         || state == State.REPLENISH_CHEST_OR_SHULKER.ordinal())) {
-            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+            if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
                 screen.onClose();
             }
             currentDischargeActionTarget = null;
@@ -265,7 +265,7 @@ public class PathingSchedular {
         }
         // submit first: the failure state below must belong to this container's goal, not a previous one
         pathToOrNearStop(pos, 1.5);
-        double distance = player.position().distanceTo(pos.getCenter());
+        double distance = player.position().distanceTo(Vec3.atCenterOf(pos));
         if (!Objects.equals(reachTarget, target)) {
             reachTarget = target;
             reachStallTicks = 0;
@@ -364,7 +364,7 @@ public class PathingSchedular {
                     storageManager.addStorages(containerSourceOverride.get());
                 } else {
                     BlockPos origin = storageOrigin != null ? storageOrigin.get() : null;
-                    Vec3 currentPos = origin != null ? origin.getBottomCenter() : player.position();
+                    Vec3 currentPos = origin != null ? Vec3.atBottomCenterOf(origin) : player.position();
                     me.matl114.hacks.utils.config.Vec3 expansion = SchedularSettings.INSTANCE.scannChestRange.get();
                     AABB box = new AABB(currentPos, currentPos).inflate(expansion.x(), expansion.y(), expansion.z());
                     Vec3 pos0 = box.getMinPosition();
@@ -401,7 +401,7 @@ public class PathingSchedular {
         }
         ContainerPosition target = storageManager.nearest(storageManager.exploreStream());
         if (target == null && !storageManager.hasPendingExplore()) {
-            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+            if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
                 screen.onClose();
             }
             return State.PROCESS.ordinal();
@@ -410,7 +410,7 @@ public class PathingSchedular {
             machine.markForEndState();
             return State.INITIALIZE_EXPLORE.ordinal();
         }
-        if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
             screen.onClose();
         }
         // an unreachable container leaves the explore stream; the next tick takes the next one
@@ -439,7 +439,7 @@ public class PathingSchedular {
         }
         if (currentReplenishActionTarget != null) {
             BlockPos leftPos = currentReplenishActionTarget.getFirst().getPos();
-            if (mc.screen instanceof TileInventory tile
+            if (mc.gui.screen() instanceof TileInventory tile
                     && Objects.equals(tile.getContainerPosition(), currentReplenishActionTarget)) {
                 AbstractContainerScreen<?> screen = tile.castHandled();
                 if (replenishAction != null) {
@@ -603,7 +603,7 @@ public class PathingSchedular {
         Predicate<ItemStack> stackPredicate = dischargeStackPredicate();
         if (!hasDischargeableInventoryStack(stackPredicate)) {
             // everything is stored: close the container this discharge opened, or the caller stays blocked by it
-            if (mc.screen instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
+            if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen && screen instanceof TileInventory) {
                 screen.onClose();
             }
             currentDischargeActionTarget = null;
@@ -617,7 +617,7 @@ public class PathingSchedular {
             }
             if (currentDischargeActionTarget != null) {
                 BlockPos leftPos = currentDischargeActionTarget.getFirst().getPos();
-                if (mc.screen instanceof TileInventory tile
+                if (mc.gui.screen() instanceof TileInventory tile
                         && Objects.equals(tile.getContainerPosition(), currentDischargeActionTarget)) {
                     AbstractContainerScreen<?> screen = tile.castHandled();
                     Container topInventory = InventoryUtils.getTopInventory(screen);
@@ -768,7 +768,7 @@ public class PathingSchedular {
         }
         if (currentWaitingOpenContainer != null) {
             if (mc.level.getBlockEntity(currentWaitingOpenContainer) != null) {
-                if (mc.screen instanceof TileInventory tileInventory
+                if (mc.gui.screen() instanceof TileInventory tileInventory
                         && tileInventory.getContainerPosition() != null
                         && tileInventory.getContainerPosition().contains(currentWaitingOpenContainer)) {
                     currentWaitingOpenContainer = null;
@@ -832,7 +832,7 @@ public class PathingSchedular {
                 if (currentExpansionActionTarget == null) {
                     currentExpansionActionTarget = storageManager.nearest(optionalHasShulkerBoxOrChestSource.stream());
                 }
-                if (mc.screen instanceof TileInventory tileInventory
+                if (mc.gui.screen() instanceof TileInventory tileInventory
                         && Objects.equals(tileInventory.getContainerPosition(), currentExpansionActionTarget)) {
                     AbstractContainerScreen<?> screen = tileInventory.castHandled();
                     Container topInventory = InventoryUtils.getTopInventory(screen);
@@ -906,7 +906,7 @@ public class PathingSchedular {
         }
         BlockPos stopPos = findNearbyStandableStop(pos);
         if (stopPos != null) {
-            if (stopPos.getCenter().distanceToSqr(mc.player.position()) < MathUtils.s2(distance)) {
+            if (Vec3.atCenterOf(stopPos).distanceToSqr(mc.player.position()) < MathUtils.s2(distance)) {
                 return null;
             }
             return new GoalNear(stopPos, distance);
@@ -955,7 +955,8 @@ public class PathingSchedular {
                         if (!isValidLandingSpot(supportPos, standPos) || !acceptable.test(standPos)) {
                             continue;
                         }
-                        double score = standPos.getCenter().distanceToSqr(targetPos.getCenter()) + radius * 0.01;
+                        double score =
+                                Vec3.atCenterOf(standPos).distanceToSqr(Vec3.atCenterOf(targetPos)) + radius * 0.01;
                         if (score < bestScore) {
                             bestScore = score;
                             bestPos = standPos.immutable();

@@ -207,8 +207,8 @@ public class KitReplenish extends BaseModule {
                     return;
                 }
                 if (transaction.stage == Transaction.STAGE_REORDER_INVENTORY) {
-                    if (mc.screen != null) {
-                        mc.screen.onClose();
+                    if (mc.gui.screen() != null) {
+                        mc.gui.screen().onClose();
                     }
                     if (transaction.rule.type() == Type.AUTO) {
                         resortInventories(
@@ -515,7 +515,7 @@ public class KitReplenish extends BaseModule {
             ItemContainerContents container = stack.get(DataComponents.CONTAINER);
             if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
                 Container shulkerView = InventoryUtils.createReadOnlyInventory(
-                        container.allItemsCopyStream().toList());
+                        container.itemCopies().toList());
                 int size = Math.min(view.getContainerSize(), shulkerView.getContainerSize());
                 double score = 0;
                 for (var i = 0; i < size; ++i) {
@@ -534,7 +534,7 @@ public class KitReplenish extends BaseModule {
             ItemContainerContents container = stack.get(DataComponents.CONTAINER);
             if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
                 Container shulkerView = InventoryUtils.createReadOnlyInventory(
-                        container.allItemsCopyStream().toList());
+                        container.itemCopies().toList());
                 Map<Item, Integer> itemTypeCount = new LinkedHashMap<>();
                 boolean hasSame = false;
                 for (var re : InventoryUtils.iterable(view)) {
@@ -1876,7 +1876,7 @@ public class KitReplenish extends BaseModule {
 
     public static Container loadShulkerAsSupplyInventory(ItemContainerContents component) {
         List<ItemStack> stacks = new ArrayList<>(EMPTY_SLOTS);
-        component.allItemsCopyStream().forEach(stacks::add);
+        component.itemCopies().forEach(stacks::add);
         return InventoryUtils.createInventory(stacks);
     }
 

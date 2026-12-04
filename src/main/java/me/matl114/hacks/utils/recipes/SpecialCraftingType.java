@@ -15,7 +15,7 @@ public enum SpecialCraftingType implements ConfigEnum {
             "crafting_special_bannerduplicate",
             "two matching banners",
             new SpecialCraftingRules.BannerDuplicate(),
-            Items.WHITE_BANNER,
+            Items.BANNER.white(),
             true),
     BOOK_CLONING(
             "crafting_special_bookcloning",

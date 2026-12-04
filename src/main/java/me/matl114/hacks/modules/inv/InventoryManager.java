@@ -236,9 +236,9 @@ public class InventoryManager extends BaseModule {
         }
         // do not close other screen
         // close screen even if syncId mismatch.
-        if (mc.screen instanceof AbstractContainerScreen<?> handledScreen
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> handledScreen
                 && handledScreen.getMenu().containerId == syncId) {
-            mc.setScreen(null);
+            mc.gui.setScreen(null);
         }
     }
 
@@ -247,9 +247,9 @@ public class InventoryManager extends BaseModule {
         mc.getConnection().send(new ServerboundContainerClosePacket(handler.containerId));
         mc.player.containerMenu = mc.player.inventoryMenu;
         // do not match the handledScreen
-        if (mc.screen instanceof AbstractContainerScreen<?> handled
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> handled
                 && handler.containerId == handled.getMenu().containerId) {
-            mc.setScreen(null);
+            mc.gui.setScreen(null);
         }
     }
 }

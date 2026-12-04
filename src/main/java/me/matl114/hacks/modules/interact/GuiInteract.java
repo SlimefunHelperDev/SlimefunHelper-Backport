@@ -92,7 +92,7 @@ public class GuiInteract extends BaseModule {
 
     public void onInput(Event<Void> event) {
         if (checkNull()) return;
-        if (shouldRun() && mc.screen != null) {
+        if (shouldRun() && mc.gui.screen() != null) {
             if (event.isCancelled()) {
                 event.cancel(false);
             }
@@ -118,7 +118,8 @@ public class GuiInteract extends BaseModule {
                 return false;
             }
             if (stopWhenOpenPlayerInv.get()
-                    && (mc.screen instanceof InventoryScreen || mc.screen instanceof CreativeModeInventoryScreen)) {
+                    && (mc.gui.screen() instanceof InventoryScreen
+                            || mc.gui.screen() instanceof CreativeModeInventoryScreen)) {
                 return false;
             }
             return true;

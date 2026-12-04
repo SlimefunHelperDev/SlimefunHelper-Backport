@@ -45,12 +45,16 @@ public abstract class BaritoneMiningHelperMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
                             ordinal = 0),
             require = 0,
             expect = 0,
             remap = false)
-    private boolean onStopSwingHand1(LocalPlayer instance, InteractionHand hand) {
+    private boolean onStopSwingHand1(
+            LocalPlayer instance,
+            InteractionHand hand,
+            net.minecraft.world.item.component.SwingAnimation animation,
+            boolean force) {
         if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }
@@ -65,12 +69,16 @@ public abstract class BaritoneMiningHelperMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
                             ordinal = 1),
             require = 0,
             expect = 0,
             remap = false)
-    private boolean onStopSwingHand2(LocalPlayer instance, InteractionHand hand) {
+    private boolean onStopSwingHand2(
+            LocalPlayer instance,
+            InteractionHand hand,
+            net.minecraft.world.item.component.SwingAnimation animation,
+            boolean force) {
         if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
             return false;
         }

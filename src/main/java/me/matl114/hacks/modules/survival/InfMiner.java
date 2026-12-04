@@ -67,7 +67,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -546,9 +545,9 @@ public class InfMiner extends BaseModule {
                 .getEntities(
                         (net.minecraft.world.entity.Entity) null,
                         box,
-                        entity -> entity.getType() == EntityType.PIGLIN_BRUTE
-                                || entity.getType() == EntityType.WITHER
-                                || entity.getType() == EntityType.WARDEN)
+                        entity -> entity.getType() == net.minecraft.world.entity.EntityTypes.PIGLIN_BRUTE
+                                || entity.getType() == net.minecraft.world.entity.EntityTypes.WITHER
+                                || entity.getType() == net.minecraft.world.entity.EntityTypes.WARDEN)
                 .isEmpty();
     }
 

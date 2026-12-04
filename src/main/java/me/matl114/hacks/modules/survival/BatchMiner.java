@@ -56,7 +56,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.food.FoodProperties;
@@ -554,7 +553,7 @@ public class BatchMiner extends BaseModule {
                     for (int y = top - 1; y >= top - WIDE_COLUMN_DEPTH; y--) {
                         BlockPos pos = new BlockPos(x, y, z);
                         if (isTargetBlock(pos)) {
-                            double cost = eyes.distanceTo(pos.getCenter());
+                            double cost = eyes.distanceTo(Vec3.atCenterOf(pos));
                             if (cost < bestCost) {
                                 best = pos;
                                 bestCost = cost;
@@ -617,7 +616,8 @@ public class BatchMiner extends BaseModule {
     /** The nearest {@code limit} drops of at least {@code minCount} items to pick up, nearest first. */
     private List<ItemEntity> findDrops(int limit, int minCount) {
         AABB box = new AABB(mc.player.position(), mc.player.position()).inflate(DROP_MAX_HORIZONTAL);
-        List<ItemEntity> drops = mc.level.getEntities(EntityType.ITEM, box, item -> !item.isRemoved());
+        List<ItemEntity> drops =
+                mc.level.getEntities(net.minecraft.world.entity.EntityTypes.ITEM, box, item -> !item.isRemoved());
         Vec3 playerPos = mc.player.position();
         return drops.stream()
                 .filter(item -> {
@@ -992,7 +992,9 @@ public class BatchMiner extends BaseModule {
         AABB box = new AABB(anchor).inflate(radius, radius, radius);
         int count = 0;
         for (ItemEntity item : mc.level.getEntities(
-                EntityType.ITEM, box, item -> !item.isRemoved() && shouldDischargeStack(item.getItem()))) {
+                net.minecraft.world.entity.EntityTypes.ITEM,
+                box,
+                item -> !item.isRemoved() && shouldDischargeStack(item.getItem()))) {
             count += item.getItem().getCount();
         }
         return count + countInventoryTargetItems() >= collectThreshold.get();
@@ -1014,7 +1016,7 @@ public class BatchMiner extends BaseModule {
     }
 
     private boolean isAtStorage() {
-        Vec3 center = anchor.getBottomCenter();
+        Vec3 center = Vec3.atBottomCenterOf(anchor);
         Vec3 p = mc.player.position();
         double dx = center.x - p.x;
         double dz = center.z - p.z;

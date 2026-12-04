@@ -6,12 +6,9 @@ import com.google.common.base.Preconditions;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.DataResult;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import java.net.URI;
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import me.matl114.accessors.gui.ScreenAccess;
 import me.matl114.bukkit.BukkitItemStackUtils;
 import me.matl114.gui.Constants;
@@ -925,7 +922,14 @@ public class ItemEditScreen extends ConfirmingBigScreen {
                             .setElementHandler(LabelElement.instance(wikiLink)
                                     .withInputHandler(InputHandler.run(() -> {
                                         if (urlll != null) {
-                                            Util.getPlatform().openUri(urlll);
+                                            if (java.awt.Desktop.isDesktopSupported()) {
+                                                try {
+                                                    java.awt.Desktop.getDesktop()
+                                                            .browse(urlll);
+                                                } catch (java.io.IOException exception) {
+                                                    Debug.info(exception);
+                                                }
+                                            }
                                         }
                                     }))
                                     .withTooltips(TooltipHandler.of(
@@ -1047,19 +1051,19 @@ public class ItemEditScreen extends ConfirmingBigScreen {
                                             .withActiveActionCondition((e) -> this.typeId.isValidate())));
                 }
 
-                public void applyChanges(Map<DataComponentType<?>, Optional<?>> map0) {
+                public void applyChanges(DataComponentPatch.Builder patch) {
                     try {
                         DataComponentType type = this.typeId.get();
                         if (type != null) {
                             if (optionalComponentData == null) {
-                                map0.put(type, Optional.empty());
+                                patch.remove(type);
                             } else {
                                 DataResult<Pair<Object, Tag>> value = type.codec()
                                         .decode(
                                                 RegistryOps.create(NbtOps.INSTANCE, ItemStackUtils.registry()),
                                                 optionalComponentData);
                                 Object val0 = value.getOrThrow().getFirst();
-                                map0.put(type, Optional.ofNullable(val0));
+                                patch.set(type, val0);
                             }
                         }
                     } catch (Throwable e) {
@@ -1070,9 +1074,17 @@ public class ItemEditScreen extends ConfirmingBigScreen {
             List<ItemComponent> componentList;
 
             protected void init() {
-                this.componentList = stackTemplate.components.asPatch().entrySet().stream()
-                        .map(m -> new ItemComponent((DataComponentType) m.getKey(), m.getValue()))
-                        .collect(Collectors.toCollection(ArrayList::new));
+                this.componentList = new ArrayList<>();
+                DataComponentPatch.SplitResult componentPatch =
+                        stackTemplate.components.asPatch().split();
+                componentPatch
+                        .added()
+                        .forEach(component -> this.componentList.add(new ItemComponent(
+                                (DataComponentType) component.type(), Optional.of(component.value()))));
+                componentPatch
+                        .removed()
+                        .forEach(type ->
+                                this.componentList.add(new ItemComponent((DataComponentType) type, Optional.empty())));
                 new ListModifyWidget<>(
                                 this.componentList,
                                 () -> new ItemComponent("minecraft:"),
@@ -1089,9 +1101,9 @@ public class ItemEditScreen extends ConfirmingBigScreen {
 
             @Override
             protected void saveChanges() {
-                Reference2ObjectMap<DataComponentType<?>, Optional<?>> map0 = new Reference2ObjectArrayMap<>();
-                this.componentList.forEach(i -> i.applyChanges(map0));
-                stackTemplate.components.restorePatch(new DataComponentPatch(map0));
+                DataComponentPatch.Builder patch = DataComponentPatch.builder();
+                this.componentList.forEach(i -> i.applyChanges(patch));
+                stackTemplate.components.restorePatch(patch.build());
             }
 
             @Override

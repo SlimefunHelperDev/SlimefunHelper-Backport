@@ -119,13 +119,13 @@ public class KeyBindConfigurateWidget extends SubScreenWidget {
         if (!onRelease || multiKeyBind.get().isToggleOnRelease()) {
             var input = optionalBindingKey.getInputHandler();
             if (input != null) {
-                Screen screen1 = Minecraft.getInstance().screen;
-                Minecraft.getInstance().screen = null;
+                Screen screen1 = Minecraft.getInstance().gui.screen();
+                Minecraft.getInstance().gui.setScreen(null);
                 try {
                     input.handle(optionalBindingKey, SimpleInputManager.getInstance());
                 } finally {
-                    if (Minecraft.getInstance().screen == null) {
-                        Minecraft.getInstance().screen = screen1;
+                    if (Minecraft.getInstance().gui.screen() == null) {
+                        Minecraft.getInstance().gui.setScreen(screen1);
                     }
                 }
             }

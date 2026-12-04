@@ -2547,10 +2547,10 @@ public class ElytraBot extends BaseModule {
                             }
                         }
                     }
-                    searchPoses.sort(
-                            Comparator.comparingDouble(pos -> pos.getCenter().distanceToSqr(targetEyePos)));
+                    searchPoses.sort(Comparator.comparingDouble(
+                            pos -> Vec3.atCenterOf(pos).distanceToSqr(targetEyePos)));
                     for (BlockPos pos : searchPoses) {
-                        Vec3 centerPos = pos.getCenter();
+                        Vec3 centerPos = Vec3.atCenterOf(pos);
                         if (!TargetSelector.INSTANCE.isWithinAttackRange(
                                 centerPos, base.target, attackAtTargetRange + 0.5D)) {
                             continue;

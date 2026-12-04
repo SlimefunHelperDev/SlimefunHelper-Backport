@@ -120,7 +120,7 @@ public class ScreenUtils {
         Listener.addPostPacketCatcher(new PacketCatcherImpl<>(ClientboundMountScreenOpenPacket.class, packetEvent -> {
             int syncId = packetEvent.context().getContainerId();
             if (currentSyncId != syncId && syncId != 0) {
-                if (mc.screen instanceof AbstractContainerScreen<?> handled) {
+                if (mc.gui.screen() instanceof AbstractContainerScreen<?> handled) {
                     Listener.addPostPacketCatcher(
                             new PacketCatcherImpl<>(ClientboundContainerSetContentPacket.class, inventoryEvent -> {
                                 if (inventoryEvent.context().containerId() == syncId) {

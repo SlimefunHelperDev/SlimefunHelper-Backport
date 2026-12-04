@@ -45,7 +45,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -423,7 +422,7 @@ public class ReplenishManager {
                 if (isPlaced(pos)) remaining.add(pos);
             }
             remaining.sort(
-                    Comparator.comparingDouble(pos -> mc.player.getEyePosition().distanceToSqr(pos.getCenter())));
+                    Comparator.comparingDouble(pos -> mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos))));
             cleanupTask = new MineBlockTask(() -> remaining, true);
         }
         return cleanupTask.onTick(this);
@@ -595,7 +594,7 @@ public class ReplenishManager {
     public static boolean withinReach(@Nullable BlockPos pos) {
         return pos != null
                 && mc.player != null
-                && mc.player.getEyePosition().distanceToSqr(pos.getCenter()) <= REACH * REACH;
+                && mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= REACH * REACH;
     }
 
     /** Goal near {@code pos} while it is out of reach; null when within reach or unknown. */
@@ -667,7 +666,7 @@ public class ReplenishManager {
         return mc
                 .level
                 .getEntities(
-                        EntityType.ITEM,
+                        net.minecraft.world.entity.EntityTypes.ITEM,
                         new AABB(center, center).inflate(radius),
                         entity -> !entity.isRemoved()
                                 && !entity.getItem().isEmpty()
@@ -682,7 +681,7 @@ public class ReplenishManager {
     public static BlockPos nearest(Collection<BlockPos> positions) {
         return positions.stream()
                 .min(Comparator.comparingDouble(
-                        pos -> mc.player.getEyePosition().distanceToSqr(pos.getCenter())))
+                        pos -> mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos))))
                 .orElse(null);
     }
 

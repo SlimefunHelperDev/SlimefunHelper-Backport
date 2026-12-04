@@ -7,10 +7,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import me.matl114.SlimefunHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -50,13 +52,13 @@ public final class LocalAssetsResourcePackProvider implements RepositorySource {
                 PACK_ID, Component.literal("SlimefunHelper local assets"), PackSource.DEFAULT, Optional.empty());
         Pack.ResourcesSupplier factory = new Pack.ResourcesSupplier() {
             @Override
-            public PackResources openPrimary(PackLocationInfo ignored) {
-                return new PathPackResources(info, root);
+            public PackMetadataResources openMetadata(PackLocationInfo location) {
+                return new PathPackResources(location, root);
             }
 
             @Override
-            public PackResources openFull(PackLocationInfo ignored, Pack.Metadata ignoredMetadata) {
-                return openPrimary(info);
+            public Stream<PackResources> openResources(PackLocationInfo location, Pack.Metadata ignoredMetadata) {
+                return Stream.of(new PathPackResources(location, root));
             }
         };
         Pack.Metadata metadata = new Pack.Metadata(

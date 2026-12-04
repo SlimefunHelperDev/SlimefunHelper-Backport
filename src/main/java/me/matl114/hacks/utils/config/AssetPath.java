@@ -144,7 +144,7 @@ public record AssetPath(Identifier id) implements NBTParsable<AssetPath> {
                     } catch (IOException | IllegalArgumentException | IdentifierException ignored) {
                         return;
                     }
-                    client.setScreen(ScreenAccess.of(client.screen).getParent());
+                    client.gui.setScreen(ScreenAccess.of(client.gui.screen()).getParent());
                 },
                 0,
                 0,

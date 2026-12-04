@@ -3,7 +3,7 @@ package me.matl114.hacks.utils.recipes;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
-import net.minecraft.advancements.criterion.MinMaxBounds;
+import net.minecraft.advancements.predicates.MinMaxBounds;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BannerItem;
@@ -28,6 +28,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RepairItemRecipe;
 import net.minecraft.world.item.crafting.ShieldDecorationRecipe;
 import net.minecraft.world.item.crafting.TransmuteRecipe;
+import net.minecraft.world.item.crafting.TransmuteResult;
 import net.minecraft.world.level.Level;
 
 public final class SpecialCraftingRules {
@@ -36,43 +37,11 @@ public final class SpecialCraftingRules {
     private static final Recipe.CommonInfo COMMON_INFO = new Recipe.CommonInfo(true);
 
     private static Ingredient allDyes() {
-        return Ingredient.of(
-                Items.WHITE_DYE,
-                Items.ORANGE_DYE,
-                Items.MAGENTA_DYE,
-                Items.LIGHT_BLUE_DYE,
-                Items.YELLOW_DYE,
-                Items.LIME_DYE,
-                Items.PINK_DYE,
-                Items.GRAY_DYE,
-                Items.LIGHT_GRAY_DYE,
-                Items.CYAN_DYE,
-                Items.PURPLE_DYE,
-                Items.BLUE_DYE,
-                Items.BROWN_DYE,
-                Items.GREEN_DYE,
-                Items.RED_DYE,
-                Items.BLACK_DYE);
+        return Ingredient.of(Items.DYE.asList().toArray(Item[]::new));
     }
 
     private static Ingredient allBanners() {
-        return Ingredient.of(
-                Items.WHITE_BANNER,
-                Items.ORANGE_BANNER,
-                Items.MAGENTA_BANNER,
-                Items.LIGHT_BLUE_BANNER,
-                Items.YELLOW_BANNER,
-                Items.LIME_BANNER,
-                Items.PINK_BANNER,
-                Items.GRAY_BANNER,
-                Items.LIGHT_GRAY_BANNER,
-                Items.CYAN_BANNER,
-                Items.PURPLE_BANNER,
-                Items.BLUE_BANNER,
-                Items.BROWN_BANNER,
-                Items.GREEN_BANNER,
-                Items.RED_BANNER,
-                Items.BLACK_BANNER);
+        return Ingredient.of(Items.BANNER.asList().toArray(Item[]::new));
     }
 
     private abstract static class VanillaRule<T extends CraftingRecipe> implements SpecialCraftingRule {
@@ -225,7 +194,7 @@ public final class SpecialCraftingRules {
                     Ingredient.of(Items.FILLED_MAP),
                     Ingredient.of(Items.MAP),
                     MinMaxBounds.Ints.between(1, 8),
-                    new ItemStackTemplate(Items.FILLED_MAP),
+                    TransmuteResult.fromTemplate(new ItemStackTemplate(Items.FILLED_MAP)),
                     true));
         }
     }
@@ -235,7 +204,7 @@ public final class SpecialCraftingRules {
             super(() -> new MapExtendingRecipe(
                     Ingredient.of(Items.FILLED_MAP),
                     Ingredient.of(Items.PAPER),
-                    new ItemStackTemplate(Items.FILLED_MAP)));
+                    TransmuteResult.fromTemplate(new ItemStackTemplate(Items.FILLED_MAP))));
         }
     }
 

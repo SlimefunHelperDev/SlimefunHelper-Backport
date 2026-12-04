@@ -1249,7 +1249,7 @@ public class InteractTweaks extends BaseModule {
                     mc.gameMode.startDestroyBlock(
                             blockPos,
                             Direction.getApproximateNearest(
-                                    mc.player.getEyePosition().subtract(blockPos.getCenter())));
+                                    mc.player.getEyePosition().subtract(Vec3.atCenterOf(blockPos))));
                     if (InteractTweaks.INSTANCE.logA.get()) {
                         manager.logI18NSub(
                                 "Interact",

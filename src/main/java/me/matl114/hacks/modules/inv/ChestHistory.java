@@ -224,10 +224,10 @@ public class ChestHistory extends BaseModule {
 
     private void onCheckContainerPacket(Event<ServerboundUseItemOnPacket> event) {
         if (event.isCancelled() || mc.level == null) return;
-        BlockPos pos = event.context().getHitResult().getBlockPos();
+        BlockPos pos = event.context().hitResult().getBlockPos();
         ContainerPosition position = ContainerPosition.resolve(mc.level, pos);
         if (getEntry(position) == null || StorageManager.isVanillaContainer(position)) return;
-        checkContainers.add(new IndexEntry<>(event.context().getSequence(), pos.immutable()));
+        checkContainers.add(new IndexEntry<>(event.context().sequence(), pos.immutable()));
     }
 
     private void onCheckContainerAck(Event<IndexEntry<UseItemOnBlock>> event) {

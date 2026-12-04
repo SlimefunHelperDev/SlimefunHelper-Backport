@@ -116,7 +116,7 @@ public final class StorageManager {
                             world.getBlockState(firstPos).getValue(ShulkerBoxBlock.FACING),
                             0.0F,
                             0.5F,
-                            firstPos.getBottomCenter())
+                            net.minecraft.world.phys.Vec3.atBottomCenterOf(firstPos))
                     .deflate(1.0E-6);
             return world.noCollision(box);
         }

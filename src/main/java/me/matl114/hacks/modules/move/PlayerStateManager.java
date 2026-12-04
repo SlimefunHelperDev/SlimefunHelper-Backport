@@ -863,7 +863,8 @@ public class PlayerStateManager extends BaseModule {
         lastStartGlidingTick = 0;
         lastSelectedSlot = 0;
         lastItemInMainHand = ItemStack.EMPTY;
-        lastServerAttributeContainer = new AttributeMap(DefaultAttributes.getSupplier(EntityType.PLAYER));
+        lastServerAttributeContainer =
+                new AttributeMap(DefaultAttributes.getSupplier(net.minecraft.world.entity.EntityTypes.PLAYER));
         if (respawnAttributeContainer != null) {
             if (respawnKeepsAttributes) {
                 lastServerAttributeContainer.assignAllValues(respawnAttributeContainer);

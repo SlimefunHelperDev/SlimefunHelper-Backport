@@ -262,7 +262,7 @@ public class ServerScanner extends BaseModule {
                         factory,
                         TextProvider.of(Component.translatable("widget.module.server-scanner.back")),
                         ButtonAction.run(() -> {
-                            if (mc.screen != null) mc.screen.onClose();
+                            if (mc.gui.screen() != null) mc.gui.screen().onClose();
                         }))));
 
         return subScreenWidget;
@@ -846,7 +846,7 @@ public class ServerScanner extends BaseModule {
     }
 
     private void connect(ServerData serverInfo) {
-        Screen screen = mc.screen;
+        Screen screen = mc.gui.screen();
         if (screen != null) {
             ConnectScreen.startConnecting(
                     screen, mc, ServerAddress.parseString(serverInfo.ip), serverInfo, false, null);

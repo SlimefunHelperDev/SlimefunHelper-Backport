@@ -32,7 +32,6 @@ import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Util;
 import net.minecraft.util.valueproviders.ConstantFloat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -236,7 +235,7 @@ public class CustomResources extends BaseModule {
         }
 
         @Override
-        public WeighedSoundEvents resolve(SoundManager soundManager) {
+        public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
             return soundSet;
         }
     }
@@ -259,7 +258,9 @@ public class CustomResources extends BaseModule {
         Path assetsDirectory = getAssetsDirectory();
         try {
             Files.createDirectories(assetsDirectory);
-            Util.getPlatform().openPath(assetsDirectory);
+            if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().open(assetsDirectory.toFile());
+            }
             Debug.chat(Component.literal("Opened SlimefunHelper assets folder").withStyle(ChatFormatting.GREEN));
         } catch (IOException exception) {
             Debug.chat(Component.literal("Unable to open SlimefunHelper assets folder: " + exception.getMessage())

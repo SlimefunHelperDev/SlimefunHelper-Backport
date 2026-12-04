@@ -56,6 +56,13 @@ public abstract class ClientPlayerInteractionManagerEvents {
     @Final
     private Minecraft minecraft;
 
+    @Inject(method = "dropItem", at = @At("HEAD"), cancellable = true)
+    private void onDropSelected(LocalPlayer player, boolean entireStack, CallbackInfo ci) {
+        if (player == minecraft.player && !Listener.getPlayerDropSelectedItem().fireEvent(entireStack)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "handlePlaceRecipe", at = @At("HEAD"))
     public void onClickRecipe(int syncId, RecipeDisplayId recipeId, boolean craftAll, CallbackInfo ci) {
         Listener.getClickCraftingRecipe().broadcast(new RecipeClickableImpl(recipeId));
