@@ -174,7 +174,7 @@ public abstract class MouseEvents implements MouseAccess {
 
     @WrapOperation(
             method = "turnPlayer",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;changeLookDirection(DD)V"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     private void onMouseUpdateLook(LocalPlayer instance, double x, double y, Operation<Void> original) {
         Event<FPoint> event = new Event<>(new FPoint(x, y), true, true);
         Listener.getPlayerChangeLook().handleValue(event);

@@ -279,7 +279,11 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
 
     @WrapOperation(
             method = "aiStep",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;jump()V", ordinal = 0))
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/client/player/LocalPlayer;jumpFromGround()V",
+                            ordinal = 0))
     public void onCancelJumpAfterToggle(LocalPlayer instance, Operation<Void> original) {}
 
     // multiply movements timer
@@ -360,7 +364,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer imple
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendPacket(Lnet/minecraft/network/protocol/Packet;)V",
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V",
                             ordinal = 0))
     private void captureInputPacketSendToAvoidIdiotViaFabricPlus(
             ClientPacketListener instance, Packet packet, Operation<Void> original) {

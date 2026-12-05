@@ -235,7 +235,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
 
     @ModifyExpressionValue(
             method = "tick",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;hasVehicle()Z"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
     private boolean onTick(boolean original) {
         if (Tasks.getTick() == lastCancelTick) {
             // redirect to sendMovementPackets to eat shit
@@ -326,7 +326,7 @@ public abstract class ClientPlayerEntityEvents extends AbstractClientPlayer impl
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendPacket(Lnet/minecraft/network/protocol/Packet;)V"))
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private Packet onSendMovementPackets(Packet par1) {
         if (par1 instanceof PlayerMoveC2SPacketAccess acc) {
             acc.setCause(PlayerMoveC2SPacketAccess.Cause.PLAYER_MOVEMENT);

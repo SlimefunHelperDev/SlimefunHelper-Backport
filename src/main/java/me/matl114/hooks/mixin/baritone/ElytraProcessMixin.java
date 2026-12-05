@@ -211,7 +211,7 @@ public abstract class ElytraProcessMixin {
 
     @WrapOperation(
             method = "onTick",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isOnGround()Z"),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"),
             require = 0)
     private boolean onAutoJumpRewrite(LocalPlayer instance, Operation<Boolean> original) {
         if (BaritoneFix.INSTANCE.handleAutoJump()) {

@@ -41,7 +41,7 @@ public abstract class BaritoneInputOverrideHandlerMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swingHand(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
                             ordinal = 0),
             require = 0,
             expect = 0,
@@ -59,7 +59,7 @@ public abstract class BaritoneInputOverrideHandlerMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swingHand(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
                             ordinal = 1),
             require = 0,
             expect = 0,

@@ -199,7 +199,7 @@ public abstract class MinecraftClientEvents {
     //     //deprecated ItemUseEvent
     //        @Inject(method = "doItemUse", at = @At(value = "INVOKE", target =
     //
-    // "Lnet/minecraft/client/network/ClientPlayerEntity;getStackInHand(Lnet/minecraft/util/Hand;)Lnet/minecraft/item/ItemStack;", shift = At.Shift.BEFORE), cancellable = true)
+    // "Lnet/minecraft/client/network/ClientPlayerEntity;getItemInHand(Lnet/minecraft/util/Hand;)Lnet/minecraft/item/ItemStack;", shift = At.Shift.BEFORE), cancellable = true)
     //        private void doItemUseEvent(CallbackInfo ci, @Local Hand hand){
     //            if(!Listener.getTriggerRightClick().isEmpty()){
     //                Event<Hand> useWithHandEvent = new Event<>(hand, true, false);
@@ -221,7 +221,7 @@ public abstract class MinecraftClientEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;getStackInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;"),
+                                    "Lnet/minecraft/client/player/LocalPlayer;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;"),
             cancellable = true)
     private void onItemUseEvent(CallbackInfo ci, @Local InteractionHand currentHand) {
         hitResult = cacheHitResult;
@@ -485,7 +485,7 @@ public abstract class MinecraftClientEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;swingHand(Lnet/minecraft/world/InteractionHand;)V",
+                                    "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
                             shift = At.Shift.BEFORE))
     private void restoreAttackTarget(CallbackInfoReturnable<Boolean> cir) {
         if (cacheHitResult != null) {

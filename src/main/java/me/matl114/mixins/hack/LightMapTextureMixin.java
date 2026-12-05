@@ -16,8 +16,7 @@ public abstract class LightMapTextureMixin {
             at =
                     @At(
                             value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/client/player/LocalPlayer;hasStatusEffect(Lnet/minecraft/core/Holder;)Z",
+                            target = "Lnet/minecraft/client/player/LocalPlayer;hasEffect(Lnet/minecraft/core/Holder;)Z",
                             ordinal = 0))
     public boolean alwaysNightVision(boolean original) {
         if (RenderExtra.INSTANCE.nightVision.get()) {

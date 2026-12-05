@@ -108,7 +108,7 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/world/entity/LivingEntity;addVelocityInternal(Lnet/minecraft/world/phys/Vec3;)V",
+                                    "Lnet/minecraft/world/entity/LivingEntity;addDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V",
                             shift = At.Shift.BEFORE),
             cancellable = true)
     private void fixJumpingWhileSprintingBackward(CallbackInfo ci, @Local Vec3 vec3d) {

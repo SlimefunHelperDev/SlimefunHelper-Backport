@@ -24,7 +24,7 @@ public abstract class BlockModelRendererXrayMixin {
     private static final ThreadLocal<Integer> slimefunhelper$xrayAlpha = ThreadLocal.withInitial(() -> -1);
 
     // TODO(Ravel): target method render is ambiguous
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "tesselateBlock", at = @At("HEAD"), cancellable = true)
     private void slimefunhelper$applyXray(
             BlockAndTintGetter world,
             List<BlockModelPart> parts,
@@ -44,7 +44,7 @@ public abstract class BlockModelRendererXrayMixin {
     }
 
     // TODO(Ravel): target method render is ambiguous
-    @Inject(method = "render", at = @At("RETURN"))
+    @Inject(method = "tesselateBlock", at = @At("RETURN"))
     private void slimefunhelper$clearXrayAlpha(CallbackInfo ci) {
         slimefunhelper$xrayAlpha.remove();
     }

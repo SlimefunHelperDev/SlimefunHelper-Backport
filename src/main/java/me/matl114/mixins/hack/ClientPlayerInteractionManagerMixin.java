@@ -538,7 +538,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendPacket(Lnet/minecraft/network/protocol/Packet;)V"))
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private void onDoubleBreak(ClientPacketListener instance, Packet packet, Operation<Void> original) {
 
         if (!MineExtra.INSTANCE.optimizeOneBlock.get() && MineExtra.INSTANCE.doubleBreakVanilla.get()) {
@@ -602,7 +602,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendPacket(Lnet/minecraft/network/protocol/Packet;)V"))
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private void onDoubleBreak2(
             ClientPacketListener instance,
             Packet packet,
@@ -653,7 +653,7 @@ public abstract class ClientPlayerInteractionManagerMixin implements PlayerInter
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/world/level/block/state/BlockState;calcBlockBreakingDelta(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
+                                    "Lnet/minecraft/world/level/block/state/BlockState;getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
     public float fastBreakGhostHand(
             BlockState instance, Player player, BlockGetter blockView, BlockPos blockPos, Operation<Float> original) {
         if (calculateInstantBlockBreakingDeltaWithGhostHand(instance, blockPos)) {
