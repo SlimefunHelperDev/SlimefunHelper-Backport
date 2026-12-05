@@ -1,142 +1,140 @@
 package me.matl114.versioned.impl;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.utils.render.UV;
 import me.matl114.versioned.api.VDrawContext3d;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.render.state.ColoredQuadGuiElementRenderState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.state.BlitRenderState;
+import net.minecraft.client.gui.render.state.ColoredRectangleRenderState;
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.gui.render.state.GuiItemRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
-import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
-import net.minecraft.client.gui.render.state.TextGuiElementRenderState;
-import net.minecraft.client.gui.render.state.TexturedQuadGuiElementRenderState;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.texture.atlas.Atlases;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.render.state.GuiTextRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.AtlasIds;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
 
 /** Replays the GUI element states used by NameTag on its world-facing plane. */
-public final class DrawContext3d_v1_21_8 extends DrawContext implements VDrawContext3d {
+public final class DrawContext3d_v1_21_8 extends GuiGraphics implements VDrawContext3d {
     private static final int FULL_BRIGHT = 15728880;
-    private final MatrixStack worldMatrices;
+    private final PoseStack worldMatrices;
 
-    public DrawContext3d_v1_21_8(MatrixStack matrices) {
-        super(MinecraftClient.getInstance(), new GuiRenderState());
+    public DrawContext3d_v1_21_8(PoseStack matrices) {
+        super(Minecraft.getInstance(), new GuiRenderState());
         this.worldMatrices = matrices;
-        MinecraftClient client = MinecraftClient.getInstance();
-        getMatrices()
-                .translate(
-                        client.getWindow().getScaledWidth() / 2.0F,
-                        client.getWindow().getScaledHeight() / 2.0F);
+        Minecraft client = Minecraft.getInstance();
+        pose().translate(
+                        client.getWindow().getGuiScaledWidth() / 2.0F,
+                        client.getWindow().getGuiScaledHeight() / 2.0F);
     }
 
     public void render() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        MatrixStack matrices = worldMatrices;
-        matrices.push();
+        Minecraft client = Minecraft.getInstance();
+        PoseStack matrices = worldMatrices;
+        matrices.pushPose();
         try {
             matrices.translate(
-                    -client.getWindow().getScaledWidth() / 2.0F,
-                    -client.getWindow().getScaledHeight() / 2.0F,
+                    -client.getWindow().getGuiScaledWidth() / 2.0F,
+                    -client.getWindow().getGuiScaledHeight() / 2.0F,
                     0);
             // Items are behind their durability bars and count text. NameTag's sprites do not overlap items.
-            GuiRenderState state = this.state;
-            state.forEachItemElement(item -> renderItem(item, matrices));
-            VRender.getInstance().getEntityVertexConsumers().draw();
-            state.forEachSimpleElement(
-                    (simple, layer) -> renderSimple(simple, matrices), GuiRenderState.LayerFilter.ALL);
-            state.forEachTextElement(text -> renderText(text, matrices));
+            GuiRenderState state = this.guiRenderState;
+            state.forEachItem(item -> renderItem(item, matrices));
+            VRender.getInstance().getEntityVertexConsumers().endBatch();
+            state.forEachElement((simple, layer) -> renderSimple(simple, matrices), GuiRenderState.TraverseRange.ALL);
+            state.forEachText(text -> renderText(text, matrices));
         } finally {
-            matrices.pop();
+            matrices.popPose();
         }
     }
 
     @Override
-    public DrawContext cast() {
+    public GuiGraphics cast() {
         return this;
     }
 
-    private static void renderItem(ItemGuiElementRenderState item, MatrixStack matrices) {
-        matrices.push();
+    private static void renderItem(GuiItemRenderState item, PoseStack matrices) {
+        matrices.pushPose();
         try {
-            matrices.multiplyPositionMatrix(toMatrix4f(item.pose()));
+            matrices.mulPose(toMatrix4f(item.pose()));
             matrices.translate(item.x() + 8, item.y() + 8, 0);
             // Keep vanilla GUI display transforms while flattening the item onto the name tag.
             matrices.scale(16, -16, 0.016F);
-            item.state()
+            item.itemStackRenderState()
                     .render(
                             matrices,
                             VRender.getInstance().getEntityVertexConsumers(),
                             FULL_BRIGHT,
-                            OverlayTexture.DEFAULT_UV);
-            VRender.getInstance().getEntityVertexConsumers().draw();
+                            OverlayTexture.NO_OVERLAY);
+            VRender.getInstance().getEntityVertexConsumers().endBatch();
         } finally {
-            matrices.pop();
+            matrices.popPose();
         }
     }
 
-    private static void renderSimple(SimpleGuiElementRenderState simple, MatrixStack matrices) {
-        if (simple instanceof TexturedQuadGuiElementRenderState texture) {
-            matrices.push();
+    private static void renderSimple(GuiElementRenderState simple, PoseStack matrices) {
+        if (simple instanceof BlitRenderState texture) {
+            matrices.pushPose();
             try {
                 matrices.translate(0, 0, 0.05F);
-                matrices.multiplyPositionMatrix(toMatrix4f(texture.pose()));
+                matrices.mulPose(toMatrix4f(texture.pose()));
                 VRender.getInstance()
                         .drawTexturedQuadCameraCoord(
-                                Atlases.GUI,
+                                AtlasIds.GUI,
                                 matrices,
-                                quad(texture.x1(), texture.y1(), texture.x2(), texture.y2()),
-                                new UV(texture.u1(), texture.v1(), texture.u2(), texture.v2()),
+                                quad(texture.x0(), texture.y0(), texture.x1(), texture.y1()),
+                                new UV(texture.u0(), texture.v0(), texture.u1(), texture.v1()),
                                 ColorQuad.of(texture.color()));
             } finally {
-                matrices.pop();
+                matrices.popPose();
             }
-        } else if (simple instanceof ColoredQuadGuiElementRenderState color) {
-            matrices.push();
+        } else if (simple instanceof ColoredRectangleRenderState color) {
+            matrices.pushPose();
             try {
                 matrices.translate(0, 0, 0.05F);
-                matrices.multiplyPositionMatrix(toMatrix4f(color.pose()));
+                matrices.mulPose(toMatrix4f(color.pose()));
                 VRender.getInstance()
                         .drawGuiQuadCameraCoord(
                                 matrices,
                                 quad(color.x0(), color.y0(), color.x1(), color.y1()),
                                 ColorQuad.ofYGradient(color.col1(), color.col2()));
             } finally {
-                matrices.pop();
+                matrices.popPose();
             }
         }
     }
 
-    private static void renderText(TextGuiElementRenderState text, MatrixStack matrices) {
-        matrices.push();
+    private static void renderText(GuiTextRenderState text, PoseStack matrices) {
+        matrices.pushPose();
         try {
             matrices.translate(0, 0, 0.06F);
-            matrices.multiplyPositionMatrix(toMatrix4f(text.matrix));
-            text.textRenderer.draw(
-                    text.orderedText,
+            matrices.mulPose(toMatrix4f(text.pose));
+            text.font.drawInBatch(
+                    text.text,
                     text.x,
                     text.y,
                     text.color,
-                    text.shadow,
-                    matrices.peek().getPositionMatrix(),
+                    text.dropShadow,
+                    matrices.last().pose(),
                     VRender.getInstance().getEntityVertexConsumers(),
-                    TextLayerType.SEE_THROUGH,
+                    DisplayMode.SEE_THROUGH,
                     text.backgroundColor,
                     FULL_BRIGHT);
-            VRender.getInstance().getEntityVertexConsumers().draw();
+            VRender.getInstance().getEntityVertexConsumers().endBatch();
         } finally {
-            matrices.pop();
+            matrices.popPose();
         }
     }
 
     private static Quad quad(int x1, int y1, int x2, int y2) {
-        return new Quad(new Vec3d(x1, y1, 0), new Vec3d(x1, y2, 0), new Vec3d(x2, y2, 0), new Vec3d(x2, y1, 0));
+        return new Quad(new Vec3(x1, y1, 0), new Vec3(x1, y2, 0), new Vec3(x2, y2, 0), new Vec3(x2, y1, 0));
     }
 
     private static Matrix4f toMatrix4f(Matrix3x2fc matrix) {

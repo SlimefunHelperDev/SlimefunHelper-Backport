@@ -16,10 +16,10 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 
 public class GuiInteract extends BaseModule {
     public final ModulePath other = makePath(Configs.INTERACT_CONFIG, "interact-fix.gui-interact");
@@ -37,10 +37,10 @@ public class GuiInteract extends BaseModule {
         registerListener(Listener.getPreHandleInputEvents(), this::onInput, Integer.MIN_VALUE);
     }
 
-    public final Set<KeyBinding> sets = new HashSet<>();
-    public final Supplier<KeyBinding[]> sticks = Suppliers.memoize(() -> {
-        return new KeyBinding[] {
-            mc.options.useKey, mc.options.attackKey, mc.options.sprintKey,
+    public final Set<KeyMapping> sets = new HashSet<>();
+    public final Supplier<KeyMapping[]> sticks = Suppliers.memoize(() -> {
+        return new KeyMapping[] {
+            mc.options.keyUse, mc.options.keyAttack, mc.options.keySprint,
         };
     });
 
@@ -64,7 +64,7 @@ public class GuiInteract extends BaseModule {
         if (checkNull()) return;
         if (shouldRun() && !eventPre.isCancelled()) {
             for (var re : sticks.get()) {
-                if (re.isPressed()) {
+                if (re.isDown()) {
                     sets.add(re);
                 }
             }
@@ -80,7 +80,7 @@ public class GuiInteract extends BaseModule {
             if (eventPost.context != null) {
                 for (var re : sticks.get()) {
                     if (sets.contains(re)) {
-                        re.setPressed(true);
+                        re.setDown(true);
                     }
                 }
             } else {
@@ -92,11 +92,11 @@ public class GuiInteract extends BaseModule {
         sets.clear();
     }
 
-    Map<KeyBinding, Boolean> pressingState = new HashMap<>();
+    Map<KeyMapping, Boolean> pressingState = new HashMap<>();
 
     public void onInput(Event<Void> event) {
         if (checkNull()) return;
-        if (shouldRun() && mc.currentScreen != null) {
+        if (shouldRun() && mc.screen != null) {
             if (useWhenScreenOpen.get()) {
                 if (event.isCancelled()) {
                     event.cancel(false);
@@ -106,14 +106,14 @@ public class GuiInteract extends BaseModule {
             for (var re : sticks.get()) {
                 KeyBindAccess.of(re).resetKeyState();
                 boolean lastState = pressingState.getOrDefault(re, false);
-                if (!lastState && re.isPressed()) {
-                    re.timesPressed += 1;
+                if (!lastState && re.isDown()) {
+                    re.clickCount += 1;
                 }
-                pressingState.put(re, re.isPressed());
+                pressingState.put(re, re.isDown());
             }
         } else {
             for (var re : sticks.get()) {
-                pressingState.put(re, re.isPressed());
+                pressingState.put(re, re.isDown());
             }
         }
     }
@@ -121,12 +121,11 @@ public class GuiInteract extends BaseModule {
     public boolean shouldRun() {
         if (enable.get()) {
             if (onlyWhenNoServerScreen.get()
-                    && InvTasks.getCurrentServerScreenHandler(mc.player) != mc.player.playerScreenHandler) {
+                    && InvTasks.getCurrentServerScreenHandler(mc.player) != mc.player.inventoryMenu) {
                 return false;
             }
             if (stopWhenOpenPlayerInv.get()
-                    && (mc.currentScreen instanceof InventoryScreen
-                            || mc.currentScreen instanceof CreativeInventoryScreen)) {
+                    && (mc.screen instanceof InventoryScreen || mc.screen instanceof CreativeModeInventoryScreen)) {
                 return false;
             }
             return true;

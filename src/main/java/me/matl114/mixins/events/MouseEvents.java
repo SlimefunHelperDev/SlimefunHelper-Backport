@@ -14,12 +14,12 @@ import me.matl114.utils.collections.FPoint;
 import me.matl114.utils.collections.Point;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,23 +28,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(value = Mouse.class, priority = 1)
+@Mixin(value = MouseHandler.class, priority = 1)
 public abstract class MouseEvents implements MouseAccess {
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @Shadow
-    private double cursorDeltaX;
+    private double accumulatedDX;
 
     @Shadow
-    private double cursorDeltaY;
+    private double accumulatedDY;
 
     @Shadow
-    public abstract double getX();
+    public abstract double xpos();
 
     @Shadow
-    public abstract double getY();
+    public abstract double ypos();
     //    @Inject(method = "onCursorPos",
     //            at = @At(value = "FIELD", target = "Lnet/minecraft/client/Mouse;hasResolutionChanged:Z", ordinal = 0))
     //    private void onMouseMove(long handle, double xpos, double ypos, CallbackInfo ci)
@@ -66,15 +66,15 @@ public abstract class MouseEvents implements MouseAccess {
     }
 
     @Inject(
-            method = "onMouseScroll",
+            method = "onScroll",
             cancellable = true,
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/MinecraftClient;getOverlay()Lnet/minecraft/client/gui/screen/Overlay;"))
+                                    "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;"))
     private void onMouseScroll(long handle, double xOffset, double yOffset, CallbackInfo ci) { // 暂时没东西
-        if (MinecraftClient.getInstance().getOverlay() == null) {
+        if (Minecraft.getInstance().getOverlay() == null) {
             if (SimpleInputManager.getInstance().onMouseScroll(xOffset, yOffset)) {
                 ci.cancel();
             }
@@ -82,20 +82,20 @@ public abstract class MouseEvents implements MouseAccess {
     }
 
     @Inject(
-            method = "onMouseButton",
+            method = "onPress",
             cancellable = true,
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/MinecraftClient;getOverlay()Lnet/minecraft/client/gui/screen/Overlay;",
+                                    "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;",
                             ordinal = 0,
                             shift = At.Shift.BEFORE))
     private void onMouseClick(long window, int button, int action, int modifiers, CallbackInfo ci) {
-        Point coord = ScreenUtils.getMouseCoord(this.client, (Mouse) (Object) this);
+        Point coord = ScreenUtils.getMouseCoord(this.minecraft, (MouseHandler) (Object) this);
         DrawableWidget.THREAD_SAFE_MODIFIER_CACHE = modifiers;
         if (action == 1) {
-            long now = Util.getMeasuringTimeMs();
+            long now = Util.getMillis();
             DrawableWidget.THREAD_SAFE_DOUBLE_CLICK = button == lastClickButton && now - lastClickTime < 250L;
             lastClickButton = button;
             lastClickTime = now;
@@ -110,10 +110,11 @@ public abstract class MouseEvents implements MouseAccess {
     private static long lastClickTime;
 
     @WrapOperation(
-            method = "tick",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;mouseMoved(DD)V"))
+            method = "handleAccumulatedMovement",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;mouseMoved(DD)V"))
     private void onMouseMove(Screen instance, double f, double g, Operation<Void> original) {
-        Event<MouseMoveAction> event = new Event<>(new MouseMoveAction((Mouse) (Object) this, f, g), true, false);
+        Event<MouseMoveAction> event =
+                new Event<>(new MouseMoveAction((MouseHandler) (Object) this, f, g), true, false);
         Listener.getMouseMove().handleValue(event);
         if (!event.isCancelled()) {
             original.call(instance, f, g);
@@ -121,8 +122,8 @@ public abstract class MouseEvents implements MouseAccess {
     }
 
     @WrapOperation(
-            method = "tick",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;mouseDragged(DDIDD)Z"))
+            method = "handleAccumulatedMovement",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;mouseDragged(DDIDD)Z"))
     private boolean onMouseDrag(
             Screen instance,
             double x,
@@ -132,7 +133,7 @@ public abstract class MouseEvents implements MouseAccess {
             double deltaY,
             Operation<Boolean> original) {
         Event<MouseDragAction> event =
-                new Event<>(new MouseDragAction((Mouse) (Object) this, x, y, deltaX, deltaY), true, false);
+                new Event<>(new MouseDragAction((MouseHandler) (Object) this, x, y, deltaX, deltaY), true, false);
         Listener.getMouseDrag().handleValue(event);
         if (!event.isCancelled()) {
             return original.call(instance, x, y, button, deltaX, deltaY);
@@ -141,43 +142,40 @@ public abstract class MouseEvents implements MouseAccess {
     }
 
     @Inject(
-            method = "tick",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Mouse;isCursorLocked()Z"),
+            method = "handleAccumulatedMovement",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MouseHandler;isMouseGrabbed()Z"),
             cancellable = true)
     private void onScreenNull(CallbackInfo ci) {
         // handle screen is null case, we should also send Events
-        if (MinecraftClient.getInstance().currentScreen == null
-                && MinecraftClient.getInstance().getOverlay() == null) {
-            double f = getX()
-                    * (double) this.client.getWindow().getScaledWidth()
-                    / (double) this.client.getWindow().getWidth();
-            double g = getY()
-                    * (double) this.client.getWindow().getScaledHeight()
-                    / (double) this.client.getWindow().getHeight();
-            Event<MouseMoveAction> event = new Event<>(new MouseMoveAction((Mouse) (Object) this, f, g), true, false);
+        if (Minecraft.getInstance().screen == null && Minecraft.getInstance().getOverlay() == null) {
+            double f = xpos()
+                    * (double) this.minecraft.getWindow().getGuiScaledWidth()
+                    / (double) this.minecraft.getWindow().getScreenWidth();
+            double g = ypos()
+                    * (double) this.minecraft.getWindow().getGuiScaledHeight()
+                    / (double) this.minecraft.getWindow().getScreenHeight();
+            Event<MouseMoveAction> event =
+                    new Event<>(new MouseMoveAction((MouseHandler) (Object) this, f, g), true, false);
             Listener.getMouseMove().handleValue(event);
 
             if (this.activeButton != -1) {
-                double h = this.cursorDeltaX
-                        * (double) this.client.getWindow().getScaledWidth()
-                        / (double) this.client.getWindow().getWidth();
-                double i = this.cursorDeltaY
-                        * (double) this.client.getWindow().getScaledHeight()
-                        / (double) this.client.getWindow().getHeight();
+                double h = this.accumulatedDX
+                        * (double) this.minecraft.getWindow().getGuiScaledWidth()
+                        / (double) this.minecraft.getWindow().getScreenWidth();
+                double i = this.accumulatedDY
+                        * (double) this.minecraft.getWindow().getGuiScaledHeight()
+                        / (double) this.minecraft.getWindow().getScreenHeight();
                 Event<MouseDragAction> event2 =
-                        new Event<>(new MouseDragAction((Mouse) (Object) this, f, g, h, i), true, false);
+                        new Event<>(new MouseDragAction((MouseHandler) (Object) this, f, g, h, i), true, false);
                 Listener.getMouseDrag().handleValue(event2);
             }
         }
     }
 
     @WrapOperation(
-            method = "updateMouse",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target = "Lnet/minecraft/client/network/ClientPlayerEntity;changeLookDirection(DD)V"))
-    private void onMouseUpdateLook(ClientPlayerEntity instance, double x, double y, Operation<Void> original) {
+            method = "turnPlayer",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;changeLookDirection(DD)V"))
+    private void onMouseUpdateLook(LocalPlayer instance, double x, double y, Operation<Void> original) {
         Event<FPoint> event = new Event<>(new FPoint(x, y), true, true);
         Listener.getPlayerChangeLook().handleValue(event);
         if (!event.isCancelled()) {
@@ -186,9 +184,9 @@ public abstract class MouseEvents implements MouseAccess {
     }
 
     @WrapOperation(
-            method = "onMouseScroll",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerInventory;setSelectedSlot(I)V"))
-    private void onScrollInventorySelectedSlot(PlayerInventory instance, int slot, Operation<Void> original) {
+            method = "onScroll",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V"))
+    private void onScrollInventorySelectedSlot(Inventory instance, int slot, Operation<Void> original) {
         Event<Integer> hotBar = new Event<>(slot, true, true);
         Listener.getPlayerScrollHotBar().handleValue(hotBar);
         if (hotBar.isCancelled()) return;

@@ -13,14 +13,14 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.entity.EntityStatuses;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 
 public class InvDesyncFix extends BaseModule {
     public InvDesyncFix() {
@@ -49,88 +49,86 @@ public class InvDesyncFix extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractItemC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class),
                 this::onUseItem,
                 Integer.MAX_VALUE - 10);
         registerListener(
-                Listener.getPacketPoint().getChannel(ScreenHandlerSlotUpdateS2CPacket.class),
+                Listener.getPacketPoint().getChannel(ClientboundContainerSetSlotPacket.class),
                 this::fastAsyncUpdateRevision);
         registerListener(
-                Listener.getPacketPoint().getChannel(InventoryS2CPacket.class), this::fastAsyncUpdateRevision2);
-        registerListener(Listener.getPacketPoint().getChannel(EntityStatusS2CPacket.class), this::onStatusConsumed);
+                Listener.getPacketPoint().getChannel(ClientboundContainerSetContentPacket.class),
+                this::fastAsyncUpdateRevision2);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onStatusConsumed);
     }
 
     private void nextRevision() {
         var serverHandler = InvTasks.getCurrentServerScreenHandler(mc.player);
-        serverHandler.nextRevision();
+        serverHandler.incrementStateId();
     }
 
     private void makeDesync() {
         var serverHandler = InvTasks.getCurrentServerScreenHandler(mc.player);
-        serverHandler.revision = (serverHandler.revision - 2) & 32767;
+        serverHandler.stateId = (serverHandler.stateId - 2) & 32767;
     }
 
-    public void onUseItem(Event<PlayerInteractItemC2SPacket> event) {
+    public void onUseItem(Event<ServerboundUseItemPacket> event) {
         if (checkNull()) return;
         if (event.isCancelled()) return;
         if (enable.get()
                 && (useItemFix.get() || useItemFix2.get())
                 && !LivingEntityAccess.of(mc.player).isTrackedUsingItem()) {
-            Hand hand = event.context.getHand();
+            InteractionHand hand = event.context.getHand();
             ItemStack stack =
                     PlayerInteractItemC2SPacketAccess.of(event.context).getItemStack();
-            ItemStack currentStack = mc.player.getStackInHand(hand);
-            if (!ItemStack.areEqual(stack, currentStack)
-                    || InteractUtils.isInteractItemAcceptable(mc.world, mc.player, stack)) {
+            ItemStack currentStack = mc.player.getItemInHand(hand);
+            if (!ItemStack.matches(stack, currentStack)
+                    || InteractUtils.isInteractItemAcceptable(mc.level, mc.player, stack)) {
                 PacketManager.schedulePostScheduleCallback(
                         event.context, useItemFix.get() ? this::nextRevision : this::makeDesync);
             }
         }
     }
 
-    private void onStatusConsumed(Event<EntityStatusS2CPacket> event) {
+    private void onStatusConsumed(Event<ClientboundEntityEventPacket> event) {
         if (checkNull()) return;
-        if (enable.get() && event.context.getEntity(mc.world) == mc.player) {
-            if (event.context.getStatus() == EntityStatuses.CONSUME_ITEM && finishUseFix.get()) {
+        if (enable.get() && event.context.getEntity(mc.level) == mc.player) {
+            if (event.context.getEventId() == EntityEvent.USE_ITEM_COMPLETE && finishUseFix.get()) {
                 // abort revision, force desync
                 // fix grim shit.
                 makeDesync();
             }
-            if (event.context.getStatus() == EntityStatuses.USE_TOTEM_OF_UNDYING && totemFix.get()) {
+            if (event.context.getEventId() == EntityEvent.PROTECTED_FROM_DEATH && totemFix.get()) {
                 makeDesync();
             }
         }
     }
 
-    public void fastAsyncUpdateRevision(Event<ScreenHandlerSlotUpdateS2CPacket> eventUpdate) {
+    public void fastAsyncUpdateRevision(Event<ClientboundContainerSetSlotPacket> eventUpdate) {
         if (checkNull()) return;
-        int syncId = eventUpdate.context.getSyncId();
-        if (enable.get()
-                && fastSync.get()
-                && mc.interactionManager.getCurrentGameMode().isSurvivalLike()) {
+        int syncId = eventUpdate.context.getContainerId();
+        if (enable.get() && fastSync.get() && mc.gameMode.getPlayerMode().isSurvival()) {
             if (syncId == 0) {
-                syncPlayerInventoryRevision(eventUpdate.context.getRevision());
+                syncPlayerInventoryRevision(eventUpdate.context.getStateId());
             } else {
-                ScreenHandler handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                if (handler.syncId == syncId) {
-                    handler.revision = eventUpdate.context.getRevision();
+                AbstractContainerMenu handler = InvTasks.getCurrentServerScreenHandler(mc.player);
+                if (handler.containerId == syncId) {
+                    handler.stateId = eventUpdate.context.getStateId();
                 }
             }
         }
     }
 
-    public void fastAsyncUpdateRevision2(Event<InventoryS2CPacket> eventUpdate) {
+    public void fastAsyncUpdateRevision2(Event<ClientboundContainerSetContentPacket> eventUpdate) {
         if (checkNull()) return;
-        int syncId = eventUpdate.context.syncId();
-        if (enable.get()
-                && fastSync.get()
-                && mc.interactionManager.getCurrentGameMode().isSurvivalLike()) {
+        int syncId = eventUpdate.context.containerId();
+        if (enable.get() && fastSync.get() && mc.gameMode.getPlayerMode().isSurvival()) {
             if (syncId == 0) {
-                syncPlayerInventoryRevision(eventUpdate.context.revision());
+                syncPlayerInventoryRevision(eventUpdate.context.stateId());
             } else {
-                ScreenHandler handler = InvTasks.getCurrentServerScreenHandler(mc.player);
-                if (handler.syncId == syncId) {
-                    handler.revision = eventUpdate.context.revision();
+                AbstractContainerMenu handler = InvTasks.getCurrentServerScreenHandler(mc.player);
+                if (handler.containerId == syncId) {
+                    handler.stateId = eventUpdate.context.stateId();
                 }
             }
         }

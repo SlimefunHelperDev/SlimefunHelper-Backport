@@ -1,8 +1,8 @@
 package me.matl114.accessors.events;
 
 import java.util.List;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
+import net.minecraft.client.GuiMessage;
+import net.minecraft.client.gui.components.ChatComponent;
 
 public interface ChatHudAccess {
     public void setUniqueMessageId(String id);
@@ -11,11 +11,11 @@ public interface ChatHudAccess {
 
     public void clearPendingUniqueMessageIds();
 
-    public List<ChatHudLine.Visible> getVisibleLines();
+    public List<GuiMessage.Line> getVisibleLines();
 
     public void clearUniqueMessages(String id);
 
-    public static ChatHudAccess of(ChatHud chatHud) {
+    public static ChatHudAccess of(ChatComponent chatHud) {
         return (ChatHudAccess) chatHud;
     }
 }

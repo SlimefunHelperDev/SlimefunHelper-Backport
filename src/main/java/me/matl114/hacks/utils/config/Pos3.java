@@ -10,9 +10,9 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 
 @With
 public record Pos3(int x, int y, int z) implements NBTParsable<Pos3> {
@@ -49,12 +49,12 @@ public record Pos3(int x, int y, int z) implements NBTParsable<Pos3> {
                         .addDrawableChild(new TypeConvertAttrKeyValue<>(s, thirdWrapper, NBTTypes.INT_TYPE)
                                 .generateValueWidget(factory, 2 * half, 0, half, dy))
                         .addDrawableChild(factory.createExecuteButton(
-                                () -> Text.translatableWithFallback("widget.nbt-parsable.pos3.here", "Here"),
+                                () -> Component.translatableWithFallback("widget.nbt-parsable.pos3.here", "Here"),
                                 () -> ChatUtils.parseTooltipsTranslation("widget.nbt-parsable.pos3.here.tooltips", ""),
                                 ButtonAction.run(() -> {
-                                    var pl = MinecraftClient.getInstance().player;
+                                    var pl = Minecraft.getInstance().player;
                                     if (pl != null) {
-                                        s.accept(from(pl.getBlockPos()));
+                                        s.accept(from(pl.blockPosition()));
                                     }
                                 }),
                                 3 * half,
@@ -62,7 +62,7 @@ public record Pos3(int x, int y, int z) implements NBTParsable<Pos3> {
                                 half / 2,
                                 dy))
                         .addDrawableChild(factory.createExecuteButton(
-                                () -> Text.translatableWithFallback("widget.nbt-parsable.pos3.zero", "Zero"),
+                                () -> Component.translatableWithFallback("widget.nbt-parsable.pos3.zero", "Zero"),
                                 () -> ChatUtils.parseTooltipsTranslation("widget.nbt-parsable.pos3.zero.tooltips", ""),
                                 ButtonAction.run(() -> s.accept(new Pos3(0, 0, 0))),
                                 4 * half - half / 2,

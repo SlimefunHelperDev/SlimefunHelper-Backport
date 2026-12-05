@@ -19,7 +19,7 @@ import me.matl114.managers.config.StringRef;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.WrapperFactory;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 
 @Getter
 @Accessors(fluent = true)
@@ -53,8 +53,8 @@ public class Regex implements NBTParsable<Regex>, Predicate<String> {
 
     private static void runHelpRegex() {
         try {
-            URI uri = Util.validateUri(HELP_URL);
-            Util.getOperatingSystem().open(uri);
+            URI uri = Util.parseAndValidateUntrustedUri(HELP_URL);
+            Util.getPlatform().openUri(uri);
         } catch (Throwable e) {
         }
     }

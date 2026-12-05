@@ -27,29 +27,30 @@ import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.LadderBlock;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class Misc extends BaseModule {
     private record ParkourPlan(
-            List<Vec3d> trajectory, double runupStartOffset, boolean feasible, int takeoffDelayTicks) {
-        private ParkourPlan(List<Vec3d> trajectory, double runupStartOffset, boolean feasible) {
+            List<Vec3> trajectory, double runupStartOffset, boolean feasible, int takeoffDelayTicks) {
+        private ParkourPlan(List<Vec3> trajectory, double runupStartOffset, boolean feasible) {
             this(trajectory, runupStartOffset, feasible, 0);
         }
     }
 
-    private record RunupState(Vec3d takeoff, double speed, List<Vec3d> approach) {}
+    private record RunupState(Vec3 takeoff, double speed, List<Vec3> approach) {}
 
-    private record LandingTrajectory(List<Vec3d> points, double landingAlong) {}
+    private record LandingTrajectory(List<Vec3> points, double landingAlong) {}
 
     private record LandingRange(double near, double far) {}
 
@@ -85,8 +86,8 @@ public class Misc extends BaseModule {
             flagBuilder(autoParkour.add("auto-start")).defaultValue(false).build();
     public final FlagRef parkourYawControl =
             flagBuilder(autoParkour.add("yaw-control")).defaultValue(true).build();
-    private final RenderCollector<Box> parkourTarget = RenderCollectors.createBoxCollector(true, false, false);
-    private final RenderCollector<List<Vec3d>> parkourTrajectory = RenderCollectors.createLinesCollector();
+    private final RenderCollector<AABB> parkourTarget = RenderCollectors.createBoxCollector(true, false, false);
+    private final RenderCollector<List<Vec3>> parkourTrajectory = RenderCollectors.createLinesCollector();
     public final FlagRef parkourUsePacketQueue =
             flagBuilder(autoParkour.add("use-packet-queue")).defaultValue(false).build();
 
@@ -129,8 +130,8 @@ public class Misc extends BaseModule {
     private float parkourJumpYaw;
     private boolean parkourPacketQueueActive;
     private volatile boolean parkourPacketQueueing;
-    private EntityMovementStatus<ClientPlayerEntity> parkourPacketStart;
-    private Box parkourJumpTarget;
+    private EntityMovementStatus<LocalPlayer> parkourPacketStart;
+    private AABB parkourJumpTarget;
     private double parkourJumpMinimumY;
     private boolean parkourJumpTargetLadder;
     private boolean parkourAutoStartJump;
@@ -146,13 +147,16 @@ public class Misc extends BaseModule {
         registerListener(RenderListener.getRender3DEvent(), this::renderParkour);
 
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(PlayerRespawnS2CPacket.class), this::onCatchGodMode);
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundRespawnPacket.class), this::onCatchGodMode);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(PlayerPositionLookS2CPacket.class), this::onTeleportPos);
-        registerListener(Listener.getPacketPoint().getChannel(TeleportConfirmC2SPacket.class), this::onTeleportConfirm);
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundPlayerPositionPacket.class),
+                this::onTeleportPos);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ServerboundAcceptTeleportationPacket.class),
+                this::onTeleportConfirm);
     }
 
-    public void onPostTick(Event<ClientPlayerEntity> event) {
+    public void onPostTick(Event<LocalPlayer> event) {
         if (checkNull()) return;
     }
 
@@ -161,7 +165,7 @@ public class Misc extends BaseModule {
         int tick = Tasks.getTick() % 10;
         if (friendsWineEnable.get() && !mc.player.isFallFlying()) {
             RotationManager.INSTANCE.push(
-                    RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYaw() + 36 * tick))
+                    RotationManager.ofDirection(Optional.empty(), Optional.of(mc.player.getYRot() + 36 * tick))
                             .applyMoveFix(true)
                             .preTick((rotation, player, matchRaycast) -> {
                                 if (matchRaycast && sneak.get()) {
@@ -187,7 +191,7 @@ public class Misc extends BaseModule {
             return;
         }
         if (parkourClimbingLadder) {
-            if (mc.player.isClimbing()) {
+            if (mc.player.onClimbable()) {
                 applyParkourLadderClimbInput();
                 return;
             }
@@ -195,7 +199,7 @@ public class Misc extends BaseModule {
             return;
         }
         if (parkourJumping) {
-            if (parkourJumpTargetLadder && mc.player.isClimbing()) {
+            if (parkourJumpTargetLadder && mc.player.onClimbable()) {
                 parkourClimbingLadder = true;
                 parkourJumping = false;
                 parkourAutoStartJump = false;
@@ -208,8 +212,8 @@ public class Misc extends BaseModule {
             if (parkourPacketQueueActive && !parkourJumpTargetLadder && isLandedOnParkourTarget()) {
                 finishParkourPacketQueue(true);
             }
-            if (mc.player.isOnGround() || mc.player.isClimbing()) {
-                boolean climbingLadder = mc.player.isClimbing();
+            if (mc.player.onGround() || mc.player.onClimbable()) {
+                boolean climbingLadder = mc.player.onClimbable();
                 boolean successfulLanding = !climbingLadder && isLandedOnParkourTarget();
                 if (parkourPacketQueueActive) {
                     finishParkourPacketQueue(isLandedOnParkourTarget());
@@ -237,7 +241,7 @@ public class Misc extends BaseModule {
                     PlayerInputManager.INSTANCE.addJumpModifier(Integer.MAX_VALUE, true, 1);
                 }
                 if (parkourPacketQueueActive
-                        && mc.player.getVelocity().y < 0.0D
+                        && mc.player.getDeltaMovement().y < 0.0D
                         && mc.player.getY() < parkourJumpMinimumY) {
                     finishParkourPacketQueue(false);
                     parkourJumping = false;
@@ -250,22 +254,22 @@ public class Misc extends BaseModule {
         }
         if (!autoParkourEnable.get() || mc.player.isFallFlying()) return;
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double directionX = -Math.sin(yaw);
         double directionZ = Math.cos(yaw);
         double directionLength = Math.hypot(directionX, directionZ);
         directionX /= directionLength;
         directionZ /= directionLength;
-        BlockPos support = BlockPos.ofFloored(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());
+        BlockPos support = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.01, mc.player.getZ());
         BlockPos target = findGapTarget(support, directionX, directionZ);
         if (target == null) return;
-        BlockState targetState = mc.world.getBlockState(target);
+        BlockState targetState = mc.level.getBlockState(target);
         boolean ladderTarget = targetState.getBlock() instanceof LadderBlock;
-        var shape = targetState.getCollisionShape(mc.world, target);
+        var shape = targetState.getCollisionShape(mc.level, target);
         if (shape.isEmpty()) return;
-        Box targetBox = shape.getBoundingBox().offset(target);
-        Box trajectoryTargetBox = ladderTarget
-                ? new Box(
+        AABB targetBox = shape.bounds().move(target);
+        AABB trajectoryTargetBox = ladderTarget
+                ? new AABB(
                         target.getX(),
                         target.getY(),
                         target.getZ(),
@@ -274,14 +278,14 @@ public class Misc extends BaseModule {
                         target.getZ() + 1.0D)
                 : targetBox;
         boolean controlTargetYaw = parkourYawControl.get() && !ladderTarget;
-        parkourJumpYaw = controlTargetYaw ? getParkourTargetYaw(targetBox) : mc.player.getYaw();
+        parkourJumpYaw = controlTargetYaw ? getParkourTargetYaw(targetBox) : mc.player.getYRot();
         if (controlTargetYaw) {
             PlayerInputManager.INSTANCE.addYawModifier(Integer.MAX_VALUE, parkourJumpYaw, 1);
         }
         double targetYaw = Math.toRadians(parkourJumpYaw);
         directionX = -Math.sin(targetYaw);
         directionZ = Math.cos(targetYaw);
-        if (mc.options.forwardKey.isPressed()) {
+        if (mc.options.keyUp.isDown()) {
             PlayerInputManager.INSTANCE.addSprintModifier(0, true, 1);
         }
 
@@ -294,15 +298,15 @@ public class Misc extends BaseModule {
         int color = simulatedTrajectory ? JUMP_COLOR : Color.RED.getRGB();
         parkourTrajectory.submit(plan.trajectory(), color);
         boolean autoStartActive = simulatedTrajectory
-                && ((parkourAutoStart.get() || mc.options.forwardKey.isPressed()))
-                && !mc.options.sneakKey.isPressed();
+                && ((parkourAutoStart.get() || mc.options.keyUp.isDown()))
+                && !mc.options.keyShift.isDown();
         if (autoStartActive) applyParkourAutoStartInput(parkourJumpYaw, controlTargetYaw);
         boolean canStartCurrentJump = simulatedTrajectory
                 && plan.takeoffDelayTicks() == 0
                 && canJumpReach(trajectoryTargetBox, directionX, directionZ);
         boolean shouldJump = !parkourJumping
-                && mc.player.isOnGround()
-                && (mc.options.forwardKey.isPressed() || autoStartActive)
+                && mc.player.onGround()
+                && (mc.options.keyUp.isDown() || autoStartActive)
                 && canStartCurrentJump;
         if (shouldJump) {
             parkourJumpMinimumY = getParkourMinimumY(trajectoryTargetBox);
@@ -332,12 +336,12 @@ public class Misc extends BaseModule {
         PlayerInputManager.INSTANCE.addInputModifier(modifier, 1);
     }
 
-    private float getParkourTargetYaw(Box targetBox) {
+    private float getParkourTargetYaw(AABB targetBox) {
         double nearestX = Math.max(targetBox.minX, Math.min(mc.player.getX(), targetBox.maxX));
         double nearestZ = Math.max(targetBox.minZ, Math.min(mc.player.getZ(), targetBox.maxZ));
         double deltaX = nearestX - mc.player.getX();
         double deltaZ = nearestZ - mc.player.getZ();
-        if (deltaX * deltaX + deltaZ * deltaZ <= 1.0E-8D) return mc.player.getYaw();
+        if (deltaX * deltaX + deltaZ * deltaZ <= 1.0E-8D) return mc.player.getYRot();
         return (float) Math.toDegrees(Math.atan2(-deltaX, deltaZ));
     }
 
@@ -349,7 +353,7 @@ public class Misc extends BaseModule {
 
     private void finishParkourPacketQueue(boolean success) {
         parkourPacketQueueActive = false;
-        EntityMovementStatus<ClientPlayerEntity> start = parkourPacketStart;
+        EntityMovementStatus<LocalPlayer> start = parkourPacketStart;
         parkourPacketStart = null;
         Runnable afterFlush = () -> parkourPacketQueueing = false;
         if (success) {
@@ -369,11 +373,11 @@ public class Misc extends BaseModule {
 
     private PacketManager.FlushAction parkourRevertPacketAction(PacketStorage packet) {
         var packetType = packet.packetType();
-        if (packetType == PlayPackets.MOVE_PLAYER_POS
-                || packetType == PlayPackets.MOVE_PLAYER_ROT
-                || packetType == PlayPackets.MOVE_PLAYER_POS_ROT
-                || packetType == PlayPackets.MOVE_PLAYER_STATUS_ONLY
-                || packetType == PlayPackets.PLAYER_INPUT) {
+        if (packetType == GamePacketTypes.SERVERBOUND_MOVE_PLAYER_POS
+                || packetType == GamePacketTypes.SERVERBOUND_MOVE_PLAYER_ROT
+                || packetType == GamePacketTypes.SERVERBOUND_MOVE_PLAYER_POS_ROT
+                || packetType == GamePacketTypes.SERVERBOUND_MOVE_PLAYER_STATUS_ONLY
+                || packetType == GamePacketTypes.SERVERBOUND_PLAYER_INPUT) {
             return PacketManager.FlushAction.DROP;
         }
         return PacketManager.FlushAction.FLUSH;
@@ -382,7 +386,7 @@ public class Misc extends BaseModule {
     private void onParkourPacketQueue(Event<PacketStorage.Send> event) {
         if (!parkourPacketQueueing) return;
         if (PacketManager.isAsyncOrNotTransactionC2SPacket(event.context.packetType())) return;
-        if (event.context.packetType() == PlayPackets.ACCEPT_TELEPORTATION) {
+        if (event.context.packetType() == GamePacketTypes.SERVERBOUND_ACCEPT_TELEPORTATION) {
             PacketManager.schedule(() -> PacketManager.flushOutBound(() -> parkourPacketQueueing = false));
             parkourPacketQueueActive = false;
             parkourPacketStart = null;
@@ -399,11 +403,11 @@ public class Misc extends BaseModule {
 
     private boolean isLandedOnParkourTarget() {
         if (parkourJumpTargetLadder) {
-            return parkourJumpTarget != null && mc.player.isClimbing();
+            return parkourJumpTarget != null && mc.player.onClimbable();
         }
         return parkourJumpTarget != null
                 && Math.abs(mc.player.getY() - parkourJumpTarget.maxY) < 0.08D
-                && hasLandingSupport(mc.player.getPos(), parkourJumpTarget);
+                && hasLandingSupport(mc.player.position(), parkourJumpTarget);
     }
 
     private boolean isNearPlayerHorizontalNeighbor(BlockPos candidate, BlockPos playerBlock) {
@@ -413,16 +417,16 @@ public class Misc extends BaseModule {
 
     private BlockPos findGapTarget(BlockPos support, double directionX, double directionZ) {
         boolean gapSeen = false;
-        Vec3d rayStart = new Vec3d(mc.player.getX(), support.getY() + 0.5, mc.player.getZ());
+        Vec3 rayStart = new Vec3(mc.player.getX(), support.getY() + 0.5, mc.player.getZ());
         double directionScale = Math.max(Math.abs(directionX), Math.abs(directionZ));
         double searchDistance = parkourSearchDistance.get() / directionScale;
-        Vec3d rayEnd = rayStart.add(directionX * searchDistance, 0.0, directionZ * searchDistance);
-        BlockPos playerBlock = mc.player.getBlockPos();
+        Vec3 rayEnd = rayStart.add(directionX * searchDistance, 0.0, directionZ * searchDistance);
+        BlockPos playerBlock = mc.player.blockPosition();
         List<BlockPos> projectedPositions = new ArrayList<>();
         for (BlockPos projected : RaycastUtils.createRaycastBlockPoses(rayStart, rayEnd)) {
             if (projected.equals(support)) continue;
-            BlockState projectedState = mc.world.getBlockState(projected);
-            var projectedShape = projectedState.getCollisionShape(mc.world, projected);
+            BlockState projectedState = mc.level.getBlockState(projected);
+            var projectedShape = projectedState.getCollisionShape(mc.level, projected);
             if (!gapSeen) {
                 if (!projectedShape.isEmpty()) continue;
                 gapSeen = true;
@@ -433,21 +437,21 @@ public class Misc extends BaseModule {
 
         for (int y = support.getY() + 1; y >= support.getY() - 2; y--) {
             for (BlockPos projected : projectedPositions) {
-                BlockPos candidate = projected.withY(y);
+                BlockPos candidate = projected.atY(y);
                 if (isNearPlayerHorizontalNeighbor(candidate, playerBlock)) continue;
-                BlockState state = mc.world.getBlockState(candidate);
+                BlockState state = mc.level.getBlockState(candidate);
                 boolean ladder = state.getBlock() instanceof LadderBlock;
-                var shape = state.getCollisionShape(mc.world, candidate);
+                var shape = state.getCollisionShape(mc.level, candidate);
                 if (shape.isEmpty()) continue;
-                Box bounds = shape.getBoundingBox();
+                AABB bounds = shape.bounds();
                 double top = candidate.getY() + bounds.maxY;
-                Box playerSpace = mc.player
+                AABB playerSpace = mc.player
                         .getBoundingBox()
-                        .offset(
+                        .move(
                                 candidate.getX() + 0.5 - mc.player.getX(),
                                 top - mc.player.getY(),
                                 candidate.getZ() + 0.5 - mc.player.getZ());
-                if (!mc.world.isSpaceEmpty(playerSpace)) continue;
+                if (!mc.level.noCollision(playerSpace)) continue;
                 return ladder ? findBottomLadder(candidate) : candidate;
             }
         }
@@ -456,26 +460,26 @@ public class Misc extends BaseModule {
 
     private BlockPos findBottomLadder(BlockPos ladder) {
         BlockPos bottomLadder = ladder;
-        while (bottomLadder.getY() > mc.world.getBottomY()) {
-            BlockPos below = bottomLadder.down();
-            if (!(mc.world.getBlockState(below).getBlock() instanceof LadderBlock)) break;
+        while (bottomLadder.getY() > mc.level.getMinY()) {
+            BlockPos below = bottomLadder.below();
+            if (!(mc.level.getBlockState(below).getBlock() instanceof LadderBlock)) break;
             bottomLadder = below;
         }
         return bottomLadder;
     }
 
-    private ParkourPlan findJumpTrajectory(Box targetBox, double directionX, double directionZ) {
-        Vec3d currentPosition = mc.player.getPos();
+    private ParkourPlan findJumpTrajectory(AABB targetBox, double directionX, double directionZ) {
+        Vec3 currentPosition = mc.player.position();
         ParkourPlan newPlan = findNewJumpSpot(currentPosition, 0.0D, directionX, directionZ, targetBox);
         if (newPlan != null) return newPlan;
         ParkourPlan oldPlan = findOldJumpSpot(currentPosition, directionX, directionZ, targetBox);
         if (oldPlan != null) return oldPlan;
 
-        Vec3d velocity = mc.player.getVelocity();
+        Vec3 velocity = mc.player.getDeltaMovement();
         LandingTrajectory currentJump = simulateJump(
                 currentPosition, velocity.x, velocity.z, mc.player.isSprinting(), directionX, directionZ, targetBox);
         if (currentJump != null) {
-            Vec3d landing = currentJump.points().get(currentJump.points().size() - 1);
+            Vec3 landing = currentJump.points().get(currentJump.points().size() - 1);
             if (hasLandingSupport(landing, targetBox)) {
                 return new ParkourPlan(currentJump.points(), 0.0D, true);
             }
@@ -484,7 +488,7 @@ public class Misc extends BaseModule {
     }
 
     private ParkourPlan findNewJumpSpot(
-            Vec3d runupStart, double runupStartOffset, double directionX, double directionZ, Box targetBox) {
+            Vec3 runupStart, double runupStartOffset, double directionX, double directionZ, AABB targetBox) {
         RunupState fullRunup = simulateGroundedRunup(runupStart, directionX, directionZ);
         if (fullRunup == null) return null;
         double maxRunupDistance = (fullRunup.takeoff().x - runupStart.x) * directionX
@@ -525,17 +529,17 @@ public class Misc extends BaseModule {
         }
         if (!hasGroundAt(candidateState.takeoff())) return null;
         if (candidateLanding.landingAlong() > landingRange.far()) return null;
-        Vec3d landingPoint =
+        Vec3 landingPoint =
                 candidateLanding.points().get(candidateLanding.points().size() - 1);
         if (!hasLandingSupport(landingPoint, targetBox)) return null;
 
-        List<Vec3d> trajectory = new ArrayList<>(candidateState.approach());
+        List<Vec3> trajectory = new ArrayList<>(candidateState.approach());
         trajectory.addAll(
                 candidateLanding.points().subList(1, candidateLanding.points().size()));
         return new ParkourPlan(trajectory, runupStartOffset, true);
     }
 
-    private ParkourPlan findOldJumpSpot(Vec3d currentPosition, double directionX, double directionZ, Box targetBox) {
+    private ParkourPlan findOldJumpSpot(Vec3 currentPosition, double directionX, double directionZ, AABB targetBox) {
         LandingRange landingRange = landingRange(targetBox, currentPosition, directionX, directionZ);
         if (landingRange == null) return null;
 
@@ -551,7 +555,7 @@ public class Misc extends BaseModule {
             double landingAlong =
                     landingRange.near() + (landingRange.far() - landingRange.near()) * sample / landingSamples;
             double takeoffAlong = landingAlong - jumpDistance;
-            Vec3d takeoff = currentPosition.add(
+            Vec3 takeoff = currentPosition.add(
                     directionX * (takeoffAlong - currentAlong), 0.0D, directionZ * (takeoffAlong - currentAlong));
             if (!hasGroundAt(takeoff)) continue;
 
@@ -562,22 +566,22 @@ public class Misc extends BaseModule {
                     takeoff.z - currentPosition.z,
                     directionX,
                     directionZ);
-            Vec3d actualLanding = jump.points().get(jump.points().size() - 1);
+            Vec3 actualLanding = jump.points().get(jump.points().size() - 1);
             if (!hasLandingSupport(actualLanding, targetBox)) continue;
 
             double runupStartOffset = (reversedRunup.approach().get(0).x - currentPosition.x) * directionX
                     + (reversedRunup.approach().get(0).z - currentPosition.z) * directionZ;
-            List<Vec3d> trajectory = new ArrayList<>(reversedRunup.approach());
+            List<Vec3> trajectory = new ArrayList<>(reversedRunup.approach());
             trajectory.addAll(jump.points().subList(1, jump.points().size()));
             return new ParkourPlan(trajectory, runupStartOffset, true);
         }
         return null;
     }
 
-    private RunupState simulateFullRunup(Vec3d runupStart, double directionX, double directionZ) {
-        Vec3d position = runupStart;
+    private RunupState simulateFullRunup(Vec3 runupStart, double directionX, double directionZ) {
+        Vec3 position = runupStart;
         double speed = 0.0D;
-        List<Vec3d> approach = new ArrayList<>();
+        List<Vec3> approach = new ArrayList<>();
         approach.add(position);
         for (int tick = 0; tick < 40; tick++) {
             double movementSpeed = speed + getParkourGroundAcceleration(true, position);
@@ -589,17 +593,17 @@ public class Misc extends BaseModule {
         return new RunupState(position, speed, approach);
     }
 
-    private RunupState simulateGroundedRunup(Vec3d runupStart, double directionX, double directionZ) {
+    private RunupState simulateGroundedRunup(Vec3 runupStart, double directionX, double directionZ) {
         if (!hasGroundAt(runupStart)) return null;
 
-        Vec3d position = runupStart;
+        Vec3 position = runupStart;
         double speed = 0.0D;
-        List<Vec3d> approach = new ArrayList<>();
+        List<Vec3> approach = new ArrayList<>();
         approach.add(position);
         for (int tick = 0; tick < 40; tick++) {
             double movementSpeed = speed + getParkourGroundAcceleration(true, position);
             float horizontalFriction = getParkourGroundHorizontalFriction(position);
-            Vec3d next = position.add(directionX * movementSpeed, 0.0D, directionZ * movementSpeed);
+            Vec3 next = position.add(directionX * movementSpeed, 0.0D, directionZ * movementSpeed);
             if (!hasGroundAlong(position, next)) break;
             position = next;
             approach.add(position);
@@ -608,49 +612,49 @@ public class Misc extends BaseModule {
         return new RunupState(position, speed, approach);
     }
 
-    private boolean hasGroundAlong(Vec3d start, Vec3d end) {
+    private boolean hasGroundAlong(Vec3 start, Vec3 end) {
         double distance = Math.hypot(end.x - start.x, end.z - start.z);
         int samples = Math.max(1, (int) Math.ceil(distance / 0.1D));
         for (int sample = 1; sample <= samples; sample++) {
             double progress = (double) sample / samples;
-            Vec3d position = start.lerp(end, progress);
+            Vec3 position = start.lerp(end, progress);
             if (!hasGroundAt(position)) return false;
         }
         return true;
     }
 
-    private boolean hasGroundAt(Vec3d position) {
-        Vec3d currentPosition = mc.player.getPos();
-        Box playerBox = mc.player
+    private boolean hasGroundAt(Vec3 position) {
+        Vec3 currentPosition = mc.player.position();
+        AABB playerBox = mc.player
                 .getBoundingBox()
-                .offset(
+                .move(
                         position.x - currentPosition.x,
                         position.y - currentPosition.y - PARKOUR_GROUND_CHECK_DEPTH,
                         position.z - currentPosition.z);
-        int groundY = BlockPos.ofFloored(position.x, position.y - PARKOUR_GROUND_CHECK_DEPTH, position.z)
+        int groundY = BlockPos.containing(position.x, position.y - PARKOUR_GROUND_CHECK_DEPTH, position.z)
                 .getY();
         int minBlockX =
-                BlockPos.ofFloored(playerBox.minX, position.y, position.z).getX();
+                BlockPos.containing(playerBox.minX, position.y, position.z).getX();
         int maxBlockX =
-                BlockPos.ofFloored(playerBox.maxX, position.y, position.z).getX();
+                BlockPos.containing(playerBox.maxX, position.y, position.z).getX();
         int minBlockZ =
-                BlockPos.ofFloored(position.x, position.y, playerBox.minZ).getZ();
+                BlockPos.containing(position.x, position.y, playerBox.minZ).getZ();
         int maxBlockZ =
-                BlockPos.ofFloored(position.x, position.y, playerBox.maxZ).getZ();
+                BlockPos.containing(position.x, position.y, playerBox.maxZ).getZ();
 
         for (int x = minBlockX; x <= maxBlockX; x++) {
             for (int z = minBlockZ; z <= maxBlockZ; z++) {
                 BlockPos ground = new BlockPos(x, groundY, z);
-                var shape = mc.world.getBlockState(ground).getCollisionShape(mc.world, ground);
-                for (Box collisionBox : shape.getBoundingBoxes()) {
-                    if (playerBox.intersects(collisionBox.offset(ground))) return true;
+                var shape = mc.level.getBlockState(ground).getCollisionShape(mc.level, ground);
+                for (AABB collisionBox : shape.toAabbs()) {
+                    if (playerBox.intersects(collisionBox.move(ground))) return true;
                 }
             }
         }
         return false;
     }
 
-    private RunupState reverseFullRunup(Vec3d takeoff, double directionX, double directionZ) {
+    private RunupState reverseFullRunup(Vec3 takeoff, double directionX, double directionZ) {
         List<Double> movementSteps = new ArrayList<>();
         double speed = 0.0D;
         double groundAcceleration = getParkourGroundAcceleration(true, takeoff);
@@ -661,8 +665,8 @@ public class Misc extends BaseModule {
             speed = movementSpeed * horizontalFriction;
         }
 
-        List<Vec3d> reversedApproach = new ArrayList<>();
-        Vec3d position = takeoff;
+        List<Vec3> reversedApproach = new ArrayList<>();
+        Vec3 position = takeoff;
         reversedApproach.add(position);
         for (int tick = movementSteps.size() - 1; tick >= 0; tick--) {
             double movementSpeed = movementSteps.get(tick);
@@ -675,16 +679,16 @@ public class Misc extends BaseModule {
 
     private LandingTrajectory translateTrajectory(
             LandingTrajectory trajectory, double offsetX, double offsetZ, double directionX, double directionZ) {
-        List<Vec3d> points = trajectory.points().stream()
+        List<Vec3> points = trajectory.points().stream()
                 .map(point -> point.add(offsetX, 0.0D, offsetZ))
                 .toList();
         return new LandingTrajectory(points, trajectory.landingAlong() + offsetX * directionX + offsetZ * directionZ);
     }
 
-    private RunupState simulateRunupTo(Vec3d runupStart, double distance, double directionX, double directionZ) {
-        Vec3d position = runupStart;
+    private RunupState simulateRunupTo(Vec3 runupStart, double distance, double directionX, double directionZ) {
+        Vec3 position = runupStart;
         double speed = 0.0D;
-        List<Vec3d> approach = new ArrayList<>();
+        List<Vec3> approach = new ArrayList<>();
         approach.add(position);
         double travelled = 0.0D;
         for (int tick = 0; tick < 40 && travelled < distance; tick++) {
@@ -700,20 +704,20 @@ public class Misc extends BaseModule {
     }
 
     private LandingTrajectory simulateJump(
-            Vec3d takeoff, double initialSpeed, double directionX, double directionZ, Box targetBox) {
+            Vec3 takeoff, double initialSpeed, double directionX, double directionZ, AABB targetBox) {
         return simulateJump(
                 takeoff, directionX * initialSpeed, directionZ * initialSpeed, true, directionX, directionZ, targetBox);
     }
 
     private LandingTrajectory simulateJump(
-            Vec3d takeoff,
+            Vec3 takeoff,
             double initialVelocityX,
             double initialVelocityZ,
             boolean sprinting,
             double directionX,
             double directionZ,
-            Box targetBox) {
-        List<Vec3d> points = new ArrayList<>();
+            AABB targetBox) {
+        List<Vec3> points = new ArrayList<>();
         double velocityX = initialVelocityX;
         double velocityZ = initialVelocityZ;
         if (sprinting) {
@@ -722,21 +726,21 @@ public class Misc extends BaseModule {
         }
         double y = takeoff.y;
         double vy = Math.max(
-                mc.player.getVelocity().y, LivingEntityAccess.of(mc.player).getJumpUpwardSpeed(1.0F));
+                mc.player.getDeltaMovement().y, LivingEntityAccess.of(mc.player).getJumpUpwardSpeed(1.0F));
         double x = takeoff.x;
         double z = takeoff.z;
         boolean ladderTarget = isLadderTarget(targetBox);
-        List<Box> targetCollisionBoxes = ladderTarget ? List.of() : getParkourTargetCollisionBoxes(targetBox);
-        points.add(new Vec3d(x, y, z));
+        List<AABB> targetCollisionBoxes = ladderTarget ? List.of() : getParkourTargetCollisionBoxes(targetBox);
+        points.add(new Vec3(x, y, z));
         for (int tick = 0; tick < 40; tick++) {
             double inputAcceleration = tick == 0
-                    ? getParkourGroundAcceleration(sprinting, new Vec3d(x, y, z))
+                    ? getParkourGroundAcceleration(sprinting, new Vec3(x, y, z))
                     : getParkourAirAcceleration(sprinting);
             double movementX = velocityX + directionX * inputAcceleration;
             double movementY = vy;
             double movementZ = velocityZ + directionZ * inputAcceleration;
-            Vec3d position = new Vec3d(x, y, z);
-            List<Box> collisionBoxes = ladderTarget
+            Vec3 position = new Vec3(x, y, z);
+            List<AABB> collisionBoxes = ladderTarget
                     ? getParkourWorldCollisionBoxes(position, movementX, movementY, movementZ)
                     : targetCollisionBoxes;
             TargetMovement targetMovement =
@@ -747,7 +751,7 @@ public class Misc extends BaseModule {
             double horizontalFriction = tick == 0 ? getParkourGroundHorizontalFriction(takeoff) : PARKOUR_AIR_FRICTION;
             velocityX = (targetMovement.blockedX() ? 0.0D : targetMovement.deltaX()) * horizontalFriction;
             velocityZ = (targetMovement.blockedZ() ? 0.0D : targetMovement.deltaZ()) * horizontalFriction;
-            Vec3d point = new Vec3d(x, y, z);
+            Vec3 point = new Vec3(x, y, z);
             if (!hasClearPlayerSpace(point)) {
                 return null;
             }
@@ -763,36 +767,36 @@ public class Misc extends BaseModule {
                 }
             }
             double verticalVelocity = targetMovement.blockedY() ? 0.0D : movementY;
-            vy = (verticalVelocity - mc.player.getFinalGravity()) * PARKOUR_VERTICAL_FRICTION;
+            vy = (verticalVelocity - mc.player.getGravity()) * PARKOUR_VERTICAL_FRICTION;
         }
         return null;
     }
 
-    private List<Box> getParkourTargetCollisionBoxes(Box targetBox) {
-        BlockPos target = BlockPos.ofFloored(targetBox.minX, targetBox.minY, targetBox.minZ);
-        return mc.world.getBlockState(target).getCollisionShape(mc.world, target).getBoundingBoxes().stream()
-                .map(box -> box.offset(target))
+    private List<AABB> getParkourTargetCollisionBoxes(AABB targetBox) {
+        BlockPos target = BlockPos.containing(targetBox.minX, targetBox.minY, targetBox.minZ);
+        return mc.level.getBlockState(target).getCollisionShape(mc.level, target).toAabbs().stream()
+                .map(box -> box.move(target))
                 .toList();
     }
 
     private TargetMovement moveAgainstTarget(
-            Vec3d position, double movementX, double movementY, double movementZ, List<Box> collisionBoxes) {
+            Vec3 position, double movementX, double movementY, double movementZ, List<AABB> collisionBoxes) {
         if (collisionBoxes.isEmpty()) {
             return new TargetMovement(movementX, movementY, movementZ, false, false, false, false);
         }
 
-        Box playerBox = new Box(
+        AABB playerBox = new AABB(
                 position.x - PARKOUR_PLAYER_HALF_WIDTH,
                 position.y,
                 position.z - PARKOUR_PLAYER_HALF_WIDTH,
                 position.x + PARKOUR_PLAYER_HALF_WIDTH,
-                position.y + mc.player.getHeight(),
+                position.y + mc.player.getBbHeight(),
                 position.z + PARKOUR_PLAYER_HALF_WIDTH);
         // Resolve vertical movement first, matching the player's collision order.
         double deltaY = movementY;
         boolean blockedY = false;
         boolean landed = false;
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             boolean overlapsHorizontally = movementY < 0.0D
                     ? hasMinimumOverlap(
                                     playerBox.minX,
@@ -825,10 +829,10 @@ public class Misc extends BaseModule {
             }
         }
 
-        playerBox = playerBox.offset(0.0D, deltaY, 0.0D);
+        playerBox = playerBox.move(0.0D, deltaY, 0.0D);
         double deltaX = movementX;
         boolean blockedX = false;
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             if (!intervalsOverlap(playerBox.minY, playerBox.maxY, collisionBox.minY, collisionBox.maxY)
                     || !intervalsOverlap(playerBox.minZ, playerBox.maxZ, collisionBox.minZ, collisionBox.maxZ)) {
                 continue;
@@ -846,10 +850,10 @@ public class Misc extends BaseModule {
             }
         }
 
-        playerBox = playerBox.offset(deltaX, 0.0D, 0.0D);
+        playerBox = playerBox.move(deltaX, 0.0D, 0.0D);
         double deltaZ = movementZ;
         boolean blockedZ = false;
-        for (Box collisionBox : collisionBoxes) {
+        for (AABB collisionBox : collisionBoxes) {
             if (!intervalsOverlap(playerBox.minY, playerBox.maxY, collisionBox.minY, collisionBox.maxY)
                     || !intervalsOverlap(playerBox.minX, playerBox.maxX, collisionBox.minX, collisionBox.maxX)) {
                 continue;
@@ -869,31 +873,31 @@ public class Misc extends BaseModule {
         return new TargetMovement(deltaX, deltaY, deltaZ, blockedX, blockedY, blockedZ, landed);
     }
 
-    private boolean hasClearPlayerSpace(Vec3d position) {
-        Vec3d currentPosition = mc.player.getPos();
-        Box playerBox = mc.player
+    private boolean hasClearPlayerSpace(Vec3 position) {
+        Vec3 currentPosition = mc.player.position();
+        AABB playerBox = mc.player
                 .getBoundingBox()
-                .offset(position.x - currentPosition.x, position.y - currentPosition.y, position.z - currentPosition.z);
-        return mc.world.isSpaceEmpty(mc.player, playerBox);
+                .move(position.x - currentPosition.x, position.y - currentPosition.y, position.z - currentPosition.z);
+        return mc.level.noCollision(mc.player, playerBox);
     }
 
-    private List<Box> getParkourWorldCollisionBoxes(
-            Vec3d position, double movementX, double movementY, double movementZ) {
-        Vec3d currentPosition = mc.player.getPos();
-        Box playerBox = mc.player
+    private List<AABB> getParkourWorldCollisionBoxes(
+            Vec3 position, double movementX, double movementY, double movementZ) {
+        Vec3 currentPosition = mc.player.position();
+        AABB playerBox = mc.player
                 .getBoundingBox()
-                .offset(position.x - currentPosition.x, position.y - currentPosition.y, position.z - currentPosition.z);
-        Box destinationBox = playerBox.offset(movementX, movementY, movementZ);
-        Box sweptBox = new Box(
+                .move(position.x - currentPosition.x, position.y - currentPosition.y, position.z - currentPosition.z);
+        AABB destinationBox = playerBox.move(movementX, movementY, movementZ);
+        AABB sweptBox = new AABB(
                 Math.min(playerBox.minX, destinationBox.minX),
                 Math.min(playerBox.minY, destinationBox.minY),
                 Math.min(playerBox.minZ, destinationBox.minZ),
                 Math.max(playerBox.maxX, destinationBox.maxX),
                 Math.max(playerBox.maxY, destinationBox.maxY),
                 Math.max(playerBox.maxZ, destinationBox.maxZ));
-        List<Box> collisionBoxes = new ArrayList<>();
-        for (var collisionShape : mc.world.getBlockCollisions(mc.player, sweptBox)) {
-            collisionBoxes.addAll(collisionShape.getBoundingBoxes());
+        List<AABB> collisionBoxes = new ArrayList<>();
+        for (var collisionShape : mc.level.getBlockCollisions(mc.player, sweptBox)) {
+            collisionBoxes.addAll(collisionShape.toAabbs());
         }
         return collisionBoxes;
     }
@@ -906,18 +910,18 @@ public class Misc extends BaseModule {
         return Math.min(maxA, maxB) - Math.max(minA, minB) >= minimumOverlap;
     }
 
-    private boolean canJumpReach(Box targetBox, double directionX, double directionZ) {
+    private boolean canJumpReach(AABB targetBox, double directionX, double directionZ) {
         // Current velocity already includes the run-up acceleration from previous ticks.
-        Vec3d velocity = mc.player.getVelocity();
+        Vec3 velocity = mc.player.getDeltaMovement();
         LandingTrajectory trajectory =
-                simulateJump(mc.player.getPos(), velocity.x, velocity.z, true, directionX, directionZ, targetBox);
+                simulateJump(mc.player.position(), velocity.x, velocity.z, true, directionX, directionZ, targetBox);
         if (trajectory == null) return false;
-        Vec3d landing = trajectory.points().get(trajectory.points().size() - 1);
+        Vec3 landing = trajectory.points().get(trajectory.points().size() - 1);
         return hasLandingSupport(landing, targetBox);
     }
 
-    private double getParkourGroundAcceleration(boolean sprinting, Vec3d position) {
-        float movementSpeed = mc.player.getMovementSpeed();
+    private double getParkourGroundAcceleration(boolean sprinting, Vec3 position) {
+        float movementSpeed = mc.player.getSpeed();
         if (sprinting != mc.player.isSprinting()) {
             double sprintMultiplier = 1.0D + PARKOUR_SPRINT_SPEED_MODIFIER;
             movementSpeed = (float) (movementSpeed * (sprinting ? sprintMultiplier : 1.0D / sprintMultiplier));
@@ -933,16 +937,16 @@ public class Misc extends BaseModule {
         return (double) (acceleration * PARKOUR_INPUT_SCALE);
     }
 
-    private float getParkourGroundSlipperiness(Vec3d position) {
-        BlockPos below = BlockPos.ofFloored(position.x, position.y - 0.500001D, position.z);
-        return mc.world.getBlockState(below).getBlock().getSlipperiness();
+    private float getParkourGroundSlipperiness(Vec3 position) {
+        BlockPos below = BlockPos.containing(position.x, position.y - 0.500001D, position.z);
+        return mc.level.getBlockState(below).getBlock().getFriction();
     }
 
-    private float getParkourGroundHorizontalFriction(Vec3d position) {
+    private float getParkourGroundHorizontalFriction(Vec3 position) {
         return getParkourGroundSlipperiness(position) * PARKOUR_MOVEMENT_FRICTION;
     }
 
-    private LandingRange landingRange(Box targetBox, Vec3d runupStart, double directionX, double directionZ) {
+    private LandingRange landingRange(AABB targetBox, Vec3 runupStart, double directionX, double directionZ) {
         double landingMargin =
                 isLadderTarget(targetBox) ? 0.0D : PARKOUR_PLAYER_HALF_WIDTH - PARKOUR_LANDING_SUPPORT_OVERLAP;
         double minX = targetBox.minX - landingMargin;
@@ -975,7 +979,7 @@ public class Misc extends BaseModule {
         return new LandingRange(startAlong + nearDistance, startAlong + farDistance);
     }
 
-    private boolean hasLandingSupport(Vec3d landing, Box targetBox) {
+    private boolean hasLandingSupport(Vec3 landing, AABB targetBox) {
         if (isLadderTarget(targetBox)) return isLadderClimbPosition(landing, targetBox);
         return landing.x >= targetBox.minX - PARKOUR_PLAYER_HALF_WIDTH + PARKOUR_LANDING_SUPPORT_OVERLAP
                 && landing.x <= targetBox.maxX + PARKOUR_PLAYER_HALF_WIDTH - PARKOUR_LANDING_SUPPORT_OVERLAP
@@ -983,38 +987,38 @@ public class Misc extends BaseModule {
                 && landing.z <= targetBox.maxZ + PARKOUR_PLAYER_HALF_WIDTH - PARKOUR_LANDING_SUPPORT_OVERLAP;
     }
 
-    private boolean isLadderTarget(Box targetBox) {
-        BlockPos target = BlockPos.ofFloored(targetBox.minX, targetBox.minY, targetBox.minZ);
-        return mc.world.getBlockState(target).getBlock() instanceof LadderBlock;
+    private boolean isLadderTarget(AABB targetBox) {
+        BlockPos target = BlockPos.containing(targetBox.minX, targetBox.minY, targetBox.minZ);
+        return mc.level.getBlockState(target).getBlock() instanceof LadderBlock;
     }
 
-    private double getParkourTargetPlaneY(Box targetBox) {
-        BlockPos target = BlockPos.ofFloored(targetBox.minX, targetBox.minY, targetBox.minZ);
+    private double getParkourTargetPlaneY(AABB targetBox) {
+        BlockPos target = BlockPos.containing(targetBox.minX, targetBox.minY, targetBox.minZ);
         return target.getY() + (isLadderTarget(targetBox) ? 0.0D : 1.0D);
     }
 
-    private double getParkourMinimumY(Box targetBox) {
+    private double getParkourMinimumY(AABB targetBox) {
         if (!isLadderTarget(targetBox)) return targetBox.maxY;
 
-        BlockPos bottomLadder = BlockPos.ofFloored(targetBox.minX, targetBox.minY, targetBox.minZ);
-        while (bottomLadder.getY() > mc.world.getBottomY()) {
-            BlockPos below = bottomLadder.down();
-            if (!(mc.world.getBlockState(below).getBlock() instanceof LadderBlock)) break;
+        BlockPos bottomLadder = BlockPos.containing(targetBox.minX, targetBox.minY, targetBox.minZ);
+        while (bottomLadder.getY() > mc.level.getMinY()) {
+            BlockPos below = bottomLadder.below();
+            if (!(mc.level.getBlockState(below).getBlock() instanceof LadderBlock)) break;
             bottomLadder = below;
         }
         return bottomLadder.getY() - 2.0D;
     }
 
-    private boolean isLadderClimbPosition(Vec3d position, Box targetBox) {
-        BlockPos target = BlockPos.ofFloored(targetBox.minX, targetBox.minY, targetBox.minZ);
-        BlockPos playerFeet = BlockPos.ofFloored(position.x, position.y, position.z);
+    private boolean isLadderClimbPosition(Vec3 position, AABB targetBox) {
+        BlockPos target = BlockPos.containing(targetBox.minX, targetBox.minY, targetBox.minZ);
+        BlockPos playerFeet = BlockPos.containing(position.x, position.y, position.z);
         return playerFeet.getX() == target.getX()
                 && playerFeet.getZ() == target.getZ()
-                && mc.world.getBlockState(playerFeet).getBlock() instanceof LadderBlock;
+                && mc.level.getBlockState(playerFeet).getBlock() instanceof LadderBlock;
     }
 
     private ParkourPlan findFlatGroundFallbackPlan(
-            Vec3d currentPosition, double directionX, double directionZ, Box targetBox) {
+            Vec3 currentPosition, double directionX, double directionZ, AABB targetBox) {
         LandingRange landingRange = landingRange(targetBox, currentPosition, directionX, directionZ);
         if (landingRange == null) {
             double nearestX = Math.max(targetBox.minX, Math.min(currentPosition.x, targetBox.maxX));
@@ -1052,7 +1056,7 @@ public class Misc extends BaseModule {
                     landingRange.near() + (landingRange.far() - landingRange.near()) * sample / landingSamples;
             double takeoffAlong = landingAlong - jumpDistance;
             double takeoffOffset = takeoffAlong - currentAlong;
-            Vec3d takeoff = currentPosition.add(directionX * takeoffOffset, 0.0D, directionZ * takeoffOffset);
+            Vec3 takeoff = currentPosition.add(directionX * takeoffOffset, 0.0D, directionZ * takeoffOffset);
             RunupState reversedRunup = reverseFullRunup(takeoff, directionX, directionZ);
             LandingTrajectory jump = translateTrajectory(
                     jumpFromCurrent,
@@ -1060,22 +1064,22 @@ public class Misc extends BaseModule {
                     takeoff.z - currentPosition.z,
                     directionX,
                     directionZ);
-            Vec3d actualLanding = jump.points().get(jump.points().size() - 1);
+            Vec3 actualLanding = jump.points().get(jump.points().size() - 1);
             if (!hasLandingSupport(actualLanding, targetBox)) continue;
 
             double runupStartOffset = (reversedRunup.approach().get(0).x - currentPosition.x) * directionX
                     + (reversedRunup.approach().get(0).z - currentPosition.z) * directionZ;
-            List<Vec3d> trajectory = new ArrayList<>(reversedRunup.approach());
+            List<Vec3> trajectory = new ArrayList<>(reversedRunup.approach());
             trajectory.addAll(jump.points().subList(1, jump.points().size()));
             return new ParkourPlan(trajectory, runupStartOffset, reachesTargetHeight);
         }
         double landingAlong = landingRange.near();
         double takeoffOffset = landingAlong - jumpDistance - currentAlong;
-        Vec3d takeoff = currentPosition.add(directionX * takeoffOffset, 0.0D, directionZ * takeoffOffset);
+        Vec3 takeoff = currentPosition.add(directionX * takeoffOffset, 0.0D, directionZ * takeoffOffset);
         RunupState reversedRunup = reverseFullRunup(takeoff, directionX, directionZ);
         LandingTrajectory jump = translateTrajectory(
                 jumpFromCurrent, directionX * takeoffOffset, directionZ * takeoffOffset, directionX, directionZ);
-        List<Vec3d> trajectory = new ArrayList<>(reversedRunup.approach());
+        List<Vec3> trajectory = new ArrayList<>(reversedRunup.approach());
         trajectory.addAll(jump.points().subList(1, jump.points().size()));
         return new ParkourPlan(
                 trajectory,
@@ -1085,15 +1089,15 @@ public class Misc extends BaseModule {
     }
 
     private LandingTrajectory simulateJumpOnLevel(
-            Vec3d takeoff, double initialSpeed, double directionX, double directionZ, double landingY) {
-        List<Vec3d> points = new ArrayList<>();
+            Vec3 takeoff, double initialSpeed, double directionX, double directionZ, double landingY) {
+        List<Vec3> points = new ArrayList<>();
         double velocityX = directionX * initialSpeed + directionX * 0.2D;
         double velocityZ = directionZ * initialSpeed + directionZ * 0.2D;
         double x = takeoff.x;
         double y = takeoff.y;
         double z = takeoff.z;
         double vy = Math.max(
-                mc.player.getVelocity().y, LivingEntityAccess.of(mc.player).getJumpUpwardSpeed(1.0F));
+                mc.player.getDeltaMovement().y, LivingEntityAccess.of(mc.player).getJumpUpwardSpeed(1.0F));
         points.add(takeoff);
         for (int tick = 0; tick < 40; tick++) {
             double previousX = x;
@@ -1110,30 +1114,30 @@ public class Misc extends BaseModule {
             double horizontalFriction = tick == 0 ? getParkourGroundHorizontalFriction(takeoff) : PARKOUR_AIR_FRICTION;
             velocityX = movementX * horizontalFriction;
             velocityZ = movementZ * horizontalFriction;
-            vy = (vy - mc.player.getFinalGravity()) * PARKOUR_VERTICAL_FRICTION;
+            vy = (vy - mc.player.getGravity()) * PARKOUR_VERTICAL_FRICTION;
             if (movementY < 0.0D && previousY >= landingY && y <= landingY) {
                 double progress = (previousY - landingY) / (previousY - y);
-                points.add(new Vec3d(
+                points.add(new Vec3(
                         previousX + (x - previousX) * progress, landingY, previousZ + (z - previousZ) * progress));
                 break;
             }
-            points.add(new Vec3d(x, y, z));
+            points.add(new Vec3(x, y, z));
         }
-        Vec3d landing = points.get(points.size() - 1);
+        Vec3 landing = points.get(points.size() - 1);
         return new LandingTrajectory(points, landing.x * directionX + landing.z * directionZ);
     }
 
-    private ParkourPlan findFutureJumpTrajectory(Box targetBox, double directionX, double directionZ) {
-        if (!mc.player.isOnGround()) return null;
+    private ParkourPlan findFutureJumpTrajectory(AABB targetBox, double directionX, double directionZ) {
+        if (!mc.player.onGround()) return null;
 
-        Vec3d position = mc.player.getPos();
-        Vec3d velocity = mc.player.getVelocity();
+        Vec3 position = mc.player.position();
+        Vec3 velocity = mc.player.getDeltaMovement();
         double velocityX = velocity.x;
         double velocityZ = velocity.z;
         boolean ladderTarget = isLadderTarget(targetBox);
         ParkourPlan bestLadderPlan = null;
         double bestLadderContactY = Double.NEGATIVE_INFINITY;
-        List<Vec3d> approach = new ArrayList<>();
+        List<Vec3> approach = new ArrayList<>();
         approach.add(position);
 
         if (!hasGroundAt(position)) return null;
@@ -1141,9 +1145,9 @@ public class Misc extends BaseModule {
             LandingTrajectory jump =
                     simulateJump(position, velocityX, velocityZ, true, directionX, directionZ, targetBox);
             if (jump != null) {
-                Vec3d landing = jump.points().get(jump.points().size() - 1);
+                Vec3 landing = jump.points().get(jump.points().size() - 1);
                 if (hasLandingSupport(landing, targetBox)) {
-                    List<Vec3d> trajectory = new ArrayList<>(approach);
+                    List<Vec3> trajectory = new ArrayList<>(approach);
                     trajectory.addAll(jump.points().subList(1, jump.points().size()));
                     ParkourPlan candidate = new ParkourPlan(trajectory, 0.0D, true, tick);
                     if (!ladderTarget) return candidate;
@@ -1161,7 +1165,7 @@ public class Misc extends BaseModule {
             double movementX = velocityX + directionX * groundAcceleration;
             double movementZ = velocityZ + directionZ * groundAcceleration;
             float horizontalFriction = getParkourGroundHorizontalFriction(position);
-            Vec3d nextPosition = position.add(movementX, 0.0D, movementZ);
+            Vec3 nextPosition = position.add(movementX, 0.0D, movementZ);
             if (!hasGroundAlong(position, nextPosition)) return bestLadderPlan;
 
             position = nextPosition;
@@ -1183,31 +1187,31 @@ public class Misc extends BaseModule {
 
     public void onGodModeRelease() {
         if (!checkNull() && cachedGodTp != null) {
-            mc.getNetworkHandler().sendPacket(new TeleportConfirmC2SPacket(cachedGodTp));
+            mc.getConnection().send(new ServerboundAcceptTeleportationPacket(cachedGodTp));
         }
         cachedGodTp = null;
         pendingCache = false;
     }
 
-    public void onCatchGodMode(Event<PlayerRespawnS2CPacket> respawn) {
+    public void onCatchGodMode(Event<ClientboundRespawnPacket> respawn) {
         if (godEnable.get()
-                && mc.world != null
+                && mc.level != null
                 && !Objects.equals(
-                        mc.world.getRegistryKey(),
+                        mc.level.dimension(),
                         respawn.context.commonPlayerSpawnInfo().dimension())) {
             pendingCache = true;
         }
     }
 
-    public void onTeleportPos(Event<PlayerPositionLookS2CPacket> event) {
+    public void onTeleportPos(Event<ClientboundPlayerPositionPacket> event) {
         if (pendingCache || cachedGodTp != null) {
-            if (event.context.teleportId() >= 0) {
-                cachedGodTp = event.context.teleportId();
+            if (event.context.id() >= 0) {
+                cachedGodTp = event.context.id();
             }
         }
     }
 
-    public void onTeleportConfirm(Event<TeleportConfirmC2SPacket> event) {
+    public void onTeleportConfirm(Event<ServerboundAcceptTeleportationPacket> event) {
         if (cachedGodTp != null) {
             event.cancel();
         }
@@ -1216,15 +1220,13 @@ public class Misc extends BaseModule {
     public void runTest1() {
         if (checkNull()) return;
         ChatTasks.sayMessage("/suicide", true);
-        mc.getNetworkHandler().sendPacket(new ClientStatusC2SPacket(ClientStatusC2SPacket.Mode.PERFORM_RESPAWN));
-        mc.interactionManager.clickSlot(
+        mc.getConnection()
+                .send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        mc.gameMode.handleInventoryMouseClick(
                 0,
-                mc.player
-                        .playerScreenHandler
-                        .getSlotIndex(mc.player.getInventory(), 0)
-                        .getAsInt(),
+                mc.player.inventoryMenu.findSlot(mc.player.getInventory(), 0).getAsInt(),
                 0,
-                SlotActionType.THROW,
+                ClickType.THROW,
                 mc.player);
     }
 }

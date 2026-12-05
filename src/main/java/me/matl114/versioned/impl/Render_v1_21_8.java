@@ -3,6 +3,9 @@ package me.matl114.versioned.impl;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.awt.*;
 import java.util.Arrays;
@@ -13,16 +16,19 @@ import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.utils.render.UV;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.*;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.OutlineBufferSource;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SpriteCoordinateExpander;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -35,134 +41,133 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
         Arrays.fill(cacheRenderColor, 255);
     }
 
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     // mapping MultiBufferSource - VertexConsumerProvider
     // BufferSource - Immediate
     // PoseStack - MatrixStack
-    public static VertexConsumerProvider.Immediate getVCP() {
-        return mc.getBufferBuilders().getEntityVertexConsumers();
+    public static MultiBufferSource.BufferSource getVCP() {
+        return mc.renderBuffers().bufferSource();
     }
 
     public static final RenderPipeline DEBUG_LINES =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.RENDERTYPE_LINES_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_lines"))
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_lines"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .build());
 
-    public static final RenderLayer LINES = RenderLayer.of(
+    public static final RenderType LINES = RenderType.create(
             "slimefunhelper:debug_lines",
             1536,
             DEBUG_LINES,
-            RenderLayer.MultiPhaseParameters.builder()
-                    .layering(RenderPhase.VIEW_OFFSET_Z_LAYERING)
-                    .target(RenderPhase.ITEM_ENTITY_TARGET)
-                    .build(false));
+            RenderType.CompositeState.builder()
+                    .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+                    .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+                    .createCompositeState(false));
 
     public static final RenderPipeline.Snippet DEBUG_LINES_STRIP_SNIPPET = RenderPipeline.builder(
-                    new RenderPipeline.Snippet[] {
-                        RenderPipelines.TRANSFORMS_PROJECTION_FOG_SNIPPET, RenderPipelines.GLOBALS_SNIPPET
+                    new RenderPipeline.Snippet[] {RenderPipelines.MATRICES_FOG_SNIPPET, RenderPipelines.GLOBALS_SNIPPET
                     })
             .withVertexShader("core/rendertype_lines")
             .withFragmentShader("core/rendertype_lines")
             .withBlend(BlendFunction.TRANSLUCENT)
             .withCull(false)
-            .withVertexFormat(VertexFormats.POSITION_COLOR_NORMAL, VertexFormat.DrawMode.LINES)
+            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES)
             .buildSnippet();
 
     public static final RenderPipeline DEBUG_LINES_STRIP =
             RenderPipelines.register(RenderPipeline.builder(DEBUG_LINES_STRIP_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_lines_strip"))
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_lines_strip"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .build());
 
     @ApiStatus.Experimental
-    public static final RenderLayer LINES_STRIP = RenderLayer.of(
+    public static final RenderType LINES_STRIP = RenderType.create(
             "slimefunhelper:debug_lines_strip",
             1536,
             DEBUG_LINES_STRIP,
-            RenderLayer.MultiPhaseParameters.builder()
-                    .layering(RenderPhase.VIEW_OFFSET_Z_LAYERING)
-                    .target(RenderPhase.ITEM_ENTITY_TARGET)
-                    .build(false));
+            RenderType.CompositeState.builder()
+                    .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+                    .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+                    .createCompositeState(false));
 
     public static final RenderPipeline DEBUG_QUADS =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_quads"))
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_quads"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .build());
 
-    public static final RenderLayer QUADS = RenderLayer.of(
+    public static final RenderType QUADS = RenderType.create(
             "slimefunhelper:debug_quads",
             1536,
             false,
             true,
             DEBUG_QUADS,
-            RenderLayer.MultiPhaseParameters.builder().build(false));
+            RenderType.CompositeState.builder().createCompositeState(false));
 
     private static final RenderPipeline DEBUG_QUADS_NO_CULL =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_quads_no_cull"))
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_quads_no_cull"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .withCull(false)
                     .build());
 
-    private static final RenderLayer QUADS_NO_CULL = RenderLayer.of(
+    private static final RenderType QUADS_NO_CULL = RenderType.create(
             "slimefunhelper:debug_quads_no_cull",
             1536,
             false,
             true,
             DEBUG_QUADS_NO_CULL,
-            RenderLayer.MultiPhaseParameters.builder().build(false));
+            RenderType.CompositeState.builder().createCompositeState(false));
 
     private static final RenderPipeline DEBUG_RECTS =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_rects"))
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_rects"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                    .withVertexFormat(VertexFormats.POSITION_COLOR, VertexFormat.DrawMode.TRIANGLES)
+                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
                     .build());
 
-    private static final RenderLayer RECTS = RenderLayer.of(
+    private static final RenderType RECTS = RenderType.create(
             "slimefunhelper:debug_rects",
             1536,
             false,
             true,
             DEBUG_RECTS,
-            RenderLayer.MultiPhaseParameters.builder().build(false));
+            RenderType.CompositeState.builder().createCompositeState(false));
 
     private static final RenderPipeline DEBUG_RECTS_STRIP =
-            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-                    .withLocation(Identifier.tryParse("slimefunhelper:pipeline/debug_rects_strip"))
+            RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(ResourceLocation.tryParse("slimefunhelper:pipeline/debug_rects_strip"))
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                    .withVertexFormat(VertexFormats.POSITION_COLOR, VertexFormat.DrawMode.TRIANGLE_STRIP)
+                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLE_STRIP)
                     .build());
 
-    private static final RenderLayer RECTS_STRIP = RenderLayer.of(
+    private static final RenderType RECTS_STRIP = RenderType.create(
             "slimefunhelper:debug_rects_strip",
             1536,
             false,
             true,
             DEBUG_RECTS_STRIP,
-            RenderLayer.MultiPhaseParameters.builder().build(false));
+            RenderType.CompositeState.builder().createCompositeState(false));
 
-    private void createLayer(RenderLayer layer, RenderCallback callback) {
-        VertexConsumerProvider.Immediate consumers = getEntityVertexConsumers();
+    private void createLayer(RenderType layer, RenderCallback callback) {
+        MultiBufferSource.BufferSource consumers = getEntityVertexConsumers();
         callback.draw(this, consumers.getBuffer(layer));
-        consumers.draw(layer);
+        consumers.endBatch(layer);
     }
 
     @Override
-    public VertexConsumer getSpriteVertexConsumer(VertexConsumer vertexConsumer, Sprite sprite) {
-        return new SpriteTexturedVertexConsumer(vertexConsumer, sprite);
+    public VertexConsumer getSpriteVertexConsumer(VertexConsumer vertexConsumer, TextureAtlasSprite sprite) {
+        return new SpriteCoordinateExpander(vertexConsumer, sprite);
     }
 
     @Override
-    public VertexConsumerProvider.Immediate getEntityVertexConsumers() {
+    public MultiBufferSource.BufferSource getEntityVertexConsumers() {
         return getVCP();
     }
 
     @Override
-    public OutlineVertexConsumerProvider getOutlineVertexConsumers() {
-        return mc.getBufferBuilders().getOutlineVertexConsumers();
+    public OutlineBufferSource getOutlineVertexConsumers() {
+        return mc.renderBuffers().outlineBufferSource();
     }
 
     @Override
@@ -196,22 +201,22 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
     }
 
     @Override
-    public void createGuiTexturedLayer(Identifier path, RenderCallback callback) {
-        createLayer(RenderLayer.getEntityTranslucent(path), callback);
+    public void createGuiTexturedLayer(ResourceLocation path, RenderCallback callback) {
+        createLayer(RenderType.entityTranslucent(path), callback);
     }
 
     @Override
-    public void createSpriteTexturedLayer(Sprite sprite, RenderCallback callback) {
-        VertexConsumerProvider.Immediate consumers = getEntityVertexConsumers();
+    public void createSpriteTexturedLayer(TextureAtlasSprite sprite, RenderCallback callback) {
+        MultiBufferSource.BufferSource consumers = getEntityVertexConsumers();
         VertexConsumer consumer = getSpriteVertexConsumer(
-                consumers.getBuffer(RenderLayer.getEntityTranslucent(sprite.getAtlasId())), sprite);
+                consumers.getBuffer(RenderType.entityTranslucent(sprite.atlasLocation())), sprite);
         callback.draw(this, consumer);
-        consumers.draw();
+        consumers.endBatch();
     }
 
     @Override
-    public void createEntityHighlightLayer(Identifier path, RenderCallback callback) {
-        createLayer(RenderLayer.getEntityTranslucent(path), callback);
+    public void createEntityHighlightLayer(ResourceLocation path, RenderCallback callback) {
+        createLayer(RenderType.entityTranslucent(path), callback);
     }
 
     @Override
@@ -220,29 +225,29 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
     }
 
     @Override
-    public void drawLines(MatrixStack matrixStack, VertexConsumer consumer, List<Vec3d> points, int color) {
+    public void drawLines(PoseStack matrixStack, VertexConsumer consumer, List<Vec3> points, int color) {
         for (int i = 1; i < points.size(); i++) {
             drawLine(matrixStack, consumer, points.get(i - 1), points.get(i), color);
         }
     }
 
     @Override
-    public void drawLine(MatrixStack matrixStack, VertexConsumer consumer, Vec3d prev, Vec3d next, int color) {
+    public void drawLine(PoseStack matrixStack, VertexConsumer consumer, Vec3 prev, Vec3 next, int color) {
         Vector3f from = prev.toVector3f();
         Vector3f to = next.toVector3f();
         Vector3f normal = new Vector3f(to).sub(from).normalize();
-        MatrixStack.Entry entry = matrixStack.peek();
-        consumer.vertex(entry, from).color(color).normal(entry, normal);
-        consumer.vertex(entry, to).color(color).normal(entry, normal);
+        PoseStack.Pose entry = matrixStack.last();
+        consumer.addVertex(entry, from).setColor(color).setNormal(entry, normal);
+        consumer.addVertex(entry, to).setColor(color).setNormal(entry, normal);
     }
 
     @Override
-    public void drawOutlinedBox(MatrixStack matrixStack, VertexConsumer consumer, Vec3d from, Vec3d to, int color) {
-        Vec3d[] corners = new Vec3d[] {
-            new Vec3d(from.x, from.y, from.z), new Vec3d(to.x, from.y, from.z),
-            new Vec3d(to.x, from.y, to.z), new Vec3d(from.x, from.y, to.z),
-            new Vec3d(from.x, to.y, from.z), new Vec3d(to.x, to.y, from.z),
-            new Vec3d(to.x, to.y, to.z), new Vec3d(from.x, to.y, to.z)
+    public void drawOutlinedBox(PoseStack matrixStack, VertexConsumer consumer, Vec3 from, Vec3 to, int color) {
+        Vec3[] corners = new Vec3[] {
+            new Vec3(from.x, from.y, from.z), new Vec3(to.x, from.y, from.z),
+            new Vec3(to.x, from.y, to.z), new Vec3(from.x, from.y, to.z),
+            new Vec3(from.x, to.y, from.z), new Vec3(to.x, to.y, from.z),
+            new Vec3(to.x, to.y, to.z), new Vec3(from.x, to.y, to.z)
         };
         int[][] edges = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}
         };
@@ -250,50 +255,50 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
     }
 
     @Override
-    public void drawSolidBoxQuad(MatrixStack matrixStack, VertexConsumer consumer, Vec3d from, Vec3d to, int color) {
-        Vec3d[] corners = new Vec3d[] {
-            new Vec3d(from.x, from.y, from.z), new Vec3d(to.x, from.y, from.z),
-            new Vec3d(to.x, from.y, to.z), new Vec3d(from.x, from.y, to.z),
-            new Vec3d(from.x, to.y, from.z), new Vec3d(to.x, to.y, from.z),
-            new Vec3d(to.x, to.y, to.z), new Vec3d(from.x, to.y, to.z)
+    public void drawSolidBoxQuad(PoseStack matrixStack, VertexConsumer consumer, Vec3 from, Vec3 to, int color) {
+        Vec3[] corners = new Vec3[] {
+            new Vec3(from.x, from.y, from.z), new Vec3(to.x, from.y, from.z),
+            new Vec3(to.x, from.y, to.z), new Vec3(from.x, from.y, to.z),
+            new Vec3(from.x, to.y, from.z), new Vec3(to.x, to.y, from.z),
+            new Vec3(to.x, to.y, to.z), new Vec3(from.x, to.y, to.z)
         };
         int[][] faces = {{0, 1, 2, 3}, {4, 7, 6, 5}, {0, 4, 5, 1}, {1, 5, 6, 2}, {2, 6, 7, 3}, {3, 7, 4, 0}};
-        MatrixStack.Entry entry = matrixStack.peek();
+        PoseStack.Pose entry = matrixStack.last();
         for (int[] face : faces) {
             for (int index : face) {
-                Vec3d vertex = corners[index];
-                consumer.vertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
-                        .color(color);
+                Vec3 vertex = corners[index];
+                consumer.addVertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
+                        .setColor(color);
             }
         }
     }
 
     @Override
-    public void drawQuad(MatrixStack matrixStack, VertexConsumer consumer, Quad quad, ColorQuad colors) {
-        MatrixStack.Entry entry = matrixStack.peek();
+    public void drawQuad(PoseStack matrixStack, VertexConsumer consumer, Quad quad, ColorQuad colors) {
+        PoseStack.Pose entry = matrixStack.last();
         for (int i = 0; i < 4; i++) {
-            Vec3d vertex = quad.get(i);
-            consumer.vertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
-                    .color(colors.get(i));
+            Vec3 vertex = quad.get(i);
+            consumer.addVertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
+                    .setColor(colors.get(i));
         }
     }
 
     @Override
-    public void drawTexturedQuad(MatrixStack matrixStack, VertexConsumer consumer, Quad quad, UV uv, ColorQuad colors) {
-        MatrixStack.Entry entry = matrixStack.peek();
+    public void drawTexturedQuad(PoseStack matrixStack, VertexConsumer consumer, Quad quad, UV uv, ColorQuad colors) {
+        PoseStack.Pose entry = matrixStack.last();
         for (int i = 0; i < 4; i++) {
-            Vec3d vertex = quad.get(i);
-            consumer.vertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
-                    .texture(uv.getU(i), uv.getV(i))
-                    .color(colors.get(i));
+            Vec3 vertex = quad.get(i);
+            consumer.addVertex(entry, (float) vertex.x, (float) vertex.y, (float) vertex.z)
+                    .setUv(uv.getU(i), uv.getV(i))
+                    .setColor(colors.get(i));
         }
     }
 
     @Override
     public void drawTextCameraCoord(
-            OrderedText orderedText,
-            MatrixStack stack,
-            Vec3d center,
+            FormattedCharSequence orderedText,
+            PoseStack stack,
+            Vec3 center,
             int displayPositionFlag,
             Color color,
             TextDisplay displayInfo) {
@@ -302,7 +307,7 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
         var textRenderer = TextRenderers.get();
         float xStart = -(textRenderer.getWidth(orderedText) * xAlign / 2.0F);
         float yStart = -(textRenderer.getTextHeight() * yAlign / 2.0F);
-        stack.push();
+        stack.pushPose();
         stack.translate(center.x, center.y, center.z);
         stack.scale(1.0F, -1.0F, 1.0F);
         stack.translate(xStart, yStart, 0.0F);
@@ -312,22 +317,22 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
                 0.0F,
                 color.getRGB(),
                 displayInfo.shadow(),
-                stack.peek().getPositionMatrix(),
+                stack.last().pose(),
                 getEntityVertexConsumers(),
                 displayInfo.layerType(),
                 displayInfo.backgroundColor(),
                 displayInfo.light());
-        getEntityVertexConsumers().draw();
-        stack.pop();
+        getEntityVertexConsumers().endBatch();
+        stack.popPose();
     }
 
     @Override
     public void drawItemCameraCoord(
-            ItemStack itemStack, MatrixStack stack, Vec3d offset, ItemDisplayContext context, ItemDisplay displayInfo) {
-        stack.push();
+            ItemStack itemStack, PoseStack stack, Vec3 offset, ItemDisplayContext context, ItemDisplay displayInfo) {
+        stack.pushPose();
         stack.translate(offset.x, offset.y, offset.z);
-        VertexConsumerProvider consumers = getEntityVertexConsumers();
-        OutlineVertexConsumerProvider outlineConsumers = null;
+        MultiBufferSource consumers = getEntityVertexConsumers();
+        OutlineBufferSource outlineConsumers = null;
         if (displayInfo.outlineColor() != 0) {
             outlineConsumers = getOutlineVertexConsumers();
             int color = displayInfo.outlineColor();
@@ -335,214 +340,214 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
             consumers = outlineConsumers;
         }
         mc.getItemRenderer()
-                .renderItem(
+                .renderStatic(
                         itemStack,
                         context,
                         displayInfo.light(),
                         displayInfo.overlay(),
                         stack,
                         consumers,
-                        mc.world,
+                        mc.level,
                         -999);
-        if (outlineConsumers != null) outlineConsumers.draw();
-        else getEntityVertexConsumers().draw();
-        stack.pop();
+        if (outlineConsumers != null) outlineConsumers.endOutlineBatch();
+        else getEntityVertexConsumers().endBatch();
+        stack.popPose();
     }
 
-    public void drawStripLineVirtual(MatrixStack matrixStack, List<Vec3d> path, Color color) {
+    public void drawStripLineVirtual(PoseStack matrixStack, List<Vec3> path, Color color) {
         if (path.size() < 2) return;
-        VertexConsumerProvider.Immediate vcp = getVCP();
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer consumer = vcp.getBuffer(LINES);
-        Vec3d offset = RenderUtils.getCameraPos();
-        List<Vec3d> points = path.stream().map(v -> v.subtract(offset)).toList();
-        MatrixStack.Entry entry = matrixStack.peek();
+        Vec3 offset = RenderUtils.getCameraPos();
+        List<Vec3> points = path.stream().map(v -> v.subtract(offset)).toList();
+        PoseStack.Pose entry = matrixStack.last();
         for (var i = 1; i < points.size(); i++) {
             Vector3f prev = points.get(i - 1).toVector3f();
             Vector3f next = points.get(i).toVector3f();
             Vector3f normal = new Vector3f(next).sub(prev).normalize();
-            consumer.vertex(entry, prev)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
-            consumer.vertex(entry, next)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
+            consumer.addVertex(entry, prev)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
+            consumer.addVertex(entry, next)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
         }
-        vcp.draw(LINES);
+        vcp.endBatch(LINES);
     }
 
-    public void drawLineVirtual(MatrixStack matrixStack, List<Vec3d> path, Color color) {
+    public void drawLineVirtual(PoseStack matrixStack, List<Vec3> path, Color color) {
         if (path.size() < 2) return;
-        VertexConsumerProvider.Immediate vcp = getVCP();
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer consumer = vcp.getBuffer(LINES);
-        Vec3d offset = RenderUtils.getCameraPos();
-        List<Vec3d> points = path.stream().map(v -> v.subtract(offset)).toList();
-        MatrixStack.Entry entry = matrixStack.peek();
+        Vec3 offset = RenderUtils.getCameraPos();
+        List<Vec3> points = path.stream().map(v -> v.subtract(offset)).toList();
+        PoseStack.Pose entry = matrixStack.last();
         for (var i = 1; i < points.size(); i += 2) {
             Vector3f prev = points.get(i - 1).toVector3f();
             Vector3f next = points.get(i).toVector3f();
             Vector3f normal = new Vector3f(next).sub(prev).normalize();
-            consumer.vertex(entry, prev)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
-            consumer.vertex(entry, next)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
+            consumer.addVertex(entry, prev)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
+            consumer.addVertex(entry, next)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
         }
-        vcp.draw(LINES);
+        vcp.endBatch(LINES);
     }
 
     @Override
-    public void drawLineVirtualCameraCoord(MatrixStack matrixStack, List<Vec3d> points, Color color) {
+    public void drawLineVirtualCameraCoord(PoseStack matrixStack, List<Vec3> points, Color color) {
         if (points.size() < 2) return;
-        VertexConsumerProvider.Immediate vcp = getVCP();
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer consumer = vcp.getBuffer(LINES);
-        MatrixStack.Entry entry = matrixStack.peek();
+        PoseStack.Pose entry = matrixStack.last();
         for (var i = 1; i < points.size(); i += 2) {
             Vector3f prev = points.get(i - 1).toVector3f();
             Vector3f next = points.get(i).toVector3f();
             Vector3f normal = new Vector3f(next).sub(prev).normalize();
-            consumer.vertex(entry, prev)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
-            consumer.vertex(entry, next)
-                    .color(color.getRed(), color.getGreen(), color.getBlue(), 255)
-                    .normal(entry, normal);
+            consumer.addVertex(entry, prev)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
+            consumer.addVertex(entry, next)
+                    .setColor(color.getRed(), color.getGreen(), color.getBlue(), 255)
+                    .setNormal(entry, normal);
         }
-        vcp.draw(LINES);
+        vcp.endBatch(LINES);
     }
 
-    public void drawOutlinedBoxCameraCoord(Matrix4f matrix, Vec3d from, Vec3d to) {
-        VertexConsumerProvider.Immediate vcp = getVCP();
+    public void drawOutlinedBoxCameraCoord(Matrix4f matrix, Vec3 from, Vec3 to) {
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer consumer = vcp.getBuffer(LINES);
         drawOutlinedBox(matrix, consumer, from, to);
-        vcp.draw(LINES);
+        vcp.endBatch(LINES);
     }
 
-    public void drawOutlinedBox(Matrix4f matrix4f, VertexConsumer bufferBuilder, Vec3d from, Vec3d to) {
-        float minX = (float) from.getX();
-        float minY = (float) from.getY();
-        float minZ = (float) from.getZ();
-        float maxX = (float) to.getX();
-        float maxY = (float) to.getY();
-        float maxZ = (float) to.getZ();
+    public void drawOutlinedBox(Matrix4f matrix4f, VertexConsumer bufferBuilder, Vec3 from, Vec3 to) {
+        float minX = (float) from.x();
+        float minY = (float) from.y();
+        float minZ = (float) from.z();
+        float maxX = (float) to.x();
+        float maxY = (float) to.y();
+        float maxZ = (float) to.z();
 
         bufferBuilder
-                .vertex(matrix4f, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
 
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
 
         bufferBuilder
-                .vertex(matrix4f, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
 
         bufferBuilder
-                .vertex(matrix4f, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
         bufferBuilder
-                .vertex(matrix4f, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
 
         bufferBuilder
-                .vertex(matrix4f, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
 
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
 
         bufferBuilder
-                .vertex(matrix4f, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
 
         bufferBuilder
-                .vertex(matrix4f, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 1, 0);
+                .addVertex(matrix4f, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 1, 0);
 
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
 
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
 
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
         bufferBuilder
-                .vertex(matrix4f, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(1, 0, 0);
+                .addVertex(matrix4f, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(1, 0, 0);
 
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
         bufferBuilder
-                .vertex(matrix4f, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
-                .normal(0, 0, 1);
+                .addVertex(matrix4f, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3])
+                .setNormal(0, 0, 1);
     }
 
-    public void drawSolidBoxCameraCoord(Matrix4f matrix, Vec3d from, Vec3d to) {
-        VertexConsumerProvider.Immediate vcp = getVCP();
+    public void drawSolidBoxCameraCoord(Matrix4f matrix, Vec3 from, Vec3 to) {
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer consumer = vcp.getBuffer(QUADS);
         drawSolidBox(matrix, consumer, from, to);
-        vcp.draw(QUADS);
+        vcp.endBatch(QUADS);
     }
 
-    public void drawSolidBox(Matrix4f matrix, VertexConsumer bufferBuilder, Vec3d from, Vec3d to) {
+    public void drawSolidBox(Matrix4f matrix, VertexConsumer bufferBuilder, Vec3 from, Vec3 to) {
         float minX = (float) from.x;
         float minY = (float) from.y;
         float minZ = (float) from.z;
@@ -551,100 +556,100 @@ public class Render_v1_21_8 implements VRender, VRender.WrapRenderOperation {
         float maxZ = (float) to.z;
 
         bufferBuilder
-                .vertex(matrix, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
 
         bufferBuilder
-                .vertex(matrix, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
 
         bufferBuilder
-                .vertex(matrix, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
 
         bufferBuilder
-                .vertex(matrix, maxX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
 
         bufferBuilder
-                .vertex(matrix, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, maxX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, maxX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
 
         bufferBuilder
-                .vertex(matrix, minX, minY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, minY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, minY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, maxY, maxZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, maxZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix, minX, maxY, minZ)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix, minX, maxY, minZ)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
     }
 
-    public void drawQuadCameraCoord(Matrix4f matrix4f, Vec3d a, Vec3d b, Vec3d c, Vec3d d) {
-        VertexConsumerProvider.Immediate vcp = getVCP();
+    public void drawQuadCameraCoord(Matrix4f matrix4f, Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+        MultiBufferSource.BufferSource vcp = getVCP();
         VertexConsumer bufferBuilder = vcp.getBuffer(QUADS);
         bufferBuilder
-                .vertex(matrix4f, (float) a.x, (float) a.y, (float) a.z)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix4f, (float) a.x, (float) a.y, (float) a.z)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix4f, (float) b.x, (float) b.y, (float) b.z)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix4f, (float) b.x, (float) b.y, (float) b.z)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix4f, (float) c.x, (float) c.y, (float) c.z)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+                .addVertex(matrix4f, (float) c.x, (float) c.y, (float) c.z)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
         bufferBuilder
-                .vertex(matrix4f, (float) d.x, (float) d.y, (float) d.z)
-                .color(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
-        vcp.draw(QUADS);
+                .addVertex(matrix4f, (float) d.x, (float) d.y, (float) d.z)
+                .setColor(cacheRenderColor[0], cacheRenderColor[1], cacheRenderColor[2], cacheRenderColor[3]);
+        vcp.endBatch(QUADS);
     }
 
     public void setAsShaderColor(Color color, float opacity) {

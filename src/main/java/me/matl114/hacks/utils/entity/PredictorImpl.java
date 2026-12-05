@@ -3,23 +3,23 @@ package me.matl114.hacks.utils.entity;
 import java.util.*;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.MathUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EntityPosition;
-import net.minecraft.entity.TrackedPosition;
-import net.minecraft.network.packet.s2c.play.EntityPositionS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.network.protocol.game.VecDeltaCodec;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
 
 public class PredictorImpl implements Predictor {
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     private int ownerId;
     private final Deque<KnownPosition> positions = new ArrayDeque<>();
     private static final int MAX_HISTORY = 80;
-    private Vec3d lastSyncPosition;
+    private Vec3 lastSyncPosition;
     private int lastSyncTick = 0;
-    private final TrackedPosition currentTrackedPosition = new TrackedPosition();
+    private final VecDeltaCodec currentTrackedPosition = new VecDeltaCodec();
     private float currentSyncedPitch;
     private float currentSyncedYaw;
 
@@ -27,8 +27,8 @@ public class PredictorImpl implements Predictor {
 
     public void initializeTrackedPosition(int owner, double x, double y, double z, float pitch, float yaw) {
         this.ownerId = owner;
-        this.currentTrackedPosition.setPos(new Vec3d(x, y, z));
-        lastSyncPosition = this.currentTrackedPosition.getPos();
+        this.currentTrackedPosition.setBase(new Vec3(x, y, z));
+        lastSyncPosition = this.currentTrackedPosition.getBase();
         this.currentSyncedPitch = pitch;
         this.currentSyncedYaw = yaw;
     }
@@ -43,65 +43,65 @@ public class PredictorImpl implements Predictor {
                 // Keep the synchronised position in step with the client entity until a
                 // server position packet supplies a new base position.
 
-                setSyncedPosition(mc.player.getPos());
-                currentSyncedPitch = mc.player.getPitch();
-                currentSyncedYaw = mc.player.getYaw();
-                addRecord(new KnownPosition(currentTrackedPosition.getPos(), Tasks.getTick()));
+                setSyncedPosition(mc.player.position());
+                currentSyncedPitch = mc.player.getXRot();
+                currentSyncedYaw = mc.player.getYRot();
+                addRecord(new KnownPosition(currentTrackedPosition.getBase(), Tasks.getTick()));
             }
         }
     }
 
-    public void onEntityPositionPost(EntityPositionS2CPacket event) {
-        EntityPositionS2CPacket packet = event;
-        if (packet.entityId() != ownerId) return;
-        synchronized (this) {
-            EntityPosition position = apply(packet.change(), packet.relatives());
-            setSyncedPosition(position.position());
-            currentSyncedPitch = position.pitch();
-            currentSyncedYaw = position.yaw();
-            addRecord(new KnownPosition(currentTrackedPosition.getPos(), Tasks.getTick()));
-        }
-    }
-
-    public void onEntityPositionSyncPost(EntityPositionSyncS2CPacket event) {
-        EntityPositionSyncS2CPacket packet = event;
+    public void onEntityPositionPost(ClientboundTeleportEntityPacket event) {
+        ClientboundTeleportEntityPacket packet = event;
         if (packet.id() != ownerId) return;
         synchronized (this) {
-            EntityPosition position = packet.values();
+            PositionMoveRotation position = apply(packet.change(), packet.relatives());
             setSyncedPosition(position.position());
-            currentSyncedPitch = position.pitch();
-            currentSyncedYaw = position.yaw();
-            addRecord(new KnownPosition(currentTrackedPosition.getPos(), Tasks.getTick()));
+            currentSyncedPitch = position.xRot();
+            currentSyncedYaw = position.yRot();
+            addRecord(new KnownPosition(currentTrackedPosition.getBase(), Tasks.getTick()));
         }
     }
 
-    public void onEntityPositionMove(EntityS2CPacket event) {
-        EntityS2CPacket packet = event;
-        if (packet.id == ownerId) {
+    public void onEntityPositionSyncPost(ClientboundEntityPositionSyncPacket event) {
+        ClientboundEntityPositionSyncPacket packet = event;
+        if (packet.id() != ownerId) return;
+        synchronized (this) {
+            PositionMoveRotation position = packet.values();
+            setSyncedPosition(position.position());
+            currentSyncedPitch = position.xRot();
+            currentSyncedYaw = position.yRot();
+            addRecord(new KnownPosition(currentTrackedPosition.getBase(), Tasks.getTick()));
+        }
+    }
+
+    public void onEntityPositionMove(ClientboundMoveEntityPacket event) {
+        ClientboundMoveEntityPacket packet = event;
+        if (packet.entityId == ownerId) {
             synchronized (this) {
-                if ((mc.player != null && mc.player.getId() == ownerId) || packet.isPositionChanged()) {
-                    Vec3d position = currentTrackedPosition.withDelta(
-                            (long) packet.getDeltaX(), (long) packet.getDeltaY(), (long) packet.getDeltaZ());
+                if ((mc.player != null && mc.player.getId() == ownerId) || packet.hasPosition()) {
+                    Vec3 position = currentTrackedPosition.decode(
+                            (long) packet.getXa(), (long) packet.getYa(), (long) packet.getZa());
                     setSyncedPosition(position);
                 }
                 if (packet.hasRotation()) {
-                    currentSyncedYaw = packet.getYaw();
-                    currentSyncedPitch = packet.getPitch();
+                    currentSyncedYaw = packet.getYRot();
+                    currentSyncedPitch = packet.getXRot();
                 }
-                addRecord(new KnownPosition(currentTrackedPosition.getPos(), Tasks.getTick()));
+                addRecord(new KnownPosition(currentTrackedPosition.getBase(), Tasks.getTick()));
             }
         }
     }
 
-    private EntityPosition apply(EntityPosition position, Set<PositionFlag> flags) {
-        EntityPosition current =
-                new EntityPosition(currentTrackedPosition.getPos(), Vec3d.ZERO, currentSyncedYaw, currentSyncedPitch);
-        return EntityPosition.apply(current, position, flags);
+    private PositionMoveRotation apply(PositionMoveRotation position, Set<Relative> flags) {
+        PositionMoveRotation current = new PositionMoveRotation(
+                currentTrackedPosition.getBase(), Vec3.ZERO, currentSyncedYaw, currentSyncedPitch);
+        return PositionMoveRotation.calculateAbsolute(current, position, flags);
     }
 
-    private void setSyncedPosition(Vec3d position) {
+    private void setSyncedPosition(Vec3 position) {
         lastSyncPosition = getCurrentPos();
-        currentTrackedPosition.setPos(position);
+        currentTrackedPosition.setBase(position);
         lastSyncTick = Tasks.getTick();
     }
 
@@ -112,9 +112,9 @@ public class PredictorImpl implements Predictor {
      * 基于最近两个已知位置（收到的记录）计算当前移动速度（每 tick 的位移向量）
      * @return 速度向量；若 tick 差为 0，则返回零向量（同一时刻无有效速度）
      */
-    public Vec3d getKnownDeltaMovement() {
+    public Vec3 getKnownDeltaMovement() {
         synchronized (this) {
-            if (positions.size() < 2) return Vec3d.ZERO;
+            if (positions.size() < 2) return Vec3.ZERO;
             Iterator<KnownPosition> it = positions.descendingIterator();
             KnownPosition newest = it.next();
             KnownPosition second = it.next();
@@ -123,22 +123,22 @@ public class PredictorImpl implements Predictor {
                 // 同一 tick 内无法计算速度，返回零向量（或根据需求返回位移差）
                 return newest.vec3d().subtract(second.vec3d());
             }
-            Vec3d displacement = newest.vec3d().subtract(second.vec3d());
-            return displacement.multiply(1.0 / dt);
+            Vec3 displacement = newest.vec3d().subtract(second.vec3d());
+            return displacement.scale(1.0 / dt);
         }
     }
 
     @Override
-    public Vec3d getCurrentSyncedPos() {
+    public Vec3 getCurrentSyncedPos() {
         synchronized (this) {
-            return currentTrackedPosition.getPos();
+            return currentTrackedPosition.getBase();
         }
     }
 
     @Override
-    public Vec3d getCurrentPos() {
+    public Vec3 getCurrentPos() {
         synchronized (this) {
-            return currentTrackedPosition.getPos();
+            return currentTrackedPosition.getBase();
         }
     }
 
@@ -148,15 +148,15 @@ public class PredictorImpl implements Predictor {
      * @param method 1=线性回归, 2=二次回归, 3=NVPredictor
      * @param useTicksBefore 只使用过去 useTicksBefore 刻内的历史记录
      */
-    public Vec3d predict(int ticksLater, int method, int useTicksBefore) {
-        Vec3d trackedPos;
+    public Vec3 predict(int ticksLater, int method, int useTicksBefore) {
+        Vec3 trackedPos;
         List<KnownPosition> histRecords = new ArrayList<>();
         KnownPosition lastKnown = null;
         int currentTick = Tasks.getTick();
         boolean add = false;
 
         synchronized (this) {
-            trackedPos = currentTrackedPosition.getPos();
+            trackedPos = currentTrackedPosition.getBase();
             for (KnownPosition pos : positions) {
                 if (pos.tick() >= currentTick - useTicksBefore) {
                     add = true;
@@ -168,7 +168,7 @@ public class PredictorImpl implements Predictor {
             }
         }
         if (ticksLater == 0) return trackedPos;
-        Vec3d currentPos = trackedPos;
+        Vec3 currentPos = trackedPos;
         // 如果最后一个需要加入。那么add必然为true
         if (lastKnown != null && add) {
             histRecords.add(lastKnown);
@@ -213,7 +213,7 @@ public class PredictorImpl implements Predictor {
             return currentPos;
         }
 
-        Vec3d[] history = new Vec3d[usableTicks];
+        Vec3[] history = new Vec3[usableTicks];
         int currentIndex = 0;
         KnownPosition pos = histRecords.get(currentIndex);
         KnownPosition lastPos = null;
@@ -228,9 +228,9 @@ public class PredictorImpl implements Predictor {
                 if (lastPos != null && lastPos.tick() < realTick && pos.tick() > realTick) {
                     // pos.tick > realTick > lastPos.tick
                     history[i] = pos.vec3d()
-                            .multiply(pos.tick() - realTick)
-                            .add(lastPos.vec3d().multiply(realTick - lastPos.tick()))
-                            .multiply(1.0D / (pos.tick() - lastPos.tick()));
+                            .scale(pos.tick() - realTick)
+                            .add(lastPos.vec3d().scale(realTick - lastPos.tick()))
+                            .scale(1.0D / (pos.tick() - lastPos.tick()));
                     break;
                 }
                 lastPos = pos;
@@ -254,22 +254,22 @@ public class PredictorImpl implements Predictor {
                 return MathUtils.quadraticPrediction(history, futureSteps);
             }
             case 3 -> {
-                Vec3d[] ring = Arrays.copyOf(history, history.length);
+                Vec3[] ring = Arrays.copyOf(history, history.length);
                 int currentIdx = history.length - 1;
                 return new MathUtils.NVPredictor(ring, () -> currentIdx).compute(futureSteps);
             }
             case 4 -> {
-                Vec3d[] ring = Arrays.copyOf(history, history.length);
+                Vec3[] ring = Arrays.copyOf(history, history.length);
                 int currentIdx = history.length - 1;
                 return new MathUtils.RotationalPredictor(ring, () -> currentIdx).compute(futureSteps);
             }
             case 5 -> {
-                Vec3d[] ring = Arrays.copyOf(history, history.length);
+                Vec3[] ring = Arrays.copyOf(history, history.length);
                 int currentIdx = history.length - 1;
                 return new MathUtils.AcceleratePredictor2(ring, () -> currentIdx).compute(futureSteps);
             }
             case 6 -> {
-                Vec3d[] ring = Arrays.copyOf(history, history.length);
+                Vec3[] ring = Arrays.copyOf(history, history.length);
                 int currentIdx = history.length - 1;
                 return new MathUtils.AcceleratePredictor(ring, () -> currentIdx).compute(futureSteps);
             }
@@ -285,10 +285,10 @@ public class PredictorImpl implements Predictor {
 
         // 先收集已有的历史记录（从旧到新）
         List<KnownPosition> result;
-        Vec3d currentPos;
+        Vec3 currentPos;
         synchronized (this) {
             result = new ArrayList<>(positions);
-            currentPos = currentTrackedPosition.getPos();
+            currentPos = currentTrackedPosition.getBase();
         }
         // 如果历史记录超过所需数量，只保留最后 lastNumber 个
         if (result.size() > lastNumber) {
@@ -316,5 +316,5 @@ public class PredictorImpl implements Predictor {
         }
     }
 
-    public static record KnownPosition(Vec3d vec3d, int tick) {}
+    public static record KnownPosition(Vec3 vec3d, int tick) {}
 }

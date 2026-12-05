@@ -7,35 +7,37 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.crash.CrashException;
+import net.minecraft.ReportedException;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(ClientWorld.class)
+@Mixin(ClientLevel.class)
 public abstract class ClientWorldEvents {
     @Inject(
             method = "tickEntities",
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/client/world/ClientWorld;tickBlockEntities()V",
+                            target = "Lnet/minecraft/client/multiplayer/ClientLevel;tickBlockEntities()V",
                             shift = At.Shift.BEFORE))
     private void onPostPlayerUpdate(CallbackInfo ci) {
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             Listener.getClientPlayerPostUpdatePoint().broadcast(player);
             ClientPlayerEntityAccess.of(player).getLegalMovementManager().postTickEntities();
         }
     }
 
-    @WrapOperation(method = "tickEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;tick()V"))
+    @WrapOperation(
+            method = "tickNonPassenger",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V"))
     public void onEntityTick(Entity instance, Operation<Void> original) {
         Event<Entity> entityEvent = new Event<>(instance, true, false);
         Listener.getEntityPreTickListener().handleValue(entityEvent);
@@ -45,7 +47,7 @@ public abstract class ClientWorldEvents {
             try {
                 original.call(instance);
             } catch (Throwable e) {
-                if (e instanceof CrashException crashException
+                if (e instanceof ReportedException crashException
                         && crashException.getCause() instanceof OutOfMemoryError) {
                     throw e;
                 }

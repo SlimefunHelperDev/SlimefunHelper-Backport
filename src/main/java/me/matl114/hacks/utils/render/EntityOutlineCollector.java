@@ -1,11 +1,11 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public class EntityOutlineCollector extends EntityModelCollector {
     private final List<IndexEntry<CapturedQuad>> quads = new ArrayList<>();
@@ -22,12 +22,12 @@ public class EntityOutlineCollector extends EntityModelCollector {
     }
 
     @Override
-    protected void renderCollected(MatrixStack matrices) {
+    protected void renderCollected(PoseStack matrices) {
         if (quads.isEmpty()) return;
 
         VRender.getInstance().createLinesLayer((operation, vertexConsumer) -> {
             for (IndexEntry<CapturedQuad> entry : quads) {
-                Vec3d[] vertices = entry.val().vertices();
+                Vec3[] vertices = entry.val().vertices();
                 for (int index = 0; index < 4; index++) {
                     operation.drawLine(
                             matrices, vertexConsumer, vertices[index], vertices[(index + 1) & 3], entry.index());

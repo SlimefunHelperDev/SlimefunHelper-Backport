@@ -19,11 +19,11 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.utils.ChatUtils;
 import me.matl114.versioned.api.VRecord;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.text.PlainTextContent;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.PlainTextContents;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 public class PlayerChat extends BaseModule {
@@ -60,16 +60,16 @@ public class PlayerChat extends BaseModule {
         UUID senderUuid = recv.senderProfile().map(VRecord::getId).orElse(null);
         String caughtName = recv.senderName().orElseGet(() -> profileName(recv.senderProfile()));
 
-        if (caughtName == null && detectPlayerName.get() && mc.getNetworkHandler() != null) {
+        if (caughtName == null && detectPlayerName.get() && mc.getConnection() != null) {
             String findingMsg = text;
-            for (var playerListEntry : mc.getNetworkHandler().getPlayerList()) {
+            for (var playerListEntry : mc.getConnection().getOnlinePlayers()) {
                 String playerName = VRecord.getName(playerListEntry.getProfile());
                 int index = findingMsg.indexOf(playerName);
                 if (index != -1) {
                     findingMsg = findingMsg.substring(0, index);
                     caughtName = playerName;
                 }
-                Text displayName = playerListEntry.getDisplayName();
+                Component displayName = playerListEntry.getTabListDisplayName();
                 if (displayName != null) {
                     String displayNameText = ChatUtils.textToPlainString(displayName);
                     int idx = findingMsg.indexOf(displayNameText);
@@ -103,7 +103,7 @@ public class PlayerChat extends BaseModule {
             @Nullable UUID senderUuid,
             @Nullable String capturedName,
             boolean isSystem) {
-        Text text = chatRecv.text();
+        Component text = chatRecv.text();
         MutableBoolean modified = new MutableBoolean(false);
         List<Consumer<ChatUtils.TextBuilder>> appendToFirst = new ArrayList<>();
         appendToFirst.add(handleChatHead(senderUuid, capturedName, modified));
@@ -133,22 +133,21 @@ public class PlayerChat extends BaseModule {
             return null;
         }
         if (senderUuid != null) {
-            PlayerListEntry entry = mc.getNetworkHandler() == null
-                    ? null
-                    : mc.getNetworkHandler().getPlayerListEntry(senderUuid);
+            PlayerInfo entry =
+                    mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(senderUuid);
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(ChatUtils.getHoverShowText(List.of(
-                            Text.literal("玩家:" + (entry == null ? "未知" : VRecord.getName(entry.getProfile()))),
-                            Text.literal("玩家UUID:" + senderUuid))))
-                    .withContent(
-                            PlainTextContent.of(entry == null ? "\u672a\u77e5" : VRecord.getName(entry.getProfile())))
+                            Component.literal("玩家:" + (entry == null ? "未知" : VRecord.getName(entry.getProfile()))),
+                            Component.literal("玩家UUID:" + senderUuid))))
+                    .withContent(PlainTextContents.create(
+                            entry == null ? "\u672a\u77e5" : VRecord.getName(entry.getProfile())))
                     .withStyle(Style.EMPTY);
         }
         if (playerName != null && pattern.matcher(playerName).matches()) {
             mutableBoolean.setTrue();
             return builder -> builder.withHoverEvent(
-                            ChatUtils.getHoverShowText(List.of(Text.literal("玩家:" + playerName))))
-                    .withContent(PlainTextContent.of(playerName))
+                            ChatUtils.getHoverShowText(List.of(Component.literal("玩家:" + playerName))))
+                    .withContent(PlainTextContents.create(playerName))
                     .withStyle(Style.EMPTY);
         }
         return null;
@@ -159,7 +158,7 @@ public class PlayerChat extends BaseModule {
         if (timeStamp.get() && (capturedName != null || senderUuid != null)) {
             shouldModify.setTrue();
             String time = new SimpleDateFormat("[HH:mm:ss]").format(new Date());
-            return builder -> builder.withFormat(Formatting.GRAY).with(time).withStyle(Style.EMPTY);
+            return builder -> builder.withFormat(ChatFormatting.GRAY).with(time).withStyle(Style.EMPTY);
         }
         return null;
     }

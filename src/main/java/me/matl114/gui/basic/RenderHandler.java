@@ -5,13 +5,13 @@ import java.util.function.Supplier;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 
 public interface RenderHandler {
     /**
@@ -134,7 +134,8 @@ public interface RenderHandler {
      * @param vheight
      * @return
      */
-    public static RenderHandler ofMatchingElement(Identifier identifier, int u0, int v0, int uheight, int vheight) {
+    public static RenderHandler ofMatchingElement(
+            ResourceLocation identifier, int u0, int v0, int uheight, int vheight) {
         float u1 = (float) u0 / 256f;
         float v1 = (float) v0 / 256f;
         float u2 = (float) (u0 + uheight) / 256f;
@@ -147,11 +148,11 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofMatchingElement(Identifier identifier) {
+    public static RenderHandler ofMatchingElement(ResourceLocation identifier) {
         return ofMatchingElement(identifier, 0, 0, 256, 256);
     }
 
-    public static RenderHandler ofElementTextureSize(Identifier identifier) {
+    public static RenderHandler ofElementTextureSize(ResourceLocation identifier) {
         return ofElementTextureSize(identifier, 1.0f);
     }
 
@@ -161,7 +162,7 @@ public interface RenderHandler {
      * @param scaler
      * @return
      */
-    public static RenderHandler ofElementTextureSize(Identifier identifier, float scaler) {
+    public static RenderHandler ofElementTextureSize(ResourceLocation identifier, float scaler) {
         final float scaler256 = scaler * 256;
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             context.setShaderAlpha(alpha);
@@ -180,20 +181,20 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofResource(Identifier identifier) {
+    public static RenderHandler ofResource(ResourceLocation identifier) {
         return ofResource(identifier, 1.0f);
     }
 
-    public static RenderHandler ofResource(Identifier identifier, int u0, int v0, int uheight, int vheight) {
+    public static RenderHandler ofResource(ResourceLocation identifier, int u0, int v0, int uheight, int vheight) {
         return ofResource(identifier, u0, v0, uheight, vheight, 1.0f);
     }
 
-    public static RenderHandler ofResource(Identifier identifier, float scaler) {
+    public static RenderHandler ofResource(ResourceLocation identifier, float scaler) {
         return ofResource(identifier, 0, 0, 256, 256, scaler);
     }
 
     public static RenderHandler ofResource(
-            Identifier identifier, int u0, int v0, int uheight, int vheight, float scaler) {
+            ResourceLocation identifier, int u0, int v0, int uheight, int vheight, float scaler) {
         float u1 = (float) u0 / 256f;
         float v1 = (float) v0 / 256f;
         float u2 = (float) (u0 + uheight) / 256f;
@@ -207,12 +208,21 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofPositionResource(Identifier identifier, int x, int y, int xheight, int yheight) {
+    public static RenderHandler ofPositionResource(
+            ResourceLocation identifier, int x, int y, int xheight, int yheight) {
         return ofPositionResource(identifier, x, y, xheight, yheight, 0, 0, 256, 256);
     }
 
     public static RenderHandler ofPositionResource(
-            Identifier identifier, int x, int y, int xheight, int yheight, int u0, int v0, int uheight, int vheight) {
+            ResourceLocation identifier,
+            int x,
+            int y,
+            int xheight,
+            int yheight,
+            int u0,
+            int v0,
+            int uheight,
+            int vheight) {
         float u1 = (float) u0 / 256f;
         float v1 = (float) v0 / 256f;
         float u2 = (float) (u0 + uheight) / 256f;
@@ -226,13 +236,14 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofGuiTextures(Identifier guiTexture) {
+    public static RenderHandler ofGuiTextures(ResourceLocation guiTexture) {
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             context.drawGuiTexture(guiTexture, 0, 0, element.getTextureWidth(), element.getTextureHeight());
         };
     }
 
-    public static RenderHandler ofGuiTextures(Identifier guiTexture, int startX, int startY, int sizeX, int sizeY) {
+    public static RenderHandler ofGuiTextures(
+            ResourceLocation guiTexture, int startX, int startY, int sizeX, int sizeY) {
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             context.drawGuiTexture(guiTexture, startX, startY, sizeX, sizeY);
         };
@@ -244,9 +255,9 @@ public interface RenderHandler {
         });
     }
 
-    public static MinecraftClient mc = MinecraftClient.getInstance();
+    public static Minecraft mc = Minecraft.getInstance();
 
-    public static RenderHandler ofScrollableText(Text text, int color) {
+    public static RenderHandler ofScrollableText(Component text, int color) {
         final int color1 = color;
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             drawScrollableText(
@@ -261,7 +272,7 @@ public interface RenderHandler {
         };
     }
 
-    public static RenderHandler ofAutoScaleText(Text text, int color) {
+    public static RenderHandler ofAutoScaleText(Component text, int color) {
         return (element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             RenderHandler.drawScaledText0(
                     context,
@@ -279,7 +290,7 @@ public interface RenderHandler {
     public static void drawScrollableText(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int startX,
             int startY,
             int endX,
@@ -291,20 +302,21 @@ public interface RenderHandler {
     public static void drawScrollableText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int centerX,
             int startX,
             int startY,
             int endX,
             int endY,
             int color) {
-        drawScrollableText0(context, textRenderer, text.asOrderedText(), centerX, startX, startY, endX, endY, color);
+        drawScrollableText0(
+                context, textRenderer, text.getVisualOrderText(), centerX, startX, startY, endX, endY, color);
     }
 
     public static void drawScrollableText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int centerX,
             int startX,
             int startY,
@@ -318,15 +330,15 @@ public interface RenderHandler {
         int l;
         if (i > k) {
             l = i - k;
-            double d = (double) Util.getMeasuringTimeMs() / 1000.0;
+            double d = (double) Util.getMillis() / 1000.0;
             double e = Math.max((double) l * 0.5, 3.0);
             double f = Math.sin(1.5707963267948966 * Math.cos(6.283185307179586 * d / e)) / 2.0 + 0.5;
-            double g = MathHelper.lerp(f, 0.0, (double) l);
+            double g = Mth.lerp(f, 0.0, (double) l);
             context.enableScissor(startX, startY, endX, endY);
             context.drawText(textRenderer, text, startX - (int) g, j, color, false);
             context.disableScissor();
         } else {
-            l = MathHelper.clamp(centerX, startX + i / 2, endX - i / 2);
+            l = Mth.clamp(centerX, startX + i / 2, endX - i / 2);
             context.drawCenteredTextWithShadow(textRenderer, text, l, j, color);
         }
     }
@@ -334,20 +346,20 @@ public interface RenderHandler {
     public static void drawScaledText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            Text text,
+            Component text,
             int startX,
             float startY,
             int endX,
             float endY,
             int color,
             TextAlign alignment) {
-        drawScaledText0(context, textRenderer, text.asOrderedText(), startX, startY, endX, endY, color, alignment);
+        drawScaledText0(context, textRenderer, text.getVisualOrderText(), startX, startY, endX, endY, color, alignment);
     }
 
     public static void drawScaledText0(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int startX,
             float startY,
             int endX,
@@ -392,7 +404,7 @@ public interface RenderHandler {
     public static void drawScrollingText(
             VDrawContext context,
             TextDrawer textRenderer,
-            OrderedText text,
+            FormattedCharSequence text,
             int startX,
             int startY,
             int endX,
@@ -409,7 +421,7 @@ public interface RenderHandler {
 
         int overflow = textWidth - availableWidth;
         double period = Math.max(overflow * 0.5, 3.0);
-        double phase = (double) Util.getMeasuringTimeMs() / 1000.0;
+        double phase = (double) Util.getMillis() / 1000.0;
         int offset =
                 (int) (Math.sin(Math.PI * Math.cos(2.0 * Math.PI * phase / period)) / 2.0 * overflow + overflow / 2.0);
         context.enableScissor(startX + 2, startY, endX - 2, endY);

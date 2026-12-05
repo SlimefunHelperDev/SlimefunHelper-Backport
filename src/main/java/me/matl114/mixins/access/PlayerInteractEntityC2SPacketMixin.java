@@ -3,7 +3,7 @@ package me.matl114.mixins.access;
 import me.matl114.accessors.access.PlayerInteractEntityC2SPacketAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -11,15 +11,15 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Environment(EnvType.CLIENT)
-@Mixin(PlayerInteractEntityC2SPacket.class)
+@Mixin(ServerboundInteractPacket.class)
 public abstract class PlayerInteractEntityC2SPacketMixin implements PlayerInteractEntityC2SPacketAccess {
     @Shadow
     @Final
-    public PlayerInteractEntityC2SPacket.InteractTypeHandler type;
+    public ServerboundInteractPacket.Action action;
 
     @Shadow
     @Final
-    public static PlayerInteractEntityC2SPacket.InteractTypeHandler ATTACK;
+    public static ServerboundInteractPacket.Action ATTACK_ACTION;
 
     @Override
     @Mutable
@@ -33,16 +33,16 @@ public abstract class PlayerInteractEntityC2SPacketMixin implements PlayerIntera
 
     @Override
     @Mutable
-    @Accessor("type")
-    public abstract void setType(PlayerInteractEntityC2SPacket.InteractTypeHandler type);
+    @Accessor("action")
+    public abstract void setType(ServerboundInteractPacket.Action type);
 
     @Override
     @Mutable
-    @Accessor("playerSneaking")
+    @Accessor("usingSecondaryAction")
     public abstract void setPlayerSneaking(boolean playerSneaking);
 
     @Override
     public boolean isAttack() {
-        return this.type.getType() == ATTACK.getType();
+        return this.action.getType() == ATTACK_ACTION.getType();
     }
 }

@@ -1,11 +1,11 @@
 package me.matl114.utils.worldgen.structures;
 
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 
 /** Cubiomes 1.21.x start-piece variant for the Ancient City structure. */
 public record AncientCityVariant(
-        Identifier template,
+        ResourceLocation template,
         int rotation,
         int minBlockX,
         int minY,
@@ -82,7 +82,7 @@ public record AncientCityVariant(
         BlockPos biomeSample =
                 new BlockPos(Math.toIntExact(quartX << 2), (-27 >> 2) << 2, Math.toIntExact(quartZ << 2));
         return new AncientCityVariant(
-                Identifier.ofVanilla("ancient_city/city_center_" + start),
+                ResourceLocation.withDefaultNamespace("ancient_city/city_center_" + start),
                 rotation,
                 Math.toIntExact(blockX + minX),
                 -27,

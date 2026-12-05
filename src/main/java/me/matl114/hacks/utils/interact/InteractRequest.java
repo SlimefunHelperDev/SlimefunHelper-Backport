@@ -1,6 +1,6 @@
 package me.matl114.hacks.utils.interact;
 
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 /** Performs one interaction after the queue has checked and selected its item. */
 @FunctionalInterface

@@ -8,31 +8,31 @@ import me.matl114.accessors.access.PendingUpdateManagerAccess;
 import me.matl114.utils.collections.IndexEntry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.PendingUpdateManager;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 @Environment(EnvType.CLIENT)
-@Mixin(PendingUpdateManager.class)
+@Mixin(BlockStatePredictionHandler.class)
 public abstract class PendingUpdateManagerMixin implements PendingUpdateManagerAccess {
 
     @Shadow
     @Final
-    private Long2ObjectOpenHashMap<PendingUpdateManager.PendingUpdate> blockPosToPendingUpdate;
+    private Long2ObjectOpenHashMap<BlockStatePredictionHandler.ServerVerifiedState> serverVerifiedStates;
 
     @Shadow
-    private int sequence;
+    private int currentSequenceNr;
 
     @Shadow
-    private boolean pendingSequence;
+    private boolean isPredicting;
 
     @Unique
     public Optional<BlockState> getPendingBlockState(int sequenceNumber, BlockPos pos) {
-        var pending = blockPosToPendingUpdate.get(pos.asLong());
+        var pending = serverVerifiedStates.get(pos.asLong());
         return (pending == null || pending.sequence < sequenceNumber)
                 ? Optional.empty()
                 : Optional.of(pending.blockState);
@@ -41,11 +41,10 @@ public abstract class PendingUpdateManagerMixin implements PendingUpdateManagerA
     @Unique
     public Map<BlockPos, IndexEntry<BlockState>> getPendingBlockStates(int sequenceNumber) {
         Map<BlockPos, IndexEntry<BlockState>> states = new HashMap<>();
-        for (var entry : blockPosToPendingUpdate.long2ObjectEntrySet()) {
+        for (var entry : serverVerifiedStates.long2ObjectEntrySet()) {
             var pending = entry.getValue();
             if (pending.sequence >= sequenceNumber) {
-                states.put(
-                        BlockPos.fromLong(entry.getLongKey()), new IndexEntry<>(pending.sequence, pending.blockState));
+                states.put(BlockPos.of(entry.getLongKey()), new IndexEntry<>(pending.sequence, pending.blockState));
             }
         }
         return states;
@@ -53,11 +52,11 @@ public abstract class PendingUpdateManagerMixin implements PendingUpdateManagerA
 
     @Unique
     public void restorePendingUpdate(int seq, Map<BlockPos, IndexEntry<BlockState>> states) {
-        var iterator = blockPosToPendingUpdate.long2ObjectEntrySet().iterator();
+        var iterator = serverVerifiedStates.long2ObjectEntrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var pending = entry.getValue();
-            IndexEntry<BlockState> original = states.get(BlockPos.fromLong(entry.getLongKey()));
+            IndexEntry<BlockState> original = states.get(BlockPos.of(entry.getLongKey()));
             if (original != null) {
                 pending.sequence = original.index();
                 pending.blockState = original.val();
@@ -69,7 +68,7 @@ public abstract class PendingUpdateManagerMixin implements PendingUpdateManagerA
 
     @Unique
     public void restorePredictionSequence(int sequence, boolean pendingSequence) {
-        this.sequence = sequence;
-        this.pendingSequence = pendingSequence;
+        this.currentSequenceNr = sequence;
+        this.isPredicting = pendingSequence;
     }
 }

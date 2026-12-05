@@ -1,16 +1,17 @@
 package me.matl114.gui.basic;
 
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.Widget;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority;
+import net.minecraft.client.gui.screens.Screen;
 
 /**
  * this class handles the delegate content's render and click behaviour, but the position and transformation is applied before the handle's
  */
-public class ContentDelegateWidget<W extends Element & Drawable & Selectable> extends DrawableWidget
+public class ContentDelegateWidget<W extends GuiEventListener & Renderable & NarratableEntry> extends DrawableWidget
         implements Draggable {
 
     public ContentDelegateWidget(int x, int y, int dx, int dy) {
@@ -30,11 +31,11 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
     }
 
     public int height() {
-        return this.getDelegate() instanceof Widget widget ? widget.getHeight() : this.dy;
+        return this.getDelegate() instanceof LayoutElement widget ? widget.getHeight() : this.dy;
     }
 
     public int width() {
-        return this.getDelegate() instanceof Widget widget ? widget.getWidth() : this.dx;
+        return this.getDelegate() instanceof LayoutElement widget ? widget.getWidth() : this.dx;
     }
 
     @Override
@@ -228,10 +229,10 @@ public class ContentDelegateWidget<W extends Element & Drawable & Selectable> ex
         if (this.getDelegate() != null) this.getDelegate().setFocused(focused);
     }
 
-    public SelectionType getType() {
+    public NarrationPriority narrationPriority() {
         return this.getDelegate() == null
-                ? SelectionType.NONE
-                : this.getDelegate().getType();
+                ? NarrationPriority.NONE
+                : this.getDelegate().narrationPriority();
     }
 
     @Override

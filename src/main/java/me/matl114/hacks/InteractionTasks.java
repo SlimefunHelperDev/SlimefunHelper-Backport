@@ -25,35 +25,79 @@ import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.FlagEntry;
-import net.minecraft.block.*;
-import net.minecraft.block.enums.Attachment;
-import net.minecraft.block.enums.BedPart;
-import net.minecraft.block.enums.BlockFace;
-import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.block.enums.DoubleBlockHalf;
-import net.minecraft.block.enums.Orientation;
-import net.minecraft.block.enums.SlabType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.FrontAndTop;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import net.minecraft.world.level.block.BaseCoralWallFanBlock;
+import net.minecraft.world.level.block.BaseTorchBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CreakingHeartBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.EndRodBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.InfestedRotatedPillarBlock;
+import net.minecraft.world.level.block.JigsawBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LightningRodBlock;
+import net.minecraft.world.level.block.LiquidBlockContainer;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.RedstoneWallTorchBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.TripWireHookBlock;
+import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.world.level.block.WallBannerBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.WallSkullBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BellAttachType;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public class InteractionTasks {
     public static void init() {}
 
-    private static MinecraftClient mc = MinecraftClient.getInstance();
+    private static Minecraft mc = Minecraft.getInstance();
     private static final Set<Block> weirdBoxes = Set.of(Blocks.LECTERN);
     private static final Set<Block> buggyBoxes = Set.of(
             Blocks.CHEST,
@@ -71,7 +115,7 @@ public class InteractionTasks {
     //
     //    }
 
-    public static boolean interactItem(Hand hand, boolean realInteract, boolean swingHand) {
+    public static boolean interactItem(InteractionHand hand, boolean realInteract, boolean swingHand) {
         return interactItem(
                 hand,
                 PlayerStateManager.INSTANCE.lastServerSidePitch,
@@ -80,48 +124,49 @@ public class InteractionTasks {
                 swingHand);
     }
 
-    public static boolean interactItem(Hand hand, Vec3d rot, boolean realInteract, boolean swingHand) {
+    public static boolean interactItem(InteractionHand hand, Vec3 rot, boolean realInteract, boolean swingHand) {
         return interactItem(
                 hand, EntityUtils.rotationToPitch(rot), EntityUtils.rotationToYaw(rot), realInteract, swingHand);
     }
 
-    public static boolean interactItem(Hand hand, float pitch, float yaw, boolean realInteract, boolean swingHand) {
+    public static boolean interactItem(
+            InteractionHand hand, float pitch, float yaw, boolean realInteract, boolean swingHand) {
         if (realInteract || !ViaFabricPlusHooks.isSupportDupRot()) {
-            Vec2f storePY = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+            Vec2 storePY = new Vec2(mc.player.getXRot(), mc.player.getYRot());
             EntityUtils.setEntityPitchSafe(mc.player, pitch);
             PlayerStateManager.setPlayerYawSafe(mc.player, yaw);
-            var actionResult = mc.interactionManager.interactItem(mc.player, hand);
+            var actionResult = mc.gameMode.useItem(mc.player, hand);
             if (swingHand) {
                 InteractUtils.swingHandIfSuccess(actionResult, hand);
             }
-            mc.player.setPitch(storePY.x);
-            mc.player.setYaw(storePY.y);
-            return actionResult.isAccepted();
+            mc.player.setXRot(storePY.x);
+            mc.player.setYRot(storePY.y);
+            return actionResult.consumesAction();
         } else {
             LegacySnapRotManager.INSTANCE.snapAt(pitch, yaw, false);
             return false;
         }
     }
 
-    public static void interactBlock(Hand hand, BlockHitResult result, boolean swing) {
-        Vec2f storePY = new Vec2f(mc.player.getPitch(), mc.player.getYaw());
+    public static void interactBlock(InteractionHand hand, BlockHitResult result, boolean swing) {
+        Vec2 storePY = new Vec2(mc.player.getXRot(), mc.player.getYRot());
         // use true fucking rotation .
-        mc.player.setPitch(PlayerStateManager.INSTANCE.lastServerSidePitch);
-        mc.player.setYaw(PlayerStateManager.INSTANCE.lastServerSideYaw);
-        ActionResult actionResult2 = mc.interactionManager.interactBlock(mc.player, hand, result);
-        mc.player.setPitch(storePY.x);
-        mc.player.setYaw(storePY.y);
+        mc.player.setXRot(PlayerStateManager.INSTANCE.lastServerSidePitch);
+        mc.player.setYRot(PlayerStateManager.INSTANCE.lastServerSideYaw);
+        InteractionResult actionResult2 = mc.gameMode.useItemOn(mc.player, hand, result);
+        mc.player.setXRot(storePY.x);
+        mc.player.setYRot(storePY.y);
         if (swing) {
             InteractUtils.swingHandIfSuccess(actionResult2, hand);
             return;
         }
     }
 
-    public static void interactEntity(PlayerEntity player, Entity entity, Hand hand, boolean swing) {
-        ActionResult result = mc.interactionManager.interactEntityAtLocation(
-                mc.player, entity, RaycastUtils.createRealHitResult(entity, player.getEyePos()), hand);
-        if (!result.isAccepted()) {
-            result = mc.interactionManager.interactEntity(player, entity, hand);
+    public static void interactEntity(Player player, Entity entity, InteractionHand hand, boolean swing) {
+        InteractionResult result = mc.gameMode.interactAt(
+                mc.player, entity, RaycastUtils.createRealHitResult(entity, player.getEyePosition()), hand);
+        if (!result.consumesAction()) {
+            result = mc.gameMode.interact(player, entity, hand);
         }
         if (swing) {
             InteractUtils.swingHandIfSuccess(result, hand);
@@ -133,15 +178,15 @@ public class InteractionTasks {
                 RotationManager.ofBlock(() -> pos).applyMoveFix(true).postTickTask(callback));
     }
 
-    public static Vec3d createBlockRayCastDirection(BlockPos pos) {
-        return createBlockRayCastDirection(pos, mc.player.getPos());
+    public static Vec3 createBlockRayCastDirection(BlockPos pos) {
+        return createBlockRayCastDirection(pos, mc.player.position());
     }
 
-    public static Vec3d createBlockRayCastDirection(BlockPos pos, Vec3d playerPos) {
+    public static Vec3 createBlockRayCastDirection(BlockPos pos, Vec3 playerPos) {
         return InteractExtra.INSTANCE.getRaycast(playerPos, pos);
     }
 
-    public static boolean handlePlaceMode(LegalInteractMode mode, BlockHitResult result, Hand hand) {
+    public static boolean handlePlaceMode(LegalInteractMode mode, BlockHitResult result, InteractionHand hand) {
         return handlePlaceMode(mode, result, hand, true);
     }
 
@@ -165,7 +210,8 @@ public class InteractionTasks {
                 InteractExtra.INSTANCE.getBlockReachDistance());
     }
 
-    public static boolean handlePlaceMode(LegalInteractMode mode, BlockHitResult result, Hand hand, boolean swingHand) {
+    public static boolean handlePlaceMode(
+            LegalInteractMode mode, BlockHitResult result, InteractionHand hand, boolean swingHand) {
         boolean directlyHit = canDirectHit(result);
         switch (mode) {
             case DELAY_MOVEMENT -> {
@@ -192,7 +238,7 @@ public class InteractionTasks {
             }
             case LEGACY_SLIENT_ROT -> {
                 if (!directlyHit) {
-                    Vec2f rotation = EntityUtils.rotationToPitchYaw(createBlockRayCastDirection(result.getBlockPos()));
+                    Vec2 rotation = EntityUtils.rotationToPitchYaw(createBlockRayCastDirection(result.getBlockPos()));
                     LegacySnapRotManager.INSTANCE.snapAt(rotation.x, rotation.y, false);
                 }
                 InteractionTasks.interactBlock(hand, result, swingHand);
@@ -215,42 +261,42 @@ public class InteractionTasks {
         }
     }
 
-    public static boolean checkInHead(BlockPos targetPos, Vec3d playerPos) {
-        BlockState state = mc.world.getBlockState(targetPos);
+    public static boolean checkInHead(BlockPos targetPos, Vec3 playerPos) {
+        BlockState state = mc.level.getBlockState(targetPos);
         if (weirdBoxes.contains(state.getBlock()) || buggyBoxes.contains(state.getBlock())) {
             return false;
         }
-        Box boundary = getPositionPlaceBoundary(targetPos, state);
+        AABB boundary = getPositionPlaceBoundary(targetPos, state);
         return interactExtra.getPotentialEyeHeights(playerPos).anyMatch(boundary::contains);
     }
 
     public static boolean isSpecialPositionPlaceState(BlockState state) {
-        return state.isIn(BlockTags.FENCES)
-                || state.isIn(BlockTags.WALLS)
-                || state.isIn(BlockTags.DOORS)
-                || state.isIn(BlockTags.STAIRS)
+        return state.is(BlockTags.FENCES)
+                || state.is(BlockTags.WALLS)
+                || state.is(BlockTags.DOORS)
+                || state.is(BlockTags.STAIRS)
                 || weirdBoxes.contains(state.getBlock())
                 || buggyBoxes.contains(state.getBlock());
     }
 
-    public static Box getPositionPlaceBoundary(BlockPos pos, BlockState state) {
-        var shape = state.getOutlineShape(mc.world, pos, ShapeContext.of(mc.player));
+    public static AABB getPositionPlaceBoundary(BlockPos pos, BlockState state) {
+        var shape = state.getShape(mc.level, pos, CollisionContext.of(mc.player));
         if (shape.isEmpty()) {
-            shape = state.getCollisionShape(mc.world, pos);
+            shape = state.getCollisionShape(mc.level, pos);
         }
         if (shape.isEmpty()) {
-            return new Box(pos);
+            return new AABB(pos);
         }
 
-        List<Box> shapeBoxes = shape.getBoundingBoxes();
+        List<AABB> shapeBoxes = shape.toAabbs();
         double minX = pos.getX();
         double minY = pos.getY();
         double minZ = pos.getZ();
         double maxX = pos.getX() + 1;
         double maxY = pos.getY() + 1;
         double maxZ = pos.getZ() + 1;
-        for (Box localBox : shapeBoxes) {
-            Box box = localBox.offset(pos);
+        for (AABB localBox : shapeBoxes) {
+            AABB box = localBox.move(pos);
             minX = Math.max(minX, box.minX);
             minY = Math.max(minY, box.minY);
             minZ = Math.max(minZ, box.minZ);
@@ -258,56 +304,56 @@ public class InteractionTasks {
             maxY = Math.min(maxY, box.maxY);
             maxZ = Math.min(maxZ, box.maxZ);
         }
-        return new Box(minX, minY, minZ, maxX, maxY, maxZ);
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    public static boolean checkPositionPlace(BlockPos pos, Direction face, Vec3d playerPos) {
-        Vec3d plateCenter = pos.toCenterPos().offset(face, 0.5d);
-        BlockState state = mc.world.getBlockState(pos);
+    public static boolean checkPositionPlace(BlockPos pos, Direction face, Vec3 playerPos) {
+        Vec3 plateCenter = pos.getCenter().relative(face, 0.5d);
+        BlockState state = mc.level.getBlockState(pos);
         if (weirdBoxes.contains(state.getBlock()) || buggyBoxes.contains(state.getBlock())) {
             plateCenter = switch (face) {
-                case DOWN -> new Vec3d(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5);
-                case UP -> new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-                case NORTH -> new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 1);
-                case SOUTH -> new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ());
-                case WEST -> new Vec3d(pos.getX() + 1, pos.getY() + 0.5, pos.getZ() + 0.5);
-                case EAST -> new Vec3d(pos.getX(), pos.getY() + 0.5, pos.getZ() + 0.5);};
-        } else if (!state.isFullCube(mc.world, pos) || isSpecialPositionPlaceState(state)) {
-            Box boundary = getPositionPlaceBoundary(pos, state);
+                case DOWN -> new Vec3(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5);
+                case UP -> new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+                case NORTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 1);
+                case SOUTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ());
+                case WEST -> new Vec3(pos.getX() + 1, pos.getY() + 0.5, pos.getZ() + 0.5);
+                case EAST -> new Vec3(pos.getX(), pos.getY() + 0.5, pos.getZ() + 0.5);};
+        } else if (!state.isCollisionShapeFullBlock(mc.level, pos) || isSpecialPositionPlaceState(state)) {
+            AABB boundary = getPositionPlaceBoundary(pos, state);
             plateCenter = switch (face) {
-                case DOWN -> new Vec3d(pos.getX() + 0.5, boundary.minY, pos.getZ() + 0.5);
-                case UP -> new Vec3d(pos.getX() + 0.5, boundary.maxY, pos.getZ() + 0.5);
-                case NORTH -> new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, boundary.minZ);
-                case SOUTH -> new Vec3d(pos.getX() + 0.5, pos.getY() + 0.5, boundary.maxZ);
-                case WEST -> new Vec3d(boundary.minX, pos.getY() + 0.5, pos.getZ() + 0.5);
-                case EAST -> new Vec3d(boundary.maxX, pos.getY() + 0.5, pos.getZ() + 0.5);};
+                case DOWN -> new Vec3(pos.getX() + 0.5, boundary.minY, pos.getZ() + 0.5);
+                case UP -> new Vec3(pos.getX() + 0.5, boundary.maxY, pos.getZ() + 0.5);
+                case NORTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, boundary.minZ);
+                case SOUTH -> new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, boundary.maxZ);
+                case WEST -> new Vec3(boundary.minX, pos.getY() + 0.5, pos.getZ() + 0.5);
+                case EAST -> new Vec3(boundary.maxX, pos.getY() + 0.5, pos.getZ() + 0.5);};
         }
-        Vec3d directionVec = Vec3d.of(face.getVector());
-        Vec3d finalPlaceCenter = plateCenter;
+        Vec3 directionVec = Vec3.atLowerCornerOf(face.getUnitVec3i());
+        Vec3 finalPlaceCenter = plateCenter;
         return interactExtra
                 .getPotentialEyeHeights(playerPos)
-                .anyMatch(eye -> eye.subtract(finalPlaceCenter).dotProduct(directionVec) > 0);
+                .anyMatch(eye -> eye.subtract(finalPlaceCenter).dot(directionVec) > 0);
     }
 
-    public static boolean checkInteractRange(BlockPos interactBlockPos, Vec3d playerPos, double interactRange) {
+    public static boolean checkInteractRange(BlockPos interactBlockPos, Vec3 playerPos, double interactRange) {
         return interactExtra.isWithinInteractRange(playerPos, interactBlockPos, interactRange);
     }
 
-    public static boolean checkInteractRange(BlockPos interactBlockPos, Vec3d playerPos) {
+    public static boolean checkInteractRange(BlockPos interactBlockPos, Vec3 playerPos) {
         return interactExtra.isWithinInteractRange(playerPos, interactBlockPos);
     }
 
     public static boolean checkPositionPlace(BlockHitResult hitResult) {
-        if (hitResult.isInsideBlock()) {
-            return checkInHead(hitResult.getBlockPos(), mc.player.getPos());
+        if (hitResult.isInside()) {
+            return checkInHead(hitResult.getBlockPos(), mc.player.position());
         } else {
-            return checkPositionPlace(hitResult.getBlockPos(), hitResult.getSide(), mc.player.getPos());
+            return checkPositionPlace(hitResult.getBlockPos(), hitResult.getDirection(), mc.player.position());
         }
     }
 
-    public static BlockHitResult createHitResult(BlockPos pos, Vec3d playerPos) {
-        Direction dir = Direction.getFacing(
-                        pos.toCenterPos().subtract(playerPos.add(0, mc.player.dimensions.eyeHeight(), 0)))
+    public static BlockHitResult createHitResult(BlockPos pos, Vec3 playerPos) {
+        Direction dir = Direction.getApproximateNearest(
+                        pos.getCenter().subtract(playerPos.add(0, mc.player.dimensions.eyeHeight(), 0)))
                 .getOpposite();
         List<Direction> list = new ArrayList<>();
         list.add(dir);
@@ -321,43 +367,47 @@ public class InteractionTasks {
         for (var direction : list) {
             boolean checkInHead = checkInHead(pos, playerPos);
             if (checkInHead || checkPositionPlace(pos, dir, playerPos)) {
-                return new BlockHitResult(pos.toCenterPos().offset(direction, 0.5), direction, pos, checkInHead);
+                return new BlockHitResult(pos.getCenter().relative(direction, 0.5), direction, pos, checkInHead);
             }
         }
         return RaycastUtils.createHitResult(pos, dir);
     }
 
     public static BlockHitResult createHitResult(BlockPos pos, Direction blockFace) {
-        Vec3d endVec = pos.toCenterPos().offset(blockFace, 0.5);
-        return new BlockHitResult(endVec, blockFace, pos, checkInHead(pos, mc.player.getPos()));
+        Vec3 endVec = pos.getCenter().relative(blockFace, 0.5);
+        return new BlockHitResult(endVec, blockFace, pos, checkInHead(pos, mc.player.position()));
     }
 
     public static FlagEntry<BlockHitResult> getInteractEntry(BlockHitResult result) {
         boolean mayInteract = InteractUtils.isInteractOnBlockAcceptable(
-                mc.world, mc.player, result.getBlockPos(), mc.world.getBlockState(result.getBlockPos()));
+                mc.level, mc.player, result.getBlockPos(), mc.level.getBlockState(result.getBlockPos()));
         return new FlagEntry<>(mayInteract, result);
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
             BlockPos blockPos, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
-                mc.player.getPos(), blockPos, mc.player.getFacing(), enableAirPlace, enablePositionPlace);
+                mc.player.position(),
+                blockPos,
+                mc.player.getNearestViewDirection(),
+                enableAirPlace,
+                enablePositionPlace);
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
             BlockPos blockPos, Direction preferredDirection, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
-                mc.player.getPos(), blockPos, preferredDirection, enableAirPlace, enablePositionPlace);
+                mc.player.position(), blockPos, preferredDirection, enableAirPlace, enablePositionPlace);
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
-            Vec3d playerPos, BlockPos blockPos, boolean enableAirPlace, boolean enablePositionPlace) {
+            Vec3 playerPos, BlockPos blockPos, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
-                playerPos, blockPos, mc.player.getFacing(), enableAirPlace, enablePositionPlace);
+                playerPos, blockPos, mc.player.getNearestViewDirection(), enableAirPlace, enablePositionPlace);
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
-            Vec3d playerPos,
+            Vec3 playerPos,
             BlockPos blockPos,
             Direction preferredDirection,
             boolean enableAirPlace,
@@ -372,15 +422,15 @@ public class InteractionTasks {
                 order.add(direction);
             }
         }
-        Vec3d centerPos = blockPos.toCenterPos();
+        Vec3 centerPos = blockPos.getCenter();
         FlagEntry<BlockHitResult> result = null;
-        BlockState currentState = mc.world.getBlockState(blockPos);
-        if (enableAirPlace || (!currentState.isAir() && !currentState.isLiquid() && currentState.isReplaceable())) {
+        BlockState currentState = mc.level.getBlockState(blockPos);
+        if (enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced())) {
             if (checkInteractRange(blockPos, playerPos)) {
                 for (Direction direction : order) {
-                    Vec3d plateCenter = centerPos.offset(direction, 0.5);
+                    Vec3 plateCenter = centerPos.relative(direction, 0.5);
                     boolean mayInteract =
-                            InteractUtils.isInteractOnBlockAcceptable(mc.world, mc.player, blockPos, currentState);
+                            InteractUtils.isInteractOnBlockAcceptable(mc.level, mc.player, blockPos, currentState);
                     if (checkInHead(blockPos, playerPos)) {
                         // ?
                         var re = new FlagEntry<>(
@@ -406,18 +456,18 @@ public class InteractionTasks {
             }
         }
         for (var direction : order) {
-            Vec3d plateCenter = centerPos.offset(direction, 0.5);
-            Vec3d interactBlockCenter = centerPos.offset(direction, 1.0D);
-            BlockPos targetPos = BlockPos.ofFloored(interactBlockCenter);
+            Vec3 plateCenter = centerPos.relative(direction, 0.5);
+            Vec3 interactBlockCenter = centerPos.relative(direction, 1.0D);
+            BlockPos targetPos = BlockPos.containing(interactBlockCenter);
             if (!checkInteractRange(targetPos, playerPos)) {
                 continue;
             }
-            BlockState interactState = mc.world.getBlockState(targetPos);
-            if ((interactState.isAir() || interactState.isLiquid() || interactState.isReplaceable())) {
+            BlockState interactState = mc.level.getBlockState(targetPos);
+            if ((interactState.isAir() || interactState.liquid() || interactState.canBeReplaced())) {
                 continue;
             }
             boolean mayInteract =
-                    InteractUtils.isInteractOnBlockAcceptable(mc.world, mc.player, targetPos, interactState);
+                    InteractUtils.isInteractOnBlockAcceptable(mc.level, mc.player, targetPos, interactState);
 
             if (checkInHead(targetPos, playerPos)) {
                 // ?
@@ -445,7 +495,7 @@ public class InteractionTasks {
 
     @Nonnull
     public static List<FlagEntry<BlockHitResult>> getAllPlaceSupportingResult(
-            Vec3d playerPos,
+            Vec3 playerPos,
             BlockPos blockPos,
             Direction preferredDirection,
             boolean enableAirPlace,
@@ -461,14 +511,14 @@ public class InteractionTasks {
                 order.add(direction);
             }
         }
-        Vec3d centerPos = blockPos.toCenterPos();
-        BlockState currentState = mc.world.getBlockState(blockPos);
-        if (enableAirPlace || (!currentState.isAir() && !currentState.isLiquid() && currentState.isReplaceable())) {
+        Vec3 centerPos = blockPos.getCenter();
+        BlockState currentState = mc.level.getBlockState(blockPos);
+        if (enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced())) {
             if (checkInteractRange(blockPos, playerPos)) {
                 for (Direction direction : order) {
-                    Vec3d plateCenter = centerPos.offset(direction, 0.5);
+                    Vec3 plateCenter = centerPos.relative(direction, 0.5);
                     boolean mayInteract =
-                            InteractUtils.isInteractOnBlockAcceptable(mc.world, mc.player, blockPos, currentState);
+                            InteractUtils.isInteractOnBlockAcceptable(mc.level, mc.player, blockPos, currentState);
                     if (checkInHead(blockPos, playerPos)) {
                         // ?
                         var re = new FlagEntry<>(
@@ -491,18 +541,18 @@ public class InteractionTasks {
         }
 
         for (var direction : order) {
-            Vec3d plateCenter = centerPos.offset(direction, 0.5);
-            Vec3d interactBlockCenter = centerPos.offset(direction, 1.0D);
-            BlockPos targetPos = BlockPos.ofFloored(interactBlockCenter);
+            Vec3 plateCenter = centerPos.relative(direction, 0.5);
+            Vec3 interactBlockCenter = centerPos.relative(direction, 1.0D);
+            BlockPos targetPos = BlockPos.containing(interactBlockCenter);
             if (!checkInteractRange(targetPos, playerPos)) {
                 continue;
             }
-            BlockState interactState = mc.world.getBlockState(targetPos);
-            if ((interactState.isAir() || interactState.isLiquid() || interactState.isReplaceable())) {
+            BlockState interactState = mc.level.getBlockState(targetPos);
+            if ((interactState.isAir() || interactState.liquid() || interactState.canBeReplaced())) {
                 continue;
             }
             boolean mayInteract =
-                    InteractUtils.isInteractOnBlockAcceptable(mc.world, mc.player, targetPos, interactState);
+                    InteractUtils.isInteractOnBlockAcceptable(mc.level, mc.player, targetPos, interactState);
             if (checkInHead(targetPos, playerPos)) {
                 // ?
                 result.add(new FlagEntry<>(
@@ -520,7 +570,11 @@ public class InteractionTasks {
     public static FlagEntry<BlockHitResult> createSpecificStateHitResult(
             BlockPos placeTargetBlock, BlockState targetState, boolean enableAirPlace, boolean enablePositionPlace) {
         return createSpecificStateHitResult(
-                mc.player.getFacing(), placeTargetBlock, targetState, enableAirPlace, enablePositionPlace);
+                mc.player.getNearestViewDirection(),
+                placeTargetBlock,
+                targetState,
+                enableAirPlace,
+                enablePositionPlace);
     }
 
     public static FlagEntry<BlockHitResult> createSpecificStateHitResult(
@@ -530,29 +584,29 @@ public class InteractionTasks {
             boolean enableAirPlace,
             boolean enablePositionPlace) {
         Block block = targetState.getBlock();
-        if (block instanceof BedBlock && targetState.get(BedBlock.PART) == BedPart.HEAD) {
-            BlockPos footPos =
-                    placeTargetBlock.offset(targetState.get(BedBlock.FACING).getOpposite());
+        if (block instanceof BedBlock && targetState.getValue(BedBlock.PART) == BedPart.HEAD) {
+            BlockPos footPos = placeTargetBlock.relative(
+                    targetState.getValue(BedBlock.FACING).getOpposite());
             return createSpecificStateHitResult(
                     preferredDirection,
                     footPos,
-                    targetState.with(BedBlock.PART, BedPart.FOOT),
+                    targetState.setValue(BedBlock.PART, BedPart.FOOT),
                     enableAirPlace,
                     enablePositionPlace);
         }
-        if (block instanceof TallPlantBlock && targetState.get(TallPlantBlock.HALF) == DoubleBlockHalf.UPPER) {
+        if (block instanceof DoublePlantBlock && targetState.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.UPPER) {
             return createSpecificStateHitResult(
                     preferredDirection,
-                    placeTargetBlock.down(),
-                    targetState.with(TallPlantBlock.HALF, DoubleBlockHalf.LOWER),
+                    placeTargetBlock.below(),
+                    targetState.setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER),
                     enableAirPlace,
                     enablePositionPlace);
         }
-        if (block instanceof DoorBlock && targetState.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
+        if (block instanceof DoorBlock && targetState.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
             return createSpecificStateHitResult(
                     preferredDirection,
-                    placeTargetBlock.down(),
-                    targetState.with(DoorBlock.HALF, DoubleBlockHalf.LOWER),
+                    placeTargetBlock.below(),
+                    targetState.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER),
                     enableAirPlace,
                     enablePositionPlace);
         }
@@ -564,11 +618,11 @@ public class InteractionTasks {
             return createSlabHitResult(
                     preferredDirection, placeTargetBlock, targetState, enableAirPlace, enablePositionPlace);
         }
-        if (block instanceof StairsBlock) {
+        if (block instanceof StairBlock) {
             return createStairsHitResult(
                     preferredDirection, placeTargetBlock, targetState, enableAirPlace, enablePositionPlace);
         }
-        if (block instanceof TrapdoorBlock) {
+        if (block instanceof TrapDoorBlock) {
             return createTrapdoorHitResult(
                     preferredDirection, placeTargetBlock, targetState, enableAirPlace, enablePositionPlace);
         }
@@ -633,21 +687,21 @@ public class InteractionTasks {
                 });
     }
 
-    private static Vec3d getSlabPlacementHitPos(
-            BlockPos placeTargetBlock, BlockState currentState, BlockState targetState, Direction side, Vec3d hitPos) {
+    private static Vec3 getSlabPlacementHitPos(
+            BlockPos placeTargetBlock, BlockState currentState, BlockState targetState, Direction side, Vec3 hitPos) {
         if (!side.getAxis().isHorizontal()) {
             return hitPos;
         }
-        SlabType placementType = targetState.get(SlabBlock.TYPE);
-        if (currentState.isOf(targetState.getBlock())) {
-            SlabType currentType = currentState.get(SlabBlock.TYPE);
+        SlabType placementType = targetState.getValue(SlabBlock.TYPE);
+        if (currentState.is(targetState.getBlock())) {
+            SlabType currentType = currentState.getValue(SlabBlock.TYPE);
             if (currentType == SlabType.DOUBLE) {
                 return hitPos;
             }
             placementType = currentType == SlabType.BOTTOM ? SlabType.TOP : SlabType.BOTTOM;
         }
         double hitY = placeTargetBlock.getY() + (placementType == SlabType.TOP ? 0.75 : 0.25);
-        return new Vec3d(hitPos.x, hitY, hitPos.z);
+        return new Vec3(hitPos.x, hitY, hitPos.z);
     }
 
     private static FlagEntry<BlockHitResult> createMainHitResult(
@@ -660,7 +714,7 @@ public class InteractionTasks {
 
         Predicate<BlockHitResult> stateFilter = hit -> true;
         boolean forceSneak = false;
-        if (block instanceof WallRedstoneTorchBlock) {
+        if (block instanceof RedstoneWallTorchBlock) {
             Predicate<BlockHitResult> torchFilter = createTorchOrLeverPlacementFilter(placeTargetBlock, targetState);
             stateFilter = hit -> hit.getBlockPos().equals(placeTargetBlock)
                     ? matchesDirectionalPlacement(placeTargetBlock, targetState, hit)
@@ -670,9 +724,9 @@ public class InteractionTasks {
             stateFilter = hit -> hit.getBlockPos().equals(placeTargetBlock)
                     ? matchesDirectionalPlacement(placeTargetBlock, targetState, hit)
                     : torchFilter.test(hit);
-        } else if (block instanceof AbstractTorchBlock || block instanceof LeverBlock) {
+        } else if (block instanceof BaseTorchBlock || block instanceof LeverBlock) {
             stateFilter = createTorchOrLeverPlacementFilter(placeTargetBlock, targetState);
-        } else if (block instanceof WallMountedBlock) {
+        } else if (block instanceof FaceAttachedHorizontalDirectionalBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof WallSkullBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
@@ -684,9 +738,9 @@ public class InteractionTasks {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof VineBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
-        } else if (block instanceof TripwireHookBlock) {
+        } else if (block instanceof TripWireHookBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
-        } else if (block instanceof DeadCoralWallFanBlock) {
+        } else if (block instanceof BaseCoralWallFanBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof CocoaBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
@@ -697,23 +751,23 @@ public class InteractionTasks {
         } else if (block instanceof LadderBlock) {
             stateFilter = hit -> matchesDirectionalPlacement(placeTargetBlock, targetState, hit);
         } else if (block instanceof EndRodBlock) {
-            Direction targetFacing = targetState.get(EndRodBlock.FACING);
-            stateFilter = hit -> hit.getSide() == targetFacing;
+            Direction targetFacing = targetState.getValue(EndRodBlock.FACING);
+            stateFilter = hit -> hit.getDirection() == targetFacing;
         } else if (block instanceof ChestBlock) {
-            ChestType targetChestType = targetState.get(ChestBlock.CHEST_TYPE);
-            Direction targetFacing = targetState.get(ChestBlock.FACING);
+            ChestType targetChestType = targetState.getValue(ChestBlock.TYPE);
+            Direction targetFacing = targetState.getValue(ChestBlock.FACING);
             BlockPos pos = placeTargetBlock;
-            if (mc.player.shouldCancelInteraction()) {
+            if (mc.player.isSecondaryUseActive()) {
                 if (targetChestType != ChestType.SINGLE) {
-                    Direction left = targetFacing.rotateYCounterclockwise();
-                    Direction right = targetFacing.rotateYClockwise();
+                    Direction left = targetFacing.getCounterClockWise();
+                    Direction right = targetFacing.getClockWise();
                     boolean canForm = false;
                     for (Direction direction : new Direction[] {left, right}) {
-                        BlockPos neighborPos = pos.offset(direction);
-                        BlockState neighborState = mc.world.getBlockState(neighborPos);
+                        BlockPos neighborPos = pos.relative(direction);
+                        BlockState neighborState = mc.level.getBlockState(neighborPos);
                         if (neighborState.getBlock() instanceof ChestBlock
-                                && neighborState.get(ChestBlock.CHEST_TYPE) == ChestType.SINGLE
-                                && neighborState.get(ChestBlock.FACING) == targetFacing) {
+                                && neighborState.getValue(ChestBlock.TYPE) == ChestType.SINGLE
+                                && neighborState.getValue(ChestBlock.FACING) == targetFacing) {
                             canForm = true;
                             break;
                         }
@@ -724,85 +778,86 @@ public class InteractionTasks {
                 }
                 if (targetChestType == ChestType.SINGLE) {
                     stateFilter = hit -> {
-                        Direction side = hit.getSide();
+                        Direction side = hit.getDirection();
                         if (!side.getAxis().isHorizontal()) return true;
-                        BlockPos neighborPos = pos.offset(side.getOpposite());
-                        BlockState neighborState = mc.world.getBlockState(neighborPos);
+                        BlockPos neighborPos = pos.relative(side.getOpposite());
+                        BlockState neighborState = mc.level.getBlockState(neighborPos);
                         if (!(neighborState.getBlock() instanceof ChestBlock)) return true;
-                        if (neighborState.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) return true;
-                        Direction neighborFacing = neighborState.get(ChestBlock.FACING);
+                        if (neighborState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) return true;
+                        Direction neighborFacing = neighborState.getValue(ChestBlock.FACING);
                         return neighborFacing.getAxis() == side.getAxis();
                     };
                 } else {
                     final ChestType finalTargetChestType = targetChestType;
                     stateFilter = hit -> {
-                        Direction side = hit.getSide();
+                        Direction side = hit.getDirection();
                         if (!side.getAxis().isHorizontal()) return false;
-                        BlockPos neighborPos = pos.offset(side.getOpposite());
-                        BlockState neighborState = mc.world.getBlockState(neighborPos);
+                        BlockPos neighborPos = pos.relative(side.getOpposite());
+                        BlockState neighborState = mc.level.getBlockState(neighborPos);
                         if (!(neighborState.getBlock() instanceof ChestBlock)) return false;
-                        if (neighborState.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) return false;
-                        Direction neighborFacing = neighborState.get(ChestBlock.FACING);
+                        if (neighborState.getValue(ChestBlock.TYPE) != ChestType.SINGLE) return false;
+                        Direction neighborFacing = neighborState.getValue(ChestBlock.FACING);
                         if (neighborFacing.getAxis() == side.getAxis()) return false;
-                        ChestType finalChestType = (neighborFacing.rotateYCounterclockwise() == side.getOpposite())
+                        ChestType finalChestType = (neighborFacing.getCounterClockWise() == side.getOpposite())
                                 ? ChestType.RIGHT
                                 : ChestType.LEFT;
                         return neighborFacing == targetFacing && finalChestType == finalTargetChestType;
                     };
                 }
             } else if (targetChestType == ChestType.SINGLE) {
-                Direction left = targetFacing.rotateYCounterclockwise();
-                Direction right = targetFacing.rotateYClockwise();
-                for (BlockPos neighborPos : new BlockPos[] {pos.offset(left), pos.offset(right)}) {
-                    BlockState neighborState = mc.world.getBlockState(neighborPos);
+                Direction left = targetFacing.getCounterClockWise();
+                Direction right = targetFacing.getClockWise();
+                for (BlockPos neighborPos : new BlockPos[] {pos.relative(left), pos.relative(right)}) {
+                    BlockState neighborState = mc.level.getBlockState(neighborPos);
                     if (neighborState.getBlock() instanceof ChestBlock
-                            && neighborState.get(ChestBlock.CHEST_TYPE) == ChestType.SINGLE
-                            && neighborState.get(ChestBlock.FACING) == targetFacing) {
+                            && neighborState.getValue(ChestBlock.TYPE) == ChestType.SINGLE
+                            && neighborState.getValue(ChestBlock.FACING) == targetFacing) {
                         forceSneak = true;
                         break;
                     }
                 }
             }
         } else if (block instanceof BellBlock) {
-            Direction targetFacing = targetState.get(BellBlock.FACING);
-            Attachment attachment = targetState.get(BellBlock.ATTACHMENT);
+            Direction targetFacing = targetState.getValue(BellBlock.FACING);
+            BellAttachType attachment = targetState.getValue(BellBlock.ATTACHMENT);
             stateFilter = hit -> {
-                if (attachment == Attachment.FLOOR || attachment == Attachment.CEILING) {
-                    if (hit.getSide() != (attachment == Attachment.FLOOR ? Direction.UP : Direction.DOWN)) {
+                if (attachment == BellAttachType.FLOOR || attachment == BellAttachType.CEILING) {
+                    if (hit.getDirection() != (attachment == BellAttachType.FLOOR ? Direction.UP : Direction.DOWN)) {
                         return false;
                     }
-                } else if (!hit.getSide().getAxis().isHorizontal() || hit.getSide() != targetFacing.getOpposite()) {
+                } else if (!hit.getDirection().getAxis().isHorizontal()
+                        || hit.getDirection() != targetFacing.getOpposite()) {
                     return false;
                 }
                 BlockState placed = getSpecificPlacementState(placeTargetBlock, (BlockItem) block.asItem(), hit);
-                return placed != null && placed.get(BellBlock.ATTACHMENT) == attachment;
+                return placed != null && placed.getValue(BellBlock.ATTACHMENT) == attachment;
             };
         } else if (block instanceof LightningRodBlock) {
-            Direction targetFacing = targetState.get(LightningRodBlock.FACING);
-            stateFilter = hit -> hit.getSide() == targetFacing;
+            Direction targetFacing = targetState.getValue(LightningRodBlock.FACING);
+            stateFilter = hit -> hit.getDirection() == targetFacing;
         } else if (block instanceof ShulkerBoxBlock) {
-            Direction targetFacing = targetState.get(ShulkerBoxBlock.FACING);
-            stateFilter = hit -> hit.getSide() == targetFacing;
+            Direction targetFacing = targetState.getValue(ShulkerBoxBlock.FACING);
+            stateFilter = hit -> hit.getDirection() == targetFacing;
         } else if (block instanceof HopperBlock) {
-            Direction targetFacing = targetState.get(HopperBlock.FACING);
+            Direction targetFacing = targetState.getValue(HopperBlock.FACING);
             if (targetFacing == Direction.DOWN) {
-                stateFilter = hit -> hit.getSide() == Direction.UP || hit.getSide() == Direction.DOWN;
+                stateFilter = hit -> hit.getDirection() == Direction.UP || hit.getDirection() == Direction.DOWN;
             } else {
-                stateFilter = hit -> hit.getSide() == targetFacing.getOpposite();
+                stateFilter = hit -> hit.getDirection() == targetFacing.getOpposite();
             }
-        } else if (block instanceof RotatedInfestedBlock) {
-            Direction.Axis targetAxis = targetState.get(PillarBlock.AXIS);
-            stateFilter = hit -> hit.getSide().getAxis() == targetAxis;
-        } else if (block instanceof PillarBlock || block instanceof CreakingHeartBlock) {
-            Direction.Axis targetAxis = targetState.get(PillarBlock.AXIS);
-            stateFilter = hit -> hit.getSide().getAxis() == targetAxis;
+        } else if (block instanceof InfestedRotatedPillarBlock) {
+            Direction.Axis targetAxis = targetState.getValue(RotatedPillarBlock.AXIS);
+            stateFilter = hit -> hit.getDirection().getAxis() == targetAxis;
+        } else if (block instanceof RotatedPillarBlock || block instanceof CreakingHeartBlock) {
+            Direction.Axis targetAxis = targetState.getValue(RotatedPillarBlock.AXIS);
+            stateFilter = hit -> hit.getDirection().getAxis() == targetAxis;
         } else if (block instanceof JigsawBlock) {
-            Orientation orientation = targetState.get(JigsawBlock.ORIENTATION);
-            stateFilter = hit -> hit.getSide() == orientation.getFacing()
-                    && (hit.getSide().getAxis() == Direction.Axis.Y || orientation.getRotation() == Direction.UP);
+            FrontAndTop orientation = targetState.getValue(JigsawBlock.ORIENTATION);
+            stateFilter = hit -> hit.getDirection() == orientation.front()
+                    && (hit.getDirection().getAxis() == Direction.Axis.Y || orientation.top() == Direction.UP);
         } else if (block instanceof AmethystClusterBlock) {
-            Direction targetFacing = targetState.get(AmethystClusterBlock.FACING);
-            stateFilter = hit -> hit.getSide() == targetFacing;
+            Direction targetFacing = targetState.getValue(AmethystClusterBlock.FACING);
+            stateFilter = hit -> hit.getDirection() == targetFacing;
         }
         Predicate<BlockHitResult> filter2 = stateFilter;
         boolean sneak2 = forceSneak;
@@ -823,15 +878,15 @@ public class InteractionTasks {
             boolean enablePositionPlace,
             Function<BlockHitResult, FlagEntry<BlockHitResult>> blockHitResultFactory) {
         Block block = targetState.getBlock();
-        BlockState currentState = mc.world.getBlockState(targetPos);
-        boolean canUseAirPlace = enableAirPlace && !(block instanceof AbstractTorchBlock);
-        if (block instanceof WallRedstoneTorchBlock) {
+        BlockState currentState = mc.level.getBlockState(targetPos);
+        boolean canUseAirPlace = enableAirPlace && !(block instanceof BaseTorchBlock);
+        if (block instanceof RedstoneWallTorchBlock) {
             canUseAirPlace = enableAirPlace;
         } else if (block instanceof WallTorchBlock) {
             canUseAirPlace = enableAirPlace;
         }
-        Vec3d centerPos = targetPos.toCenterPos();
-        Vec3d playerFeetPos = mc.player.getPos();
+        Vec3 centerPos = targetPos.getCenter();
+        Vec3 playerFeetPos = mc.player.position();
         double interactRange = interactExtra.getBlockReachDistance();
         FlagEntry<BlockHitResult> result = null;
         boolean inside = checkInHead(targetPos, playerFeetPos);
@@ -845,22 +900,23 @@ public class InteractionTasks {
             }
         }
         if (checkInteractRange(targetPos, playerFeetPos, interactRange)) {
-            if ((!currentState.isAir() && !currentState.isLiquid()) || canUseAirPlace) {
+            if ((!currentState.isAir() && !currentState.liquid()) || canUseAirPlace) {
                 for (Direction direction : order) {
                     Direction side = direction.getOpposite();
-                    BlockHitResult hitResult = new BlockHitResult(centerPos.offset(side, 0.5), side, targetPos, inside);
+                    BlockHitResult hitResult =
+                            new BlockHitResult(centerPos.relative(side, 0.5), side, targetPos, inside);
                     FlagEntry<BlockHitResult> entry = blockHitResultFactory.apply(hitResult);
                     if (entry == null) {
                         continue;
                     }
-                    if (!currentState.isAir() && !currentState.isLiquid()) {
-                        if (!currentState.isReplaceable()) {
-                            ItemPlacementContext placementContext = new ItemPlacementContext(
+                    if (!currentState.isAir() && !currentState.liquid()) {
+                        if (!currentState.canBeReplaced()) {
+                            BlockPlaceContext placementContext = new BlockPlaceContext(
                                     mc.player,
-                                    Hand.MAIN_HAND,
+                                    InteractionHand.MAIN_HAND,
                                     new ItemStack(targetState.getBlock().asItem()),
                                     entry.val());
-                            if (!placementContext.canReplaceExisting()) {
+                            if (!placementContext.replacingClickedOnBlock()) {
                                 continue;
                             }
                         }
@@ -868,14 +924,14 @@ public class InteractionTasks {
                     hitResult = entry.val();
                     if (!checkInHead(hitResult.getBlockPos(), playerFeetPos)
                             && !enablePositionPlace
-                            && !checkPositionPlace(hitResult.getBlockPos(), hitResult.getSide(), playerFeetPos)) {
+                            && !checkPositionPlace(hitResult.getBlockPos(), hitResult.getDirection(), playerFeetPos)) {
                         continue;
                     }
                     boolean mayInteract = InteractUtils.isInteractOnBlockAcceptable(
-                            mc.world,
+                            mc.level,
                             mc.player,
                             hitResult.getBlockPos(),
-                            mc.world.getBlockState(hitResult.getBlockPos()));
+                            mc.level.getBlockState(hitResult.getBlockPos()));
                     FlagEntry<BlockHitResult> candidate = new FlagEntry<>(mayInteract || entry.flag(), entry.val());
                     if (InteractUtils.canInteractAndPlace(mc.player, candidate)) {
                         return candidate;
@@ -888,13 +944,13 @@ public class InteractionTasks {
         }
 
         for (Direction direction : order) {
-            Vec3d plateCenter = centerPos.offset(direction, 0.5);
-            BlockPos neighbour = BlockPos.ofFloored(centerPos.offset(direction, 1.0D));
+            Vec3 plateCenter = centerPos.relative(direction, 0.5);
+            BlockPos neighbour = BlockPos.containing(centerPos.relative(direction, 1.0D));
             if (!checkInteractRange(neighbour, playerFeetPos, interactRange)) {
                 continue;
             }
-            BlockState interactState = mc.world.getBlockState(neighbour);
-            if (interactState.isAir() || interactState.isLiquid() || interactState.isReplaceable()) {
+            BlockState interactState = mc.level.getBlockState(neighbour);
+            if (interactState.isAir() || interactState.liquid() || interactState.canBeReplaced()) {
                 continue;
             }
             boolean inHead = checkInHead(neighbour, playerFeetPos);
@@ -904,11 +960,11 @@ public class InteractionTasks {
             hitResult = entry.val();
             if (!checkInHead(hitResult.getBlockPos(), playerFeetPos)
                     && !enablePositionPlace
-                    && !checkPositionPlace(hitResult.getBlockPos(), hitResult.getSide(), playerFeetPos)) {
+                    && !checkPositionPlace(hitResult.getBlockPos(), hitResult.getDirection(), playerFeetPos)) {
                 continue;
             }
             boolean mayInteract = InteractUtils.isInteractOnBlockAcceptable(
-                    mc.world, mc.player, hitResult.getBlockPos(), mc.world.getBlockState(hitResult.getBlockPos()));
+                    mc.level, mc.player, hitResult.getBlockPos(), mc.level.getBlockState(hitResult.getBlockPos()));
             FlagEntry<BlockHitResult> candidate = new FlagEntry<>(mayInteract || entry.flag(), entry.val());
             if (InteractUtils.canInteractAndPlace(mc.player, candidate)) {
                 return candidate;
@@ -925,20 +981,21 @@ public class InteractionTasks {
         if (!(targetState.getBlock().asItem() instanceof BlockItem blockItem)) {
             return null;
         }
-        BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-        if (hitResult.getSide().getAxis().isHorizontal()
-                && (currentState.isAir() || currentState.isLiquid() || currentState.isReplaceable())) {
-            boolean topHalf = targetState.get(StairsBlock.HALF) == BlockHalf.TOP;
+        BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+        if (hitResult.getDirection().getAxis().isHorizontal()
+                && (currentState.isAir() || currentState.liquid() || currentState.canBeReplaced())) {
+            boolean topHalf = targetState.getValue(StairBlock.HALF) == Half.TOP;
             double hitY = placeTargetBlock.getY() + (topHalf ? 0.75 : 0.25);
-            Vec3d hitPos = hitResult.getPos();
+            Vec3 hitPos = hitResult.getLocation();
             hitResult = new BlockHitResult(
-                    new Vec3d(hitPos.x, hitY, hitPos.z),
-                    hitResult.getSide(),
+                    new Vec3(hitPos.x, hitY, hitPos.z),
+                    hitResult.getDirection(),
                     hitResult.getBlockPos(),
-                    hitResult.isInsideBlock());
+                    hitResult.isInside());
         }
         BlockState placementState = getSpecificPlacementState(placeTargetBlock, blockItem, hitResult);
-        return placementState != null && placementState.get(StairsBlock.HALF) == targetState.get(StairsBlock.HALF)
+        return placementState != null
+                        && placementState.getValue(StairBlock.HALF) == targetState.getValue(StairBlock.HALF)
                 ? hitResult
                 : null;
     }
@@ -948,23 +1005,24 @@ public class InteractionTasks {
         if (!(targetState.getBlock().asItem() instanceof BlockItem blockItem)) {
             return null;
         }
-        BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-        if (hitResult.getSide().getAxis().isHorizontal()
-                && (currentState.isAir() || currentState.isLiquid() || currentState.isReplaceable())) {
-            boolean topHalf = targetState.get(TrapdoorBlock.HALF) == BlockHalf.TOP;
+        BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+        if (hitResult.getDirection().getAxis().isHorizontal()
+                && (currentState.isAir() || currentState.liquid() || currentState.canBeReplaced())) {
+            boolean topHalf = targetState.getValue(TrapDoorBlock.HALF) == Half.TOP;
             double hitY = placeTargetBlock.getY() + (topHalf ? 0.75 : 0.25);
-            Vec3d hitPos = hitResult.getPos();
+            Vec3 hitPos = hitResult.getLocation();
             hitResult = new BlockHitResult(
-                    new Vec3d(hitPos.x, hitY, hitPos.z),
-                    hitResult.getSide(),
+                    new Vec3(hitPos.x, hitY, hitPos.z),
+                    hitResult.getDirection(),
                     hitResult.getBlockPos(),
-                    hitResult.isInsideBlock());
+                    hitResult.isInside());
         }
         BlockState placementState = getSpecificPlacementState(placeTargetBlock, blockItem, hitResult);
         return placementState != null
-                        && placementState.get(TrapdoorBlock.HALF) == targetState.get(TrapdoorBlock.HALF)
-                        && (!hitResult.getSide().getAxis().isHorizontal()
-                                || placementState.get(TrapdoorBlock.FACING) == targetState.get(TrapdoorBlock.FACING))
+                        && placementState.getValue(TrapDoorBlock.HALF) == targetState.getValue(TrapDoorBlock.HALF)
+                        && (!hitResult.getDirection().getAxis().isHorizontal()
+                                || placementState.getValue(TrapDoorBlock.FACING)
+                                        == targetState.getValue(TrapDoorBlock.FACING))
                 ? hitResult
                 : null;
     }
@@ -976,21 +1034,21 @@ public class InteractionTasks {
             return null;
         }
 
-        BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-        SlabType targetType = targetState.get(SlabBlock.TYPE);
-        Direction side = hitResult.getSide();
-        Vec3d hitPos = hitResult.getPos();
+        BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+        SlabType targetType = targetState.getValue(SlabBlock.TYPE);
+        Direction side = hitResult.getDirection();
+        Vec3 hitPos = hitResult.getLocation();
 
         if (side.getAxis().isHorizontal()) {
             double hitY;
 
             if (hitResult.getBlockPos().equals(placeTargetBlock)
-                    && currentState.isOf(targetState.getBlock())
-                    && currentState.get(SlabBlock.TYPE) != SlabType.DOUBLE) {
+                    && currentState.is(targetState.getBlock())
+                    && currentState.getValue(SlabBlock.TYPE) != SlabType.DOUBLE) {
 
                 // canReplace(): BOTTOM requires y > 0.5,
                 // TOP requires y <= 0.5.
-                SlabType currentType = currentState.get(SlabBlock.TYPE);
+                SlabType currentType = currentState.getValue(SlabBlock.TYPE);
                 hitY = placeTargetBlock.getY() + (currentType == SlabType.BOTTOM ? 0.75 : 0.25);
 
             } else {
@@ -998,22 +1056,22 @@ public class InteractionTasks {
                 hitY = placeTargetBlock.getY() + (targetType == SlabType.TOP ? 0.75 : 0.25);
             }
 
-            hitPos = new Vec3d(hitPos.x, hitY, hitPos.z);
+            hitPos = new Vec3(hitPos.x, hitY, hitPos.z);
         }
 
-        BlockHitResult adjusted = new BlockHitResult(hitPos, side, hitResult.getBlockPos(), hitResult.isInsideBlock());
+        BlockHitResult adjusted = new BlockHitResult(hitPos, side, hitResult.getBlockPos(), hitResult.isInside());
 
         BlockState placementState = getSpecificPlacementState(placeTargetBlock, blockItem, adjusted);
 
-        return placementState != null && placementState.get(SlabBlock.TYPE) == targetType ? adjusted : null;
+        return placementState != null && placementState.getValue(SlabBlock.TYPE) == targetType ? adjusted : null;
     }
 
     private static BlockState getSpecificPlacementState(
             BlockPos placeTargetBlock, BlockItem blockItem, BlockHitResult hitResult) {
-        ItemPlacementContext context =
-                new ItemPlacementContext(mc.player, Hand.MAIN_HAND, new ItemStack(blockItem), hitResult);
-        context = blockItem.getPlacementContext(context);
-        return context != null && context.getBlockPos().equals(placeTargetBlock)
+        BlockPlaceContext context =
+                new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, new ItemStack(blockItem), hitResult);
+        context = blockItem.updatePlacementContext(context);
+        return context != null && context.getClickedPos().equals(placeTargetBlock)
                 ? blockItem.getPlacementState(context)
                 : null;
     }
@@ -1026,12 +1084,12 @@ public class InteractionTasks {
             boolean enablePositionPlace) {
         Block block = targetState.getBlock();
         // Holding scaffolding makes existing scaffolding replaceable, but the item extends it instead.
-        if (mc.world.getBlockState(placeTargetBlock).isOf(block) || !mc.world.isInBuildLimit(placeTargetBlock)) {
+        if (mc.level.getBlockState(placeTargetBlock).is(block) || !mc.level.isInWorldBounds(placeTargetBlock)) {
             return null;
         }
         BlockItem item = (BlockItem) block.asItem();
         ItemStack stack = new ItemStack(item);
-        Vec3d playerPos = mc.player.getPos();
+        Vec3 playerPos = mc.player.position();
         double range = interactExtra.getBlockReachDistance();
         List<Direction> order = new ArrayList<>(6);
         order.add(preferredDirection);
@@ -1041,110 +1099,110 @@ public class InteractionTasks {
             }
         }
         // Match getPlaceSupportingResult: try every target hit before searching neighbors.
-        BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-        Vec3d centerPos = placeTargetBlock.toCenterPos();
-        if ((enableAirPlace || (!currentState.isAir() && !currentState.isLiquid() && currentState.isReplaceable()))
+        BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+        Vec3 centerPos = placeTargetBlock.getCenter();
+        if ((enableAirPlace || (!currentState.isAir() && !currentState.liquid() && currentState.canBeReplaced()))
                 && checkInteractRange(placeTargetBlock, playerPos, range)
-                && (mc.player.shouldCancelInteraction()
+                && (mc.player.isSecondaryUseActive()
                         || !InteractUtils.isInteractOnBlockAcceptable(
-                                mc.world, mc.player, placeTargetBlock, currentState, stack))) {
+                                mc.level, mc.player, placeTargetBlock, currentState, stack))) {
             for (Direction direction : order) {
                 Direction side = direction.getOpposite();
                 BlockHitResult hit = new BlockHitResult(
-                        centerPos.offset(direction, 0.5),
+                        centerPos.relative(direction, 0.5),
                         side,
                         placeTargetBlock,
                         checkInHead(placeTargetBlock, playerPos));
                 if (!enablePositionPlace && !checkPositionPlace(hit)) {
                     continue;
                 }
-                ItemPlacementContext context = new ItemPlacementContext(mc.player, Hand.MAIN_HAND, stack, hit);
-                if (!context.canReplaceExisting() || !context.canPlace()) {
+                BlockPlaceContext context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, stack, hit);
+                if (!context.replacingClickedOnBlock() || !context.canPlace()) {
                     continue;
                 }
-                ItemPlacementContext placement = item.getPlacementContext(context);
+                BlockPlaceContext placement = item.updatePlacementContext(context);
                 if (placement != null
-                        && placement.getBlockPos().equals(placeTargetBlock)
+                        && placement.getClickedPos().equals(placeTargetBlock)
                         && item.getPlacementState(placement) != null) {
                     return new FlagEntry<>(false, hit);
                 }
             }
         }
         for (Direction direction : order) {
-            BlockPos interactPos = placeTargetBlock.offset(direction);
+            BlockPos interactPos = placeTargetBlock.relative(direction);
             if (!checkInteractRange(interactPos, playerPos, range)) {
                 continue;
             }
-            BlockState interactState = mc.world.getBlockState(interactPos);
+            BlockState interactState = mc.level.getBlockState(interactPos);
             if (interactState.isAir()
-                    || interactState.isLiquid()
-                    || interactState.isReplaceable()
+                    || interactState.liquid()
+                    || interactState.canBeReplaced()
                     || interactState.getBlock() instanceof ScaffoldingBlock) {
                 continue;
             }
-            if (!mc.player.shouldCancelInteraction()
+            if (!mc.player.isSecondaryUseActive()
                     && InteractUtils.isInteractOnBlockAcceptable(
-                            mc.world, mc.player, interactPos, interactState, stack)) {
+                            mc.level, mc.player, interactPos, interactState, stack)) {
                 continue;
             }
             BlockHitResult hit = new BlockHitResult(
-                    centerPos.offset(direction, 0.5),
+                    centerPos.relative(direction, 0.5),
                     direction.getOpposite(),
                     interactPos,
                     checkInHead(interactPos, playerPos));
             if (!enablePositionPlace && !checkPositionPlace(hit)) {
                 continue;
             }
-            ItemPlacementContext context = new ItemPlacementContext(mc.player, Hand.MAIN_HAND, stack, hit);
-            if (context.canReplaceExisting()
-                    || !context.getBlockPos().equals(placeTargetBlock)
+            BlockPlaceContext context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, stack, hit);
+            if (context.replacingClickedOnBlock()
+                    || !context.getClickedPos().equals(placeTargetBlock)
                     || !context.canPlace()) {
                 continue;
             }
-            ItemPlacementContext placement = item.getPlacementContext(context);
+            BlockPlaceContext placement = item.updatePlacementContext(context);
             if (placement != null
-                    && placement.getBlockPos().equals(placeTargetBlock)
+                    && placement.getClickedPos().equals(placeTargetBlock)
                     && item.getPlacementState(placement) != null) {
                 return new FlagEntry<>(false, hit);
             }
         }
         // Expand only along the six directions, and only through continuous scaffolding.
         for (Direction direction : order) {
-            BlockPos.Mutable cursor = placeTargetBlock.mutableCopy().move(direction);
+            BlockPos.MutableBlockPos cursor = placeTargetBlock.mutable().move(direction);
             boolean reachedInteractionRange = false;
             // Horizontal extension reaches at most seven blocks; vertical extension has no such limit.
             searchChain:
-            for (int distance = 1; mc.world.isInBuildLimit(cursor); ++distance) {
+            for (int distance = 1; mc.level.isInWorldBounds(cursor); ++distance) {
                 boolean withinInteractionRange = false;
                 BlockState cursorState = null;
                 // Try the scaffold itself, then its six neighbors with their face toward the scaffold.
                 for (int hitIndex = 0; hitIndex <= order.size(); ++hitIndex) {
                     Direction neighborDirection = hitIndex == 0 ? null : order.get(hitIndex - 1);
                     BlockPos interactPos =
-                            neighborDirection == null ? cursor.toImmutable() : cursor.offset(neighborDirection);
+                            neighborDirection == null ? cursor.immutable() : cursor.relative(neighborDirection);
                     if (!checkInteractRange(interactPos, playerPos, range)) {
                         continue;
                     }
                     withinInteractionRange = true;
                     if (cursorState == null) {
-                        cursorState = mc.world.getBlockState(cursor);
-                        if (!cursorState.isOf(block)) {
+                        cursorState = mc.level.getBlockState(cursor);
+                        if (!cursorState.is(block)) {
                             break searchChain;
                         }
                     }
-                    BlockState interactState = mc.world.getBlockState(interactPos);
+                    BlockState interactState = mc.level.getBlockState(interactPos);
                     if (neighborDirection != null) {
                         // Neighbors must be real, non-replaceable supports, never another scaffold.
                         if (interactState.isAir()
-                                || interactState.isLiquid()
-                                || interactState.isReplaceable()
+                                || interactState.liquid()
+                                || interactState.canBeReplaced()
                                 || interactState.getBlock() instanceof ScaffoldingBlock) {
                             continue;
                         }
                     }
-                    if (!mc.player.shouldCancelInteraction()
+                    if (!mc.player.isSecondaryUseActive()
                             && InteractUtils.isInteractOnBlockAcceptable(
-                                    mc.world, mc.player, interactPos, interactState, stack)) {
+                                    mc.level, mc.player, interactPos, interactState, stack)) {
                         continue;
                     }
                     boolean inside = checkInHead(interactPos, playerPos);
@@ -1153,36 +1211,36 @@ public class InteractionTasks {
                             : neighborDirection.getOpposite();
                     if (neighborDirection == null) {
                         Direction extension = direction.getOpposite();
-                        if (mc.player.shouldCancelInteraction()) {
+                        if (mc.player.isSecondaryUseActive()) {
                             side = inside ? extension.getOpposite() : extension;
                         } else if (extension == Direction.UP) {
                             // Any face except UP extends upward; choose one facing the player's eyes.
-                            Vec3d view = mc.player.getEyePos().subtract(interactPos.toCenterPos());
-                            side = Direction.getFacing(view.x, Math.min(0.0, view.y), view.z);
-                        } else if (extension == mc.player.getHorizontalFacing()) {
+                            Vec3 view = mc.player.getEyePosition().subtract(interactPos.getCenter());
+                            side = Direction.getApproximateNearest(view.x, Math.min(0.0, view.y), view.z);
+                        } else if (extension == mc.player.getDirection()) {
                             side = Direction.UP;
                         } else {
                             continue;
                         }
                     }
                     BlockHitResult hit =
-                            new BlockHitResult(interactPos.toCenterPos().offset(side, 0.5), side, interactPos, inside);
+                            new BlockHitResult(interactPos.getCenter().relative(side, 0.5), side, interactPos, inside);
                     if (!enablePositionPlace && !checkPositionPlace(hit)) {
                         continue;
                     }
-                    ItemPlacementContext context = new ItemPlacementContext(mc.player, Hand.MAIN_HAND, stack, hit);
+                    BlockPlaceContext context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, stack, hit);
                     // Self hits replace the clicked block; neighbor hits must offset into the scaffold.
-                    if (context.canReplaceExisting() != (neighborDirection == null)) {
+                    if (context.replacingClickedOnBlock() != (neighborDirection == null)) {
                         continue;
                     }
                     // Neighbor hits must resolve to the same scaffold before the item extends it.
-                    if (!context.getBlockPos().equals(cursor) || !context.canPlace()) {
+                    if (!context.getClickedPos().equals(cursor) || !context.canPlace()) {
                         continue;
                     }
                     // Use the current sneak state; never request sneaking to change the direction.
-                    ItemPlacementContext placement = item.getPlacementContext(context);
+                    BlockPlaceContext placement = item.updatePlacementContext(context);
                     if (placement == null
-                            || !placement.getBlockPos().equals(placeTargetBlock)
+                            || !placement.getClickedPos().equals(placeTargetBlock)
                             || item.getPlacementState(placement) == null) {
                         continue;
                     }
@@ -1193,11 +1251,11 @@ public class InteractionTasks {
                     break;
                 }
                 reachedInteractionRange |= withinInteractionRange;
-                if (direction.getAxis().isHorizontal() && distance >= ScaffoldingBlock.MAX_DISTANCE) {
+                if (direction.getAxis().isHorizontal() && distance >= ScaffoldingBlock.STABILITY_MAX_DISTANCE) {
                     break;
                 }
                 // Before entering range, the chain must still be continuous.
-                if (cursorState == null && !mc.world.getBlockState(cursor).isOf(block)) {
+                if (cursorState == null && !mc.level.getBlockState(cursor).is(block)) {
                     break;
                 }
                 cursor.move(direction);
@@ -1211,52 +1269,55 @@ public class InteractionTasks {
         Block block = targetState.getBlock();
         Direction targetSide;
         if (block instanceof LeverBlock) {
-            BlockFace face = targetState.get(WallMountedBlock.FACE);
-            if (face == BlockFace.WALL) {
-                targetSide = targetState.get(WallMountedBlock.FACING);
-            } else if (face == BlockFace.FLOOR) {
+            AttachFace face = targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE);
+            if (face == AttachFace.WALL) {
+                targetSide = targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING);
+            } else if (face == AttachFace.FLOOR) {
                 targetSide = Direction.UP;
             } else {
                 targetSide = Direction.DOWN;
             }
-        } else if (targetState.contains(HorizontalFacingBlock.FACING)) {
-            targetSide = targetState.get(HorizontalFacingBlock.FACING);
+        } else if (targetState.hasProperty(HorizontalDirectionalBlock.FACING)) {
+            targetSide = targetState.getValue(HorizontalDirectionalBlock.FACING);
         } else {
             targetSide = Direction.UP;
         }
-        if (!targetState.canPlaceAt(mc.world, placeTargetBlock)) {
+        if (!targetState.canSurvive(mc.level, placeTargetBlock)) {
             return hit -> false;
         }
-        BlockState standingTorchState =
-                block instanceof AbstractTorchBlock && block.asItem() instanceof BlockItem torchItem
-                        ? torchItem.getBlock().getDefaultState()
-                        : null;
+        BlockState standingTorchState = block instanceof BaseTorchBlock && block.asItem() instanceof BlockItem torchItem
+                ? torchItem.getBlock().defaultBlockState()
+                : null;
         for (Direction side : Direction.values()) {
             if (side == targetSide) {
                 continue;
             }
             boolean canPlace;
             if (block instanceof LeverBlock) {
-                BlockState placementState = block.getDefaultState();
+                BlockState placementState = block.defaultBlockState();
                 if (side.getAxis() == Direction.Axis.Y) {
                     placementState = placementState
-                            .with(WallMountedBlock.FACE, side == Direction.UP ? BlockFace.FLOOR : BlockFace.CEILING)
-                            .with(WallMountedBlock.FACING, targetState.get(WallMountedBlock.FACING));
+                            .setValue(
+                                    FaceAttachedHorizontalDirectionalBlock.FACE,
+                                    side == Direction.UP ? AttachFace.FLOOR : AttachFace.CEILING)
+                            .setValue(
+                                    FaceAttachedHorizontalDirectionalBlock.FACING,
+                                    targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING));
                 } else {
                     placementState = placementState
-                            .with(WallMountedBlock.FACE, BlockFace.WALL)
-                            .with(WallMountedBlock.FACING, side);
+                            .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
+                            .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, side);
                 }
-                canPlace = placementState.canPlaceAt(mc.world, placeTargetBlock);
+                canPlace = placementState.canSurvive(mc.level, placeTargetBlock);
             } else if (side == Direction.UP) {
-                canPlace = standingTorchState != null && standingTorchState.canPlaceAt(mc.world, placeTargetBlock);
+                canPlace = standingTorchState != null && standingTorchState.canSurvive(mc.level, placeTargetBlock);
             } else if (side.getAxis().isHorizontal()) {
-                canPlace = WallTorchBlock.canPlaceAt(mc.world, placeTargetBlock, side);
+                canPlace = WallTorchBlock.canSurvive(mc.level, placeTargetBlock, side);
             } else {
                 canPlace = false;
             }
             if (canPlace) {
-                return hit -> !hit.getBlockPos().equals(placeTargetBlock) && hit.getSide() == targetSide;
+                return hit -> !hit.getBlockPos().equals(placeTargetBlock) && hit.getDirection() == targetSide;
             }
         }
         return hit -> true;
@@ -1265,111 +1326,117 @@ public class InteractionTasks {
     private static boolean matchesDirectionalPlacement(
             BlockPos placeTargetBlock, BlockState targetState, BlockHitResult hitResult) {
         Block block = targetState.getBlock();
-        ItemPlacementContext context =
-                new ItemPlacementContext(mc.player, Hand.MAIN_HAND, new ItemStack(block.asItem()), hitResult);
+        BlockPlaceContext context =
+                new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, new ItemStack(block.asItem()), hitResult);
         if (hitResult.getBlockPos().equals(placeTargetBlock)) {
             if (block instanceof WallHangingSignBlock sign
-                    && (hitResult.getSide().getAxis()
+                    && (hitResult.getDirection().getAxis()
                                     == targetState
-                                            .get(WallHangingSignBlock.FACING)
+                                            .getValue(WallHangingSignBlock.FACING)
                                             .getAxis()
-                            || !sign.canAttachAt(targetState, mc.world, placeTargetBlock))) {
+                            || !sign.canPlace(targetState, mc.level, placeTargetBlock))) {
                 return false;
             }
-            return context.canReplaceExisting() && targetState.canPlaceAt(mc.world, placeTargetBlock);
+            return context.replacingClickedOnBlock() && targetState.canSurvive(mc.level, placeTargetBlock);
         }
-        if (!context.getBlockPos().equals(placeTargetBlock) || !context.canPlace()) {
+        if (!context.getClickedPos().equals(placeTargetBlock) || !context.canPlace()) {
             return false;
         }
-        Direction side = hitResult.getSide();
+        Direction side = hitResult.getDirection();
         Direction direction = side.getOpposite();
-        BlockState placementState = block.getDefaultState();
-        if (block instanceof WallMountedBlock) {
+        BlockState placementState = block.defaultBlockState();
+        if (block instanceof FaceAttachedHorizontalDirectionalBlock) {
             if (direction.getAxis() == Direction.Axis.Y) {
                 // BlockRotate supplies the target horizontal facing for floor/ceiling placement.
                 placementState = placementState
-                        .with(WallMountedBlock.FACE, direction == Direction.UP ? BlockFace.CEILING : BlockFace.FLOOR)
-                        .with(WallMountedBlock.FACING, targetState.get(WallMountedBlock.FACING));
+                        .setValue(
+                                FaceAttachedHorizontalDirectionalBlock.FACE,
+                                direction == Direction.UP ? AttachFace.CEILING : AttachFace.FLOOR)
+                        .setValue(
+                                FaceAttachedHorizontalDirectionalBlock.FACING,
+                                targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING));
             } else {
                 placementState = placementState
-                        .with(WallMountedBlock.FACE, BlockFace.WALL)
-                        .with(WallMountedBlock.FACING, direction.getOpposite());
+                        .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.WALL)
+                        .setValue(FaceAttachedHorizontalDirectionalBlock.FACING, direction.getOpposite());
             }
-            return placementState.get(WallMountedBlock.FACE) == targetState.get(WallMountedBlock.FACE)
-                    && placementState.get(WallMountedBlock.FACING) == targetState.get(WallMountedBlock.FACING)
-                    && placementState.canPlaceAt(mc.world, placeTargetBlock);
+            return placementState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE)
+                            == targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE)
+                    && placementState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING)
+                            == targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING)
+                    && placementState.canSurvive(mc.level, placeTargetBlock);
         }
         if (block instanceof LanternBlock) {
             if (direction.getAxis() != Direction.Axis.Y) {
                 return false;
             }
-            placementState = placementState.with(LanternBlock.HANGING, direction == Direction.UP);
-            return placementState.get(LanternBlock.HANGING).equals(targetState.get(LanternBlock.HANGING))
-                    && placementState.canPlaceAt(mc.world, placeTargetBlock);
+            placementState = placementState.setValue(LanternBlock.HANGING, direction == Direction.UP);
+            return placementState.getValue(LanternBlock.HANGING).equals(targetState.getValue(LanternBlock.HANGING))
+                    && placementState.canSurvive(mc.level, placeTargetBlock);
         }
         if (block instanceof VineBlock) {
             if (direction == Direction.DOWN) {
                 return false;
             }
-            var property = VineBlock.FACING_PROPERTIES.get(direction);
-            BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-            if (!targetState.get(property) || (currentState.isOf(block) && currentState.get(property))) {
+            var property = VineBlock.PROPERTY_BY_DIRECTION.get(direction);
+            BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+            if (!targetState.getValue(property) || (currentState.is(block) && currentState.getValue(property))) {
                 return false;
             }
-            if (VineBlock.shouldConnectTo(mc.world, placeTargetBlock.offset(direction), direction)) {
+            if (VineBlock.isAcceptableNeighbour(mc.level, placeTargetBlock.relative(direction), direction)) {
                 return true;
             }
             if (direction.getAxis() == Direction.Axis.Y) {
                 return false;
             }
-            BlockState aboveState = mc.world.getBlockState(placeTargetBlock.up());
-            return aboveState.isOf(block) && aboveState.get(property);
+            BlockState aboveState = mc.level.getBlockState(placeTargetBlock.above());
+            return aboveState.is(block) && aboveState.getValue(property);
         }
         if (block instanceof MultifaceBlock multiface) {
-            var property = ConnectingBlock.FACING_PROPERTIES.get(direction);
-            BlockState currentState = mc.world.getBlockState(placeTargetBlock);
-            return targetState.contains(property)
-                    && targetState.get(property)
-                    && !(currentState.isOf(block) && currentState.get(property))
-                    && multiface.withDirection(currentState, mc.world, placeTargetBlock, direction) != null;
+            var property = PipeBlock.PROPERTY_BY_DIRECTION.get(direction);
+            BlockState currentState = mc.level.getBlockState(placeTargetBlock);
+            return targetState.hasProperty(property)
+                    && targetState.getValue(property)
+                    && !(currentState.is(block) && currentState.getValue(property))
+                    && multiface.getStateForPlacement(currentState, mc.level, placeTargetBlock, direction) != null;
         }
         if (block instanceof WallHangingSignBlock hangingSign) {
             // Its sign plane must be perpendicular to the clicked face's axis.
-            Direction facing = targetState.get(WallHangingSignBlock.FACING);
+            Direction facing = targetState.getValue(WallHangingSignBlock.FACING);
             return side.getAxis().isHorizontal()
                     && facing.getAxis() != side.getAxis()
-                    && hangingSign.canAttachTo(mc.world, targetState, hitResult.getBlockPos(), side);
+                    && hangingSign.canAttachTo(mc.level, targetState, hitResult.getBlockPos(), side);
         }
         if (!direction.getAxis().isHorizontal()) {
             return false;
         }
         Direction facing = block instanceof CocoaBlock ? direction : direction.getOpposite();
-        if (facing != targetState.get(HorizontalFacingBlock.FACING)) {
+        if (facing != targetState.getValue(HorizontalDirectionalBlock.FACING)) {
             return false;
         }
-        placementState = placementState.with(HorizontalFacingBlock.FACING, facing);
+        placementState = placementState.setValue(HorizontalDirectionalBlock.FACING, facing);
         if (block instanceof WallSkullBlock) {
-            return !mc.world.getBlockState(placeTargetBlock.offset(direction)).canReplace(context);
+            return !mc.level.getBlockState(placeTargetBlock.relative(direction)).canBeReplaced(context);
         }
-        if (block instanceof LadderBlock && !context.canReplaceExisting()) {
-            BlockState supportState = mc.world.getBlockState(placeTargetBlock.offset(direction));
-            if (supportState.isOf(block) && supportState.get(LadderBlock.FACING) == side) {
+        if (block instanceof LadderBlock && !context.replacingClickedOnBlock()) {
+            BlockState supportState = mc.level.getBlockState(placeTargetBlock.relative(direction));
+            if (supportState.is(block) && supportState.getValue(LadderBlock.FACING) == side) {
                 return false;
             }
         }
-        return placementState.canPlaceAt(mc.world, placeTargetBlock);
+        return placementState.canSurvive(mc.level, placeTargetBlock);
     }
 
-    private static Vec3d getDirectReplacingHitPos(
+    private static Vec3 getDirectReplacingHitPos(
             BlockPos placeTargetBlock, BlockState currentState, BlockState targetState, Direction side) {
-        Vec3d hitPos = placeTargetBlock.toCenterPos().offset(side, 0.5D);
+        Vec3 hitPos = placeTargetBlock.getCenter().relative(side, 0.5D);
         if (!(currentState.getBlock() instanceof SlabBlock)
-                || !currentState.isOf(targetState.getBlock())
+                || !currentState.is(targetState.getBlock())
                 || !side.getAxis().isHorizontal()) {
             return hitPos;
         }
 
-        SlabType currentType = currentState.get(SlabBlock.TYPE);
+        SlabType currentType = currentState.getValue(SlabBlock.TYPE);
         if (currentType == SlabType.BOTTOM) {
             return hitPos.add(0.0D, 0.25D, 0.0D);
         }
@@ -1380,19 +1447,19 @@ public class InteractionTasks {
     }
 
     // here we use real eyePos because this idiot water-place is calculated by server
-    public static FlagEntry<Vec2f> createLiquidPlacementRaycast(Vec3d eyePos, BlockPos pos, BlockState targetState) {
-        if (mc.world == null || mc.player == null) {
+    public static FlagEntry<Vec2> createLiquidPlacementRaycast(Vec3 eyePos, BlockPos pos, BlockState targetState) {
+        if (mc.level == null || mc.player == null) {
             return null;
         }
 
-        boolean isLiquidState = targetState.isLiquid()
-                && (targetState.getFluidState().isIn(FluidTags.WATER)
-                        || targetState.getFluidState().isIn(FluidTags.LAVA));
+        boolean isLiquidState = targetState.liquid()
+                && (targetState.getFluidState().is(FluidTags.WATER)
+                        || targetState.getFluidState().is(FluidTags.LAVA));
         boolean isWaterloggedState =
-                !targetState.isLiquid() && targetState.getFluidState().isIn(FluidTags.WATER);
+                !targetState.liquid() && targetState.getFluidState().is(FluidTags.WATER);
         double interactionRange = AttributeUtils.getPlayerBlockInteractionRange(mc.player);
 
-        Direction preferredDirection = mc.player.getFacing().getOpposite();
+        Direction preferredDirection = mc.player.getNearestViewDirection().getOpposite();
         List<Direction> directions = new ArrayList<>();
         directions.add(preferredDirection);
         for (Direction direction : new Direction[] {
@@ -1402,7 +1469,7 @@ public class InteractionTasks {
                 directions.add(direction);
             }
         }
-        FlagEntry<Vec2f> result = null;
+        FlagEntry<Vec2> result = null;
         for (Direction direction : directions) {
             // definitely can not interact from
 
@@ -1414,50 +1481,50 @@ public class InteractionTasks {
                 interactPos = pos;
                 hitSide = direction;
                 sneakFlag = false;
-                hitState = mc.world.getBlockState(interactPos);
+                hitState = mc.level.getBlockState(interactPos);
             } else if (isLiquidState) {
-                interactPos = pos.offset(direction.getOpposite());
+                interactPos = pos.relative(direction.getOpposite());
                 hitSide = direction;
-                hitState = mc.world.getBlockState(interactPos);
-                sneakFlag = hitState.getBlock() instanceof FluidFillable fillable
-                        && fillable.canFillWithFluid(
+                hitState = mc.level.getBlockState(interactPos);
+                sneakFlag = hitState.getBlock() instanceof LiquidBlockContainer fillable
+                        && fillable.canPlaceLiquid(
                                 mc.player,
-                                mc.world,
+                                mc.level,
                                 interactPos,
                                 hitState,
-                                targetState.getFluidState().getFluid());
+                                targetState.getFluidState().getType());
             } else {
                 continue;
             }
-            Vec3d facingDirection = interactPos.toCenterPos().subtract(eyePos);
+            Vec3 facingDirection = interactPos.getCenter().subtract(eyePos);
 
-            if (new Vec3d(direction.getVector()).dotProduct(facingDirection) > 0) {
+            if (new Vec3(direction.getUnitVec3i()).dot(facingDirection) > 0) {
                 continue;
             }
-            if (hitState.isAir() || hitState.isLiquid()) {
+            if (hitState.isAir() || hitState.liquid()) {
                 continue;
             }
 
-            for (Vec3d hitPoint : createLiquidPlacementFacePoints(interactPos, hitState, hitSide)) {
-                Vec3d look = hitPoint.subtract(eyePos);
-                if (look.lengthSquared() < 1.0E-12 || look.lengthSquared() > interactionRange * interactionRange) {
+            for (Vec3 hitPoint : createLiquidPlacementFacePoints(interactPos, hitState, hitSide)) {
+                Vec3 look = hitPoint.subtract(eyePos);
+                if (look.lengthSqr() < 1.0E-12 || look.lengthSqr() > interactionRange * interactionRange) {
                     continue;
                 }
 
-                Vec2f rotation = EntityUtils.rotationToPitchYaw(look.normalize());
-                Vec3d rotationVec = EntityUtils.pitchYawToRotation(rotation.x, rotation.y);
-                BlockHitResult raycastResult = mc.world.raycast(new RaycastContext(
+                Vec2 rotation = EntityUtils.rotationToPitchYaw(look.normalize());
+                Vec3 rotationVec = EntityUtils.pitchYawToRotation(rotation.x, rotation.y);
+                BlockHitResult raycastResult = mc.level.clip(new ClipContext(
                         eyePos,
-                        eyePos.add(rotationVec.multiply(interactionRange)),
-                        RaycastContext.ShapeType.OUTLINE,
-                        RaycastContext.FluidHandling.NONE,
+                        eyePos.add(rotationVec.scale(interactionRange)),
+                        net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                        ClipContext.Fluid.NONE,
                         mc.player));
                 if (raycastResult.getType() != HitResult.Type.BLOCK) {
                     continue;
                 }
-                if (raycastResult.getBlockPos().equals(interactPos) && raycastResult.getSide() == hitSide) {
+                if (raycastResult.getBlockPos().equals(interactPos) && raycastResult.getDirection() == hitSide) {
                     var re = new FlagEntry<>(sneakFlag, rotation);
-                    if (re.flag() == mc.player.isSneaking()) {
+                    if (re.flag() == mc.player.isShiftKeyDown()) {
                         return re;
                     } else if (result == null) {
                         result = re;
@@ -1468,11 +1535,11 @@ public class InteractionTasks {
         return result;
     }
 
-    private static List<Vec3d> createLiquidPlacementFacePoints(BlockPos pos, BlockState state, Direction side) {
-        List<Vec3d> points = new ArrayList<>();
-        for (Box localBox : state.getOutlineShape(mc.world, pos).getBoundingBoxes()) {
-            Box box = localBox.offset(pos).expand(-1.0E-7, -1.0E-7, -1.0E-7);
-            if (box.getLengthX() <= 0 || box.getLengthY() <= 0 || box.getLengthZ() <= 0) {
+    private static List<Vec3> createLiquidPlacementFacePoints(BlockPos pos, BlockState state, Direction side) {
+        List<Vec3> points = new ArrayList<>();
+        for (AABB localBox : state.getShape(mc.level, pos).toAabbs()) {
+            AABB box = localBox.move(pos).inflate(-1.0E-7, -1.0E-7, -1.0E-7);
+            if (box.getXsize() <= 0 || box.getYsize() <= 0 || box.getZsize() <= 0) {
                 continue;
             }
             addLiquidPlacementFacePoints(points, box, side);
@@ -1480,7 +1547,7 @@ public class InteractionTasks {
         return points;
     }
 
-    private static void addLiquidPlacementFacePoints(List<Vec3d> points, Box box, Direction side) {
+    private static void addLiquidPlacementFacePoints(List<Vec3> points, AABB box, Direction side) {
         double minX = box.minX;
         double midX = (box.minX + box.maxX) * 0.5D;
         double maxX = box.maxX;
@@ -1508,7 +1575,7 @@ public class InteractionTasks {
     }
 
     private static void addLiquidPlacementGrid(
-            List<Vec3d> points,
+            List<Vec3> points,
             double fixed,
             double minA,
             double midA,
@@ -1519,40 +1586,40 @@ public class InteractionTasks {
             Direction.Axis axis,
             boolean horizontalPlane) {
         if (horizontalPlane) {
-            points.add(new Vec3d(midA, fixed, midB));
-            points.add(new Vec3d(minA, fixed, midB));
-            points.add(new Vec3d(maxA, fixed, midB));
-            points.add(new Vec3d(midA, fixed, minB));
-            points.add(new Vec3d(midA, fixed, maxB));
-            points.add(new Vec3d(minA, fixed, minB));
-            points.add(new Vec3d(minA, fixed, maxB));
-            points.add(new Vec3d(maxA, fixed, minB));
-            points.add(new Vec3d(maxA, fixed, maxB));
+            points.add(new Vec3(midA, fixed, midB));
+            points.add(new Vec3(minA, fixed, midB));
+            points.add(new Vec3(maxA, fixed, midB));
+            points.add(new Vec3(midA, fixed, minB));
+            points.add(new Vec3(midA, fixed, maxB));
+            points.add(new Vec3(minA, fixed, minB));
+            points.add(new Vec3(minA, fixed, maxB));
+            points.add(new Vec3(maxA, fixed, minB));
+            points.add(new Vec3(maxA, fixed, maxB));
             return;
         }
 
         switch (axis) {
             case X -> {
-                points.add(new Vec3d(fixed, midA, midB));
-                points.add(new Vec3d(fixed, minA, midB));
-                points.add(new Vec3d(fixed, maxA, midB));
-                points.add(new Vec3d(fixed, midA, minB));
-                points.add(new Vec3d(fixed, midA, maxB));
-                points.add(new Vec3d(fixed, minA, minB));
-                points.add(new Vec3d(fixed, minA, maxB));
-                points.add(new Vec3d(fixed, maxA, minB));
-                points.add(new Vec3d(fixed, maxA, maxB));
+                points.add(new Vec3(fixed, midA, midB));
+                points.add(new Vec3(fixed, minA, midB));
+                points.add(new Vec3(fixed, maxA, midB));
+                points.add(new Vec3(fixed, midA, minB));
+                points.add(new Vec3(fixed, midA, maxB));
+                points.add(new Vec3(fixed, minA, minB));
+                points.add(new Vec3(fixed, minA, maxB));
+                points.add(new Vec3(fixed, maxA, minB));
+                points.add(new Vec3(fixed, maxA, maxB));
             }
             case Z -> {
-                points.add(new Vec3d(midA, midB, fixed));
-                points.add(new Vec3d(minA, midB, fixed));
-                points.add(new Vec3d(maxA, midB, fixed));
-                points.add(new Vec3d(midA, minB, fixed));
-                points.add(new Vec3d(midA, maxB, fixed));
-                points.add(new Vec3d(minA, minB, fixed));
-                points.add(new Vec3d(minA, maxB, fixed));
-                points.add(new Vec3d(maxA, minB, fixed));
-                points.add(new Vec3d(maxA, maxB, fixed));
+                points.add(new Vec3(midA, midB, fixed));
+                points.add(new Vec3(minA, midB, fixed));
+                points.add(new Vec3(maxA, midB, fixed));
+                points.add(new Vec3(midA, minB, fixed));
+                points.add(new Vec3(midA, maxB, fixed));
+                points.add(new Vec3(minA, minB, fixed));
+                points.add(new Vec3(minA, maxB, fixed));
+                points.add(new Vec3(maxA, minB, fixed));
+                points.add(new Vec3(maxA, maxB, fixed));
             }
             default -> {}
         }
@@ -1561,9 +1628,9 @@ public class InteractionTasks {
     private static Entity lastInteractEntity = null;
     private static int lastInteractTimestamp = -1;
 
-    private static void listenInteractEntityPacket(PlayerInteractEntityC2SPacket packet) {
-        if (((Enum) packet.type.getType()).name().equals("INTERACT")) {
-            lastInteractEntity = mc.world.getEntityById(packet.entityId);
+    private static void listenInteractEntityPacket(ServerboundInteractPacket packet) {
+        if (((Enum) packet.action.getType()).name().equals("INTERACT")) {
+            lastInteractEntity = mc.level.getEntity(packet.entityId);
             lastInteractTimestamp = Tasks.getTick();
         }
     }
@@ -1576,7 +1643,7 @@ public class InteractionTasks {
                 .filter(s -> {
                     var lastInteact = s.hitResult();
                     return targetBlock.test(
-                            mc.world.getBlockState(lastInteact.getBlockPos()).getBlock());
+                            mc.level.getBlockState(lastInteact.getBlockPos()).getBlock());
                 })
                 .toList();
         Optional<UseItemOnBlock> lastInteract =
@@ -1687,6 +1754,6 @@ public class InteractionTasks {
         moduleManager.registerFactories(InteractionTasks::initModules);
         HackModules.registerModuleGroup(moduleManager);
         Listener.registerSinglePacketListener(
-                PlayerInteractEntityC2SPacket.class, InteractionTasks::listenInteractEntityPacket);
+                ServerboundInteractPacket.class, InteractionTasks::listenInteractEntityPacket);
     }
 }

@@ -6,29 +6,29 @@ import me.matl114.gui.basic.TextAlign;
 import me.matl114.gui.basic.TextProvider;
 import me.matl114.plugins.MainPlugin;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.CommonColors;
 
 public class LabelElement extends AbstractElement {
     private final RawTextElement textElement;
 
-    protected static final Identifier BACKGROUND_RESOURCE =
+    protected static final ResourceLocation BACKGROUND_RESOURCE =
             MainPlugin.identifier("textures/custom/recipecontainer.png");
 
-    public static LabelElement instance(Text text) {
-        return new LabelElement(text, Colors.WHITE);
+    public static LabelElement instance(Component text) {
+        return new LabelElement(text, CommonColors.WHITE);
     }
 
     public LabelElement(int color) {
-        this(Text.empty(), color);
+        this(Component.empty(), color);
     }
 
-    public LabelElement(Text text, int color) {
+    public LabelElement(Component text, int color) {
         this(text, color, TextAlign.MIDDLE);
     }
 
-    public LabelElement(Text text, int color, TextAlign alignment) {
+    public LabelElement(Component text, int color, TextAlign alignment) {
         this(TextProvider.of(text, alignment), color);
     }
 
@@ -58,7 +58,7 @@ public class LabelElement extends AbstractElement {
             float delta,
             float alpha,
             boolean shouldHighlight) {
-        Text text = textElement.getText(element);
+        Component text = textElement.getText(element);
         if (text != null) {
             context.drawTexturedQuad(
                     BACKGROUND_RESOURCE,

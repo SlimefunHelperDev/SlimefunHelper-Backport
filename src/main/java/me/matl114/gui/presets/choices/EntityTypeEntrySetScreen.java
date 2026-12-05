@@ -22,12 +22,12 @@ import me.matl114.gui.basic.TooltipHandler;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.gui.presets.single.RegistryDisplays;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.CommonColors;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import oshi.util.tuples.Triplet;
 
 /** Editor for an entity set grouped by the entity types' spawn groups. */
@@ -36,9 +36,9 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
     private static final int ROW_HEIGHT = 20;
     private static final int HEADER_HEIGHT = 12;
 
-    private final Consumer<Triplet<Set<SpawnGroup>, Set<EntityType<?>>, Set<EntityType<?>>>> callback;
+    private final Consumer<Triplet<Set<MobCategory>, Set<EntityType<?>>, Set<EntityType<?>>>> callback;
     private final ElementFactory factory;
-    private final Set<SpawnGroup> groups;
+    private final Set<MobCategory> groups;
     private final Set<EntityType<?>> additional;
     private final Set<EntityType<?>> excluded;
     private final ValueAccessor<String> filterInput = ValueAccessor.holder("");
@@ -48,10 +48,10 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
     private ScrollableListWidget sectionViewport;
 
     public EntityTypeEntrySetScreen(
-            Triplet<Set<SpawnGroup>, Set<EntityType<?>>, Set<EntityType<?>>> initial,
-            Consumer<Triplet<Set<SpawnGroup>, Set<EntityType<?>>, Set<EntityType<?>>>> callback,
+            Triplet<Set<MobCategory>, Set<EntityType<?>>, Set<EntityType<?>>> initial,
+            Consumer<Triplet<Set<MobCategory>, Set<EntityType<?>>, Set<EntityType<?>>>> callback,
             ElementFactory factory) {
-        super(Text.literal("Entity type set"));
+        super(Component.literal("Entity type set"));
         this.callback = callback;
         this.factory = factory;
         this.groups = new LinkedHashSet<>(initial.getA());
@@ -69,7 +69,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
         if (callback != null) {
             callback.accept(new Triplet<>(groups, additional, excluded));
         }
-        close();
+        onClose();
     }
 
     @Override
@@ -77,9 +77,9 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
         super.refreshWidgets();
 
         sectionList = new DynamicListWidget(0, 0, WIDTH);
-        for (SpawnGroup group : SpawnGroup.values()) {
-            List<EntityType<?>> entityTypes = Registries.ENTITY_TYPE.stream()
-                    .filter(entityType -> entityType.getSpawnGroup() == group)
+        for (MobCategory group : MobCategory.values()) {
+            List<EntityType<?>> entityTypes = BuiltInRegistries.ENTITY_TYPE.stream()
+                    .filter(entityType -> entityType.getCategory() == group)
                     .toList();
             if (!entityTypes.isEmpty()) {
                 addGroupSection(group, entityTypes);
@@ -103,7 +103,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
                 .addTo(this);
     }
 
-    private void addGroupSection(SpawnGroup group, List<EntityType<?>> entityTypes) {
+    private void addGroupSection(MobCategory group, List<EntityType<?>> entityTypes) {
         DynamicListWidget entityList = new DynamicListWidget(0, 0, WIDTH);
         for (EntityType<?> entityType : entityTypes) {
             DrawableWidget row = createEntityRow(group, entityType);
@@ -111,7 +111,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
         }
         SubScreenWidget headerSub = new SubScreenWidget(0, 0, WIDTH - HEADER_HEIGHT, HEADER_HEIGHT);
         factory.createLabel(
-                        () -> Text.literal(group.getName()),
+                        () -> Component.literal(group.getName()),
                         List::of,
                         HEADER_HEIGHT + 2,
                         0,
@@ -133,37 +133,37 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
                 HEADER_HEIGHT);
     }
 
-    private DrawableWidget createGroupButton(SpawnGroup group) {
+    private DrawableWidget createGroupButton(MobCategory group) {
         return ExecutableWidget.instance(1, 0, HEADER_HEIGHT, HEADER_HEIGHT)
                 .setElementHandler(factory.createButton(
-                        TextProvider.of(Text.empty()),
+                        TextProvider.of(Component.empty()),
                         TooltipHandler.of(List.of()),
                         ButtonAction.run(() -> toggleGroup(group)),
                         () -> groups.contains(group),
                         () -> groups.contains(group)));
     }
 
-    private void toggleGroup(SpawnGroup group) {
+    private void toggleGroup(MobCategory group) {
         if (!groups.add(group)) {
             groups.remove(group);
         }
     }
 
-    private DrawableWidget createEntityRow(SpawnGroup group, EntityType<?> entityType) {
+    private DrawableWidget createEntityRow(MobCategory group, EntityType<?> entityType) {
         int buttonSize = Math.min(11, Math.max(1, ROW_HEIGHT - 2));
         int contentX = buttonSize + 2;
-        Identifier identifier = Registries.ENTITY_TYPE.getId(entityType);
+        ResourceLocation identifier = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
         RenderHandler render = RegistryDisplays.of(
-                Registries.ENTITY_TYPE, entityType, RegistryDisplays.getDisplay(entityType), identifier);
+                BuiltInRegistries.ENTITY_TYPE, entityType, RegistryDisplays.getDisplay(entityType), identifier);
         render = render.combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
             if (isEntitySelected(group, entityType)) {
-                RenderHandler.drawHighLightBox(context, -contentX, 0, WIDTH, ROW_HEIGHT, Colors.WHITE);
+                RenderHandler.drawHighLightBox(context, -contentX, 0, WIDTH, ROW_HEIGHT, CommonColors.WHITE);
             }
         });
         DrawableWidget selectionButton = ExecutableWidget.instance(
                         1, (ROW_HEIGHT - buttonSize) / 2, buttonSize, buttonSize)
                 .setElementHandler(factory.createButton(
-                        TextProvider.of(Text.empty()),
+                        TextProvider.of(Component.empty()),
                         TooltipHandler.of(List.of()),
                         ButtonAction.run(() -> toggleEntity(group, entityType)),
                         () -> isEntitySelected(group, entityType),
@@ -182,7 +182,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
                 .addDrawableChild(entry);
     }
 
-    private void toggleEntity(SpawnGroup group, EntityType<?> entityType) {
+    private void toggleEntity(MobCategory group, EntityType<?> entityType) {
         if (isEntitySelected(group, entityType)) {
             additional.remove(entityType);
             if (groups.contains(group)) {
@@ -200,7 +200,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
         }
     }
 
-    private boolean isEntitySelected(SpawnGroup group, EntityType<?> entityType) {
+    private boolean isEntitySelected(MobCategory group, EntityType<?> entityType) {
         return (groups.contains(group) || additional.contains(entityType)) && !excluded.contains(entityType);
     }
 
@@ -213,7 +213,7 @@ public class EntityTypeEntrySetScreen extends ConfirmingBigScreen {
         if (filter == null || filter.isEmpty()) {
             return true;
         }
-        Identifier identifier = Registries.ENTITY_TYPE.getId(entityType);
+        ResourceLocation identifier = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
         String id = identifier == null ? entityType.toString() : identifier.toString();
         String path = identifier == null ? id : identifier.getPath();
         String display = RegistryDisplays.getDisplay(entityType).getString();

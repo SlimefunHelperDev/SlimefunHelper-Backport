@@ -25,9 +25,9 @@ import me.matl114.utils.config.BaseAttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.config.kv.ListAttrKeyValue;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 public class WidgetUtils {
@@ -82,7 +82,7 @@ public class WidgetUtils {
         return widget instanceof InputElement input && input.isPreparingInput();
     }
 
-    public static boolean isInputing(Element focused) {
+    public static boolean isInputing(GuiEventListener focused) {
         if (focused == null) return false;
         if (focused instanceof TextFieldAccess) {
             return true;
@@ -150,9 +150,10 @@ public class WidgetUtils {
         int arrowOffsetY = (arrowHeight - arrowSize) / 2;
         headerSubScreen.addDrawableChild(ExecutableWidget.instance(arrowX, arrowY, arrowWidth, arrowHeight)
                 .setRenderHandler(new AbstractElement()
-                        .combineRender(factory.createLabel(TextProvider.of(Text.empty()), TooltipHandler.of(List.of())))
+                        .combineRender(
+                                factory.createLabel(TextProvider.of(Component.empty()), TooltipHandler.of(List.of())))
                         .combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
-                            context.setShaderColor(Colors.WHITE);
+                            context.setShaderColor(CommonColors.WHITE);
                             context.drawGuiTexture(
                                     expanded.getValue()
                                             ? Constants.EXPAND_GUI_ON_SPRITE
@@ -228,8 +229,8 @@ public class WidgetUtils {
     }
 
     public static DrawableWidget createMutableRecordEditScreen(
-            Text title,
-            Supplier<List<Text>> titleTooltips,
+            Component title,
+            Supplier<List<Component>> titleTooltips,
             MutableRecord configs,
             Function<String, String> translationKeyFunction,
             ConfigScreenLayout layout,
@@ -245,8 +246,8 @@ public class WidgetUtils {
     }
 
     public static DrawableWidget createValueAccessorsEditScreen(
-            Text title,
-            Supplier<List<Text>> titleTooltips,
+            Component title,
+            Supplier<List<Component>> titleTooltips,
             List<Pair<String, ValueAccessor<?>>> accessors,
             ConfigScreenLayout layout,
             ElementFactory factory) {
@@ -254,8 +255,8 @@ public class WidgetUtils {
     }
 
     public static DrawableWidget createValueAccessorsEditScreen(
-            Text title,
-            Supplier<List<Text>> titleTooltips,
+            Component title,
+            Supplier<List<Component>> titleTooltips,
             List<Pair<String, ValueAccessor<?>>> accessors,
             ConfigScreenLayout layout,
             ElementFactory factory,

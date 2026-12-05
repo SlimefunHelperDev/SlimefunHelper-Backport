@@ -19,9 +19,12 @@ import me.matl114.hacks.utils.entity.LegalMovementManager;
 import me.matl114.hacks.utils.move.Rotation;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.ApiMethod;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.*;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.MustBeInvokedByOverriders;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,9 +92,9 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
         }
         if (relevant.isEmpty()) return true;
         if (request == EMPTY || relevant.contains(EMPTY)) return false;
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (player == null) return false;
-        Vec3d pos = player.getPos();
+        Vec3 pos = player.position();
         relevant.add(request);
         List<RotationRequest> accepted = new ArrayList<>();
         combineRotations(relevant, pos, player, accepted);
@@ -104,7 +107,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     }
 
     private static boolean acceptsRotation(
-            List<RotationRequest> requests, Vec3d pos, ClientPlayerEntity player, Rotation rotation) {
+            List<RotationRequest> requests, Vec3 pos, LocalPlayer player, Rotation rotation) {
         for (RotationRequest request : requests) {
             if (request != EMPTY && !request.canUseRotation(pos, player, rotation)) return false;
         }
@@ -112,7 +115,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     }
 
     private static Rotation combineRotations(
-            List<RotationRequest> requests, Vec3d pos, ClientPlayerEntity player, List<RotationRequest> accepted) {
+            List<RotationRequest> requests, Vec3 pos, LocalPlayer player, List<RotationRequest> accepted) {
         Rotation rotation = Rotation.EMPTY;
         List<RotationRequest> prioritized = new ArrayList<>(requests);
         prioritized.sort(Comparator.comparingInt(RotationRequest::priority));
@@ -163,9 +166,9 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     public void applyPreTickModify(Event<LegalMovementManager> event) {
 
         LegalMovementManager manager = event.context();
-        ClientPlayerEntity player = manager.playerStatus.entity;
+        LocalPlayer player = manager.playerStatus.entity;
 
-        Vec3d pos = player.getPos();
+        Vec3 pos = player.position();
         List<RotationRequest> accepted = new ArrayList<>();
         Rotation expected = combineRotations(currentTickRequests, pos, player, accepted);
         currentTickRotation = expected;
@@ -177,12 +180,12 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
             if (request == EMPTY || request.canUseRotation(pos, player, expected))
                 currentTickRunningRequests.add(request);
         }
-        float previousPitch = player.getPitch();
-        float previousYaw = player.getYaw();
+        float previousPitch = player.getXRot();
+        float previousYaw = player.getYRot();
         if (expected.hasPitch()) EntityUtils.setEntityPitchSafe(player, expected.getPitch());
         if (expected.hasYaw()) PlayerStateManager.setPlayerYawSafe(player, expected.getYaw());
-        boolean pitchChanged = player.getPitch() != previousPitch;
-        boolean yawChanged = player.getYaw() != previousYaw;
+        boolean pitchChanged = player.getXRot() != previousPitch;
+        boolean yawChanged = player.getYRot() != previousYaw;
         manager.pushImportantRotation(expected.hasPitch() || pitchChanged, expected.hasYaw() || yawChanged);
         if (pitchChanged || yawChanged) {
 
@@ -196,7 +199,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
 
     @Override
     public void postModify(Event<LegalMovementManager> event) {
-        ClientPlayerEntity player = event.context().playerStatus.entity;
+        LocalPlayer player = event.context().playerStatus.entity;
         for (RotationRequest request : currentTickActiveRequests)
             request.postTick(currentTickRotation, player, currentTickRunningRequests.contains(request));
         currentTickActiveRequests.clear();
@@ -221,17 +224,17 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
          * 在已确定的 currentModification 基础上给出本请求建议的旋转。
          * 必须返回非 null 值；无解或不关心角度时返回 {@link Rotation#EMPTY}。
          */
-        default @NotNull Rotation peekRotation(Rotation currentModification, ClientPlayerEntity player) {
+        default @NotNull Rotation peekRotation(Rotation currentModification, LocalPlayer player) {
             return Rotation.EMPTY;
         }
 
-        default void preTick(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast) {}
+        default void preTick(Rotation rotation, LocalPlayer player, boolean matchRaycast) {}
 
-        default boolean canUseRotation(Vec3d pos, ClientPlayerEntity player, Rotation rotation) {
+        default boolean canUseRotation(Vec3 pos, LocalPlayer player, Rotation rotation) {
             return false;
         }
 
-        default void postTick(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast) {}
+        default void postTick(Rotation rotation, LocalPlayer player, boolean matchRaycast) {}
 
         default boolean applyMoveFix() {
             return false;
@@ -242,7 +245,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
 
     @FunctionalInterface
     public interface TickTask {
-        void run(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast);
+        void run(Rotation rotation, LocalPlayer player, boolean matchRaycast);
     }
 
     @Setter
@@ -265,13 +268,13 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
 
         @MustBeInvokedByOverriders
         @Override
-        public void postTick(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast) {
+        public void postTick(Rotation rotation, LocalPlayer player, boolean matchRaycast) {
             if (postTick != null) postTick.run(rotation, player, matchRaycast);
         }
 
         @MustBeInvokedByOverriders
         @Override
-        public void preTick(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast) {
+        public void preTick(Rotation rotation, LocalPlayer player, boolean matchRaycast) {
             if (preTick != null) preTick.run(rotation, player, matchRaycast);
         }
 
@@ -287,12 +290,11 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
 
         /** 子类通过 {@link #calculateRotationPre} 返回 null 表示无解，此处统一转换为 {@link Rotation#EMPTY}。 */
         @Override
-        public final @NotNull Rotation peekRotation(Rotation currentModification, ClientPlayerEntity player) {
+        public final @NotNull Rotation peekRotation(Rotation currentModification, LocalPlayer player) {
             return Objects.requireNonNullElse(calculateRotationPre(player, currentModification), Rotation.EMPTY);
         }
 
-        protected abstract @Nullable Rotation calculateRotationPre(
-                ClientPlayerEntity player, Rotation currentModification);
+        protected abstract @Nullable Rotation calculateRotationPre(LocalPlayer player, Rotation currentModification);
     }
 
     @Setter
@@ -300,21 +302,21 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     public static class BoxRaycastRequest<T> extends RotationRequestImpl<T> {
         private final RayCastCalculator<T> calculator;
         private final Supplier<T> targetSupplier;
-        private Function<ClientPlayerEntity, Vec3d> raycastPosition;
+        private Function<LocalPlayer, Vec3> raycastPosition;
         private int lastPositionUpdate = Integer.MIN_VALUE;
-        private Vec3d cachedRaycastPosition;
+        private Vec3 cachedRaycastPosition;
 
         public BoxRaycastRequest(RayCastCalculator<T> calculator, Supplier<T> targetSupplier) {
             this.calculator = Objects.requireNonNull(calculator, "calculator");
             this.targetSupplier = Objects.requireNonNull(targetSupplier, "targetSupplier");
         }
 
-        public BoxRaycastRequest<T> raycastPosition(Function<ClientPlayerEntity, Vec3d> position) {
+        public BoxRaycastRequest<T> raycastPosition(Function<LocalPlayer, Vec3> position) {
             this.raycastPosition = Objects.requireNonNull(position, "position");
             return this;
         }
 
-        private Vec3d getRaycastPosition(ClientPlayerEntity player, Vec3d fallback) {
+        private Vec3 getRaycastPosition(LocalPlayer player, Vec3 fallback) {
             if (raycastPosition == null) return fallback;
             int tick = Tasks.getTick();
             if (cachedRaycastPosition == null || lastPositionUpdate != tick) {
@@ -326,38 +328,38 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
 
         @MustBeInvokedByOverriders
         @Override
-        protected @Nullable Rotation calculateRotationPre(ClientPlayerEntity player, Rotation currentModification) {
+        protected @Nullable Rotation calculateRotationPre(LocalPlayer player, Rotation currentModification) {
             T target = targetSupplier.get();
             if (target == null) return null;
-            Vec3d pos = getRaycastPosition(player, player.getPos());
-            return calculator.findRotation(pos, target, currentModification, player.getPitch(), player.getYaw());
+            Vec3 pos = getRaycastPosition(player, player.position());
+            return calculator.findRotation(pos, target, currentModification, player.getXRot(), player.getYRot());
         }
 
         @Override
-        public boolean canUseRotation(Vec3d pos, ClientPlayerEntity player, Rotation rotation) {
+        public boolean canUseRotation(Vec3 pos, LocalPlayer player, Rotation rotation) {
             T target = targetSupplier.get();
             return target != null
                     && calculator.canRayCast(
                             getRaycastPosition(player, pos),
                             target,
-                            rotation.getPitch(player.getPitch()),
-                            rotation.getYaw(player.getYaw()));
+                            rotation.getPitch(player.getXRot()),
+                            rotation.getYaw(player.getYRot()));
         }
     }
 
-    private static final RayCastCalculator<Box> BOX_CALCULATOR = new RayCastCalculator<>() {
+    private static final RayCastCalculator<AABB> BOX_CALCULATOR = new RayCastCalculator<>() {
         @Override
-        public Box getEffectiveBox(Box target) {
+        public AABB getEffectiveBox(AABB target) {
             return target;
         }
 
         @Override
-        public double getReachDistance(Box val) {
+        public double getReachDistance(AABB val) {
             return 100.0D;
         }
     };
 
-    public static BoxRaycastRequest<Box> ofBox(Supplier<Box> boxSupplier) {
+    public static BoxRaycastRequest<AABB> ofBox(Supplier<AABB> boxSupplier) {
         return new BoxRaycastRequest<>(BOX_CALCULATOR, boxSupplier);
     }
 
@@ -390,7 +392,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     }
 
     public static final class LookDirectionRequest extends RotationRequestImpl<Rotation> {
-        private final Function<ClientPlayerEntity, Rotation> rotationSupplier;
+        private final Function<LocalPlayer, Rotation> rotationSupplier;
 
         public LookDirectionRequest() {
             this(Optional.empty(), Optional.empty());
@@ -400,7 +402,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
             this.rotationSupplier = (pl) -> rotationSupplier.get();
         }
 
-        private LookDirectionRequest(Function<ClientPlayerEntity, Rotation> rotationSupplier) {
+        private LookDirectionRequest(Function<LocalPlayer, Rotation> rotationSupplier) {
             this.rotationSupplier = rotationSupplier;
         }
 
@@ -412,20 +414,19 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
         }
 
         @Override
-        protected @Nullable Rotation calculateRotationPre(ClientPlayerEntity player, Rotation currentModification) {
+        protected @Nullable Rotation calculateRotationPre(LocalPlayer player, Rotation currentModification) {
             return rotationSupplier == null ? null : rotationSupplier.apply(player);
         }
 
         @Override
-        public boolean canUseRotation(Vec3d pos, ClientPlayerEntity player, Rotation rotation) {
+        public boolean canUseRotation(Vec3 pos, LocalPlayer player, Rotation rotation) {
             Rotation desired = calculateRotationPre(player, Rotation.EMPTY);
             if (desired == null) return false;
             return (!desired.hasPitch()
-                            || Math.abs(MathHelper.wrapDegrees(
-                                            desired.getPitch() - rotation.getPitch(player.getPitch())))
+                            || Math.abs(Mth.wrapDegrees(desired.getPitch() - rotation.getPitch(player.getXRot())))
                                     < 0.001F)
                     && (!desired.hasYaw()
-                            || Math.abs(MathHelper.wrapDegrees(desired.getYaw() - rotation.getYaw(player.getYaw())))
+                            || Math.abs(Mth.wrapDegrees(desired.getYaw() - rotation.getYaw(player.getYRot())))
                                     < 0.001F);
         }
     }
@@ -433,8 +434,8 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     public static BoxRaycastRequest<BlockPos> ofBlock(Supplier<BlockPos> posSupplier) {
         return new BoxRaycastRequest<>(InteractExtra.INSTANCE, posSupplier) {
             @Override
-            protected @Nullable Rotation calculateRotationPre(ClientPlayerEntity player, Rotation currentModification) {
-                Vec3d pos = player.getPos();
+            protected @Nullable Rotation calculateRotationPre(LocalPlayer player, Rotation currentModification) {
+                Vec3 pos = player.position();
                 Rotation rotation = super.calculateRotationPre(player, currentModification);
                 if (rotation == null) return null;
                 if (currentModification.hasRotate()) return rotation;
@@ -442,7 +443,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
             }
 
             @Override
-            public void preTick(Rotation rotation, ClientPlayerEntity player, boolean matchRaycast) {
+            public void preTick(Rotation rotation, LocalPlayer player, boolean matchRaycast) {
                 super.preTick(rotation, player, matchRaycast);
                 if (matchRaycast) lastAdd = !lastAdd;
             }
@@ -456,15 +457,15 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     public static BoxRaycastRequest<Entity> ofEntity(Supplier<Entity> entitySupplier, int ticksLater) {
         int initialTick = Tasks.getTick();
         Entity initialTarget = entitySupplier.get();
-        Box initialBox =
+        AABB initialBox =
                 initialTarget == null ? null : TargetSelector.INSTANCE.getEffectiveBox(initialTarget, ticksLater);
         RayCastCalculator<Entity> calculator = new RayCastCalculator<>() {
             private int lastUpdate = initialTick;
             private Entity cachedTarget = initialTarget;
-            private Box cachedBox = initialBox;
+            private AABB cachedBox = initialBox;
 
             @Override
-            public Box getEffectiveBox(Entity target) {
+            public AABB getEffectiveBox(Entity target) {
                 int tick = Tasks.getTick();
                 if (cachedBox == null || lastUpdate != tick || cachedTarget != target) {
                     lastUpdate = tick;
@@ -480,7 +481,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
             }
 
             @Override
-            public java.util.stream.Stream<Vec3d> getPotentialEyeHeights(Vec3d pos) {
+            public java.util.stream.Stream<Vec3> getPotentialEyeHeights(Vec3 pos) {
                 return TargetSelector.INSTANCE.getPotentialEyeHeights(pos);
             }
         };
@@ -490,7 +491,7 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     private static boolean lastAdd;
 
     private static Rotation fluctuateBlockRaycast(
-            BlockPos pos, Vec3d feet, Rotation direct, RayCastCalculator<BlockPos> posRaycast) {
+            BlockPos pos, Vec3 feet, Rotation direct, RayCastCalculator<BlockPos> posRaycast) {
         if (pos == null || !direct.hasPitch() || !direct.hasYaw()) return direct;
         float pitch = quantize(direct.getPitch());
         float yaw = quantize(direct.getYaw());

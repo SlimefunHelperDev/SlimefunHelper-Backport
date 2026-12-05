@@ -15,8 +15,8 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 
 public class KeyBindConfigurateWidget extends SubScreenWidget {
     AttrKeyValue<MultiKeyBind> multiKeyBind;
@@ -85,7 +85,7 @@ public class KeyBindConfigurateWidget extends SubScreenWidget {
                         "widget.gui.key-bind-configurate-widget.keycode-v",
                         ValueAccessor.of(() -> multiKeyBind.get().isAllowVanilla(), value -> onSwitchAllowVanilla())));
         DrawableWidget editor = WidgetUtils.createValueAccessorsEditScreen(
-                Text.translatable("widget.gui.key-bind-configurate-widget.editor"),
+                Component.translatable("widget.gui.key-bind-configurate-widget.editor"),
                 List::of,
                 accessors,
                 WidgetUtils.DEFAULT_CONFIG_SCREEN_LAYOUT,
@@ -104,13 +104,13 @@ public class KeyBindConfigurateWidget extends SubScreenWidget {
         return new ArrayList<>(Arrays.asList(re));
     }
 
-    private Text createKeyDisplay(DrawableWidget el) {
+    private Component createKeyDisplay(DrawableWidget el) {
         List<String> keyCodes = getKeys();
         String context = keyCodes.isEmpty() ? "None" : String.join(",", keyCodes);
 
         return (this.isSelected() && el == selected)
-                ? Text.literal("> " + context + " <").formatted(Formatting.GOLD)
-                : Text.literal(context);
+                ? Component.literal("> " + context + " <").withStyle(ChatFormatting.GOLD)
+                : Component.literal(context);
     }
 
     private void onAnyKeyPressed(int keyCode) {

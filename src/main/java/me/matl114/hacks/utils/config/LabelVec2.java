@@ -14,7 +14,7 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.PairLikeFactory;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 @With
 public record LabelVec2(String xLabel, String yLabel, Vec2 data) implements NBTParsable<LabelVec2> {
@@ -38,7 +38,8 @@ public record LabelVec2(String xLabel, String yLabel, Vec2 data) implements NBTP
                 PairLikeFactory<Double, Double, LabelVec2> pairFactory = Vec2.PAIR_FACTORY.concat(wrapper);
                 return subScreenWidget
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback(originalLabel.xLabel(), originalLabel.xLabel()),
+                                () -> Component.translatableWithFallback(
+                                        originalLabel.xLabel(), originalLabel.xLabel()),
                                 () -> ChatUtils.parseTooltipsTranslation(originalLabel.xLabel() + ".tooltips", ""),
                                 0,
                                 0,
@@ -48,7 +49,8 @@ public record LabelVec2(String xLabel, String yLabel, Vec2 data) implements NBTP
                                         s, pairFactory.asFirstWrapper(s::get), NBTTypes.DOUBLE_TYPE)
                                 .generateValueWidget(factory, 2 * dy, 0, half - 2 * dy, dy))
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback(originalLabel.yLabel(), originalLabel.yLabel()),
+                                () -> Component.translatableWithFallback(
+                                        originalLabel.yLabel(), originalLabel.yLabel()),
                                 () -> ChatUtils.parseTooltipsTranslation(originalLabel.yLabel() + ".tooltips", ""),
                                 half,
                                 0,

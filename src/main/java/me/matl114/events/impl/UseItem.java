@@ -5,9 +5,9 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 
 @Data
 @AllArgsConstructor
@@ -15,9 +15,9 @@ import net.minecraft.util.Hand;
 @Accessors(fluent = true, chain = true)
 public class UseItem implements SequencedAction {
     @Setter
-    ActionResult actionResult;
+    InteractionResult actionResult;
 
-    final Hand hand;
+    final InteractionHand hand;
 
     ItemStack handItem;
 }

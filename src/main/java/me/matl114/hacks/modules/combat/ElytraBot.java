@@ -1,5 +1,6 @@
 package me.matl114.hacks.modules.combat;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import java.awt.*;
 import java.util.ArrayList;
@@ -49,20 +50,19 @@ import me.matl114.utils.*;
 import me.matl114.utils.algorithms.StateMachine;
 import me.matl114.versioned.api.VDataFlag;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class ElytraBot extends BaseModule {
     public final ModulePath combatBot = makePath(Configs.COMBAT_CONFIG, "combat-bot");
@@ -190,7 +190,7 @@ public class ElytraBot extends BaseModule {
             .defaultValue(new LabelVec2(
                     "widget.elytra-bot.mace-fix.extra-bonus",
                     "widget.elytra-bot.mace-fix.predict-multiply",
-                    new Vec2(0.0D, 1.0D)))
+                    new me.matl114.hacks.utils.config.Vec2(0.0D, 1.0D)))
             .show(() -> mode.get().isIn(Mode.MACE_ARUA))
             .build();
 
@@ -283,12 +283,14 @@ public class ElytraBot extends BaseModule {
             .validator(Configs.doubleRange(-100.0D, 100.0D))
             .build();
 
-    public final NBTRef<OptionalPrimitive<Vec3>> combatSmoothCircleDynamicRangeByHeight = builder(
-                    maceHeightAndChase.add("combat-smooth-flight-dynamic-circle-extra-range"),
-                    OptionalPrimitive.type(Vec3.class))
-            .show(() -> mode.get().isIn(Mode.MACE_ARUA))
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.VEC3_TYPE, new Vec3(10, 0.3, 20)))
-            .build();
+    public final NBTRef<OptionalPrimitive<me.matl114.hacks.utils.config.Vec3>> combatSmoothCircleDynamicRangeByHeight =
+            builder(
+                            maceHeightAndChase.add("combat-smooth-flight-dynamic-circle-extra-range"),
+                            OptionalPrimitive.type(me.matl114.hacks.utils.config.Vec3.class))
+                    .show(() -> mode.get().isIn(Mode.MACE_ARUA))
+                    .defaultValue(new OptionalPrimitive<>(
+                            false, NBTTypes.VEC3_TYPE, new me.matl114.hacks.utils.config.Vec3(10, 0.3, 20)))
+                    .build();
 
     public final DoubleRef combatSmoothOutPullRatio = doubleBuilder(
                     maceHeightAndChase.add("combat-smooth-flight-out-pull-ratio"))
@@ -563,7 +565,7 @@ public class ElytraBot extends BaseModule {
                     "widget.elytra-bot.angle.normal-flight",
                     "widget.elytra-bot.angle.spear-flight",
                     "widget.elytra-bot.angle.anti-spear-flight",
-                    new Vec3(4.0, 4.0, 4.0)))
+                    new me.matl114.hacks.utils.config.Vec3(4.0, 4.0, 4.0)))
             .show(() -> mode.get().isIn(Mode.MACE_ARUA))
             .build();
 
@@ -680,14 +682,16 @@ public class ElytraBot extends BaseModule {
                 Listener.getCustomListener().getChannel(FlightVelocity.class),
                 this::onFlightVelocity,
                 Integer.MIN_VALUE);
-        registerListener(Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class), this::onAttack);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onAttack);
         registerListener(Listener.getPreHandleInputEvents(), this::onInputEvent);
-        registerListener(Listener.getPacketPoint().getChannel(EntityStatusS2CPacket.class), this::onEntityStatus);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onEntityStatus);
         registerListener(RenderListener.getRender3DEvent(), this::onRender);
         if (SlimefunHelper.DEV_ENV) {
             registerListener(RenderListener.getRender2DEvent(), this::onDebugRender);
         }
-        registerListener(Listener.getPacketPoint().getChannel(EntityDamageS2CPacket.class), this::onEntityDamage);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundDamageEventPacket.class), this::onEntityDamage);
         registerListener(Listener.getClientPlayerPostUpdatePoint(), this::onPostPlayerMove);
     }
 
@@ -710,12 +714,12 @@ public class ElytraBot extends BaseModule {
 
     Entity target;
 
-    Vec3d getCurrentSyncedPos() {
+    Vec3 getCurrentSyncedPos() {
         return EntityInternalAccess.of(target).getPositionPredictor().getCurrentSyncedPos();
     }
 
-    Vec3d getCurrentPos() {
-        return target.getPos(); // EntityInternalAccess.of(target).getPositionPredictor().getCurrentPos();
+    Vec3 getCurrentPos() {
+        return target.position(); // EntityInternalAccess.of(target).getPositionPredictor().getCurrentPos();
     }
 
     @Nullable
@@ -745,7 +749,7 @@ public class ElytraBot extends BaseModule {
     }
 
     public boolean isTargetUsingSpear() {
-        return target instanceof PlayerEntity otherShit && SpearEnhance.isUsingSpear(otherShit);
+        return target instanceof Player otherShit && SpearEnhance.isUsingSpear(otherShit);
     }
 
     @Override
@@ -766,12 +770,12 @@ public class ElytraBot extends BaseModule {
     }
 
     public void onPreTick() {
-        heightLimitEnvironment = mc.world != null
+        heightLimitEnvironment = mc.level != null
                 && mc.player != null
-                && mc.world.getDimension().hasCeiling()
+                && mc.level.dimensionType().hasCeiling()
                 && mc.player.getY()
-                        < mc.world.getDimension().minY()
-                                + mc.world.getDimension().logicalHeight();
+                        < mc.level.dimensionType().minY()
+                                + mc.level.dimensionType().logicalHeight();
         var lastBehaviour = currentBehaviour;
         currentBehaviour = getBehaviour();
         if (currentBehaviour != lastBehaviour) {
@@ -794,7 +798,7 @@ public class ElytraBot extends BaseModule {
                             .orElseGet(() -> ElytraExtra.INSTANCE.autoRescale.get()
                                     ? ElytraExtra.INSTANCE.autoRescaleAl.get()
                                     : null),
-                    new Vec2f(mc.player.getPitch(), mc.player.getYaw()),
+                    new Vec2(mc.player.getXRot(), mc.player.getYRot()),
                     0,
                     10.0D);
             currentBehaviour.onUpdate();
@@ -808,7 +812,7 @@ public class ElytraBot extends BaseModule {
     }
 
     public double combatRange() {
-        return (target instanceof PlayerEntity pl && SpearEnhance.isUsingSpear(pl))
+        return (target instanceof Player pl && SpearEnhance.isUsingSpear(pl))
                 ? combatSpearRange.get()
                 : combatMaceRange.get();
     }
@@ -822,9 +826,10 @@ public class ElytraBot extends BaseModule {
 
             // initialize pos
             double combatRange = combatRange();
-            currentInCombatRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), target, combatRange);
-            currentOnGround = target.isOnGround() || CollisionUtil.isEntitySupported(target);
-            if (target instanceof PlayerEntity pl) {
+            currentInCombatRange =
+                    TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), target, combatRange);
+            currentOnGround = target.onGround() || CollisionUtil.isEntitySupported(target);
+            if (target instanceof Player pl) {
                 // speed < 1, we can easily handle this speed
                 var predictor = EntityInternalAccess.of(pl).getPositionPredictor();
                 if (currentOnGround || !(predictor instanceof PredictorImpl impl)) {
@@ -842,9 +847,9 @@ public class ElytraBot extends BaseModule {
                             currentAction = TargetAction.AFK;
                         } else {
                             // 相邻点距离检查
-                            Vec3d pos0 = oldest.vec3d();
-                            Vec3d pos1 = knownPositions.get(1).vec3d();
-                            Vec3d pos2 = knownPositions.get(2).vec3d();
+                            Vec3 pos0 = oldest.vec3d();
+                            Vec3 pos1 = knownPositions.get(1).vec3d();
+                            Vec3 pos2 = knownPositions.get(2).vec3d();
 
                             double dist01 = pos0.distanceTo(pos1);
                             double dist12 = pos1.distanceTo(pos2);
@@ -856,9 +861,9 @@ public class ElytraBot extends BaseModule {
                                 currentAction = TargetAction.SLOW_SPEED;
                             } else if (knownPositions.size() >= 3) {
                                 // 3. 计算向量 ab 和 bc 的夹角
-                                Vec3d ab = pos1.subtract(pos0);
-                                Vec3d bc = pos2.subtract(pos1);
-                                double dot = ab.dotProduct(bc);
+                                Vec3 ab = pos1.subtract(pos0);
+                                Vec3 bc = pos2.subtract(pos1);
+                                double dot = ab.dot(bc);
                                 double magAB = ab.length();
                                 double magBC = bc.length();
                                 double angleRad = Math.acos(Math.min(1.0, Math.max(-1.0, dot / (magAB * magBC))));
@@ -866,11 +871,11 @@ public class ElytraBot extends BaseModule {
 
                                 if (angleDeg < 60.0) {
                                     // 方向变化小，判断朝向玩家还是远离玩家
-                                    Vec3d playerPos = mc.player.getPos();
+                                    Vec3 playerPos = mc.player.position();
                                     // 使用从最新点(pos2)指向玩家的向量
-                                    Vec3d toPlayer = playerPos.subtract(pos2);
+                                    Vec3 toPlayer = playerPos.subtract(pos2);
                                     // 如果 bc 方向（移动方向）与指向玩家的方向夹角小于90度，视为向玩家靠近
-                                    double moveDot = bc.normalize().dotProduct(toPlayer.normalize());
+                                    double moveDot = bc.normalize().dot(toPlayer.normalize());
                                     if (moveDot > 0) {
                                         currentAction = TargetAction.TOWARDS; // 向我们来
                                     } else {
@@ -896,13 +901,13 @@ public class ElytraBot extends BaseModule {
         if (enable.get() && render.get()) {
             RenderUtils.startDrawVirtual(event.context.stack());
             try {
-                MatrixStack stack = event.context.stack();
+                PoseStack stack = event.context.stack();
                 if (currentBehaviour != null) {
-                    Vec3d targetRender = currentBehaviour
+                    Vec3 targetRender = currentBehaviour
                             .movementDirection
                             .rotation()
-                            .multiply(currentBehaviour.movementDirection.speed())
-                            .add(mc.player.getPos());
+                            .scale(currentBehaviour.movementDirection.speed())
+                            .add(mc.player.position());
                     if (targetRender != null) {
                         RenderUtils.drawOutlinedBox(
                                 stack,
@@ -936,7 +941,7 @@ public class ElytraBot extends BaseModule {
 
     public void refreshTarget() {
         if (!EntityUtils.isEntityValid(target)
-                || target.getPos().squaredDistanceTo(mc.player.getPos()) > MathUtils.s2(targetRange.get())) {
+                || target.position().distanceToSqr(mc.player.position()) > MathUtils.s2(targetRange.get())) {
             target = null;
         }
         if (target == null || dynamicTarget.get()) {
@@ -997,23 +1002,23 @@ public class ElytraBot extends BaseModule {
         FlightVelocity velocity = event.context().getValue();
         if (velocity.mode() != FlightVelocity.Mode.MOTION_FLIGHT) return;
 
-        Vec3d direction = behaviour.simulateMovement(behaviour.movementDirection);
-        if (direction.lengthSquared() < 1E-12) return;
+        Vec3 direction = behaviour.simulateMovement(behaviour.movementDirection);
+        if (direction.lengthSqr() < 1E-12) return;
         direction = direction.normalize();
-        if (direction.horizontalLengthSquared() < 1E-12) {
+        if (direction.horizontalDistanceSqr() < 1E-12) {
             EntityUtils.setEntityPitchSafe(player, direction.y >= 0.0D ? -90.0F : 90.0F);
         } else {
             PlayerStateManager.setPlayerRotationSafe(player, direction);
         }
         ClientPlayerAccess.of(player).getLegalMovementManager().markForResetRot();
-        velocity.velocity(direction.multiply(velocity.maxVelocity()));
+        velocity.velocity(direction.scale(velocity.maxVelocity()));
     }
 
-    public void onAttack(Event<PlayerInteractEntityC2SPacket> attack) {
+    public void onAttack(Event<ServerboundInteractPacket> attack) {
         if (enable.get()
                 && currentBehaviour != null
                 && PlayerInteractEntityC2SPacketAccess.of(attack.context).isAttack()) {
-            Entity entity = mc.world.getEntityById(
+            Entity entity = mc.level.getEntity(
                     PlayerInteractEntityC2SPacketAccess.of(attack.context).getEntityId());
             if (entity != null) {
                 currentBehaviour.onAttack(entity);
@@ -1030,14 +1035,14 @@ public class ElytraBot extends BaseModule {
         }
     }
 
-    public void onEntityStatus(Event<EntityStatusS2CPacket> statusS2CPacketEvent) {
+    public void onEntityStatus(Event<ClientboundEntityEventPacket> statusS2CPacketEvent) {
         var statusS2CPacket = statusS2CPacketEvent.context;
         if (currentBehaviour instanceof HitListener sp
                 && mc.player != null
-                && mc.world != null
+                && mc.level != null
                 && enable.get()
-                && statusS2CPacket.getEntity(mc.world) == mc.player
-                && statusS2CPacket.getStatus() == VDataFlag.ENTITY_STATUS_KINETIC_ATTACK) {
+                && statusS2CPacket.getEntity(mc.level) == mc.player
+                && statusS2CPacket.getEventId() == VDataFlag.ENTITY_STATUS_KINETIC_ATTACK) {
             if (logSpearHit.get() && mode.get().isIn(Mode.SPEAR_ARUA)) {
                 logI18N("message.module.elytra-bot.spear-hit");
             }
@@ -1045,13 +1050,13 @@ public class ElytraBot extends BaseModule {
         }
     }
 
-    public void onEntityDamage(Event<EntityDamageS2CPacket> e) {
+    public void onEntityDamage(Event<ClientboundDamageEventPacket> e) {
         if (checkNull()) return;
         if (currentBehaviour instanceof HitListener sp
                 && enable.get()
                 && e.context.sourceCauseId() == mc.player.getId()
-                && mc.world.getEntityById(e.context.entityId()) == target) {
-            var source = e.context.sourceType().getKey().orElse(null);
+                && mc.level.getEntity(e.context.entityId()) == target) {
+            var source = e.context.sourceType().unwrapKey().orElse(null);
             if (DamageUtils.isType(source, "mace_smash")) {
                 // we trigger a mace smash
                 sp.onHit(HitListener.HIT_MACE);
@@ -1075,7 +1080,7 @@ public class ElytraBot extends BaseModule {
         // todo： add target anaylsis
 
         ElytraBot base;
-        ElytraMotion movementDirection = new ElytraMotion(null, new Vec3d(0, 1, 0), 0, 10.0D);
+        ElytraMotion movementDirection = new ElytraMotion(null, new Vec3(0, 1, 0), 0, 10.0D);
         // todo: update target considering blocks , can we async calculate to let
         // use pitch search
 
@@ -1089,14 +1094,14 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected void setRotation(Vec3d movement) {
-            Vec2f rotation = movement.horizontalLengthSquared() < 1E-12
-                    ? new Vec2f(movement.y >= 0.0 ? -90.0F : 90.0F, mc.player.getYaw())
+        protected void setRotation(Vec3 movement) {
+            Vec2 rotation = movement.horizontalDistanceSqr() < 1E-12
+                    ? new Vec2(movement.y >= 0.0 ? -90.0F : 90.0F, mc.player.getYRot())
                     : EntityUtils.rotationToPitchYaw(movement.normalize());
             movementDirection.rotation(rotation);
         }
 
-        protected void setRotation(Vec2f rotation) {
+        protected void setRotation(Vec2 rotation) {
             movementDirection.rotation(rotation);
         }
 
@@ -1104,7 +1109,7 @@ public class ElytraBot extends BaseModule {
             movementDirection.rotation(pitch, yaw);
         }
 
-        protected void setMovement(Vec3d movement, double speed) {
+        protected void setMovement(Vec3 movement, double speed) {
             setRotation(movement);
             movementDirection.speed(speed);
         }
@@ -1123,18 +1128,18 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected void update(Function<Vec2f, Vec2f> updater) {
+        protected void update(Function<Vec2, Vec2> updater) {
             movementDirection.rotation(updater.apply(movementDirection.rotationAngles()));
         }
 
-        protected Vec2f calculateBestPullupSpeed(ElytraMotion movement) {
+        protected Vec2 calculateBestPullupSpeed(ElytraMotion movement) {
             ElytraExtra.Al al = movement.algorithm();
             return al == null
                     ? movement.rotationAngles()
                     : ElytraOptimizeUtils.calculateBestPullupSpeed(movement.pitch(), movement.yaw(), al);
         }
 
-        protected Vec2f calculateBestDownForwardSpeed(ElytraMotion movement, boolean natural, boolean downward) {
+        protected Vec2 calculateBestDownForwardSpeed(ElytraMotion movement, boolean natural, boolean downward) {
             ElytraExtra.Al al = movement.algorithm();
             return al == null
                     ? movement.rotationAngles()
@@ -1142,31 +1147,31 @@ public class ElytraBot extends BaseModule {
                             movement.pitch(), movement.yaw(), al, natural, downward);
         }
 
-        protected Vec3d calculateTargetDirection(Vec3d predictorPos) {
+        protected Vec3 calculateTargetDirection(Vec3 predictorPos) {
             if (movementDirection.algorithm() == null) {
                 //
                 if (SpearEnhance.isHoldingSpear(mc.player)) {
                     return (predictorPos
                                     .add(0, base.target.dimensions.height() * 2 / 3, 0)
-                                    .subtract(mc.player.getEyePos()))
+                                    .subtract(mc.player.getEyePosition()))
                             .normalize();
                 } else {
-                    return predictorPos.subtract(mc.player.getPos()).normalize();
+                    return predictorPos.subtract(mc.player.position()).normalize();
                 }
             } else {
-                Vec3d legacy;
-                Vec3d forward;
+                Vec3 legacy;
+                Vec3 forward;
                 if (SpearEnhance.isHoldingSpear(mc.player)) {
-                    Vec3d targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
-                    legacy = targetPos.subtract(mc.player.getEyePos());
+                    Vec3 targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
+                    legacy = targetPos.subtract(mc.player.getEyePosition());
                     forward = ElytraOptimizeUtils.calculateLookTowardsTargetV3Direction(
                             movementDirection.algorithm(), legacy, 1.7);
                 } else {
-                    legacy = predictorPos.subtract(mc.player.getPos());
+                    legacy = predictorPos.subtract(mc.player.position());
                     forward = ElytraOptimizeUtils.calculateTowardsTargetV3Direction(
                             movementDirection.algorithm(), legacy, 1.7);
                 }
-                if (legacy.dotProduct(forward) < 0) {
+                if (legacy.dot(forward) < 0) {
                     return legacy;
                 } else {
                     return forward;
@@ -1174,13 +1179,13 @@ public class ElytraBot extends BaseModule {
             }
         }
 
-        protected Vec3d simulateMovement(ElytraMotion motion) {
+        protected Vec3 simulateMovement(ElytraMotion motion) {
             if (motion.algorithm() == null || motion.algorithm().isIn(ElytraExtra.Al.V1, ElytraExtra.Al.V2)) {
-                return motion.rotation().multiply(1.7);
+                return motion.rotation().scale(1.7);
             } else {
                 var pitchYaw = EntityUtils.rotationToPitchYaw(motion.rotation().normalize());
                 return ElytraOptimizeUtils.simulateAxisLimitSpeed(
-                        motion.algorithm(), motion.rotation().multiply(1.7), pitchYaw.x, pitchYaw.y);
+                        motion.algorithm(), motion.rotation().scale(1.7), pitchYaw.x, pitchYaw.y);
             }
         }
 
@@ -1189,9 +1194,7 @@ public class ElytraBot extends BaseModule {
         public Entity searchTarget() {
             return CombatTasks.getTargetSelector()
                     .searchAttackEntity(
-                            base.targetRange.get(),
-                            true,
-                            base.playerOnly.get() ? (e) -> e instanceof PlayerEntity : null);
+                            base.targetRange.get(), true, base.playerOnly.get() ? (e) -> e instanceof Player : null);
         }
 
         public synchronized void onUpdate() {}
@@ -1206,26 +1209,26 @@ public class ElytraBot extends BaseModule {
 
         public void onPauseControl() {}
 
-        protected boolean willUseAntiSpear(OptionalPrimitive<Double> op, double distance, Vec3d predictorPos) {
+        protected boolean willUseAntiSpear(OptionalPrimitive<Double> op, double distance, Vec3 predictorPos) {
             return (op.isPresent()
                     && (!(base.flyAntiSpearDisableWhenSpear.get() && SpearEnhance.isUsingSpear(mc.player)))
                     && Math.abs(op.getValue()) > 1E-6
                     && base.isTargetUsingSpear()
-                    && mc.player.getPos().squaredDistanceTo(predictorPos) < MathUtils.s2(distance)
+                    && mc.player.position().distanceToSqr(predictorPos) < MathUtils.s2(distance)
                     && (!base.flyAntiSpearOnlyWhenPredictedHit.get() || predictMayHitAntiSpear(predictorPos)));
         }
 
-        protected boolean predictMayHitAntiSpear(Vec3d predictor) {
-            Box originalBox = mc.player.getBoundingBox();
-            Vec3d newVec3d = simulateMovement(movementDirection);
-            Box currentBox = originalBox.offset(newVec3d).expand(0.3, 0.3, 0.3);
-            Vec3d originalVec = base.getCurrentSyncedPos();
-            Vec3d predictorMovement = predictor.subtract(originalVec).normalize();
-            Vec3d test = predictorMovement.multiply(12);
-            Vec3d originalEye = originalVec.add(0, base.target.dimensions.eyeHeight(), 0);
-            Vec3d predictorEye = predictor.add(0, base.target.dimensions.eyeHeight(), 0);
-            if (currentBox.raycast(originalEye, predictorEye).isEmpty()
-                    && currentBox.raycast(predictorEye, predictorEye.add(test)).isEmpty()) {
+        protected boolean predictMayHitAntiSpear(Vec3 predictor) {
+            AABB originalBox = mc.player.getBoundingBox();
+            Vec3 newVec3d = simulateMovement(movementDirection);
+            AABB currentBox = originalBox.move(newVec3d).inflate(0.3, 0.3, 0.3);
+            Vec3 originalVec = base.getCurrentSyncedPos();
+            Vec3 predictorMovement = predictor.subtract(originalVec).normalize();
+            Vec3 test = predictorMovement.scale(12);
+            Vec3 originalEye = originalVec.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 predictorEye = predictor.add(0, base.target.dimensions.eyeHeight(), 0);
+            if (currentBox.clip(originalEye, predictorEye).isEmpty()
+                    && currentBox.clip(predictorEye, predictorEye.add(test)).isEmpty()) {
                 return false;
             }
             return true;
@@ -1233,16 +1236,16 @@ public class ElytraBot extends BaseModule {
 
         protected void antiSpear(OptionalPrimitive<Double> op) {
             ;
-            Vec3d originalLookHorizontal =
-                    movementDirection.rotation().withAxis(Direction.Axis.Y, 0).normalize();
-            if (originalLookHorizontal.lengthSquared() < 1E-2) {
-                originalLookHorizontal = new Vec3d(1, 0, 0);
+            Vec3 originalLookHorizontal =
+                    movementDirection.rotation().with(Direction.Axis.Y, 0).normalize();
+            if (originalLookHorizontal.lengthSqr() < 1E-2) {
+                originalLookHorizontal = new Vec3(1, 0, 0);
             }
-            Vec3d vertical = new Vec3d(0, 1, 0);
-            Vec3d side = vertical.crossProduct(originalLookHorizontal).normalize();
-            Vec3d origin = movementDirection.rotation();
+            Vec3 vertical = new Vec3(0, 1, 0);
+            Vec3 side = vertical.cross(originalLookHorizontal).normalize();
+            Vec3 origin = movementDirection.rotation();
 
-            Vec3d multiply = side.multiply(op.getValue());
+            Vec3 multiply = side.scale(op.getValue());
             setRotation(origin.add(multiply));
         }
     }
@@ -1256,14 +1259,14 @@ public class ElytraBot extends BaseModule {
         }
 
         public boolean canBeAttack(Entity entity) {
-            if (entity instanceof PlayerEntity player
+            if (entity instanceof Player player
                     && player != mc.player
                     && base.followFriend.get()
                     && !TargetSelector.INSTANCE.isNotFriendly(player)) {
                 return true;
             } else {
                 return TargetSelector.INSTANCE.canAttack(entity)
-                        && (!base.playerOnly.get() || entity instanceof PlayerEntity);
+                        && (!base.playerOnly.get() || entity instanceof Player);
             }
         }
 
@@ -1271,7 +1274,7 @@ public class ElytraBot extends BaseModule {
         public synchronized void onUpdate() {
             super.onUpdate();
             if (base.target != null) {
-                setMovement(base.getCurrentPos().subtract(mc.player.getPos()), 10);
+                setMovement(base.getCurrentPos().subtract(mc.player.position()), 10);
             } else {
                 setSpeed(0);
             }
@@ -1321,7 +1324,7 @@ public class ElytraBot extends BaseModule {
             if (thisTickSimulationFeet) {
                 tryPreSwapArmorForAttack();
                 if (TargetSelector.INSTANCE.isWithinAttackRange(
-                                mc.player.getPos(),
+                                mc.player.position(),
                                 base.target,
                                 CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target))
                         && (shouldAttackSimple() || shouldAttackMace())) {
@@ -1335,7 +1338,7 @@ public class ElytraBot extends BaseModule {
         public int onStateNone(StateMachine machine) {
             if (base.target != null) {
                 if (PlayerStateManager.INSTANCE.fallDistance > 4
-                        && mc.player.getPos().getY() > base.getCurrentPos().getY() + 4.0) {
+                        && mc.player.position().y() > base.getCurrentPos().y() + 4.0) {
                     return STATE_FOLLOW;
                 }
                 return STATE_PULL_UP;
@@ -1347,12 +1350,13 @@ public class ElytraBot extends BaseModule {
 
         public int onStatePullUp(StateMachine machine) {
             boolean shouldForcePullUp = shouldPullUpEating();
-            Vec3d predictor = base.maceUsePredictor.get()
+            Vec3 predictor = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             double pullupHeight = getPullUpHeight();
             if (base.maceChaseFollowYBias.get()) {
-                double horizontalRange = mc.player.getPos().subtract(predictor).horizontalLength();
+                double horizontalRange =
+                        mc.player.position().subtract(predictor).horizontalDistance();
                 if (base.maceChaseFollowBiasStartHorizontalRange.get() < horizontalRange) {
                     pullupHeight += base.maceChaseFollowBiasExtraHeightPerBlock.get()
                             * (horizontalRange - base.maceChaseFollowBiasStartHorizontalRange.get());
@@ -1388,7 +1392,7 @@ public class ElytraBot extends BaseModule {
             return mc.player.getY() < base.getCurrentPos().y - MAX_ATTACK_VERTICAL_REACH;
         }
 
-        protected abstract void setTargetToEat(Vec3d predictor, boolean headSimulation, double height);
+        protected abstract void setTargetToEat(Vec3 predictor, boolean headSimulation, double height);
 
         public abstract int onStateFollow(StateMachine machine);
 
@@ -1399,7 +1403,7 @@ public class ElytraBot extends BaseModule {
             if (shouldPullUpEating()) {
                 return STATE_PULL_UP;
             }
-            Vec3d targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             setTargetToPlayer(targetPos, 0.0D);
@@ -1414,7 +1418,7 @@ public class ElytraBot extends BaseModule {
                 return STATE_CEILING_FOLLOW;
             }
             boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(
-                    mc.player.getPos(),
+                    mc.player.position(),
                     base.target,
                     CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target));
             tryPreSwapArmorForAttack();
@@ -1446,11 +1450,11 @@ public class ElytraBot extends BaseModule {
                 return STATE_PULL_UP;
             }
             tryPreSwapArmorForAttack();
-            Vec3d targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             boolean mayAttack = shouldAttackSimple() || shouldAttackMace();
-            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), base.target);
+            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), base.target);
             if (mayAttack && targetInRange && (!attackAfterDescent || descendedEnough)) {
                 scheduleAttack();
             }
@@ -1496,12 +1500,12 @@ public class ElytraBot extends BaseModule {
             }
             machine.markForEndState();
             // stay!
-            Vec3d targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE
                             .attackPredictArgument
                             .get()
                             .predict(base.target)
-                            .withAxis(Direction.Axis.Y, base.getCurrentPos().y)
+                            .with(Direction.Axis.Y, base.getCurrentPos().y)
                     : base.getCurrentPos();
             setTargetToPlayer(targetPos, 0);
             if (movementDirection.rotation().y >= 0) {
@@ -1510,9 +1514,9 @@ public class ElytraBot extends BaseModule {
             return STATE_WAIT_ATTACK;
         }
 
-        protected abstract void setTargetToPlayerUpper(Vec3d predictor, double height);
+        protected abstract void setTargetToPlayerUpper(Vec3 predictor, double height);
 
-        protected abstract void setTargetToPlayer(Vec3d predictor, double yOffset);
+        protected abstract void setTargetToPlayer(Vec3 predictor, double yOffset);
 
         boolean thisTickStartFallFlying;
         boolean thisTickSimulationHead;
@@ -1520,21 +1524,21 @@ public class ElytraBot extends BaseModule {
         boolean thisTickSimulationFeet;
 
         protected boolean calculateSimulationFeet() {
-            Vec3d testMovement = new Vec3d(0, -0.25, 0);
-            Vec3d simulation = MovTasks.simulateMovement(mc.player, mc.player.getPos(), testMovement, true);
-            return simulation.squaredDistanceTo(testMovement) > 1E-4;
+            Vec3 testMovement = new Vec3(0, -0.25, 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
         protected boolean calculateSimulationHead() {
-            Vec3d testMovement = new Vec3d(0, 0.25, 0);
-            Vec3d simulation = MovTasks.simulateMovement(mc.player, mc.player.getPos(), testMovement, true);
-            return simulation.squaredDistanceTo(testMovement) > 1E-4;
+            Vec3 testMovement = new Vec3(0, 0.25, 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
         protected boolean calculateNearCeiling() {
-            Vec3d testMovement = new Vec3d(0, base.ceilingFallHeight.get(), 0);
-            Vec3d simulation = MovTasks.simulateMovement(mc.player, mc.player.getPos(), testMovement, true);
-            return simulation.squaredDistanceTo(testMovement) > 1E-4;
+            Vec3 testMovement = new Vec3(0, base.ceilingFallHeight.get(), 0);
+            Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+            return simulation.distanceToSqr(testMovement) > 1E-4;
         }
 
         @Override
@@ -1591,7 +1595,7 @@ public class ElytraBot extends BaseModule {
             if (base.target != null
                     && base.appendPostAttack.get()
                     && !thisTickStartFallFlying
-                    && TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), base.target)
+                    && TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), base.target)
                     && !ElytraExtra.INSTANCE.isThisTickGlideMovementServerSideGlide()
                     && stateMachine.getState() == STATE_FOLLOW
                     && canAttackMace()
@@ -1641,9 +1645,9 @@ public class ElytraBot extends BaseModule {
         public boolean shouldAttackSimple() {
             boolean useAntiShield = shouldUseAntiShield();
             if (useAntiShield) return true;
-            if (VItem.getInstance().isSpear(mc.player.getActiveItem())) return false;
+            if (VItem.getInstance().isSpear(mc.player.getUseItem())) return false;
             if (!base.maceAttackUseSimple.get()) return false;
-            if ((mc.player.getAttackCooldownProgress(0.5F) > 0.95F)) {
+            if ((mc.player.getAttackStrengthScale(0.5F) > 0.95F)) {
                 if (base.maceAttackConsiderUse.get()
                         && CombatTasks.getAttackAura().checkUsing()) {
                     return false;
@@ -1678,7 +1682,7 @@ public class ElytraBot extends BaseModule {
         int lastMaceAttackSuccessTick;
         double lastFallDistance;
 
-        protected Vec3d calculateTargetDirection(Vec3d predictorPos) {
+        protected Vec3 calculateTargetDirection(Vec3 predictorPos) {
             if (base.shouldUseMaceFix()) {
                 if (movementDirection.algorithm() == null) {
                     //
@@ -1686,31 +1690,31 @@ public class ElytraBot extends BaseModule {
                         return (predictorPos
                                         .add(0, base.target.dimensions.height() * 2 / 3, 0)
                                         .subtract(mc.player
-                                                .getPos()
+                                                .position()
                                                 .add(
                                                         0,
                                                         mc.player.getEyeHeight(ElytraExtra.INSTANCE.serverSidePose),
                                                         0)))
                                 .normalize();
                     } else {
-                        return predictorPos.subtract(mc.player.getPos()).normalize();
+                        return predictorPos.subtract(mc.player.position()).normalize();
                     }
                 } else {
-                    Vec3d legacy;
-                    Vec3d forward;
+                    Vec3 legacy;
+                    Vec3 forward;
                     if (SpearEnhance.isHoldingSpear(mc.player)) {
-                        Vec3d targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
+                        Vec3 targetPos = predictorPos.add(0, base.target.dimensions.height() * 2 / 3, 0);
                         legacy = targetPos.subtract(mc.player
-                                .getPos()
+                                .position()
                                 .add(0, mc.player.getEyeHeight(ElytraExtra.INSTANCE.serverSidePose), 0));
                         forward = ElytraOptimizeUtils.calculateLookTowardsTargetV3Direction(
                                 movementDirection.algorithm(), legacy, 1.7);
                     } else {
-                        legacy = predictorPos.subtract(mc.player.getPos());
+                        legacy = predictorPos.subtract(mc.player.position());
                         forward = ElytraOptimizeUtils.calculateTowardsTargetV3Direction(
                                 movementDirection.algorithm(), legacy, 1.7);
                     }
-                    if (legacy.dotProduct(forward) < 0) {
+                    if (legacy.dot(forward) < 0) {
                         return legacy;
                     } else {
                         return forward;
@@ -1730,11 +1734,11 @@ public class ElytraBot extends BaseModule {
                             >= base.maceSwapMinDelay.get()) {
                 double attackRange = CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target);
                 double speed = PlayerStateManager.INSTANCE.lastKnownClientVelocity.length();
-                Box nextBox = CombatExtra.INSTANCE
+                AABB nextBox = CombatExtra.INSTANCE
                         .getTracker(base.target)
                         .getNextInterpolatedBox(base.target, 1, CombatExtra.INSTANCE.maySkipInterpolationTick());
                 if (TargetSelector.INSTANCE.isWithinAttackRange(
-                        mc.player.getPos(),
+                        mc.player.position(),
                         nextBox,
                         attackRange
                                 + Math.min(
@@ -1746,7 +1750,7 @@ public class ElytraBot extends BaseModule {
                                                         .y()))) {
                     return ElytraExtra.INSTANCE.requestManualArmorSwapAndResetFallFlying(50);
                 }
-                Vec3d predictedPosition = PositionPredict.INSTANCE
+                Vec3 predictedPosition = PositionPredict.INSTANCE
                         .attackPredictArgument
                         .get()
                         .predict0(base.target, base.maceSwapTargetPredictTicks.get());
@@ -1754,7 +1758,7 @@ public class ElytraBot extends BaseModule {
                         + base.macePreSwapSpeed.get().data().y() * speed;
                 double range = attackRange + predictingRange;
                 if (TargetSelector.INSTANCE.isWithinAttackRange(
-                        mc.player.getPos(), base.target.dimensions.getBoxAt(predictedPosition), range)) {
+                        mc.player.position(), base.target.dimensions.makeBoundingBox(predictedPosition), range)) {
                     return ElytraExtra.INSTANCE.requestManualArmorSwapAndResetFallFlying(50);
                 }
             }
@@ -1801,12 +1805,13 @@ public class ElytraBot extends BaseModule {
 
         public int onStatePullUp(StateMachine machine) {
             boolean shouldForcePullUp = shouldPullUpEating();
-            Vec3d predictor = base.maceUsePredictor.get()
+            Vec3 predictor = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             double pullupHeight = getPullUpHeight();
             if (base.maceChaseFollowYBias.get()) {
-                double horizontalRange = mc.player.getPos().subtract(predictor).horizontalLength();
+                double horizontalRange =
+                        mc.player.position().subtract(predictor).horizontalDistance();
                 if (base.maceChaseFollowBiasStartHorizontalRange.get() < horizontalRange) {
                     pullupHeight += base.maceChaseFollowBiasExtraHeightPerBlock.get()
                             * (horizontalRange - base.maceChaseFollowBiasStartHorizontalRange.get());
@@ -1827,8 +1832,7 @@ public class ElytraBot extends BaseModule {
                 return STATE_FOLLOW;
             } else {
                 {
-                    double thresholdY =
-                            base.maceTryFollowUsePredictor.get() ? predictor.getY() : base.getCurrentPos().y;
+                    double thresholdY = base.maceTryFollowUsePredictor.get() ? predictor.y() : base.getCurrentPos().y;
 
                     double targetY = thresholdY + pullupHeight;
 
@@ -1857,7 +1861,7 @@ public class ElytraBot extends BaseModule {
             if (shouldPullUpEating()) {
                 return STATE_PULL_UP;
             }
-            Vec3d targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             setTargetToPlayer(targetPos, followYOffset());
@@ -1871,12 +1875,12 @@ public class ElytraBot extends BaseModule {
                     && (!base.ceilingSkipWhenSpear.get() || !SpearEnhance.isHoldingSpear(mc.player))) {
                 return STATE_CEILING_FOLLOW;
             }
-            double horizontalMovement = targetPos.subtract(base.getCurrentPos()).horizontalLength();
+            double horizontalMovement = targetPos.subtract(base.getCurrentPos()).horizontalDistance();
             currentTargetUpFly = base.getCurrentPos().y + horizontalMovement * 1.0F < targetPos.y;
             tryPreSwapArmorForAttack();
             boolean mayAttack = shouldAttackSimple() || shouldAttackMace();
             // use real bounding box for hit
-            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), base.target);
+            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), base.target);
             if (mayAttack && targetInRange) {
                 scheduleAttack();
             }
@@ -1914,7 +1918,7 @@ public class ElytraBot extends BaseModule {
                 return STATE_PULL_UP;
             }
 
-            Vec3d targetPos = base.maceUsePredictor.get()
+            Vec3 targetPos = base.maceUsePredictor.get()
                     ? PositionPredict.INSTANCE.attackPredictArgument.get().predict(base.target)
                     : base.getCurrentPos();
             if (shouldPullUpEating()) {
@@ -1927,10 +1931,10 @@ public class ElytraBot extends BaseModule {
                 return STATE_CEILING_FOLLOW;
             }
             tryPreSwapArmorForAttack();
-            double horizontalMovement = targetPos.subtract(base.getCurrentPos()).horizontalLength();
+            double horizontalMovement = targetPos.subtract(base.getCurrentPos()).horizontalDistance();
             currentTargetUpFly = base.getCurrentPos().y + horizontalMovement < targetPos.y;
             boolean mayAttack = shouldAttackSimple() || shouldAttackMace();
-            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), base.target);
+            boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), base.target);
 
             if (mayAttack && targetInRange && (!attackAfterDescent || descendedEnough)) {
                 scheduleAttack();
@@ -1947,10 +1951,10 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToEat(Vec3d predictor, boolean headSimulation, double height) {
+        protected void setTargetToEat(Vec3 predictor, boolean headSimulation, double height) {
             if (headSimulation) {
-                Vec3d vec3d = base.getCurrentPos().subtract(mc.player.getPos());
-                setMovement(new Vec3d(-vec3d.x, 0, -vec3d.z), 10);
+                Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
+                setMovement(new Vec3(-vec3d.x, 0, -vec3d.z), 10);
             } else {
                 setTargetToPlayerUpper(predictor, height);
             }
@@ -1960,24 +1964,25 @@ public class ElytraBot extends BaseModule {
             return base.currentOnGround ? base.followOnGroundHeight.get().orElse(0.0D) : 0.0D;
         }
 
-        protected void setTargetToPlayerUpper(Vec3d predictor, double height) {
+        protected void setTargetToPlayerUpper(Vec3 predictor, double height) {
             if (base.macePullupUseV5.get()
-                    && mc.player.getPos().subtract(predictor).horizontalLength()
+                    && mc.player.position().subtract(predictor).horizontalDistance()
                             <= base.macePullupUseV5Distance.get()) {
                 movementDirection.algorithm(ElytraExtra.Al.V5_PULLUP_ONLY);
             }
-            Vec3d movement = null;
+            Vec3 movement = null;
             boolean onGroundSupport = base.currentOnGround;
             boolean executeSmoothHideFlight = false;
-            boolean antiSpear = willUseAntiSpear(
-                            base.flyAntiSpearWhenPullup.get(), base.flyAntiSpearPullupRange.get(), predictor)
-                    && (mc.player.getY() > predictor.getY()
-                            || mc.player.getPos().subtract(predictor).horizontalLength() < base.combatSpearRange.get());
-            boolean yLow = predictor.getY() >= mc.player.getY();
+            boolean antiSpear =
+                    willUseAntiSpear(base.flyAntiSpearWhenPullup.get(), base.flyAntiSpearPullupRange.get(), predictor)
+                            && (mc.player.getY() > predictor.y()
+                                    || mc.player.position().subtract(predictor).horizontalDistance()
+                                            < base.combatSpearRange.get());
+            boolean yLow = predictor.y() >= mc.player.getY();
             if (base.combatSmoothFlightPullup.get() && !onGroundSupport) {
                 double combatRange = base.combatMaceRange.get();
                 if (base.combatSmoothCircleDynamicRangeByHeight.get().isPresent()) {
-                    Vec3 arguments =
+                    me.matl114.hacks.utils.config.Vec3 arguments =
                             base.combatSmoothCircleDynamicRangeByHeight.get().getValue();
                     double predictorYL = predictor.y - mc.player.getY();
                     if (predictorYL > arguments.x()) {
@@ -1985,69 +1990,70 @@ public class ElytraBot extends BaseModule {
                     }
                 }
                 if (yLow) {
-                    Vec3d center = base.target.dimensions.getBoxAt(predictor).getCenter();
+                    Vec3 center =
+                            base.target.dimensions.makeBoundingBox(predictor).getCenter();
                     {
                         double radius = combatRange + base.combatSmoothCircleExtraRange.get();
-                        Pair<Vec3d, Vec3d> tangents =
-                                MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePos());
-                        Vec3d vec3d = tangents.getFirst();
-                        Vec3d vec3d2 = tangents.getSecond();
-                        Vec3d vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
+                        Pair<Vec3, Vec3> tangents =
+                                MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePosition());
+                        Vec3 vec3d = tangents.getFirst();
+                        Vec3 vec3d2 = tangents.getSecond();
+                        Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
                         // go upper not horizontal
                         vec3d3 = vec3d3.add(0, 1E-2, 0);
                         if (Math.abs(base.combatSmoothOutPullRatio.get()) > 1E-6
                                 && (base.combatSmoothOutPullRatioUseHorizontalDistance.get()
-                                                ? center.subtract(mc.player.getEyePos())
-                                                        .horizontalLengthSquared()
-                                                : center.squaredDistanceTo(mc.player.getEyePos()))
+                                                ? center.subtract(mc.player.getEyePosition())
+                                                        .horizontalDistanceSqr()
+                                                : center.distanceToSqr(mc.player.getEyePosition()))
                                         < MathUtils.s2(base.combatSmoothOutPullRatioEnableDistance.get())) {
                             // 垂线
                             vec3d3 = vec3d3.normalize();
-                            Vec3d delta = mc.player.getEyePos().subtract(center);
-                            Vec3d horizontalMul = new Vec3d(delta.x, 0, delta.z)
+                            Vec3 delta = mc.player.getEyePosition().subtract(center);
+                            Vec3 horizontalMul = new Vec3(delta.x, 0, delta.z)
                                     .normalize()
-                                    .multiply(base.combatSmoothOutPullRatio.get());
+                                    .scale(base.combatSmoothOutPullRatio.get());
                             vec3d3 = vec3d3.add(horizontalMul).normalize();
                         }
                         if (vec3d3.y > 0) {
-                            movement = vec3d3.normalize().multiply(10);
+                            movement = vec3d3.normalize().scale(10);
                         }
                         executeSmoothHideFlight =
-                                center.squaredDistanceTo(mc.player.getEyePos()) < MathUtils.s2(radius);
+                                center.distanceToSqr(mc.player.getEyePosition()) < MathUtils.s2(radius);
                     }
                 }
             }
             if (movement == null && base.combatSmoothFlightPullupAttack.get() && !onGroundSupport) {
-                Vec3d direction = movementDirection.algorithm() != null
-                        ? predictor.subtract(mc.player.getPos()).normalize().multiply(10)
-                        : Vec3d.ZERO;
-                if (predictor.subtract(mc.player.getPos()).horizontalLength()
+                Vec3 direction = movementDirection.algorithm() != null
+                        ? predictor.subtract(mc.player.position()).normalize().scale(10)
+                        : Vec3.ZERO;
+                if (predictor.subtract(mc.player.position()).horizontalDistance()
                         < base.combatSmoothFlightPullupAttackMaxHorizontal.get()) {
-                    if (predictor.getY() + base.combatSmoothFlightPullupAttackMinRelativeY.get() > mc.player.getY()) {
-                        movement = new Vec3d(-direction.x, 10, -direction.z);
-                    } else if (predictor.getY() + base.combatSmoothFlightPullupAttackMaxRelativeY.get()
+                    if (predictor.y() + base.combatSmoothFlightPullupAttackMinRelativeY.get() > mc.player.getY()) {
+                        movement = new Vec3(-direction.x, 10, -direction.z);
+                    } else if (predictor.y() + base.combatSmoothFlightPullupAttackMaxRelativeY.get()
                             > mc.player.getY()) {
-                        movement = new Vec3d(direction.x, 10, direction.z);
+                        movement = new Vec3(direction.x, 10, direction.z);
                     }
                 }
             }
             if (movement == null) {
                 // normal pull up
                 movement = predictor
-                        .withAxis(Direction.Axis.Y, (predictor.getY() + (height)))
-                        .subtract(mc.player.getPos());
+                        .with(Direction.Axis.Y, (predictor.y() + (height)))
+                        .subtract(mc.player.position());
                 if (movement.length() < 5) {
-                    movement = movement.normalize().multiply(5);
+                    movement = movement.normalize().scale(5);
                 }
             }
             if (base.pullupPersistentDirection.get().isPresent() && !onGroundSupport && !executeSmoothHideFlight) {
-                double horizontalDistance = movement.horizontalLength();
+                double horizontalDistance = movement.horizontalDistance();
                 if (horizontalDistance > 1E-1) {
-                    Vec3d lastMovement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
-                    Vec3d lastHorizontal = lastMovement.withAxis(Direction.Axis.Y, 0);
+                    Vec3 lastMovement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
+                    Vec3 lastHorizontal = lastMovement.with(Direction.Axis.Y, 0);
                     double distance = base.pullupPersistentDirection.get().getValue();
                     if (distance > horizontalDistance) {
-                        if (lastHorizontal.dotProduct(movement) < 0) {
+                        if (lastHorizontal.dot(movement) < 0) {
                             movement = movement.multiply(-1, 1, -1);
                         }
                     }
@@ -2061,37 +2067,37 @@ public class ElytraBot extends BaseModule {
             }
             if (base.angleOptimizePullUp.get()) {
                 if (movementDirection.rotation().y > 1E-6) {
-                    double horizontal = mc.player.getPos().subtract(predictor).horizontalLength();
-                    Vec3d targetVec = mc.player.getPos().subtract(predictor).withAxis(Direction.Axis.Y, 0);
-                    boolean out = movementDirection.rotation().dotProduct(targetVec) > 0;
+                    double horizontal = mc.player.position().subtract(predictor).horizontalDistance();
+                    Vec3 targetVec = mc.player.position().subtract(predictor).with(Direction.Axis.Y, 0);
+                    boolean out = movementDirection.rotation().dot(targetVec) > 0;
 
                     if (base.angleOptimizeRadicalPullup.get()
                             && !out
                             && yLow
                             && base.angleOptimizePullRange.get().isPresent()
                             && horizontal < base.angleOptimizePullRange.get().getValue()) {
-                        Vec3d rotation = mc.player
-                                .getPos()
+                        Vec3 rotation = mc.player
+                                .position()
                                 .subtract(predictor)
-                                .withAxis(Direction.Axis.Y, 0)
+                                .with(Direction.Axis.Y, 0)
                                 .normalize();
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
-                        setRotation(rotation.withAxis(Direction.Axis.Y, horizontal2));
+                        setRotation(rotation.with(Direction.Axis.Y, horizontal2));
                     } else {
-                        Vec3d rotation = movementDirection.rotation();
+                        Vec3 rotation = movementDirection.rotation();
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
-                        setRotation(rotation.withAxis(Direction.Axis.Y, horizontal2));
+                        setRotation(rotation.with(Direction.Axis.Y, horizontal2));
                     }
                     if ((out ? base.angleOptimizeAxisXZPullupOut.get() : base.angleOptimizeAxisXZPulluIn.get())
                             && (horizontal
                                     < (out
                                             ? base.angleOptimizeAxisXZOutRange.get()
                                             : base.angleOptimizeAxisXZInRange.get()))) {
-                        Vec3d rotation = movementDirection.rotation();
+                        Vec3 rotation = movementDirection.rotation();
                         double horizontal2 = Math.max(Math.abs(rotation.x), Math.abs(rotation.z));
                         double sgnX = MathUtils.sgn(rotation.x);
                         double sgnZ = MathUtils.sgn(rotation.z);
-                        setRotation(new Vec3d(sgnX * horizontal2, rotation.y, sgnZ * horizontal2));
+                        setRotation(new Vec3(sgnX * horizontal2, rotation.y, sgnZ * horizontal2));
                     }
                     setRotation(calculateBestPullupSpeed(movementDirection));
                 }
@@ -2100,29 +2106,29 @@ public class ElytraBot extends BaseModule {
                 antiSpear(base.flyAntiSpearWhenPullup.get());
             }
             if (base.flyAntiSpearRevertFlyWhenPredictHit.get()
-                    && base.target instanceof PlayerEntity pl
+                    && base.target instanceof Player pl
                     && SpearEnhance.isUsingSpear(pl)
                     && predictMayHitAntiSpear(predictor)) {
-                Vec3d rotation = movementDirection.rotation();
-                setRotation(new Vec3d(-rotation.x, rotation.y, -rotation.z));
+                Vec3 rotation = movementDirection.rotation();
+                setRotation(new Vec3(-rotation.x, rotation.y, -rotation.z));
             }
             if (base.flyAntiSpearRotateFlyWhenPredictHit.get()
-                    && base.target instanceof PlayerEntity pl
+                    && base.target instanceof Player pl
                     && SpearEnhance.isUsingSpear(pl)
                     && predictMayHitAntiSpear(predictor)) {
-                Vec3d rotation = movementDirection.rotation();
-                setRotation(new Vec3d(rotation.z, rotation.y, -rotation.x));
+                Vec3 rotation = movementDirection.rotation();
+                setRotation(new Vec3(rotation.z, rotation.y, -rotation.x));
             }
         }
 
-        protected void setTargetToPlayer(Vec3d predictor, double yOffset) {
+        protected void setTargetToPlayer(Vec3 predictor, double yOffset) {
             double lerpY = base.maceYLevelWeight.get();
             // use real y, because player may want to hit the target
             double realY = base.getCurrentPos().y;
             double baseY = realY + yOffset;
 
             double yLerp = predictor.y * lerpY + realY * (1.0D - lerpY) + yOffset;
-            Vec3d targetPos = predictor.withAxis(Direction.Axis.Y, yLerp);
+            Vec3 targetPos = predictor.with(Direction.Axis.Y, yLerp);
             if (base.flyAntiSpearUseSpearResetWhenFollow.get()) {
                 SpearEnhance.INSTANCE.setForceSpearReset(true);
             }
@@ -2133,9 +2139,9 @@ public class ElytraBot extends BaseModule {
                 }
                 float pitch = EntityUtils.rotationToPitch(vec3.rotation());
                 if (pitch < base.minPitchDownwards.get()) {
-                    Vec3d predictorMovement = simulateMovement(vec3);
+                    Vec3 predictorMovement = simulateMovement(vec3);
                     if (!TargetSelector.INSTANCE.isWithinAttackRange(
-                            mc.player.getPos().add(predictorMovement), base.target)) {
+                            mc.player.position().add(predictorMovement), base.target)) {
                         return false;
                     }
                 }
@@ -2144,19 +2150,19 @@ public class ElytraBot extends BaseModule {
             direction_calculate:
             {
                 if (base.maceFollowUsePredictorLine.get()) {
-                    double distance = mc.player.getPos().distanceTo(targetPos);
+                    double distance = mc.player.position().distanceTo(targetPos);
                     if (distance > base.maceFollowStartPredictDistance.get()) {
                         double predictionTicks = Math.min(
                                 (distance - base.maceFollowStartPredictDistance.get())
                                         * base.maceFollowPredictTicksPerDistance.get(),
                                 base.maceFollowMaxPredictionTicks.get());
-                        Vec3d predictionPosition = PositionPredict.INSTANCE
+                        Vec3 predictionPosition = PositionPredict.INSTANCE
                                 .attackPredictArgument
                                 .get()
                                 .predictWithExtraTicks(base.target, predictionTicks);
-                        predictionPosition = predictionPosition.withAxis(
+                        predictionPosition = predictionPosition.with(
                                 Direction.Axis.Y, predictionPosition.y * lerpY + realY * (1.0D - lerpY) + yOffset);
-                        Vec3d untrustedDirection = calculateTargetDirection(predictionPosition);
+                        Vec3 untrustedDirection = calculateTargetDirection(predictionPosition);
                         if (untrustedDirection.y < 0
                                 && conditionMovement.test(movementDirection.withRotation(untrustedDirection))) {
                             setRotation(untrustedDirection);
@@ -2168,7 +2174,7 @@ public class ElytraBot extends BaseModule {
                         }
                     }
                 }
-                boolean near = targetPos.squaredDistanceTo(mc.player.getPos())
+                boolean near = targetPos.distanceToSqr(mc.player.position())
                         < MathUtils.s2(base.chooseDownTargetDistance.get());
                 if (!near) {
                     setRotation(calculateTargetDirection(targetPos));
@@ -2177,12 +2183,12 @@ public class ElytraBot extends BaseModule {
                     }
                 }
                 if (near || (movementDirection.rotation().y >= 0 && base.followDownPosWhenLow.get())) {
-                    setRotation(calculateTargetDirection(targetPos.withAxis(Direction.Axis.Y, baseY)));
+                    setRotation(calculateTargetDirection(targetPos.with(Direction.Axis.Y, baseY)));
                     if (conditionMovement.test(movementDirection)) {
                         break direction_calculate;
                     } else {
                         setRotation(calculateTargetDirection(
-                                targetPos.withAxis(Direction.Axis.Y, yLerp - base.maceFollowMinHeight.get())));
+                                targetPos.with(Direction.Axis.Y, yLerp - base.maceFollowMinHeight.get())));
                         if (conditionMovement.test(movementDirection)) {
                             break direction_calculate;
                         }
@@ -2196,13 +2202,13 @@ public class ElytraBot extends BaseModule {
                 if (yLerp - base.maceFollowMinHeight.get() > mc.player.getY()) {
                     // to nothing modify
                     if (movementDirection.rotation().y < 0) {
-                        setRotation(movementDirection.rotation().withAxis(Direction.Axis.Y, 0));
+                        setRotation(movementDirection.rotation().with(Direction.Axis.Y, 0));
                     }
                     // 我没招了。这还是尽快重开吧
                 }
             }
             if (!conditionMovement.test(movementDirection)) {
-                setRotation(movementDirection.rotation().withAxis(Direction.Axis.Y, 0));
+                setRotation(movementDirection.rotation().with(Direction.Axis.Y, 0));
             }
             if (movementDirection.rotation().y >= 0 || movementDirection.speed() == 0.0D) {
                 return;
@@ -2224,20 +2230,20 @@ public class ElytraBot extends BaseModule {
                     } else {
                         distance = distancePair.x();
                     }
-                    double horizontal = mc.player.getPos().subtract(targetPos).length();
+                    double horizontal = mc.player.position().subtract(targetPos).length();
                     if (horizontal > distance) {
                         double horizontal2 = Math.max(
                                 Math.abs(movementDirection.rotation().x), Math.abs(movementDirection.rotation().z));
                         if (horizontal2 > 0.1) {
                             // rescale
-                            Vec3d rotation = movementDirection.rotation();
+                            Vec3 rotation = movementDirection.rotation();
                             if (!base.angleOptimizeFollowPitchLimit.get().isPresent()
                                     || EntityUtils.rotationToPitch(rotation)
                                             < base.angleOptimizeFollowPitchLimit
                                                     .get()
                                                     .getValue()) {
                                 if (Math.abs(rotation.y) > horizontal2) {
-                                    setRotation(rotation.withAxis(Direction.Axis.Y, -horizontal2));
+                                    setRotation(rotation.with(Direction.Axis.Y, -horizontal2));
                                 }
                                 setRotation(calculateBestDownForwardSpeed(movementDirection, true, false));
                             }
@@ -2249,7 +2255,7 @@ public class ElytraBot extends BaseModule {
                 antiSpear(base.flyAntiSpear.get());
             }
             if (base.flyAntiSpearPullupWhenPredictHit.get()
-                    && base.target instanceof PlayerEntity pl
+                    && base.target instanceof Player pl
                     && SpearEnhance.isUsingSpear(pl)
                     && predictMayHitAntiSpear(targetPos)) {
                 setRotation(movementDirection.rotation().multiply(-1, -1, -1));
@@ -2276,7 +2282,7 @@ public class ElytraBot extends BaseModule {
                         || (lastMaceAttackTick >= Tasks.getTick() - 1
                                 && currentTargetUpFly
                                 && TargetSelector.INSTANCE.isWithinAttackRange(
-                                        mc.player.getPos(), entity.getBoundingBox()))) {
+                                        mc.player.position(), entity.getBoundingBox()))) {
                     stateMachine.setState(STATE_PULL_UP);
                     stateMachine.step();
                 } else {
@@ -2302,13 +2308,13 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToEat(Vec3d predictor, boolean headSimulation, double height) {
+        protected void setTargetToEat(Vec3 predictor, boolean headSimulation, double height) {
             if (headSimulation) {
-                Vec3d vec3d = base.getCurrentPos().subtract(mc.player.getPos());
-                if (vec3d.horizontalLength() > base.combatRange()) {
+                Vec3 vec3d = base.getCurrentPos().subtract(mc.player.position());
+                if (vec3d.horizontalDistance() > base.combatRange()) {
                     setTargetToPlayerUpper(predictor, height);
                 } else {
-                    setMovement(new Vec3d(-vec3d.x, 0, -vec3d.z).normalize(), 10);
+                    setMovement(new Vec3(-vec3d.x, 0, -vec3d.z).normalize(), 10);
                 }
 
             } else {
@@ -2340,7 +2346,7 @@ public class ElytraBot extends BaseModule {
             }
             // use real bounding box for hit
             boolean targetInRange = TargetSelector.INSTANCE.isWithinAttackRange(
-                    mc.player.getPos(),
+                    mc.player.position(),
                     base.target,
                     CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target));
             tryPreSwapArmorForAttack();
@@ -2356,9 +2362,9 @@ public class ElytraBot extends BaseModule {
                 machine.markForEndState();
                 return STATE_FOLLOW;
             } else {
-                Vec3d testMovement = movementDirection.rotation().multiply(0.1);
-                Vec3d simulation = MovTasks.simulateMovement(mc.player, mc.player.getPos(), testMovement, true);
-                boolean simulationFeet = simulation.squaredDistanceTo(testMovement) > 1E-4;
+                Vec3 testMovement = movementDirection.rotation().scale(0.1);
+                Vec3 simulation = MovTasks.simulateMovement(mc.player, mc.player.position(), testMovement, true);
+                boolean simulationFeet = simulation.distanceToSqr(testMovement) > 1E-4;
                 if (movementDirection.rotation().y >= 0) {
                     return onUpwardFollow(machine);
                 }
@@ -2374,9 +2380,9 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToPlayerUpper(Vec3d predictor, double height) {
+        protected void setTargetToPlayerUpper(Vec3 predictor, double height) {
             if (base.macePullupUseV5.get()
-                    && mc.player.getPos().subtract(predictor).horizontalLength()
+                    && mc.player.position().subtract(predictor).horizontalDistance()
                             <= base.macePullupUseV5Distance.get()) {
                 movementDirection.algorithm(ElytraExtra.Al.V5_PULLUP_ONLY);
             }
@@ -2384,35 +2390,35 @@ public class ElytraBot extends BaseModule {
             if (base.currentOnGround) {
                 if (predictor.y > mc.player.getY()) {
                     setRotation(predictor
-                            .withAxis(Direction.Axis.Y, (predictor.getY() + height))
-                            .subtract(mc.player.getPos()));
+                            .with(Direction.Axis.Y, (predictor.y() + height))
+                            .subtract(mc.player.position()));
                 } else {
-                    Vec3d delta = mc.player.getPos().subtract(predictor);
-                    double horizontal = delta.horizontalLength();
+                    Vec3 delta = mc.player.position().subtract(predictor);
+                    double horizontal = delta.horizontalDistance();
                     if (horizontal < height && delta.y > horizontal) {
                         setRotation(delta);
                     } else {
-                        Vec3d targetPos = delta.withAxis(Direction.Axis.Y, 0)
+                        Vec3 targetPos = delta.with(Direction.Axis.Y, 0)
                                 .normalize()
-                                .multiply(height)
-                                .withAxis(Direction.Axis.Y, height);
+                                .scale(height)
+                                .with(Direction.Axis.Y, height);
                         setRotation(targetPos.subtract(delta));
                     }
                 }
             } else {
-                Vec3d testVelocity = new Vec3d(0, 1, 0);
-                Vec3d simulation = MovTasks.simulateMovement(base.target, predictor, testVelocity, false);
-                boolean targetHeadSimulation = simulation.squaredDistanceTo(testVelocity) > 1E-4;
+                Vec3 testVelocity = new Vec3(0, 1, 0);
+                Vec3 simulation = MovTasks.simulateMovement(base.target, predictor, testVelocity, false);
+                boolean targetHeadSimulation = simulation.distanceToSqr(testVelocity) > 1E-4;
                 // no space above target
                 if (targetHeadSimulation) {
-                    setRotation(predictor.add(testVelocity).subtract(mc.player.getPos()));
+                    setRotation(predictor.add(testVelocity).subtract(mc.player.position()));
                 } else {
-                    Vec3d movement = null;
-                    boolean yLow = predictor.getY() >= mc.player.getY();
+                    Vec3 movement = null;
+                    boolean yLow = predictor.y() >= mc.player.getY();
                     if (base.combatSmoothFlightPullup.get()) {
                         double combatRange = base.combatMaceRange.get();
                         if (base.combatSmoothCircleDynamicRangeByHeight.get().isPresent()) {
-                            Vec3 arguments = base.combatSmoothCircleDynamicRangeByHeight
+                            me.matl114.hacks.utils.config.Vec3 arguments = base.combatSmoothCircleDynamicRangeByHeight
                                     .get()
                                     .getValue();
                             double predictorYL = predictor.y - mc.player.getY();
@@ -2422,41 +2428,43 @@ public class ElytraBot extends BaseModule {
                         }
                         combatRange = combatRange / 2;
                         if (yLow) {
-                            Vec3d center =
-                                    base.target.dimensions.getBoxAt(predictor).getCenter();
+                            Vec3 center = base.target
+                                    .dimensions
+                                    .makeBoundingBox(predictor)
+                                    .getCenter();
                             double radius = combatRange + base.combatSmoothCircleExtraRange.get();
-                            Pair<Vec3d, Vec3d> tangents =
-                                    MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePos());
-                            Vec3d vec3d = tangents.getFirst();
-                            Vec3d vec3d2 = tangents.getSecond();
-                            Vec3d vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
+                            Pair<Vec3, Vec3> tangents =
+                                    MathUtils.getTangentWithSameXZ(center, radius, mc.player.getEyePosition());
+                            Vec3 vec3d = tangents.getFirst();
+                            Vec3 vec3d2 = tangents.getSecond();
+                            Vec3 vec3d3 = vec3d.y < vec3d2.y ? vec3d2 : vec3d;
                             // go upper not horizontal
                             vec3d3 = vec3d3.add(0, 1E-2, 0);
                             if (Math.abs(base.combatSmoothOutPullRatio.get()) > 1E-6
                                     && ((base.combatSmoothOutPullRatioUseHorizontalDistance.get()
-                                                    ? center.subtract(mc.player.getEyePos())
-                                                            .horizontalLengthSquared()
-                                                    : center.squaredDistanceTo(mc.player.getEyePos()))
+                                                    ? center.subtract(mc.player.getEyePosition())
+                                                            .horizontalDistanceSqr()
+                                                    : center.distanceToSqr(mc.player.getEyePosition()))
                                             < MathUtils.s2(base.combatSmoothOutPullRatioEnableDistance.get()))) {
                                 // 垂线
                                 vec3d3 = vec3d3.normalize();
-                                Vec3d delta = mc.player.getEyePos().subtract(center);
-                                Vec3d horizontalMul = new Vec3d(delta.x, 0, delta.z)
+                                Vec3 delta = mc.player.getEyePosition().subtract(center);
+                                Vec3 horizontalMul = new Vec3(delta.x, 0, delta.z)
                                         .normalize()
-                                        .multiply(base.combatSmoothOutPullRatio.get());
+                                        .scale(base.combatSmoothOutPullRatio.get());
                                 vec3d3 = vec3d3.add(horizontalMul).normalize();
                             }
                             if (vec3d3.y > 0) {
-                                movement = vec3d3.normalize().multiply(10);
+                                movement = vec3d3.normalize().scale(10);
                             }
                         }
                     }
                     if (movement == null) {
                         movement = predictor
-                                .withAxis(Direction.Axis.Y, (predictor.getY() + (height)))
-                                .subtract(mc.player.getPos());
+                                .with(Direction.Axis.Y, (predictor.y() + (height)))
+                                .subtract(mc.player.position());
                         if (movement.length() < 5) {
-                            movement = movement.normalize().multiply(5);
+                            movement = movement.normalize().scale(5);
                         }
                     }
                     setRotation(movement);
@@ -2470,11 +2478,11 @@ public class ElytraBot extends BaseModule {
         }
 
         @Override
-        protected void setTargetToPlayer(Vec3d targetPos, double yOffset) {
-            Vec3d playerPos = mc.player.getPos();
-            Vec3d fallbackTargetPos = base.currentOnGround
+        protected void setTargetToPlayer(Vec3 targetPos, double yOffset) {
+            Vec3 playerPos = mc.player.position();
+            Vec3 fallbackTargetPos = base.currentOnGround
                     ? targetPos.add(0, yOffset, 0)
-                    : targetPos.withAxis(
+                    : targetPos.with(
                             Direction.Axis.Y,
                             targetPos.y * base.maceYLevelWeight.get()
                                     + base.getCurrentPos().y * (1.0D - base.maceYLevelWeight.get())
@@ -2491,18 +2499,18 @@ public class ElytraBot extends BaseModule {
             boolean found = false;
             if (base.currentOnGround) {
                 double attackAtTargetRange = CombatTasks.getCombatExtra().getAttackAtTargetRange(base.target);
-                Vec3d targetEyePos = base.getCurrentPos().add(0, base.target.dimensions.eyeHeight(), 0);
-                BlockHitResult raycastResult = mc.world.raycast(new RaycastContext(
-                        mc.player.getEyePos(),
+                Vec3 targetEyePos = base.getCurrentPos().add(0, base.target.dimensions.eyeHeight(), 0);
+                BlockHitResult raycastResult = mc.level.clip(new ClipContext(
+                        mc.player.getEyePosition(),
                         targetEyePos,
-                        net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
-                        net.minecraft.world.RaycastContext.FluidHandling.NONE,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE,
                         mc.player));
                 if (raycastResult != null
                         && raycastResult.getType() != HitResult.Type.MISS
-                        && raycastResult.getPos().squaredDistanceTo(targetEyePos)
+                        && raycastResult.getLocation().distanceToSqr(targetEyePos)
                                 <= MathUtils.s2(2.0D * attackAtTargetRange)) {
-                    BlockPos raycastPos = net.minecraft.util.math.BlockPos.ofFloored(raycastResult.getPos());
+                    BlockPos raycastPos = net.minecraft.core.BlockPos.containing(raycastResult.getLocation());
                     int searchRadius = Math.max(1, (int) Math.ceil(attackAtTargetRange));
                     List<BlockPos> searchPoses = new ArrayList<>();
                     for (int x = raycastPos.getX() - searchRadius; x <= raycastPos.getX() + searchRadius; x++) {
@@ -2513,26 +2521,26 @@ public class ElytraBot extends BaseModule {
                         }
                     }
                     searchPoses.sort(
-                            Comparator.comparingDouble(pos -> pos.toCenterPos().squaredDistanceTo(targetEyePos)));
+                            Comparator.comparingDouble(pos -> pos.getCenter().distanceToSqr(targetEyePos)));
                     for (BlockPos pos : searchPoses) {
-                        Vec3d centerPos = pos.toCenterPos();
+                        Vec3 centerPos = pos.getCenter();
                         if (!TargetSelector.INSTANCE.isWithinAttackRange(
                                 centerPos, base.target, attackAtTargetRange + 0.5D)) {
                             continue;
                         }
-                        if (mc.world
-                                        .raycast(new RaycastContext(
+                        if (mc.level
+                                        .clip(new ClipContext(
                                                 playerPos,
                                                 centerPos,
-                                                RaycastContext.ShapeType.COLLIDER,
-                                                RaycastContext.FluidHandling.NONE,
+                                                ClipContext.Block.COLLIDER,
+                                                ClipContext.Fluid.NONE,
                                                 mc.player))
                                         .getType()
                                 != HitResult.Type.MISS) {
                             continue;
                         }
-                        Box box = mc.player.dimensions.getBoxAt(centerPos);
-                        if (!mc.world.isSpaceEmpty(box)) {
+                        AABB box = mc.player.dimensions.makeBoundingBox(centerPos);
+                        if (!mc.level.noCollision(box)) {
                             continue;
                         }
                         setRotation(centerPos.subtract(playerPos));
@@ -2599,8 +2607,8 @@ public class ElytraBot extends BaseModule {
 
         public int onStateNone(StateMachine machine) {
             if (base.target != null) {
-                if (!VItem.getInstance().isSpear(mc.player.getMainHandStack())
-                        && !VItem.getInstance().isSpear(mc.player.getOffHandStack())) {
+                if (!VItem.getInstance().isSpear(mc.player.getMainHandItem())
+                        && !VItem.getInstance().isSpear(mc.player.getOffhandItem())) {
                     base.logI18N("message.module.elytra-bot.no-spear");
                 }
                 return STATE_FOLLOW;
@@ -2610,7 +2618,7 @@ public class ElytraBot extends BaseModule {
             return STATE_NONE;
         }
 
-        private Vec3d getTargetPosition() {
+        private Vec3 getTargetPosition() {
             return base.spearUsePredictor.get()
                     ? PositionPredict.INSTANCE
                             .getPredictor(base.target)
@@ -2619,12 +2627,12 @@ public class ElytraBot extends BaseModule {
         }
 
         public int onStateFollow(StateMachine machine) {
-            Vec3d targetPos = getTargetPosition();
-            Vec3d targetEyePos = targetPos.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 targetPos = getTargetPosition();
+            Vec3 targetEyePos = targetPos.add(0, base.target.dimensions.eyeHeight(), 0);
             if (base.spearAntiSpearPullOverWhenPredictHit.get() && predictMayHitAntiSpear(targetPos)) {
                 return STATE_PULL_OVER;
             }
-            if (mc.player.getEyePos().squaredDistanceTo(targetEyePos) < MathUtils.s2(getActiveRange())) {
+            if (mc.player.getEyePosition().distanceToSqr(targetEyePos) < MathUtils.s2(getActiveRange())) {
                 return STATE_NEAR_FOLLOW;
             }
             machine.markForEndState();
@@ -2634,8 +2642,8 @@ public class ElytraBot extends BaseModule {
         }
 
         public int onStateNearFollow(StateMachine machine) {
-            Vec3d targetPosition = getTargetPosition();
-            Vec3d targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
+            Vec3 targetPosition = getTargetPosition();
+            Vec3 targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
             if (base.spearAntiSpearPullOverWhenPredictHit.get() && predictMayHitAntiSpear(targetPosition)) {
                 return STATE_PULL_OVER;
             }
@@ -2646,7 +2654,7 @@ public class ElytraBot extends BaseModule {
                     return STATE_PULL_OVER;
                 }
             }
-            double sqDist = mc.player.getEyePos().squaredDistanceTo(targetEyePos);
+            double sqDist = mc.player.getEyePosition().distanceToSqr(targetEyePos);
             if (sqDist > MathUtils.s2(getActiveRange())) {
                 return STATE_FOLLOW;
             } else {
@@ -2662,13 +2670,13 @@ public class ElytraBot extends BaseModule {
 
         // todo: howto when combating
         public int onStatePullOver(StateMachine machine) {
-            Vec3d targetPosition;
+            Vec3 targetPosition;
             boolean predictMayHit;
             if (++pullOverTimer > getCooldown()) {
                 return STATE_FOLLOW;
             } else {
                 targetPosition = getTargetPosition();
-                Vec3d targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
+                Vec3 targetEyePos = targetPosition.add(0, base.target.dimensions.eyeHeight(), 0);
                 predictMayHit = predictMayHitAntiSpear((targetPosition));
                 // calculate left time
                 if (!predictMayHit && base.currentAction != null) {
@@ -2678,15 +2686,15 @@ public class ElytraBot extends BaseModule {
                             || base.currentAction == TargetAction.ESCAPING) {
                         // stable
                         double canChaseDistance = getMinRange();
-                        if (mc.player.getEyePos().squaredDistanceTo(targetEyePos) > MathUtils.s2(canChaseDistance)) {
-                            Vec3d currentPos = base.getCurrentPos();
-                            Vec3d predictMovement = targetPosition.subtract(currentPos);
-                            if (predictMovement.y < -predictMovement.horizontalLength()) {
+                        if (mc.player.getEyePosition().distanceToSqr(targetEyePos) > MathUtils.s2(canChaseDistance)) {
+                            Vec3 currentPos = base.getCurrentPos();
+                            Vec3 predictMovement = targetPosition.subtract(currentPos);
+                            if (predictMovement.y < -predictMovement.horizontalDistance()) {
                                 return STATE_FOLLOW;
-                            } else if (predictMovement.y < predictMovement.horizontalLength()
+                            } else if (predictMovement.y < predictMovement.horizontalDistance()
                                     && base.spearEscapingPulloutChaseHorizontal.get()) {
                                 return STATE_FOLLOW;
-                            } else if (predictMovement.y > predictMovement.horizontalLength()
+                            } else if (predictMovement.y > predictMovement.horizontalDistance()
                                     && base.spearEscapingPulloutChaseHorizontal.get()) {
                                 return STATE_FOLLOW;
                             }
@@ -2695,77 +2703,77 @@ public class ElytraBot extends BaseModule {
                         // meeting
                         // escape their attack range, can hit
                         double canChaseDistance = getActiveRange();
-                        if (mc.player.getEyePos().squaredDistanceTo(targetEyePos) > MathUtils.s2(canChaseDistance)) {
+                        if (mc.player.getEyePosition().distanceToSqr(targetEyePos) > MathUtils.s2(canChaseDistance)) {
                             return STATE_FOLLOW;
                         }
                     }
                 }
             }
             machine.markForEndState();
-            Vec3d look = targetPosition.subtract(mc.player.getEyePos());
+            Vec3 look = targetPosition.subtract(mc.player.getEyePosition());
             if (base.currentOnGround) {
-                if (look.lengthSquared() < getMinRange()) {
-                    setRotation(look.negate().add(0, 1, 0));
+                if (look.lengthSqr() < getMinRange()) {
+                    setRotation(look.reverse().add(0, 1, 0));
                 } else {
-                    setRotation(look.negate());
+                    setRotation(look.reverse());
                 }
             } else {
-                setRotation(look.negate());
+                setRotation(look.reverse());
             }
             setSpeed(10);
             if (predictMayHit && base.spearAntiSpearPullOverWhenPredictHit.get()) {
-                Vec3d rotation = movementDirection.rotation();
+                Vec3 rotation = movementDirection.rotation();
                 setRotation(
                         Tasks.getTick() % 2 == 0
-                                ? new Vec3d(rotation.z, rotation.y, -rotation.x)
-                                : new Vec3d(-rotation.z, rotation.y, rotation.x));
+                                ? new Vec3(rotation.z, rotation.y, -rotation.x)
+                                : new Vec3(-rotation.z, rotation.y, rotation.x));
             }
-            Vec3d rotation = movementDirection.rotation();
+            Vec3 rotation = movementDirection.rotation();
             if (rotation.y < 0) {
-                setRotation(rotation.withAxis(Direction.Axis.Y, Math.abs(rotation.y)));
+                setRotation(rotation.with(Direction.Axis.Y, Math.abs(rotation.y)));
             } else if (rotation.y == 0) {
-                setRotation(rotation.withAxis(Direction.Axis.Y, 1));
+                setRotation(rotation.with(Direction.Axis.Y, 1));
             }
             rotation = movementDirection.rotation();
-            Vec3d test = rotation.normalize().multiply(0.5D);
-            Vec3d simulate = MovTasks.simulateMovement(mc.player, mc.player.getPos(), test, true);
-            Vec3d delta = simulate.subtract(test);
-            if (delta.horizontalLengthSquared() > 1E-2) {
+            Vec3 test = rotation.normalize().scale(0.5D);
+            Vec3 simulate = MovTasks.simulateMovement(mc.player, mc.player.position(), test, true);
+            Vec3 delta = simulate.subtract(test);
+            if (delta.horizontalDistanceSqr() > 1E-2) {
                 machine.markForEndState();
                 return STATE_FOLLOW;
             }
             if (delta.y != 0) {
-                setRotation(rotation.withAxis(Direction.Axis.Y, 0));
+                setRotation(rotation.with(Direction.Axis.Y, 0));
             } else {
                 angleOptimize();
             }
             return STATE_PULL_OVER;
         }
 
-        public void setTargetToPlayer(Vec3d targetPosition, boolean through) {
-            Vec3d look;
+        public void setTargetToPlayer(Vec3 targetPosition, boolean through) {
+            Vec3 look;
             look = calculateTargetDirection(targetPosition);
             setSpeed(10.0);
             if (through) {
-                Vec3d lookHorizontal = look.withAxis(Direction.Axis.Y, 0);
-                Vec3d lastMoveHorizontal =
-                        PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.withAxis(Direction.Axis.Y, 0);
-                double dotValue = lookHorizontal.dotProduct(lastMoveHorizontal);
+                Vec3 lookHorizontal = look.with(Direction.Axis.Y, 0);
+                Vec3 lastMoveHorizontal =
+                        PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.with(Direction.Axis.Y, 0);
+                double dotValue = lookHorizontal.dot(lastMoveHorizontal);
                 if (dotValue < 0) {
-                    look = look.negate();
+                    look = look.reverse();
                 }
             }
             setRotation(look);
-            if (targetPosition.subtract(mc.player.getEyePos()).length() > base.spearChaseOptimizeAngle.get()) {
+            if (targetPosition.subtract(mc.player.getEyePosition()).length() > base.spearChaseOptimizeAngle.get()) {
                 angleOptimize();
             }
         }
 
         public void angleOptimize() {
             if (base.spearHideAngleOptimize.get()) {
-                Vec3d rotation = movementDirection.rotation();
+                Vec3 rotation = movementDirection.rotation();
                 if (rotation.y >= 0) {
-                    setRotation(rotation.withAxis(Direction.Axis.Y, 1));
+                    setRotation(rotation.with(Direction.Axis.Y, 1));
                     setRotation(calculateBestPullupSpeed(movementDirection));
                 } else {
                     setRotation(calculateBestDownForwardSpeed(movementDirection, true, true));

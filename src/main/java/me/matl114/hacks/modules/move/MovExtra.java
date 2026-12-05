@@ -17,10 +17,10 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.Debug;
 import me.matl114.versioned.api.VDataFlag;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.phys.Vec3;
 
 public class MovExtra extends BaseModule {
     public final ModulePath moveSafety = makePath(Configs.MOV_CONFIG, "move-safety");
@@ -56,25 +56,26 @@ public class MovExtra extends BaseModule {
         return (flightModule != null
                         && flightModule.isActive()
                         && mc.player.getAbilities().flying
-                        && !mc.player.hasVehicle())
-                || (boatFlyModule != null && boatFlyModule.isActive() && mc.player.hasVehicle());
+                        && !mc.player.isPassenger())
+                || (boatFlyModule != null && boatFlyModule.isActive() && mc.player.isPassenger());
     }
 
     public void onFlightToggle() {
         if (mc.player == null) return;
         if (mc.player.isFallFlying()) {
             // stop fallflying
-            mc.getNetworkHandler()
-                    .sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+            mc.getConnection()
+                    .send(new ServerboundPlayerCommandPacket(
+                            mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
             EntityAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
         } else {
             if (mc.player.getAbilities().flying) {
                 mc.player.getAbilities().flying = false;
-            } else if (mc.player.getAbilities().allowFlying) {
+            } else if (mc.player.getAbilities().mayfly) {
                 mc.player.getAbilities().flying = true;
                 // mc.player.setPos(mc.player.getX(), mc.player.getY() + 0.001, mc.player.getZ());
-                Vec3d vec3d = mc.player.getVelocity();
-                mc.player.setVelocity(vec3d.x, 0, vec3d.z);
+                Vec3 vec3d = mc.player.getDeltaMovement();
+                mc.player.setDeltaMovement(vec3d.x, 0, vec3d.z);
                 mc.player.setOnGround(false);
             } else {
                 Debug.chat("You are not allowed to fly");
@@ -99,7 +100,7 @@ public class MovExtra extends BaseModule {
 
     public void sendSprintPacketsForInventoryAction() {
         if (DisablerManager.INSTANCE.isInventorySprintFix()) {
-            ClientPlayerEntity player = mc.player;
+            LocalPlayer player = mc.player;
             // only sprint need to be toggled
             PlayerStateManager.INSTANCE.sendSprintStatus(false, true);
             DisablerManager.INSTANCE.hasAnySprintPacketAlreadyOrPending = true;
@@ -108,12 +109,12 @@ public class MovExtra extends BaseModule {
 
     public void sendInputPacketsForInventoryAction() {
         if (DisablerManager.INSTANCE.isInventoryWalkFix() && ViaFabricPlusHooks.isSupportEndTick()) {
-            ClientPlayerEntity player = mc.player;
+            LocalPlayer player = mc.player;
             sendNoMultiActionInputPacket(player);
         }
     }
 
-    private void sendNoMultiActionInputPacket(ClientPlayerEntity player) {
+    private void sendNoMultiActionInputPacket(LocalPlayer player) {
         if (PlayerStateManager.INSTANCE.lastInput.hasMovement() || PlayerStateManager.INSTANCE.lastInput.sprint()) {
             PlayerInputUtils.Input input = PlayerInputUtils.of(player);
             input.right(false)
@@ -142,12 +143,12 @@ public class MovExtra extends BaseModule {
 
     public void sendPacketsForPostStartFallFlying() {
         if (DisablerManager.INSTANCE.isElytraInputFix() && ViaFabricPlusHooks.isSupportEndTick()) {
-            if (!PlayerStateManager.INSTANCE.lastInput.jump() && mc.options.jumpKey.isPressed()) {
+            if (!PlayerStateManager.INSTANCE.lastInput.jump() && mc.options.keyJump.isDown()) {
                 var input = PlayerInputUtils.of(mc.player).jump(true);
                 input.sendPlayerInputPacket();
                 input.applyInput(mc.player);
                 if (DisablerManager.INSTANCE.isGrimBadPacketsFix()) {
-                    mc.getNetworkHandler().sendPacket(new CommonPongC2SPacket(Integer.MIN_VALUE));
+                    mc.getConnection().send(new ServerboundPongPacket(Integer.MIN_VALUE));
                 }
             }
         }

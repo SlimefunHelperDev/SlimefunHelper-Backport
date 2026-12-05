@@ -12,7 +12,7 @@ import me.matl114.gui.basic.TextAlign;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.BaseAttrKeyValue;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /** Selects a destination; the callback writes the file and decides the overwrite policy. */
@@ -41,8 +41,8 @@ public class FileSaveWidget extends SubScreenWidget {
         addDrawableChild(factory.createText("widget.file.filename", 2, height - 44, width - 4, 18));
         addDrawableChild(factory.createInput(fileName, TextAlign.LEFT, 2, height - 24, width - 88, 20));
         addDrawableChild(factory.createExecuteButton(
-                () -> Text.translatable("widget.file.save"),
-                () -> List.of(Text.translatable("widget.file.save_hint")),
+                () -> Component.translatable("widget.file.save"),
+                () -> List.of(Component.translatable("widget.file.save_hint")),
                 (element, widget, button) -> {
                     if (button != 0) return false;
                     File target = getTargetFile();

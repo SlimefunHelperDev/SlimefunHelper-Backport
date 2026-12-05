@@ -29,27 +29,27 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.TrialSpawnerBlock;
-import net.minecraft.block.VaultBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.block.entity.TrialSpawnerBlockEntity;
-import net.minecraft.block.entity.VaultBlockEntity;
-import net.minecraft.block.enums.TrialSpawnerState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
+import net.minecraft.world.level.block.VaultBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class TrialInfoESP extends BaseModule {
     private static final String KEY_TRIAL_SPAWNER_POS = "trialSpawnerPos";
@@ -106,23 +106,23 @@ public class TrialInfoESP extends BaseModule {
             .build();
 
     public final NBTRef<WrapColor> colorSpawner = builder(root.add("color-spawner"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.YELLOW))
+            .defaultValue(new WrapColor(ChatFormatting.YELLOW))
             .build();
 
     public final NBTRef<WrapColor> colorVaultSimple = builder(root.add("color-vault-simple"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.AQUA))
+            .defaultValue(new WrapColor(ChatFormatting.AQUA))
             .build();
 
     public final NBTRef<WrapColor> colorVaultOminous = builder(root.add("color-vault-ominous"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.GOLD))
+            .defaultValue(new WrapColor(ChatFormatting.GOLD))
             .build();
 
     public final NBTRef<WrapColor> colorNotActive = builder(root.add("color-not-active"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.RED))
+            .defaultValue(new WrapColor(ChatFormatting.RED))
             .build();
 
     public final NBTRef<WrapColor> colorMisc = builder(root.add("color-misc"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.YELLOW))
+            .defaultValue(new WrapColor(ChatFormatting.YELLOW))
             .build();
 
     @Override
@@ -138,33 +138,33 @@ public class TrialInfoESP extends BaseModule {
     }
 
     public final RenderCollector<RenderElements.Text> textCollector = RenderCollectors.createTextCollector();
-    public final RenderCollector<List<Vec3d>> lineRenderCollector = RenderCollectors.createLinesCollector();
-    public final RenderCollector<Box> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
-    public final RenderCollector<Box> boxCollector2 = RenderCollectors.createBoxCollector(false, true, false);
+    public final RenderCollector<List<Vec3>> lineRenderCollector = RenderCollectors.createLinesCollector();
+    public final RenderCollector<AABB> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
+    public final RenderCollector<AABB> boxCollector2 = RenderCollectors.createBoxCollector(false, true, false);
     public final RenderCollector<Entity> entityBoxCollector =
             RenderCollectors.createEntityBoxCollector(true, false, false);
-    public final RenderCollector<Vec3d> traceCollector = RenderCollectors.createTracerCollector();
+    public final RenderCollector<Vec3> traceCollector = RenderCollectors.createTracerCollector();
     private Map<ChunkPos, Set<BlockPos>> cachedVaultsAndTrials = new HashMap<>();
     private final Set<BlockPos> activeSpawners = new HashSet<>();
-    private Vec3d enterTrialPosition;
+    private Vec3 enterTrialPosition;
     TimerExecutor cacheClearTimer = new TimerExecutor();
 
     private void pathToNearestSpawner() {
         if (checkNull() || !BaritoneHooks.getInstance().isBaritoneAPISupported()) {
             return;
         }
-        boolean found = pathToCachedPositions(pos -> mc.world.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity
-                && mc.world.getBlockState(pos).get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE)
+        boolean found = pathToCachedPositions(pos -> mc.level.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity
+                && mc.level.getBlockState(pos).getValue(TrialSpawnerBlock.STATE)
                         == TrialSpawnerState.WAITING_FOR_PLAYERS);
         if (!found && enterTrialPosition != null) {
             BaritoneHooks.getInstance()
-                    .setBaritoneCurrentGoal(new GoalNearBlockPos(BlockPos.ofFloored(enterTrialPosition)));
+                    .setBaritoneCurrentGoal(new GoalNearBlockPos(BlockPos.containing(enterTrialPosition)));
         }
     }
 
     private void pathToNearestOminousVault() {
-        pathToCachedPositions(pos -> mc.world.getBlockEntity(pos) instanceof VaultBlockEntity vault
-                && mc.world.getBlockState(pos).get(VaultBlock.OMINOUS)
+        pathToCachedPositions(pos -> mc.level.getBlockEntity(pos) instanceof VaultBlockEntity vault
+                && mc.level.getBlockState(pos).getValue(VaultBlock.OMINOUS)
                 && canOpenVault(vault));
     }
 
@@ -176,7 +176,7 @@ public class TrialInfoESP extends BaseModule {
             WorldManager.INSTANCE.recordVaultOpenedBy(vault, remainingPlayers);
             openedPlayers = remainingPlayers;
         }
-        return !openedPlayers.contains(mc.player.getUuid());
+        return !openedPlayers.contains(mc.player.getUUID());
     }
 
     private boolean pathToCachedPositions(Predicate<BlockPos> filter) {
@@ -214,11 +214,11 @@ public class TrialInfoESP extends BaseModule {
         int miscRgb = colorMisc.get().withAlpha(255);
         if (enterTrialPosition != null
                 && mc.player != null
-                && mc.player.squaredDistanceTo(enterTrialPosition) > 256.0D * 256.0D) {
+                && mc.player.distanceToSqr(enterTrialPosition) > 256.0D * 256.0D) {
             enterTrialPosition = null;
         }
         if (enable.get() && renderEnterPosition.get() && enterTrialPosition != null) {
-            Vec3d start = enterTrialPosition;
+            Vec3 start = enterTrialPosition;
             lineRenderCollector.submit(List.of(start, start.add(0.0D, 256.0D, 0.0D)), miscRgb);
         }
         if (!checkNull()) {
@@ -239,24 +239,24 @@ public class TrialInfoESP extends BaseModule {
             for (var re : cachedVaultsAndTrials.values()) {
                 for (var bp : re) {
                     anyTrialNearby = true;
-                    BlockEntity be = mc.world.getBlockEntity(bp);
-                    List<Text> textLines = new ArrayList<>();
+                    BlockEntity be = mc.level.getBlockEntity(bp);
+                    List<Component> textLines = new ArrayList<>();
                     WrapColor color;
                     boolean renderBlock;
                     if (be instanceof TrialSpawnerBlockEntity be1) {
                         renderBlock = renderSpawners.get();
-                        BlockState currentState = mc.world.getBlockState(bp);
-                        TrialSpawnerState state = currentState.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
+                        BlockState currentState = mc.level.getBlockState(bp);
+                        TrialSpawnerState state = currentState.getValue(TrialSpawnerBlock.STATE);
                         if (state == TrialSpawnerState.COOLDOWN) {
                             highlightTrialKey(bp, miscRgb, tracingOption);
                         }
                         if (state == TrialSpawnerState.ACTIVE) {
-                            activeSpawners.add(bp.toImmutable());
+                            activeSpawners.add(bp.immutable());
                             color = colorSpawner.get();
                         }
                         if (state == TrialSpawnerState.WAITING_FOR_PLAYERS) {
                             color = colorSpawner.get();
-                            textLines.add(Text.translatable("message.module.trial-info-esp.display.trial-ready"));
+                            textLines.add(Component.translatable("message.module.trial-info-esp.display.trial-ready"));
                         } else if (state == TrialSpawnerState.COOLDOWN) {
                             color = colorNotActive.get();
                             OptionalLong cooldownLong = WorldManager.INSTANCE.getTrialSpawnerCooldownStartTime(be1);
@@ -270,8 +270,8 @@ public class TrialInfoESP extends BaseModule {
                             } else {
                                 time = "?";
                             }
-                            textLines.add(
-                                    Text.translatable("message.module.trial-info-esp.display.trial-cooldown", time));
+                            textLines.add(Component.translatable(
+                                    "message.module.trial-info-esp.display.trial-cooldown", time));
                         } else if (state != TrialSpawnerState.INACTIVE) {
                             color = colorNotActive.get();
                             OptionalLong activeLong = WorldManager.INSTANCE.getTrialSpawnerActiveStartTime(be1);
@@ -286,41 +286,46 @@ public class TrialInfoESP extends BaseModule {
                                 time = "?";
                             }
                             textLines.add(
-                                    Text.translatable("message.module.trial-info-esp.display.trial-active", time));
+                                    Component.translatable("message.module.trial-info-esp.display.trial-active", time));
                         } else {
                             color = colorNotActive.get();
                         }
-                        var entity = be1.getSpawner().getData().setDisplayEntity(be1.getSpawner(), mc.world, state);
+                        var entity = be1.getTrialSpawner()
+                                .getStateData()
+                                .getOrCreateDisplayEntity(be1.getTrialSpawner(), mc.level, state);
                         if (entity != null) {
-                            textLines.add(Text.translatable(
+                            textLines.add(Component.translatable(
                                     "message.module.trial-info-esp.display.trial-type",
-                                    entity.getType().getName()));
+                                    entity.getType().getDescription()));
                         }
                     } else if (be instanceof VaultBlockEntity be2) {
                         renderBlock = renderVaults.get();
-                        BlockState currentState = mc.world.getBlockState(bp);
-                        boolean omin = currentState.get(VaultBlock.OMINOUS);
+                        BlockState currentState = mc.level.getBlockState(bp);
+                        boolean omin = currentState.getValue(VaultBlock.OMINOUS);
                         textLines.add(
                                 omin
-                                        ? Text.translatable("message.module.trial-info.esp.display.vault-type.ominous")
-                                        : Text.translatable("message.module.trial-info.esp.display.vault-type.common"));
+                                        ? Component.translatable(
+                                                "message.module.trial-info.esp.display.vault-type.ominous")
+                                        : Component.translatable(
+                                                "message.module.trial-info.esp.display.vault-type.common"));
                         if (canOpenVault(be2)) {
-                            textLines.add(Text.translatable("message.module.trial-info-esp.display.vault-can-open"));
+                            textLines.add(
+                                    Component.translatable("message.module.trial-info-esp.display.vault-can-open"));
                             color = omin ? colorVaultOminous.get() : colorVaultSimple.get();
                         } else {
                             textLines.add(
-                                    Text.translatable("message.module.trial-info-esp.display.vault-can-not-open"));
+                                    Component.translatable("message.module.trial-info-esp.display.vault-can-not-open"));
                             color = colorNotActive.get();
                         }
                     } else {
                         continue;
                     }
                     if (!textLines.isEmpty()) {
-                        MutableText result = Text.empty().append(textLines.get(0));
+                        MutableComponent result = Component.empty().append(textLines.get(0));
                         for (int i = 1; i < textLines.size(); i++) {
-                            result = result.append(Text.literal("\n")).append(textLines.get(i));
+                            result = result.append(Component.literal("\n")).append(textLines.get(i));
                         }
-                        Vec3d textPos = bp.toCenterPos().add(0.0D, textOffset.get(), 0.0D);
+                        Vec3 textPos = bp.getCenter().add(0.0D, textOffset.get(), 0.0D);
                         if (enable.get() && renderBlock) {
                             textCollector.submit(
                                     new RenderElements.Text(result, textPos, (float) textScale.get()),
@@ -328,11 +333,11 @@ public class TrialInfoESP extends BaseModule {
                         }
                     }
                     if (enable.get() && renderBlock && tracingOption.box()) {
-                        boxCollector.submit(new Box(bp), color.withAlpha(255));
-                        boxCollector2.submit(new Box(bp), color.withAlpha(64));
+                        boxCollector.submit(new AABB(bp), color.withAlpha(255));
+                        boxCollector2.submit(new AABB(bp), color.withAlpha(64));
                     }
                     if (enable.get() && renderBlock && tracingOption.line()) {
-                        traceCollector.submit(bp.toCenterPos(), color.withAlpha(255));
+                        traceCollector.submit(bp.getCenter(), color.withAlpha(255));
                     }
                 }
             }
@@ -344,7 +349,7 @@ public class TrialInfoESP extends BaseModule {
 
     private void submitTrackedMobLines() {
         int color = colorSpawner.get().withAlpha(255);
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof MetadataHolder holder)) {
                 continue;
             }
@@ -352,10 +357,7 @@ public class TrialInfoESP extends BaseModule {
             BlockPos spawnerPos = holder.getMetadata().get(this, KEY_TRIAL_SPAWNER_POS);
             if (spawnerPos != null) {
                 lineRenderCollector.submit(
-                        List.of(
-                                spawnerPos.toCenterPos(),
-                                entity.getBoundingBox().getCenter()),
-                        color);
+                        List.of(spawnerPos.getCenter(), entity.getBoundingBox().getCenter()), color);
                 entityBoxCollector.submit(entity, color);
             }
         }
@@ -375,18 +377,18 @@ public class TrialInfoESP extends BaseModule {
         BlockPos nearestPos = null;
         double nearestDistanceSquared = 25.0D;
         for (BlockPos pos : activeSpawners) {
-            double distanceSquared = pos.toCenterPos().squaredDistanceTo(entity.getPos());
+            double distanceSquared = pos.getCenter().distanceToSqr(entity.position());
             if (distanceSquared >= nearestDistanceSquared
-                    || !(mc.world.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity trialSpawner)) {
+                    || !(mc.level.getBlockEntity(pos) instanceof TrialSpawnerBlockEntity trialSpawner)) {
                 continue;
             }
             var displayEntity = trialSpawner
-                    .getSpawner()
-                    .getData()
-                    .setDisplayEntity(trialSpawner.getSpawner(), mc.world, TrialSpawnerState.ACTIVE);
+                    .getTrialSpawner()
+                    .getStateData()
+                    .getOrCreateDisplayEntity(trialSpawner.getTrialSpawner(), mc.level, TrialSpawnerState.ACTIVE);
             if (displayEntity != null && displayEntity.getType() == entity.getType()) {
                 nearestDistanceSquared = distanceSquared;
-                nearestPos = pos.toImmutable();
+                nearestPos = pos.immutable();
             }
         }
         return nearestPos;
@@ -430,10 +432,10 @@ public class TrialInfoESP extends BaseModule {
     }
 
     private void highlightTrialKey(BlockPos spawnerPos, int color, TracingOption tracingOption) {
-        Box keyBox = new Box(spawnerPos.up());
-        for (ItemEntity item : mc.world.getEntitiesByType(net.minecraft.entity.EntityType.ITEM, keyBox, entity -> {
-            ItemStack stack = entity.getStack();
-            return stack.isOf(Items.TRIAL_KEY) || stack.isOf(Items.OMINOUS_TRIAL_KEY);
+        AABB keyBox = new AABB(spawnerPos.above());
+        for (ItemEntity item : mc.level.getEntities(net.minecraft.world.entity.EntityType.ITEM, keyBox, entity -> {
+            ItemStack stack = entity.getItem();
+            return stack.is(Items.TRIAL_KEY) || stack.is(Items.OMINOUS_TRIAL_KEY);
         })) {
             submitHighlight(item, color, tracingOption);
         }
@@ -456,9 +458,9 @@ public class TrialInfoESP extends BaseModule {
         BlockState newState = event.context.newState();
         if (oldState.getBlock() == Blocks.TRIAL_SPAWNER
                 && newState.getBlock() == Blocks.TRIAL_SPAWNER
-                && oldState.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE) != TrialSpawnerState.ACTIVE
-                && newState.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE) == TrialSpawnerState.ACTIVE) {
-            enterTrialPosition = mc.player.getPos();
+                && oldState.getValue(TrialSpawnerBlock.STATE) != TrialSpawnerState.ACTIVE
+                && newState.getValue(TrialSpawnerBlock.STATE) == TrialSpawnerState.ACTIVE) {
+            enterTrialPosition = mc.player.position();
         }
     }
 

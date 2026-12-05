@@ -1,34 +1,34 @@
 package me.matl114.mixins.fix;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.accessors.interfaces.MetadataHolder;
 import me.matl114.hacks.RenderTasks;
 import me.matl114.hacks.modules.render.RenderOptimize;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.block.entity.SignText;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.AbstractSignBlockEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(AbstractSignBlockEntityRenderer.class)
+@Mixin(AbstractSignRenderer.class)
 public abstract class SignBlockEntityRendererFixMixin {
-    @Inject(method = "renderText", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderSignText", at = @At("HEAD"), cancellable = true)
     private void onRenderSignText(
             BlockPos pos,
             SignText signText,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             int lineHeight,
             int color,
             boolean front,
             CallbackInfo ci) {
-        var world = MinecraftClient.getInstance().world;
+        var world = Minecraft.getInstance().level;
         if (world == null || !(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) return;
         if (!(sign instanceof MetadataHolder holder)) return;
         RenderOptimize optimize = RenderTasks.getRenderOptimize();

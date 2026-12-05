@@ -48,29 +48,40 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.versioned.api.VDataFlag;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.*;
-import net.minecraft.entity.attribute.AttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.PacketType;
-import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
-import net.minecraft.network.packet.s2c.common.CommonPingS2CPacket;
-import net.minecraft.network.packet.s2c.play.*;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.*;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableInt;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
@@ -372,12 +383,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onLimitStartFallFlyingSpeed, Integer.MIN_VALUE);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onStartFallFlying);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(PlayerPositionLookS2CPacket.class), this::onSetBack);
-        registerListener(Listener.getPacketPoint().getChannel(PlayerInteractItemC2SPacket.class), this::onUseFireworks);
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundPlayerPositionPacket.class), this::onSetBack);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class), this::onUseFireworks);
         registerListener(
                 Listener.getEntityTrackDataUpdate().getChannel(EntityType.FIREWORK_ROCKET), this::onFireworkOwner);
         registerListener(
-                Listener.getPacketPoint().getChannel(EntitiesDestroyS2CPacket.class), this::onFireworkRemovePacketPeek);
+                Listener.getPacketPoint().getChannel(ClientboundRemoveEntitiesPacket.class),
+                this::onFireworkRemovePacketPeek);
         registerListener(
                 Listener.getEntityRemoveListener().getChannel(EntityType.FIREWORK_ROCKET), this::onFireworkRemove);
         registerListener(Listener.getPlayerRespawnPoint(), this::onWorldSwitch);
@@ -387,24 +399,27 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onMonitorFallFlying, Integer.MAX_VALUE - 1);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onElytraFlightStart, Integer.MAX_VALUE - 1);
         registerListener(
-                Listener.getPacketPoint().getChannel(ClientCommandC2SPacket.class), this::onElytraFlightRocket);
+                Listener.getPacketPoint().getChannel(ServerboundPlayerCommandPacket.class), this::onElytraFlightRocket);
         registerListener(
-                Listener.getPacketPoint().getChannel(ClientCommandC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundPlayerCommandPacket.class),
                 this::onStartFallFlyingPacket,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(TeleportConfirmC2SPacket.class), this::onAcceptTeleportation);
+                Listener.getPacketPoint().getChannel(ServerboundAcceptTeleportationPacket.class),
+                this::onAcceptTeleportation);
         registerListener(Listener.getPostTick(), this::onArmorStateTick);
         registerListener(Listener.getPostTick(), this::onFallFlyingSyncTimeout);
         registerListener(PacketManager.getPacketQueueInEvent(), this::onFireworkRemoval);
         registerListener(PacketManager.getPacketQueueInEvent(), this::onArmorGlideDelay);
         registerListener(PacketManager.getQueueShutdownEvent(), this::onPacketQueueFlush);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(CommonPingS2CPacket.class),
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundPingPacket.class),
                 this::onPacketPing,
                 Integer.MIN_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(CommonPongC2SPacket.class), this::onPacketPong, Integer.MIN_VALUE);
+                Listener.getPacketPoint().getChannel(ServerboundPongPacket.class),
+                this::onPacketPong,
+                Integer.MIN_VALUE);
         registerListener(Listener.getPreHandleInputEvents(), this::onPreInputEvents);
         registerListener(PacketManager.getPacketQueueOutEvent(), this::onPacketOutQueue);
         registerListener(PacketManager.getQueueShutdownEvent(), this::onPacketOutShutdown);
@@ -425,7 +440,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public boolean switchElytra() {
         if (checkNull()) return false;
         if (hasGlidingItem()) {
-            ItemStack currentChest = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+            ItemStack currentChest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
             boolean switchArmor = isValidElytra(currentChest);
             int slotForUse;
             if (switchArmor) {
@@ -470,7 +485,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     private boolean tryStartFallFlying(boolean autoSwapElytra, int swapSlot, Runnable afterStart) {
         if (checkNull()) return false;
-        if (autoSwapElytra && !isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+        if (autoSwapElytra && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
             swapSlot = findElytra();
             if (swapSlot == -1) return false;
         }
@@ -479,8 +494,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
 
         MovTasks.getMovExtra().sendPacketsForPreStartFallFlying();
-        mc.getNetworkHandler()
-                .sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+        mc.getConnection()
+                .send(new ServerboundPlayerCommandPacket(
+                        mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
         if (afterStart != null) {
             afterStart.run();
         }
@@ -488,14 +504,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return true;
     }
 
-    public void onGameJoinAutoStartFallFlying(Event<ClientPlayerEntity> joinServer) {
+    public void onGameJoinAutoStartFallFlying(Event<LocalPlayer> joinServer) {
         if (autoTakeOffWhenJoinServer.get()) {
             MutableInt loadTicks = new MutableInt(0);
             Tasks.scheduleRepeated(
                     () -> {
                         if (mc.player == joinServer.context) {
-                            if (WorldUtils.isChunkLoaded(mc.player.getBlockPos()) && loadTicks.incrementAndGet() > 2) {
-                                if (!mc.player.isOnGround() && !mc.player.isFallFlying()) {
+                            if (WorldUtils.isChunkLoaded(mc.player.blockPosition())
+                                    && loadTicks.incrementAndGet() > 2) {
+                                if (!mc.player.onGround() && !mc.player.isFallFlying()) {
                                     autoTakeoff();
                                 }
                                 return true;
@@ -513,32 +530,32 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public boolean clickRocket() {
         if (mc.player.isFallFlying()) {
-            sendCustomUseFireworkPacket(mc.player.getPitch(), mc.player.getYaw());
+            sendCustomUseFireworkPacket(mc.player.getXRot(), mc.player.getYRot());
             return true;
         }
         return false;
     }
 
-    public Vec3d clampFireworkSpeedInWeb(Vec3d oldVelocity) {
+    public Vec3 clampFireworkSpeedInWeb(Vec3 oldVelocity) {
         if (fireworkSpeedLimitWeb.get()
                 && canFireworkControlMotion()
                 && (PlayerStateManager.INSTANCE.lastInWeb || PlayerStateManager.INSTANCE.lastSlowByBlock)) {
-            Vec3d simulationVelocity = oldVelocity;
-            Vec3d stuckSpeedMultiplier = mc.player.movementMultiplier;
-            if (stuckSpeedMultiplier != null && stuckSpeedMultiplier.horizontalLengthSquared() > 1E-7) {
+            Vec3 simulationVelocity = oldVelocity;
+            Vec3 stuckSpeedMultiplier = mc.player.stuckSpeedMultiplier;
+            if (stuckSpeedMultiplier != null && stuckSpeedMultiplier.horizontalDistanceSqr() > 1E-7) {
                 simulationVelocity = simulationVelocity.multiply(stuckSpeedMultiplier);
             }
-            Vec3d slowMovement = new Vec3d(0.25, 0.05F, 0.25);
-            if (mc.player.hasStatusEffect(StatusEffects.WEAVING)) {
-                slowMovement = new Vec3d(0.5, 0.25, 0.5);
+            Vec3 slowMovement = new Vec3(0.25, 0.05F, 0.25);
+            if (mc.player.hasEffect(MobEffects.WEAVING)) {
+                slowMovement = new Vec3(0.5, 0.25, 0.5);
             }
-            double multiplier = slowMovement.horizontalLength() / (new Vec3d(1, 0, 1).horizontalLength());
+            double multiplier = slowMovement.horizontalDistance() / (new Vec3(1, 0, 1).horizontalDistance());
             double delta = 1 - multiplier;
             double threshold = 0.245;
             double maxLength = threshold / delta;
-            double scaling = maxLength / simulationVelocity.horizontalLength();
+            double scaling = maxLength / simulationVelocity.horizontalDistance();
             if (scaling < 1.0D) {
-                return oldVelocity.multiply(scaling);
+                return oldVelocity.scale(scaling);
             }
         }
         return oldVelocity;
@@ -565,7 +582,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public boolean shouldElytraUnbreakable() {
         return enableUnbreakableElytra.get()
                 && mc.player != null
-                && mc.player.getEquippedStack(EquipmentSlot.CHEST).get(DataComponentTypes.UNBREAKABLE) == null;
+                && mc.player.getItemBySlot(EquipmentSlot.CHEST).get(DataComponents.UNBREAKABLE) == null;
     }
 
     private boolean hasPendingUnbreakableStartFallFlying() {
@@ -582,12 +599,12 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public int findElytraUnbreakableSwitchSlot() {
         if (this.armorGlideTransactionSlot != -1
-                && this.armorGlideTransactionSlot < mc.player.playerScreenHandler.slots.size()) {
+                && this.armorGlideTransactionSlot < mc.player.inventoryMenu.slots.size()) {
             ItemStack stackArmorFly = mc.player
-                    .playerScreenHandler
+                    .inventoryMenu
                     .slots
                     .get(this.armorGlideTransactionSlot)
-                    .getStack();
+                    .getItem();
             if (canStopFallFlying(stackArmorFly)) {
                 return this.armorGlideTransactionSlot;
             }
@@ -610,7 +627,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 armorGlideTransactionAbort = false;
                 return;
             }
-            ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+            ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
             if (isValidElytra(stack)) {
                 armorGlideAbortCounter.count();
                 if (!armorGlideTransactionAbort && armorGlideAbortCounter.executeIf(5)) {
@@ -649,7 +666,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             if (elytraUnbreakableDurabilityCounter.executeIf(period.get())) {
                 // fix bug: do not override current waiting unbreakable transaction if lagggggg
                 if (pendingWaitResyncElytraUnbreakableTransaction
-                        && !isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+                        && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
                     // what is wrong with the wifi
                     elytraUnbreakableDurabilityCounter.reset();
                 } else {
@@ -678,14 +695,14 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public static boolean isUsable(ItemStack stack) {
-        return stack.getDamage() < stack.getMaxDamage() - 1;
+        return stack.getDamageValue() < stack.getMaxDamage() - 1;
     }
 
     // may cause fake gliding !!! must be careful
     public void handleEntityDataUpdate(Event<MetadataUpdate> event) {
         // only when elytra unbreakable do
         var serializedEntryUpdateEvent = event.context;
-        if (serializedEntryUpdateEvent.entity() instanceof ClientPlayerEntity player
+        if (serializedEntryUpdateEvent.entity() instanceof LocalPlayer player
                 && player == mc.player
                 && serializedEntryUpdateEvent.metadata().id() == VDataFlag.ID_FLAGS) {
             var entry = serializedEntryUpdateEvent.metadata();
@@ -700,7 +717,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 if (pendingStartFallFlyingTransaction) {
                     data = (byte) (data | (1 << VDataFlag.FALL_FLYING_FLAG_INDEX));
                     serializedEntryUpdateEvent.metadata(
-                            new DataTracker.SerializedEntry(entry.id(), entry.handler(), data));
+                            new SynchedEntityData.DataValue(entry.id(), entry.serializer(), data));
                 }
             } else {
                 // reset delay mode
@@ -787,19 +804,19 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public static boolean isValidElytra(ItemStack item) {
         return VItem.getInstance().canGlide(item)
-                && mc.player.canEquip(item, EquipmentSlot.CHEST)
-                && !item.willBreakNextUse();
+                && mc.player.isEquippableInSlot(item, EquipmentSlot.CHEST)
+                && !item.nextDamageWillBreak();
     }
 
     public static int findElytra() {
         // only backpack can operate
-        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.playerScreenHandler) {
+        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.inventoryMenu) {
             // check hotbar first
             var re = InventoryUtils.findPlayerItem(ElytraExtra::isValidElytra, true, false, false);
             if (re != null) {
                 return mc.player
-                        .playerScreenHandler
-                        .getSlotIndex(mc.player.getInventory(), re.index())
+                        .inventoryMenu
+                        .findSlot(mc.player.getInventory(), re.index())
                         .orElse(-1);
             }
         }
@@ -807,18 +824,18 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public static int findElytraWithDurability(int dur) {
-        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.playerScreenHandler) {
+        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.inventoryMenu) {
             // check hotbar first
             var re = InventoryUtils.findBestPlayerItem(
                     (it) -> {
                         if (isValidElytra(it)) {
-                            if (it.contains(DataComponentTypes.UNBREAKABLE)) {
+                            if (it.has(DataComponents.UNBREAKABLE)) {
                                 return Double.MAX_VALUE;
                             }
                             if (it.getMaxDamage() == 0) {
                                 return Double.MAX_VALUE;
                             }
-                            int dura = it.getMaxDamage() - it.getDamage();
+                            int dura = it.getMaxDamage() - it.getDamageValue();
                             return dura >= dur
                                     ? (Double) (double) dura
                                             * (1 + ItemStackUtils.getEnchantmentLevel(it, Enchantments.UNBREAKING))
@@ -831,8 +848,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     false);
             if (re != null) {
                 return mc.player
-                        .playerScreenHandler
-                        .getSlotIndex(mc.player.getInventory(), re.index())
+                        .inventoryMenu
+                        .findSlot(mc.player.getInventory(), re.index())
                         .orElse(-1);
             }
         }
@@ -840,11 +857,11 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     private boolean canStopFallFlying(ItemStack item) {
-        return item.isEmpty() || (!isValidElytra(item) && mc.player.canEquip(item, EquipmentSlot.CHEST));
+        return item.isEmpty() || (!isValidElytra(item) && mc.player.isEquippableInSlot(item, EquipmentSlot.CHEST));
     }
 
     public int findEmptySlotForElytra() {
-        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.playerScreenHandler) {
+        if (InvTasks.getCurrentServerScreenHandler(mc.player) == mc.player.inventoryMenu) {
             // use cached autoSwitch slot
             var re = InventoryUtils.findBestPlayerInventory(
                     (entry) -> {
@@ -853,10 +870,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                         var item = entry.val();
                         if (item.isEmpty()) return -3.0D;
                         if (canStopFallFlying(item)) {
-                            AttributeContainer container =
+                            AttributeMap container =
                                     AttributeUtils.getAttributeWith(mc.player, Map.of(EquipmentSlot.CHEST, item));
-                            return container.getValue(EntityAttributes.ARMOR)
-                                            * container.getValue(EntityAttributes.ARMOR_TOUGHNESS)
+                            return container.getValue(Attributes.ARMOR) * container.getValue(Attributes.ARMOR_TOUGHNESS)
                                     + 16
                                             * (ItemStackUtils.getEnchantmentLevel(item, Enchantments.PROTECTION)
                                                     + ItemStackUtils.getEnchantmentLevel(
@@ -870,8 +886,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     false);
             if (re != null) {
                 return mc.player
-                        .playerScreenHandler
-                        .getSlotIndex(mc.player.getInventory(), re.index())
+                        .inventoryMenu
+                        .findSlot(mc.player.getInventory(), re.index())
                         .orElse(-1);
             }
         }
@@ -882,8 +898,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public void submitDelay(ItemStack stack) {
         timerVanilla.fire();
-        if (stack.isEmpty() || stack.isOf(Items.FIREWORK_ROCKET)) {
-            delayQueue.removeIf(s -> s.isEmpty() || s.isOf(Items.FIREWORK_ROCKET));
+        if (stack.isEmpty() || stack.is(Items.FIREWORK_ROCKET)) {
+            delayQueue.removeIf(s -> s.isEmpty() || s.is(Items.FIREWORK_ROCKET));
             delayQueue.add(stack);
         } else {
             delayQueue.add(stack);
@@ -893,7 +909,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public boolean canBeUsedAsFireworks(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
-        } else if (stack.isOf(Items.FIREWORK_ROCKET)) {
+        } else if (stack.is(Items.FIREWORK_ROCKET)) {
             return true;
         } else {
             return false;
@@ -903,7 +919,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     boolean flushing = false;
 
     // todo rewrite this shit
-    public void onUseFireworks(Event<PlayerInteractItemC2SPacket> packet) {
+    public void onUseFireworks(Event<ServerboundUseItemPacket> packet) {
         if (!flushing && hasPendingFallFlyingReset()) {
             ItemStack stack =
                     PlayerInteractItemC2SPacketAccess.of(packet.context).getItemStack();
@@ -934,12 +950,12 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public ItemStack findRocket() {
         var re = InventoryUtils.findPlayerBackpackItem(this::canBeUsedAsFireworks, false, true);
-        return re != null ? re.val().getStack() : null;
+        return re != null ? re.val().getItem() : null;
     }
 
     public int getRocketLevel(ItemStack stack) {
-        if (stack.isOf(Items.FIREWORK_ROCKET)) {
-            FireworksComponent component = stack.get(DataComponentTypes.FIREWORKS);
+        if (stack.is(Items.FIREWORK_ROCKET)) {
+            Fireworks component = stack.get(DataComponents.FIREWORKS);
             if (component != null) {
                 return 1 + component.flightDuration();
             }
@@ -948,16 +964,16 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     private void sendUsePacket(float pitch, float yaw, Predicate<ItemStack> predicate) {
-        ItemStack stack = mc.player.getStackInHand(Hand.MAIN_HAND);
+        ItemStack stack = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
         if (predicate.test(stack)) {
             timerVanilla.fire();
-            sendFirework(Hand.MAIN_HAND, yaw, pitch);
+            sendFirework(InteractionHand.MAIN_HAND, yaw, pitch);
             onHasFirework();
         } else {
-            stack = mc.player.getStackInHand(Hand.OFF_HAND);
+            stack = mc.player.getItemInHand(InteractionHand.OFF_HAND);
             if (predicate.test(stack)) {
                 timerVanilla.fire();
-                sendFirework(Hand.OFF_HAND, yaw, pitch);
+                sendFirework(InteractionHand.OFF_HAND, yaw, pitch);
                 onHasFirework();
             } else {
                 // check hotbars
@@ -968,7 +984,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                             : InvExtra.INSTANCE.swapInventorySlotToHand(findResult.index());
                     if (callback != null) {
                         timerVanilla.fire();
-                        sendFirework(offHand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, yaw, pitch);
+                        sendFirework(offHand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, yaw, pitch);
                         callback.run();
                     }
                     onHasFirework();
@@ -982,45 +998,45 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public void switchSlotToArmor(int idx) {
         int armorSlot = 6;
         int targetSlot = idx;
-        if (mc.player.playerScreenHandler == InvTasks.getCurrentServerScreenHandler(mc.player)) {
+        if (mc.player.inventoryMenu == InvTasks.getCurrentServerScreenHandler(mc.player)) {
             InvExtra.INSTANCE.swapScreenSlots(armorSlot, targetSlot);
         }
     }
 
     public static boolean canContinueGliding() {
-        return !mc.player.isTouchingWater()
+        return !mc.player.isInWater()
                 && !mc.player.getAbilities().flying
-                && !mc.player.isOnGround()
-                && !mc.player.hasVehicle()
-                && !mc.player.hasStatusEffect(StatusEffects.LEVITATION);
+                && !mc.player.onGround()
+                && !mc.player.isPassenger()
+                && !mc.player.hasEffect(MobEffects.LEVITATION);
     }
 
     public boolean canContinueArmorGliding() {
         boolean liquidFlyFlag;
         if (enableLiquidFly.get()) {
             liquidFlyFlag =
-                    !mc.player.isTouchingWater() || !enableLiquidFlyOnlyFireworks.get() || canFireworkControlMotion(0);
+                    !mc.player.isInWater() || !enableLiquidFlyOnlyFireworks.get() || canFireworkControlMotion(0);
         } else {
-            liquidFlyFlag = !mc.player.isTouchingWater();
+            liquidFlyFlag = !mc.player.isInWater();
         }
         boolean onGroundFlag;
         if (enableOnGroundFly.get()) {
             onGroundFlag = !PlayerStateManager.INSTANCE.lastHasGroundSupport
                     || canFireworkControlMotion(0)
-                    || !mc.player.isOnGround();
+                    || !mc.player.onGround();
         } else {
-            onGroundFlag = !mc.player.isOnGround();
+            onGroundFlag = !mc.player.onGround();
         }
         return liquidFlyFlag
                 && !mc.player.getAbilities().flying
                 && onGroundFlag
-                && !mc.player.hasVehicle()
-                && !mc.player.hasStatusEffect(StatusEffects.LEVITATION);
+                && !mc.player.isPassenger()
+                && !mc.player.hasEffect(MobEffects.LEVITATION);
     }
 
     public static boolean hasGlidingEquipments() {
         EquipmentSlot equipmentSlot = EquipmentSlot.CHEST;
-        return mc.player.canGlideWith(mc.player.getEquippedStack(equipmentSlot), equipmentSlot);
+        return mc.player.canGlideUsing(mc.player.getItemBySlot(equipmentSlot), equipmentSlot);
     }
 
     public static boolean hasGlidingItem() {
@@ -1127,7 +1143,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (timeoutReflight.get().isPresent()) {
             if (Tasks.getTick() - fallFlyingSyncStartTick
                     > timeoutReflight.get().getValue()) {
-                PlayerInputManager.INSTANCE.addSneakModifier(Integer.MAX_VALUE, !mc.player.isSneaking(), 2);
+                PlayerInputManager.INSTANCE.addSneakModifier(Integer.MAX_VALUE, !mc.player.isShiftKeyDown(), 2);
                 fallFlyingSyncStartTick = Tasks.getTick();
             }
         }
@@ -1135,7 +1151,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public boolean onSwitchItemArmorFallFlying() {
         if (!canContinueArmorGliding()) return false;
-        ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         if (!isValidElytra(stack)) {
             // switch one
             int elytraIndex = findElytra();
@@ -1198,11 +1214,11 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public void onEndArmorFlyTransaction(boolean willContinueGliding) {
         if (armorGlideTransactionSlot != -1) {
-            if (mc.player.isOnGround() && !mc.player.isFallFlying() && armorFly.get() && landAutoClose.get()) {
+            if (mc.player.onGround() && !mc.player.isFallFlying() && armorFly.get() && landAutoClose.get()) {
                 HotKeyUtils.wrapFlagAsToggle(armorFlyPath.add("enable").toPath(), armorFly)
                         .run();
             }
-            if (landAutoSneak.get() && !mc.player.isSneaking()) {
+            if (landAutoSneak.get() && !mc.player.isShiftKeyDown()) {
                 nextLandingSneak = 2;
             }
             // use autoSwitch for
@@ -1234,22 +1250,22 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (checkNull()) return;
         if (armorGlideTransactionSlot == -1) {
             if (value != -1
-                    && value < mc.player.playerScreenHandler.slots.size()
+                    && value < mc.player.inventoryMenu.slots.size()
                     && canStopFallFlying(
-                            mc.player.playerScreenHandler.slots.get(value).getStack())) {
+                            mc.player.inventoryMenu.slots.get(value).getItem())) {
                 armorGlideTransactionSlot = value;
                 clearPreviousResyncTransaction();
                 switchSlotToArmor(value);
 
             } else {
-                if (!isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+                if (!isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
                     int swapBackSlot = findElytra();
                     if (swapBackSlot != -1) {
                         this.armorGlideTransactionSlot = swapBackSlot;
                         clearPreviousResyncTransaction();
                     }
                 } else if (hasGlidingEquipments()) {
-                    ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+                    ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
                     if (isValidElytra(stack)) {
                         int slot = findEmptySlotForElytra();
                         if (slot != -1) {
@@ -1274,7 +1290,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public boolean onAutoSwitchItemFallFlying(boolean stopSprint) {
-        ItemStack stack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         if (!isValidElytra(stack)) {
             // switch one
             int elytraIndex = findElytra();
@@ -1310,10 +1326,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         setback = true;
     }
 
-    private void sendFirework(Hand hand, float lastYaw, float lastPitch) {
-        var packet = new PlayerInteractItemC2SPacket(hand, NetworkUtils.generateNextSequence(), lastYaw, lastPitch);
+    private void sendFirework(InteractionHand hand, float lastYaw, float lastPitch) {
+        var packet = new ServerboundUseItemPacket(hand, NetworkUtils.generateNextSequence(), lastYaw, lastPitch);
         InteractUtils.simulateInteractItem(hand);
-        mc.getNetworkHandler().sendPacket(packet);
+        mc.getConnection().send(packet);
     }
 
     public void flushRockets() {
@@ -1326,14 +1342,14 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 var packetEntry = delayQueue.poll();
                 if (!packetEntry.isEmpty()) {
                     sendUsePacket(
-                            lastYaw, lastPitch, (stack) -> ItemStack.areItemsAndComponentsEqual(stack, packetEntry));
+                            lastYaw, lastPitch, (stack) -> ItemStack.isSameItemSameComponents(stack, packetEntry));
                 } else {
                     sendUsePacket(lastYaw, lastPitch, this::canBeUsedAsFireworks);
                 }
             }
         } finally {
             flushing = false;
-            PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(selected);
+            PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(selected);
         }
     }
 
@@ -1371,17 +1387,17 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    private void onStartFallFlyingPacket(Event<ClientCommandC2SPacket> event) {
-        if (event.context.getMode() == ClientCommandC2SPacket.Mode.START_FALL_FLYING) {
+    private void onStartFallFlyingPacket(Event<ServerboundPlayerCommandPacket> event) {
+        if (event.context.getAction() == ServerboundPlayerCommandPacket.Action.START_FALL_FLYING) {
             currentTickStartGlideTransaction = true;
         }
     }
 
-    public void onElytraFlightRocket(Event<ClientCommandC2SPacket> event) {
+    public void onElytraFlightRocket(Event<ServerboundPlayerCommandPacket> event) {
         if (checkNull()) return;
         if (nextFlyFireworksTicks == Tasks.getTick()
                 && mc.player.isFallFlying()
-                && event.context.getMode() == ClientCommandC2SPacket.Mode.START_FALL_FLYING
+                && event.context.getAction() == ServerboundPlayerCommandPacket.Action.START_FALL_FLYING
                 && checkFireworkUseCondition(false)) {
             rocketFlush.state(true);
             submitDelay(ItemStack.EMPTY);
@@ -1396,7 +1412,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     @Override
     public void applyPreTickModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         tickElytraSimulation();
         //        // queue packets, so that fallflying and movement can be sent together
         //        if (compressPackets.get() && isThisTickGlideMovementServerSideGlide()) {
@@ -1405,8 +1421,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         // resetFallFly
         if (autoTakeOffFlag) {
             if (player.isFallFlying()) {
-                if (PlayerStateManager.INSTANCE.glidingTicks > autoTakeOffRetryGt.get()
-                        && !mc.player.isTouchingWater()) {
+                if (PlayerStateManager.INSTANCE.glidingTicks > autoTakeOffRetryGt.get() && !mc.player.isInWater()) {
                     lastOnGroundOrInWaterAutoTakeOff = false;
                     autoTakeOffFlag = false;
                 } else {
@@ -1418,15 +1433,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 }
             } else {
                 boolean hasGliding = hasGlidingItem();
-                if (hasGliding && mc.player.isOnGround()) {
+                if (hasGliding && mc.player.onGround()) {
                     lastOnGroundOrInWaterAutoTakeOff = true;
                     PlayerInputManager.INSTANCE.addJumpModifier(0, true, 0);
                 } else {
-                    if (hasGliding && player.checkGliding()) {
+                    if (hasGliding && player.tryToStartFallFlying()) {
                         // do not update lastOnGround..., so they will use the last tick status
                         tryStartFallFlying();
                         // optimize water fly
-                    } else if (!mc.player.isTouchingWater()) {
+                    } else if (!mc.player.isInWater()) {
                         autoTakeOffFlag = false;
                         lastOnGroundOrInWaterAutoTakeOff = false;
                     } else {
@@ -1564,7 +1579,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     // Without a pending reset transaction, keep the legacy one-swap-per-movement-tick behavior.
                     boolean canGlide = canContinueGliding();
                     if (canGlide) {
-                        if (!isValidElytra(player.getEquippedStack(EquipmentSlot.CHEST))) {
+                        if (!isValidElytra(player.getItemBySlot(EquipmentSlot.CHEST))) {
                             int idx = findElytra();
                             if (idx != -1) {
                                 switchSlotToArmor(idx);
@@ -1629,7 +1644,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 // cancel stop fallflying only when can continue
                 if (canContinueGliding()) {
                     logI18N("message.module.elytra-extra.unexpected-unbreakable-state");
-                    mc.player.startGliding();
+                    mc.player.startFallFlying();
                     tryStartFallFlying(false, -1, () -> {
                         if (slot != -1) {
                             flushRockets();
@@ -1642,7 +1657,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
         if (autoSwitchTransaction) {
             if (!player.isFallFlying()) {
-                if (isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+                if (isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
                     int slot = findEmptySlotForElytra();
                     if (slot != -1) {
                         switchSlotToArmor(slot);
@@ -1653,18 +1668,18 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
         if (shouldApplyOnGroundFly()) {
             // on Ground Fly
-            if (PlayerStateManager.INSTANCE.lastHasGroundSupport && mc.player.getPitch() > 0) {
-                mc.player.setPitch(0);
+            if (PlayerStateManager.INSTANCE.lastHasGroundSupport && mc.player.getXRot() > 0) {
+                mc.player.setXRot(0);
                 movementManagerEvent.context.pushImportantRotation(true, false);
                 movementManagerEvent.context.markForResetRot();
             }
         }
-        if (autoMaintain.get().isPresent() && isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
-            ItemStack elytra = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-            if (!elytra.contains(DataComponentTypes.UNBREAKABLE)
+        if (autoMaintain.get().isPresent() && isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
+            ItemStack elytra = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+            if (!elytra.has(DataComponents.UNBREAKABLE)
                     && elytra.getMaxDamage() > 0
                     && elytra.getMaxDamage()
-                            < elytra.getDamage() + autoMaintain.get().getValue()) {
+                            < elytra.getDamageValue() + autoMaintain.get().getValue()) {
                 int slot = findElytraWithDurability(autoMaintain.get().getValue());
                 if (slot != -1) {
                     switchSlotToArmor(slot);
@@ -1675,7 +1690,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         rocket_boost:
         if (player.isFallFlying() && canFireworkControlMotion()) {
             boolean hasOverride = hasFireworkMotionOverride();
-            Vec3d currentTarget = EntityUtils.pitchYawToRotation(player.getPitch(), player.getYaw());
+            Vec3 currentTarget = EntityUtils.pitchYawToRotation(player.getXRot(), player.getYRot());
             Event<ElytraMotion> motionEvent;
             if (hasOverride) {
                 motionEvent = new Event<>(overrideElytraMotion, true, false);
@@ -1683,8 +1698,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 var motionVal = rocketBoostUseRescale.get()
                         ? new ElytraMotion(
                                 autoRescale.get() ? autoRescaleAl.get() : null,
-                                mc.player.getPitch(),
-                                mc.player.getYaw(),
+                                mc.player.getXRot(),
+                                mc.player.getYRot(),
                                 rocketBoostSpeed.get(),
                                 rocketBoostSpeed.get())
                         : new ElytraMotion(null, currentTarget, rocketBoostSpeed.get(), rocketBoostSpeed.get());
@@ -1702,11 +1717,11 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             var requestedAlgorithm = motion.algorithm();
             pushAxisLimitRequest(
                     new me.matl114.hacks.utils.move.Rotation(
-                            motion.pitch() == mc.player.getPitch() ? null : motion.pitch(),
-                            motion.yaw() == mc.player.getYaw() ? null : motion.yaw()),
+                            motion.pitch() == mc.player.getXRot() ? null : motion.pitch(),
+                            motion.yaw() == mc.player.getYRot() ? null : motion.yaw()),
                     requestedAlgorithm,
                     requestedMotion,
-                    !mc.player.hasNoGravity(),
+                    !mc.player.isNoGravity(),
                     motion.algorithm() != null,
                     0);
         }
@@ -1715,9 +1730,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (false && player.isFallFlying()) {
             if (!movementManagerEvent.context().hasImportantRotation()) {
                 movementManagerEvent.context.markForResetRot();
-                player.setPitch(0.0F);
+                player.setXRot(0.0F);
                 if (Tasks.getTick() % 2 == 0) {
-                    PlayerStateManager.setPlayerYawSafe(player, player.getYaw() + 180);
+                    PlayerStateManager.setPlayerYawSafe(player, player.getYRot() + 180);
                 }
                 movementManagerEvent.context.pushImportantRotation(true, true);
             }
@@ -1725,7 +1740,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     EntityDimensions pose = null;
-    public EntityPose serverSidePose = EntityPose.STANDING;
+    public Pose serverSidePose = Pose.STANDING;
     boolean tempStopFlying = false;
     boolean postRotateWillHitWall = false;
 
@@ -1734,10 +1749,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return noKineticMode.get().isPresent() ? noKineticMode.get().getValue().get() : null;
     }
 
-    private boolean willHitWallOnNextGlidingTick(ClientPlayerEntity player) {
-        Vec3d rotation = player.getRotationVector();
-        Vec3d velocity = player.getVelocity();
-        Vec3d position = player.getPos();
+    private boolean willHitWallOnNextGlidingTick(LocalPlayer player) {
+        Vec3 rotation = player.getLookAngle();
+        Vec3 velocity = player.getDeltaMovement();
+        Vec3 position = player.position();
         for (var i = 0; i < 8; ++i) {
             if (anyAliveRocket()) {
                 velocity = velocity.add(
@@ -1745,13 +1760,12 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                         rotation.y * 0.1 + (rotation.y * 1.5 - velocity.y) * 0.5,
                         rotation.z * 0.1 + (rotation.z * 1.5 - velocity.z) * 0.5);
             }
-            Vec3d nextVelocity =
-                    EntityUtils.calculateGlidingVelocity(player, velocity, rotation, !player.hasNoGravity());
-            Vec3d simulatedMovement = MovTasks.simulateMovement(player, position, nextVelocity, false);
-            if (!MathHelper.approximatelyEquals(simulatedMovement.x, nextVelocity.x)) {
+            Vec3 nextVelocity = EntityUtils.calculateGlidingVelocity(player, velocity, rotation, !player.isNoGravity());
+            Vec3 simulatedMovement = MovTasks.simulateMovement(player, position, nextVelocity, false);
+            if (!Mth.equal(simulatedMovement.x, nextVelocity.x)) {
                 return Math.abs(nextVelocity.x) > 0.1;
             }
-            if (!MathHelper.approximatelyEquals(simulatedMovement.z, nextVelocity.z)) {
+            if (!Mth.equal(simulatedMovement.z, nextVelocity.z)) {
                 return Math.abs(nextVelocity.z) > 0.1;
             }
             position = position.add(simulatedMovement);
@@ -1760,34 +1774,32 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return false;
     }
 
-    private boolean canChangeIntoPose(ClientPlayerEntity player, EntityPose pose) {
-        return mc.world.isSpaceEmpty(
-                player, player.getDimensions(pose).getBoxAt(player.getPos()).contract(1.0E-7));
+    private boolean canChangeIntoPose(LocalPlayer player, Pose pose) {
+        return mc.level.noCollision(
+                player,
+                player.getDimensions(pose).makeBoundingBox(player.position()).deflate(1.0E-7));
     }
 
     @Override
-    public void applyBeforeTravelTick(Event<LegalMovementManager> movementManagerEvent, Event<Vec3d> moveEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+    public void applyBeforeTravelTick(Event<LegalMovementManager> movementManagerEvent, Event<Vec3> moveEvent) {
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
 
         if (hasPendingFallFlyingReset()) {
-            if (canChangeIntoPose(player, EntityPose.SWIMMING)) {
-                EntityPose expectedPose;
+            if (canChangeIntoPose(player, Pose.SWIMMING)) {
+                Pose expectedPose;
                 if (player.isSleeping()) {
-                    expectedPose = EntityPose.SLEEPING;
+                    expectedPose = Pose.SLEEPING;
                 } else if (player.isSwimming()) {
-                    expectedPose = EntityPose.SWIMMING;
-                } else if (player.isUsingRiptide()) {
-                    expectedPose = EntityPose.SPIN_ATTACK;
+                    expectedPose = Pose.SWIMMING;
+                } else if (player.isAutoSpinAttack()) {
+                    expectedPose = Pose.SPIN_ATTACK;
                 } else {
-                    expectedPose = player.isSneaking() && !player.getAbilities().flying
-                            ? EntityPose.CROUCHING
-                            : EntityPose.STANDING;
+                    expectedPose =
+                            player.isShiftKeyDown() && !player.getAbilities().flying ? Pose.CROUCHING : Pose.STANDING;
                 }
 
-                if (!player.isSpectator() && !player.hasVehicle() && !canChangeIntoPose(player, expectedPose)) {
-                    serverSidePose = canChangeIntoPose(player, EntityPose.CROUCHING)
-                            ? EntityPose.CROUCHING
-                            : EntityPose.SWIMMING;
+                if (!player.isSpectator() && !player.isPassenger() && !canChangeIntoPose(player, expectedPose)) {
+                    serverSidePose = canChangeIntoPose(player, Pose.CROUCHING) ? Pose.CROUCHING : Pose.SWIMMING;
                 } else {
                     serverSidePose = expectedPose;
                 }
@@ -1802,12 +1814,12 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             } else {
                 pose = player.dimensions;
                 player.dimensions = player.getDimensions(serverSidePose);
-                player.setBoundingBox(player.dimensions.getBoxAt(player.getPos()));
+                player.setBoundingBox(player.dimensions.makeBoundingBox(player.position()));
             }
         } else if (hasPendingFallFlyingReset()) {
             pose = player.dimensions;
             player.dimensions = player.getDimensions(serverSidePose);
-            player.setBoundingBox(player.dimensions.getBoxAt(player.getPos()));
+            player.setBoundingBox(player.dimensions.makeBoundingBox(player.position()));
         }
 
         if (movementManagerEvent.isCancelled()) {
@@ -1817,17 +1829,16 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         NoKineticMode mode = getActiveNoKineticMode();
         if (mode == NoKineticMode.ROTATE_FIX && mc.player.isFallFlying() && !hasPendingFallFlyingReset()) {
             boolean canControl = anyAliveRocket();
-            Vec3d movement = player.getVelocity().multiply(4);
-            Vec3d simulatedMovement = MovTasks.simulateMovement(player, player.getPos(), movement, false);
-            boolean triggerKinetic = movement.horizontalLength() > 0.15
-                    && (!MathHelper.approximatelyEquals(simulatedMovement.x, movement.x)
-                            || !MathHelper.approximatelyEquals(simulatedMovement.z, movement.z));
+            Vec3 movement = player.getDeltaMovement().scale(4);
+            Vec3 simulatedMovement = MovTasks.simulateMovement(player, player.position(), movement, false);
+            boolean triggerKinetic = movement.horizontalDistance() > 0.15
+                    && (!Mth.equal(simulatedMovement.x, movement.x) || !Mth.equal(simulatedMovement.z, movement.z));
             if (triggerKinetic) {
                 movementManagerEvent.context.markForResetRot();
                 if (canControl) {
                     EntityUtils.setEntityPitchSafe(player, 0.0F);
                 }
-                PlayerStateManager.setPlayerYawSafe(player, player.getYaw() + 180);
+                PlayerStateManager.setPlayerYawSafe(player, player.getYRot() + 180);
             }
         }
         if (isCurrentArmorGliding()
@@ -1845,8 +1856,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     @Override
-    public void applyAfterTravelTick(Event<LegalMovementManager> movementManagerEvent, Event<Vec3d> moveEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+    public void applyAfterTravelTick(Event<LegalMovementManager> movementManagerEvent, Event<Vec3> moveEvent) {
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         if (pose != null) {
             player.dimensions = pose;
         }
@@ -1878,7 +1889,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    public void onFireworkRemovePacketPeek(Event<EntitiesDestroyS2CPacket> eventRemoval) {
+    public void onFireworkRemovePacketPeek(Event<ClientboundRemoveEntitiesPacket> eventRemoval) {
         if (checkNull()) return;
         new HashSet<>(this.recordedWorldFireworkRockets)
                 .stream()
@@ -1905,7 +1916,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         setback = false;
         nextFlyFireworksTicks = 0;
         pose = null;
-        serverSidePose = EntityPose.STANDING;
+        serverSidePose = Pose.STANDING;
         tempStopFlying = false;
 
         recordedWorldFireworkRockets.clear();
@@ -2047,8 +2058,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             return;
         }
         if (event.context instanceof PacketStorageRecvImpl impl
-                && impl.packet() instanceof CommonPingS2CPacket pingPacket) {
-            lastTransactionRecv = pingPacket.getParameter();
+                && impl.packet() instanceof ClientboundPingPacket pingPacket) {
+            lastTransactionRecv = pingPacket.getId();
         }
         boolean elytraBlink = blinkDelayInBound.get() && elytraBlinkEnable.get() && duringElytraGlideBlinkTransaction;
         boolean notWorking = checkNull()
@@ -2070,9 +2081,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     || PacketManager.isDisconnectOrRespawn(event.context.packetType())
                     || (!continue1 && !continue2)
                     || ((event.context instanceof PacketStorageRecvImpl impl
-                            && impl.packet() instanceof EntityStatusS2CPacket status
-                            && status.getEntity(mc.world) == mc.player
-                            && status.getStatus() == EntityStatuses.USE_TOTEM_OF_UNDYING))) {
+                            && impl.packet() instanceof ClientboundEntityEventPacket status
+                            && status.getEntity(mc.level) == mc.player
+                            && status.getEventId() == EntityEvent.PROTECTED_FROM_DEATH))) {
                 currentDelayingArmorGlide = false;
                 currentDelayingLastTransaction = null;
                 acceptFireworkRemovalDuringDelay = false;
@@ -2089,13 +2100,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             event.cancel();
         }
         if (event.context instanceof PacketStorageRecvImpl impl) {
-            Iterable<EntityTrackerUpdateS2CPacket> list;
-            if (impl.packet() instanceof EntityTrackerUpdateS2CPacket update && update.id() == mc.player.getId()) {
+            Iterable<ClientboundSetEntityDataPacket> list;
+            if (impl.packet() instanceof ClientboundSetEntityDataPacket update && update.id() == mc.player.getId()) {
                 list = List.of(update);
-            } else if (impl.packet() instanceof BundleS2CPacket bundle) {
-                List<EntityTrackerUpdateS2CPacket> list0 = new ArrayList<>();
-                for (var re : bundle.getPackets()) {
-                    if (re instanceof EntityTrackerUpdateS2CPacket update && update.id() == mc.player.getId()) {
+            } else if (impl.packet() instanceof ClientboundBundlePacket bundle) {
+                List<ClientboundSetEntityDataPacket> list0 = new ArrayList<>();
+                for (var re : bundle.subPackets()) {
+                    if (re instanceof ClientboundSetEntityDataPacket update && update.id() == mc.player.getId()) {
                         list0.add(update);
                     }
                 }
@@ -2106,7 +2117,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             }
             Boolean finalGlidingOverrideState = null;
             for (var update : list) {
-                for (var re : update.trackedValues()) {
+                for (var re : update.packedItems()) {
                     if (re.id() == VDataFlag.ID_FLAGS) {
                         byte data = (byte) re.value();
                         finalGlidingOverrideState = ((data & (1 << VDataFlag.FALL_FLYING_FLAG_INDEX)) != 0);
@@ -2123,7 +2134,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     currentDelayingArmorGlide = true;
                     if (lastTransactionRecv != null) {
                         PacketManager.handleQueueIn(new PacketStorageRecvImpl(
-                                new CommonPingS2CPacket(lastTransactionRecv),
+                                new ClientboundPingPacket(lastTransactionRecv),
                                 event.context.timestampMS(),
                                 impl.connection()));
                         currentDelayingLastTransaction = lastTransactionRecv;
@@ -2139,13 +2150,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public void onArmorGlidePost(Event<PacketStorage.Recv> eventPost) {
         if (checkNull()) return;
         if (eventPost.context instanceof PacketStorageRecvImpl impl) {
-            Iterable<EntityTrackerUpdateS2CPacket> list;
-            if (impl.packet() instanceof EntityTrackerUpdateS2CPacket update && update.id() == mc.player.getId()) {
+            Iterable<ClientboundSetEntityDataPacket> list;
+            if (impl.packet() instanceof ClientboundSetEntityDataPacket update && update.id() == mc.player.getId()) {
                 list = List.of(update);
-            } else if (impl.packet() instanceof BundleS2CPacket bundle) {
-                List<EntityTrackerUpdateS2CPacket> list0 = new ArrayList<>();
-                for (var re : bundle.getPackets()) {
-                    if (re instanceof EntityTrackerUpdateS2CPacket update && update.id() == mc.player.getId()) {
+            } else if (impl.packet() instanceof ClientboundBundlePacket bundle) {
+                List<ClientboundSetEntityDataPacket> list0 = new ArrayList<>();
+                for (var re : bundle.subPackets()) {
+                    if (re instanceof ClientboundSetEntityDataPacket update && update.id() == mc.player.getId()) {
                         list0.add(update);
                     }
                 }
@@ -2156,7 +2167,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             }
             Boolean finalGlidingOverrideState = null;
             for (var update : list) {
-                for (var re : update.trackedValues()) {
+                for (var re : update.packedItems()) {
                     if (re.id() == VDataFlag.ID_FLAGS) {
                         byte data = (byte) re.value();
                         finalGlidingOverrideState = ((data & (1 << VDataFlag.FALL_FLYING_FLAG_INDEX)) != 0);
@@ -2175,24 +2186,24 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    public void onPacketPing(Event<CommonPingS2CPacket> event) {
+    public void onPacketPing(Event<ClientboundPingPacket> event) {
         if (checkNull()) return;
         if (event.isCancelled()) return;
         Integer sendTrans = currentDelayingLastTransaction;
-        if (sendTrans != null && event.context.getParameter() == sendTrans) {
+        if (sendTrans != null && event.context.getId() == sendTrans) {
             currentDelayingLastTransaction = null;
             event.cancel();
         }
     }
 
-    public void onPacketPong(Event<CommonPongC2SPacket> event) {
+    public void onPacketPong(Event<ServerboundPongPacket> event) {
         if (checkNull()) return;
         if (event.isCancelled()) return;
-        if (lastTransactionRecv != null && lastTransactionRecv == event.context.getParameter()) {
+        if (lastTransactionRecv != null && lastTransactionRecv == event.context.getId()) {
             lastTransactionRecv = null;
         }
         Integer sendTrans = currentDelayingLastTransaction;
-        if (sendTrans != null && sendTrans == event.context.getParameter()) {
+        if (sendTrans != null && sendTrans == event.context.getId()) {
             currentDelayingLastTransaction = null;
             event.cancel();
         }
@@ -2210,17 +2221,17 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             return false;
         }
         int id = lastEntity.getId();
-        EntitiesDestroyS2CPacket destroyS2C = null;
-        if (packet instanceof EntitiesDestroyS2CPacket removeEntity) {
+        ClientboundRemoveEntitiesPacket destroyS2C = null;
+        if (packet instanceof ClientboundRemoveEntitiesPacket removeEntity) {
             var intList = removeEntity.getEntityIds();
             if (intList.contains(id)) {
                 destroyS2C = removeEntity;
             } else {
                 return false;
             }
-        } else if (packet instanceof BundleS2CPacket bundlePacket) {
-            for (var bundle : bundlePacket.getPackets()) {
-                if (bundle instanceof EntitiesDestroyS2CPacket removeEntity) {
+        } else if (packet instanceof ClientboundBundlePacket bundlePacket) {
+            for (var bundle : bundlePacket.subPackets()) {
+                if (bundle instanceof ClientboundRemoveEntitiesPacket removeEntity) {
                     var intList = removeEntity.getEntityIds();
                     if (intList.contains(id)) {
                         destroyS2C = removeEntity;
@@ -2247,7 +2258,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             eventRemoval.cancel();
             if (notWork
                     || PacketManager.isDisconnectOrRespawn(eventRemoval.context.packetType())
-                    || eventRemoval.context.packetType() == PlayPackets.PLAYER_POSITION
+                    || eventRemoval.context.packetType() == GamePacketTypes.CLIENTBOUND_PLAYER_POSITION
                     || eventRemoval.context.timestampMS() > lastStartDelayOrReleaseMs + fireworksDelayMS.get()) {
                 currentDelayingLock = null;
                 PacketManager.scheduleImmediateFlush();
@@ -2331,7 +2342,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     @Override
     public void postModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         boolean willHitWall = getActiveNoKineticMode() == NoKineticMode.POST_ROTATE
                 && (!hasPendingFallFlyingReset() || isThisTickGlideMovementServerSideGlide())
                 && willHitWallOnNextGlidingTick(player);
@@ -2369,7 +2380,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             startArmorFlyTransaction(-1);
         }
         if (isCurrentArmorGliding() && poseFix.get()) {
-            mc.player.setPose(EntityPose.STANDING);
+            mc.player.setPose(Pose.STANDING);
         }
 
         //        if(canContinueArmorGliding()){
@@ -2384,8 +2395,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                         boolean hasOtherArmorSwitchModule = hasResetFallFlyingQueue()
                                 || hasPendingUnbreakableStartFallFlying()
                                 || hasPendingArmorStartFallFlying();
-                        if (hasOtherArmorSwitchModule
-                                && !isValidElytra(mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+                        if (hasOtherArmorSwitchModule && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
                             elytraGlideWaitUntilStateResync = true;
                             return;
                         }
@@ -2425,7 +2435,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     @Override
     public void applyAfterInputTick(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         if (isCurrentArmorGliding() && isThisTickGlideMovementServerSideGlide()) {
             // fix grimac multiaction c, fix grimac elytra c,
             // ??
@@ -2438,7 +2448,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (!player.isFallFlying() && nextLandingSneak > 0) {
             nextLandingSneak -= 1;
             if (nextLandingSneak <= 1) {
-                if (!player.isSneaking()) {
+                if (!player.isShiftKeyDown()) {
                     PlayerInputUtils.of(player).sneak(true).applyInput(player);
                 }
             }
@@ -2460,7 +2470,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     @Override
     public void applyBeforeMovementPacketModify(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         if (getActiveNoKineticMode() == NoKineticMode.SILENT && !hasPendingFallFlyingReset()) {
             boolean triggerKinetic = willHitWallOnNextGlidingTick(player);
             if (triggerKinetic) {
@@ -2468,7 +2478,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 if (anyAliveRocket()) {
                     EntityUtils.setEntityPitchSafe(player, 0.0F);
                 }
-                PlayerStateManager.setPlayerYawSafe(player, player.getYaw() + 180);
+                PlayerStateManager.setPlayerYawSafe(player, player.getYRot() + 180);
             }
         }
         if (player.isFallFlying()) {
@@ -2504,13 +2514,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 break noFall;
             }
             if (noGroundPeriod.canRun(5)) {
-                boolean shouldHandle = player.isOnGround() && !movementManagerEvent.context.playerStatus.onGround;
+                boolean shouldHandle = player.onGround() && !movementManagerEvent.context.playerStatus.onGround;
                 if (shouldHandle) {
                     // use direct judgement, do not use rocketBuffer
                     if (anyAliveRocket()) {
-                        mc.player.setPosition(mc.player
-                                .getPos()
-                                .withAxis(Direction.Axis.Y, movementManagerEvent.context.playerStatus.pos.y + 0.01));
+                        mc.player.setPos(mc.player
+                                .position()
+                                .with(Direction.Axis.Y, movementManagerEvent.context.playerStatus.pos.y + 0.01));
                         noFallModule.lastOnGroundHeight = mc.player.getY();
                         player.setOnGround(false);
                         noGroundPeriod.mark();
@@ -2527,9 +2537,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (anyAliveRocket() && (nextTickIsOnGroundTick != 0 || nextTickIsOnGroundWaitResyncTick)) {
             nextTickIsOnGroundTick = 0;
             nextTickIsOnGroundWaitResyncTick = false;
-            mc.player.setPosition(mc.player
-                    .getPos()
-                    .withAxis(Direction.Axis.Y, movementManagerEvent.context.playerStatus.pos.y + 0.01));
+            mc.player.setPos(mc.player
+                    .position()
+                    .with(Direction.Axis.Y, movementManagerEvent.context.playerStatus.pos.y + 0.01));
             noFallModule.lastOnGroundHeight = mc.player.getY();
             player.setOnGround(false);
             noGroundPeriod.mark();
@@ -2542,17 +2552,17 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             float bestPitch = -90.0F;
             double maxVerticalVelocity = Double.NEGATIVE_INFINITY;
             for (int pitch = -90; pitch <= 0; pitch++) {
-                Vec3d velocity = EntityUtils.calculateGlidingVelocity(
+                Vec3 velocity = EntityUtils.calculateGlidingVelocity(
                         player,
                         playerStatus.vec,
-                        EntityUtils.pitchYawToRotation(pitch, player.getYaw()),
-                        !player.hasNoGravity());
+                        EntityUtils.pitchYawToRotation(pitch, player.getYRot()),
+                        !player.isNoGravity());
                 if (velocity.y > maxVerticalVelocity) {
                     maxVerticalVelocity = velocity.y;
                     bestPitch = pitch;
                 }
             }
-            player.setPitch(bestPitch);
+            player.setXRot(bestPitch);
             player.setOnGround(false);
             movementManagerEvent.context.resetPos();
             movementManagerEvent.context.markForResetRot();
@@ -2560,7 +2570,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
         if (nextTickIsOnGroundWaitResyncTick) {
             noGroundPeriod.mark();
-            if (player.isOnGround()) {
+            if (player.onGround()) {
                 player.setOnGround(false);
                 movementManagerEvent.context.resetPos();
             }
@@ -2578,27 +2588,27 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     private boolean tryRescheduleElytraMove(Event<LegalMovementManager> movementManagerEvent) {
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         var playerStatus = movementManagerEvent.context.playerStatus;
-        Vec3d previousPos = player.getPos();
-        boolean previousOnGround = player.isOnGround();
-        float yaw = player.getYaw();
-        float pitch = Math.max(-90.0F, player.getPitch());
+        Vec3 previousPos = player.position();
+        boolean previousOnGround = player.onGround();
+        float yaw = player.getYRot();
+        float pitch = Math.max(-90.0F, player.getXRot());
 
         // Recreate the starting collision state before checking each candidate movement.
-        player.setPosition(playerStatus.pos);
+        player.setPos(playerStatus.pos);
         player.setOnGround(playerStatus.onGround);
 
         while (true) {
-            Vec3d velocity = EntityUtils.calculateGlidingVelocity(
-                    player, playerStatus.vec, EntityUtils.pitchYawToRotation(pitch, yaw), !player.hasNoGravity());
-            Vec3d adjustedMovement = MovTasks.simulateMovement(player, playerStatus.pos, velocity, false);
+            Vec3 velocity = EntityUtils.calculateGlidingVelocity(
+                    player, playerStatus.vec, EntityUtils.pitchYawToRotation(pitch, yaw), !player.isNoGravity());
+            Vec3 adjustedMovement = MovTasks.simulateMovement(player, playerStatus.pos, velocity, false);
             boolean wouldBeOnGround = velocity.y < 0.0 && adjustedMovement.y != velocity.y;
 
             if (!wouldBeOnGround) {
                 EntityUtils.setEntityPitchSafe(player, pitch);
-                player.setVelocity(velocity);
-                player.setPosition(playerStatus.pos.add(adjustedMovement));
+                player.setDeltaMovement(velocity);
+                player.setPos(playerStatus.pos.add(adjustedMovement));
                 player.setOnGround(false);
                 movementManagerEvent.context.markForResetRot();
                 return true;
@@ -2610,7 +2620,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             pitch = Math.max(-90.0F, pitch - 1.0F);
         }
 
-        player.setPosition(previousPos);
+        player.setPos(previousPos);
         player.setOnGround(previousOnGround);
         return false;
     }
@@ -2627,9 +2637,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return overrideElytraMotion != null;
     }
 
-    Vec3d nextRequestVelocity = null;
+    Vec3 nextRequestVelocity = null;
 
-    public void setOverridingFireworkVelocity(Vec3d vec3d) {
+    public void setOverridingFireworkVelocity(Vec3 vec3d) {
         nextRequestVelocity = vec3d;
     }
 
@@ -2637,7 +2647,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return nextRequestVelocity != null;
     }
 
-    public Vec3d requestNextOverrideVelocity() {
+    public Vec3 requestNextOverrideVelocity() {
         if (nextRequestVelocity != null) {
             var re = nextRequestVelocity;
             nextRequestVelocity = null;
@@ -2646,14 +2656,14 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return null;
     }
 
-    public Vec3d applyAxisLimit(@Nullable Al al, Vec3d currentMotion, float pitch, float yaw, boolean applyGravity) {
+    public Vec3 applyAxisLimit(@Nullable Al al, Vec3 currentMotion, float pitch, float yaw, boolean applyGravity) {
         return ElytraOptimizeUtils.applyAxisLimit(al, currentMotion, pitch, yaw, applyGravity);
     }
 
     public void pushAxisLimitRequest(
             me.matl114.hacks.utils.move.Rotation requestedRotation,
             @Nullable Al algorithm,
-            @Nullable Vec3d motion,
+            @Nullable Vec3 motion,
             boolean applyGravity,
             boolean offsetPitch,
             int priority) {
@@ -2665,23 +2675,23 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public void pushAxisLimitTask(
-            @Nullable Al algorithm, @Nullable Vec3d motion, boolean applyGravity, boolean offsetPitch) {
+            @Nullable Al algorithm, @Nullable Vec3 motion, boolean applyGravity, boolean offsetPitch) {
         RotationManager.INSTANCE.push(RotationManager.ofDirection(me.matl114.hacks.utils.move.Rotation.EMPTY)
                 .priority(Integer.MAX_VALUE)
                 .preTick((rotation, player, matchRaycast) -> {
                     if (offsetPitch
-                            && player.getPitch() == PlayerStateManager.INSTANCE.lastPitch
-                            && player.getYaw() == PlayerStateManager.INSTANCE.lastYaw) {
-                        player.setPitch(player.getPitch() + (Tasks.getTick() % 2 == 0 ? 0.01F : -0.01F));
+                            && player.getXRot() == PlayerStateManager.INSTANCE.lastPitch
+                            && player.getYRot() == PlayerStateManager.INSTANCE.lastYaw) {
+                        player.setXRot(player.getXRot() + (Tasks.getTick() % 2 == 0 ? 0.01F : -0.01F));
                     }
                     if (motion != null) {
-                        player.setVelocity(
-                                applyAxisLimit(algorithm, motion, player.getPitch(), player.getYaw(), applyGravity));
+                        player.setDeltaMovement(
+                                applyAxisLimit(algorithm, motion, player.getXRot(), player.getYRot(), applyGravity));
                     }
                 }));
     }
 
-    public Vec3d applyFireworkLimit(Vec3d currentMotion, float pitch, float yaw) {
+    public Vec3 applyFireworkLimit(Vec3 currentMotion, float pitch, float yaw) {
         return currentMotion;
     }
 

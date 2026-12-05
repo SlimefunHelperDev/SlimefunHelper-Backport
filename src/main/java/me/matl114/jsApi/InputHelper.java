@@ -4,16 +4,16 @@ import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.SimpleInputManager;
 import me.matl114.utils.ApiMethod;
 import me.matl114.utils.ScreenUtils;
-import net.minecraft.client.Keyboard;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Element;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 
 @ApiMethod
 public class InputHelper {
-    static final MinecraftClient mc = MinecraftClient.getInstance();
+    static final Minecraft mc = Minecraft.getInstance();
 
-    public static Keyboard getKeyboard() {
-        return mc.keyboard;
+    public static KeyboardHandler getKeyboard() {
+        return mc.keyboardHandler;
     }
 
     public static Class<?> GLFW = org.lwjgl.glfw.GLFW.class;
@@ -54,7 +54,7 @@ public class InputHelper {
      */
     public static void keyAction(int key, int scancode, int action, int modifiers) {
         mc.execute(() -> {
-            mc.keyboard.onKey(mc.getWindow().getHandle(), key, scancode, action, modifiers);
+            mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), key, scancode, action, modifiers);
         });
     }
 
@@ -72,7 +72,7 @@ public class InputHelper {
 
     public static void charAction(int codePoint, int modifiers) {
         mc.execute(() -> {
-            Element element = mc.currentScreen;
+            GuiEventListener element = mc.screen;
             if (element != null && mc.getOverlay() == null) {
                 if (Character.charCount(codePoint) == 1) {
                     ScreenUtils.wrapScreenError(

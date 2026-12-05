@@ -11,7 +11,7 @@ import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class FakeLag extends BaseModule {
     public FakeLag() {
@@ -27,7 +27,7 @@ public class FakeLag extends BaseModule {
                     root.addHotkey(),
                     new MultiKeyBind(),
                     root.addEnable(),
-                    () -> Text.literal("%dMS".formatted(this.delayMs.get())))
+                    () -> Component.literal("%dMS".formatted(this.delayMs.get())))
             .build();
 
     public final IntRef delayMs = intBuilder(root.add("delay-ms"))

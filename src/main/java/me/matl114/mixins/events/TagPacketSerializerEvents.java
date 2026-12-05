@@ -8,30 +8,28 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.TagGroupLoader;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.registry.tag.TagPacketSerializer;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.TagLoader;
+import net.minecraft.tags.TagNetworkSerialization;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(TagPacketSerializer.class)
+@Mixin(TagNetworkSerialization.class)
 public abstract class TagPacketSerializerEvents {
     @WrapOperation(
-            method = "toRegistryTags",
+            method = "deserializeTagsFromNetwork",
             at =
                     @At(
                             value = "NEW",
                             target =
-                                    "(Lnet/minecraft/registry/RegistryKey;Ljava/util/Map;)Lnet/minecraft/registry/tag/TagGroupLoader$RegistryTags;"))
-    private static <T> TagGroupLoader.RegistryTags<T> onRegistryTagLoad(
-            RegistryKey<T> key,
-            Map<TagKey<T>, List<RegistryEntry<T>>> tags,
-            Operation<TagGroupLoader.RegistryTags<T>> original) {
-        Map<TagKey<T>, List<RegistryEntry<T>>> tagMap = tags;
-        Event<Map<TagKey<T>, List<RegistryEntry<T>>>> event = new Event<>(tagMap, false, true, key);
+                                    "(Lnet/minecraft/resources/ResourceKey;Ljava/util/Map;)Lnet/minecraft/tags/TagLoader$LoadResult;"))
+    private static <T> TagLoader.LoadResult<T> onRegistryTagLoad(
+            ResourceKey<T> key, Map<TagKey<T>, List<Holder<T>>> tags, Operation<TagLoader.LoadResult<T>> original) {
+        Map<TagKey<T>, List<Holder<T>>> tagMap = tags;
+        Event<Map<TagKey<T>, List<Holder<T>>>> event = new Event<>(tagMap, false, true, key);
         Listener.getRegistryTagKeyReload().handleValue((Event) event);
         return original.call(key, event.context);
     }

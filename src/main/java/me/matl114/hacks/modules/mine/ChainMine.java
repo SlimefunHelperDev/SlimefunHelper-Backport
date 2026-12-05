@@ -19,13 +19,13 @@ import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class ChainMine extends BaseModule {
     public ChainMine() {
@@ -45,7 +45,7 @@ public class ChainMine extends BaseModule {
     public final FlagRef whitelistEnabled =
             flagBuilder(chainMining.add("enable-whitelist")).build();
     public final NBTRef<EntrySet<Block>> whitelist = builder(chainMining.add("whitelist"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(new Regex(".*log|.*ore"), Registries.BLOCK))
+            .defaultValue(new EntrySet<>(new Regex(".*log|.*ore"), BuiltInRegistries.BLOCK))
             .build();
 
     @Override
@@ -61,11 +61,11 @@ public class ChainMine extends BaseModule {
     }
 
     private void submitChainMiningTargets(BlockPos origin) {
-        if (!isActive() || mc.player == null || mc.world == null || QueueMine.INSTANCE == null) {
+        if (!isActive() || mc.player == null || mc.level == null || QueueMine.INSTANCE == null) {
             return;
         }
 
-        BlockState originState = mc.world.getBlockState(origin);
+        BlockState originState = mc.level.getBlockState(origin);
         Block originBlock = originState.getBlock();
         if (!isMineableBlock(originState)
                 || (whitelistEnabled.get() && !whitelist.get().test(originBlock))) {
@@ -75,9 +75,9 @@ public class ChainMine extends BaseModule {
         Queue<BlockPos> frontier = new ArrayDeque<>();
         Set<BlockPos> visited = new HashSet<>();
         List<BlockPos> targets = new ArrayList<>();
-        frontier.add(origin.toImmutable());
-        visited.add(origin.toImmutable());
-        targets.add(origin.toImmutable());
+        frontier.add(origin.immutable());
+        visited.add(origin.immutable());
+        targets.add(origin.immutable());
 
         int maxTargets = chainDepth.get();
         while (targets.size() < maxTargets && !frontier.isEmpty()) {
@@ -87,15 +87,15 @@ public class ChainMine extends BaseModule {
                     break;
                 }
 
-                BlockPos next = current.offset(direction).toImmutable();
+                BlockPos next = current.relative(direction).immutable();
                 if (!visited.add(next)) {
                     continue;
                 }
 
-                BlockState state = mc.world.getBlockState(next);
+                BlockState state = mc.level.getBlockState(next);
                 if (state.getBlock() != originBlock
                         || !isMineableBlock(state)
-                        || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), next)) {
+                        || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), next)) {
                     continue;
                 }
 
@@ -110,7 +110,7 @@ public class ChainMine extends BaseModule {
     }
 
     private boolean isMineableBlock(BlockState state) {
-        if (state.isAir() || state.isLiquid() || state.getBlock().getHardness() < 0.0F) {
+        if (state.isAir() || state.liquid() || state.getBlock().defaultDestroyTime() < 0.0F) {
             return false;
         }
         return true;

@@ -1,5 +1,5 @@
 package me.matl114.events.impl;
 
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ClickType;
 
-public record SlotClickAction(SlotActionType actionType, int syncId, int slotId, int button) {}
+public record SlotClickAction(ClickType actionType, int syncId, int slotId, int button) {}

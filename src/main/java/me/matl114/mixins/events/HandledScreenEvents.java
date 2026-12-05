@@ -8,46 +8,47 @@ import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(HandledScreen.class)
+@Mixin(AbstractContainerScreen.class)
 @Environment(EnvType.CLIENT)
 public abstract class HandledScreenEvents extends Screen {
 
-    protected HandledScreenEvents(Text title) {
+    protected HandledScreenEvents(Component title) {
         super(title);
     }
 
     @Inject(
-            method = "renderMain",
+            method = "renderContents",
             at =
                     @At(
                             value = "INVOKE",
                             target = "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
                             shift = At.Shift.AFTER))
-    public void onRenderBegin(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    public void onRenderBegin(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         // RenderListener.renderHandledScreen(context, (HandledScreen<?>) (Object) this, mouseX, mouseY, delta);
     }
 
     @WrapOperation(
-            method = "drawSlots",
+            method = "renderSlots",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawSlot(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/screen/slot/Slot;)V"))
-    public void onRenderSlot(HandledScreen instance, DrawContext context, Slot slot, Operation<Void> original) {
-        var mouse = ScreenUtils.getMouseCoord(MinecraftClient.getInstance());
+                                    "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V"))
+    public void onRenderSlot(
+            AbstractContainerScreen instance, GuiGraphics context, Slot slot, Operation<Void> original) {
+        var mouse = ScreenUtils.getMouseCoord(Minecraft.getInstance());
         if (!RenderListener.getRenderSlot()
                 .fireEvent(new RenderSlot(VDrawContext.of(context), instance, slot, mouse.x, mouse.y))) {
             return;

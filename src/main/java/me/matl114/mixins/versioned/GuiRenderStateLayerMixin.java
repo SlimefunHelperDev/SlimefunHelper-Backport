@@ -5,7 +5,7 @@ import net.minecraft.client.gui.render.state.GuiRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(GuiRenderState.Layer.class)
+@Mixin(GuiRenderState.Node.class)
 public abstract class GuiRenderStateLayerMixin implements GuiRenderStateLayerAccess {
     @Unique
     private int slimefunhelper$depth;

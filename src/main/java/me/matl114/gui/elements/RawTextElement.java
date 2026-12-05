@@ -4,9 +4,9 @@ import java.util.List;
 import lombok.experimental.Accessors;
 import me.matl114.gui.basic.*;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
+import net.minecraft.util.FormattedCharSequence;
 
 @Accessors(chain = true)
 public class RawTextElement extends AbstractElement {
@@ -26,23 +26,23 @@ public class RawTextElement extends AbstractElement {
         return this;
     }
 
-    public static RawTextElement instance(Text text) {
-        return new RawTextElement(text, Colors.WHITE);
+    public static RawTextElement instance(Component text) {
+        return new RawTextElement(text, CommonColors.WHITE);
     }
 
     public static RawTextElement instance(TextProvider text) {
-        return new RawTextElement(text, Colors.WHITE);
+        return new RawTextElement(text, CommonColors.WHITE);
     }
 
-    public RawTextElement(Text text, int color) {
+    public RawTextElement(Component text, int color) {
         this(TextProvider.of(text), color);
     }
 
-    public RawTextElement(Text text, int color, int alignment) {
+    public RawTextElement(Component text, int color, int alignment) {
         this(TextProvider.of(text, TextAlign.fromLegacy(alignment)), color);
     }
 
-    public RawTextElement(Text text, int color, TextAlign alignment) {
+    public RawTextElement(Component text, int color, TextAlign alignment) {
         this(TextProvider.of(text, alignment), color);
     }
 
@@ -64,7 +64,7 @@ public class RawTextElement extends AbstractElement {
         this.multiLine = multiLine;
     }
 
-    public Text getText(DrawableWidget element) {
+    public Component getText(DrawableWidget element) {
         return text.getText(element);
     }
 
@@ -72,7 +72,7 @@ public class RawTextElement extends AbstractElement {
         return getText(element) != null;
     }
 
-    public void renderText(DrawableWidget element, VDrawContext context, Text rawText) {
+    public void renderText(DrawableWidget element, VDrawContext context, Component rawText) {
         if (rawText == null) {
             return;
         }
@@ -92,12 +92,12 @@ public class RawTextElement extends AbstractElement {
         }
     }
 
-    private void renderText(DrawableWidget element, VDrawContext context, Text rawText, int width, int height) {
+    private void renderText(DrawableWidget element, VDrawContext context, Component rawText, int width, int height) {
         if (multiLine || rawText.getString().indexOf('\n') >= 0) {
             renderMultiLine(element, context, rawText, width, height);
             return;
         }
-        OrderedText text1 = rawText.asOrderedText();
+        FormattedCharSequence text1 = rawText.getVisualOrderText();
         if (!autoRescale) {
             RenderHandler.drawScrollingText(
                     context,
@@ -136,9 +136,10 @@ public class RawTextElement extends AbstractElement {
         renderText(element, context, getText(element));
     }
 
-    private void renderMultiLine(DrawableWidget element, VDrawContext context, Text rawText, int width, int height) {
+    private void renderMultiLine(
+            DrawableWidget element, VDrawContext context, Component rawText, int width, int height) {
         var textDrawer = context.getTextDrawer();
-        List<OrderedText> lines = textDrawer.wrapLines(rawText, width);
+        List<FormattedCharSequence> lines = textDrawer.wrapLines(rawText, width);
         int size = lines.size();
         if (size == 0) {
             return;

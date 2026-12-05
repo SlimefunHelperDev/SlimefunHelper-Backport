@@ -1,6 +1,6 @@
 package me.matl114.utils.worldgen;
 
-import net.minecraft.world.gen.GenerationStep;
+import net.minecraft.world.level.levelgen.GenerationStep;
 
 /** Reproduces Minecraft 1.21.11's Xoroshiro-backed {@code ChunkRandom} calls. */
 public final class MinecraftWorldgenRandom {
@@ -25,7 +25,7 @@ public final class MinecraftWorldgenRandom {
     }
 
     public static MinecraftWorldgenRandom forPlacedFeature(
-            long worldSeed, int chunkX, int chunkZ, int featureIndex, GenerationStep.Feature generationStep) {
+            long worldSeed, int chunkX, int chunkZ, int featureIndex, GenerationStep.Decoration generationStep) {
         MinecraftWorldgenRandom random = new MinecraftWorldgenRandom(worldSeed);
         long populationSeed = random.setPopulationSeed(worldSeed, chunkX * 16, chunkZ * 16);
         random.setFeatureSeed(populationSeed, featureIndex, generationStep.ordinal());

@@ -10,29 +10,29 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(GuiRenderState.class)
 public abstract class GuiRenderStateMixin implements GuiRendererStateAccess {
     @Shadow
-    public GuiRenderState.Layer currentLayer;
+    public GuiRenderState.Node current;
 
     @Shadow
-    public abstract void goUpLayer();
+    public abstract void up();
 
     @Shadow
-    public abstract void goDownLayer();
+    public abstract void down();
 
     @Override
     public void setLayerToDepth() {
-        int depth = GuiRenderStateLayerAccess.of(this.currentLayer).getDepth();
+        int depth = GuiRenderStateLayerAccess.of(this.current).getDepth();
         int targetDepth = DrawContext_v1_21_8.getCurrentDepthLevel();
 
         while (depth < targetDepth) {
-            this.goUpLayer();
+            this.up();
             depth++;
-            GuiRenderStateLayerAccess.of(this.currentLayer).setDepth(depth);
+            GuiRenderStateLayerAccess.of(this.current).setDepth(depth);
         }
 
         while (depth > targetDepth) {
-            this.goDownLayer();
+            this.down();
             depth--;
-            GuiRenderStateLayerAccess.of(this.currentLayer).setDepth(depth);
+            GuiRenderStateLayerAccess.of(this.current).setDepth(depth);
         }
     }
 }

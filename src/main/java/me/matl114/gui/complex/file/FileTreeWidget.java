@@ -50,12 +50,12 @@ import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.BaseAttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -68,9 +68,11 @@ public class FileTreeWidget extends SubScreenWidget {
     private static final int ROW_HEIGHT = 18;
     private static final int BUTTON_SIZE = ROW_HEIGHT;
     // Windows stock icons, exported as standalone 16 x 16 PNGs.
-    private static final Identifier FILE_ICON_TEXTURE = MainPlugin.identifier("textures/custom/file_tree_file.png");
-    private static final Identifier FOLDER_ICON_TEXTURE = MainPlugin.identifier("textures/custom/file_tree_folder.png");
-    private static final Identifier OPEN_FOLDER_ICON_TEXTURE =
+    private static final ResourceLocation FILE_ICON_TEXTURE =
+            MainPlugin.identifier("textures/custom/file_tree_file.png");
+    private static final ResourceLocation FOLDER_ICON_TEXTURE =
+            MainPlugin.identifier("textures/custom/file_tree_folder.png");
+    private static final ResourceLocation OPEN_FOLDER_ICON_TEXTURE =
             MainPlugin.identifier("textures/custom/file_tree_folder_open.png");
     private final File root;
     private final ElementFactory factory;
@@ -86,7 +88,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private SelectedEntry selectedEntry;
     private RenameEdit renameEdit;
     private Matrix4f inverseTreeTransform;
-    private Text refreshError;
+    private Component refreshError;
     private File lastClickedFile;
     private long lastClickedAt;
     private File pendingDeselection;
@@ -146,7 +148,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private ExecutableWidget createToolbarButton(String translationKey, ButtonAction action, int x, int width) {
         return ExecutableWidget.instance(x, 0, width, ROW_HEIGHT)
                 .setElementHandler(factory.createButton(
-                        TextProvider.of(Text.translatable(translationKey)),
+                        TextProvider.of(Component.translatable(translationKey)),
                         TooltipHandler.of(List.of()),
                         action,
                         () -> false,
@@ -218,7 +220,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private void openInFileBrowser(@Nullable File file) {
         if (file == null) return;
         File directory = file.isDirectory() ? file : file.getParentFile();
-        if (directory != null) Util.getOperatingSystem().open(directory);
+        if (directory != null) Util.getPlatform().openFile(directory);
     }
 
     private void createNewFolder() {
@@ -274,7 +276,7 @@ public class FileTreeWidget extends SubScreenWidget {
                         throw new CompletionException(exception);
                     }
                 })
-                .whenComplete((unused, error) -> MinecraftClient.getInstance().execute(() -> {
+                .whenComplete((unused, error) -> Minecraft.getInstance().execute(() -> {
                     if (error == null) {
                         File selected = getSelectedFile();
                         if (selected != null && selected.toPath().startsWith(target)) clearSelection();
@@ -287,7 +289,7 @@ public class FileTreeWidget extends SubScreenWidget {
     private void beginRename() {
         resetClickSequence();
         SelectedEntry entry = selectedEntry;
-        Screen screen = MinecraftClient.getInstance().currentScreen;
+        Screen screen = Minecraft.getInstance().screen;
         if (entry == null || entry.delegate() == null || renameEdit != null || screen == null) return;
         if (nameDelegates.get(entry.file()) != entry.delegate()) return;
         BaseAttrKeyValue<String> name = AttrKeyValue.str("", entry.file().getName());
@@ -303,7 +305,7 @@ public class FileTreeWidget extends SubScreenWidget {
         // Observe raw presses so clicks outside this tree (including other screen widgets) also commit.
         Predicate<Event<MouseClickAction>> mouseListener = event -> {
             if (renameEdit != edit) return false;
-            if (MinecraftClient.getInstance().currentScreen != screen) {
+            if (Minecraft.getInstance().screen != screen) {
                 cancelRename(edit);
                 return false;
             }
@@ -321,13 +323,13 @@ public class FileTreeWidget extends SubScreenWidget {
     }
 
     private boolean isInsideRenameInput(RenameEdit edit) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        double mouseX = client.mouse.getX()
-                * client.getWindow().getScaledWidth()
-                / client.getWindow().getWidth();
-        double mouseY = client.mouse.getY()
-                * client.getWindow().getScaledHeight()
-                / client.getWindow().getHeight();
+        Minecraft client = Minecraft.getInstance();
+        double mouseX = client.mouseHandler.xpos()
+                * client.getWindow().getGuiScaledWidth()
+                / client.getWindow().getScreenWidth();
+        double mouseY = client.mouseHandler.ypos()
+                * client.getWindow().getGuiScaledHeight()
+                / client.getWindow().getScreenHeight();
         if (inverseTreeTransform == null || edit.entry().delegate().inverseTransform == null) return false;
         Vector3f treePoint = inverseTreeTransform.transformPosition((float) mouseX, (float) mouseY, 0, new Vector3f());
         if (treePoint.x < scroll.x()
@@ -427,12 +429,12 @@ public class FileTreeWidget extends SubScreenWidget {
         }
     }
 
-    private Text selectionText() {
+    private Component selectionText() {
         if (refreshError != null) return refreshError;
         File selectedFile = getSelectedFile();
         return selectedFile == null
-                ? Text.translatable("widget.file.no_selection")
-                : Text.translatable(
+                ? Component.translatable("widget.file.no_selection")
+                : Component.translatable(
                         "widget.file.selected",
                         selectedFile.equals(root)
                                 ? "."
@@ -479,7 +481,8 @@ public class FileTreeWidget extends SubScreenWidget {
                 refreshError = null;
             } catch (CompletionException exception) {
                 snapshot = null;
-                refreshError = Text.translatable("widget.file.refresh_failed").formatted(Formatting.RED);
+                refreshError =
+                        Component.translatable("widget.file.refresh_failed").withStyle(ChatFormatting.RED);
             }
             refreshTask = null;
             if (snapshot != null) {
@@ -550,11 +553,11 @@ public class FileTreeWidget extends SubScreenWidget {
                     else select(null, false);
                 }));
         TooltipHandler prefixTooltips =
-                TooltipHandler.of(node.directory() ? List.of(Text.translatable("widget.file.expand")) : List.of());
+                TooltipHandler.of(node.directory() ? List.of(Component.translatable("widget.file.expand")) : List.of());
         row.addDrawableChild(ExecutableWidget.instance(0, 0, BUTTON_SIZE, ROW_HEIGHT)
                 .setElementHandler(new AbstractElement()
                         .withElement(factory.createButton(
-                                TextProvider.of(Text.empty()),
+                                TextProvider.of(Component.empty()),
                                 prefixTooltips,
                                 (element, widget, button) -> {
                                     if (button != 0
@@ -576,7 +579,7 @@ public class FileTreeWidget extends SubScreenWidget {
                                 () -> node.directory() && expanded.contains(node.file())))
                         .combineRender((element, context, mouseX, mouseY, delta, alpha, highlight) -> {
                             context.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-                            Identifier icon = node.directory()
+                            ResourceLocation icon = node.directory()
                                     ? (expanded.contains(node.file()) ? OPEN_FOLDER_ICON_TEXTURE : FOLDER_ICON_TEXTURE)
                                     : FILE_ICON_TEXTURE;
                             context.getMatrices().pushMatrix();
@@ -588,11 +591,14 @@ public class FileTreeWidget extends SubScreenWidget {
                         })
                         .withTooltips(prefixTooltips)));
         String name = node.file().getName();
-        Text label = Text.literal((name.isEmpty() ? node.file().getPath() : name) + (node.directory() ? "/" : ""))
-                .formatted(node.directory() ? Formatting.YELLOW : Formatting.WHITE);
-        if (node.error() != null) label = label.copy().append(Text.literal(" !").formatted(Formatting.RED));
-        List<Text> tooltips = new ArrayList<>();
-        if (node.error() != null) tooltips.add(Text.translatable(node.error()).formatted(Formatting.RED));
+        Component label = Component.literal(
+                        (name.isEmpty() ? node.file().getPath() : name) + (node.directory() ? "/" : ""))
+                .withStyle(node.directory() ? ChatFormatting.YELLOW : ChatFormatting.WHITE);
+        if (node.error() != null)
+            label = label.copy().append(Component.literal(" !").withStyle(ChatFormatting.RED));
+        List<Component> tooltips = new ArrayList<>();
+        if (node.error() != null)
+            tooltips.add(Component.translatable(node.error()).withStyle(ChatFormatting.RED));
         // File icons and folder buttons occupy the same slot, keeping sibling names aligned.
         if (renameEdit == null || renameEdit.entry().delegate() != delegate) {
             delegate.setContentDelegate(ExecutableWidget.instance(0, 0, width - BUTTON_SIZE, ROW_HEIGHT)

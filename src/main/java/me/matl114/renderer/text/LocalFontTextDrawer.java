@@ -1,5 +1,6 @@
 package me.matl114.renderer.text;
 
+import com.mojang.blaze3d.font.GlyphProvider;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -18,32 +19,31 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import me.matl114.plugins.MainPlugin;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.Font;
-import net.minecraft.client.font.FontLoader;
-import net.minecraft.client.font.FontStorage;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourcePackSource;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements AutoCloseable {
     private static final AtomicLong FONT_INSTANCES = new AtomicLong();
-    private static final Identifier FONT_LOCATION = MainPlugin.identifier("local-font.ttf");
+    private static final ResourceLocation FONT_LOCATION = MainPlugin.identifier("local-font.ttf");
     public static final float DEFAULT_FONT_SIZE = 11.0F;
     private static final float OVERSAMPLE = 4.0F;
-    private static final net.minecraft.client.font.TrueTypeFontLoader.Shift SHIFT =
-            new net.minecraft.client.font.TrueTypeFontLoader.Shift(0.0F, 1.0F);
+    private static final net.minecraft.client.gui.font.providers.TrueTypeGlyphProviderDefinition.Shift SHIFT =
+            new net.minecraft.client.gui.font.providers.TrueTypeGlyphProviderDefinition.Shift(0.0F, 1.0F);
 
-    private final FontStorage storage;
-    private final Font provider;
+    private final FontSet storage;
+    private final GlyphProvider provider;
     private final float textHeight;
 
     public LocalFontTextDrawer(Path path) {
@@ -72,28 +72,28 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
         provider.close();
     }
 
-    private static LoadedFont load(Path path, float fontSize, Identifier fontId) {
+    private static LoadedFont load(Path path, float fontSize, ResourceLocation fontId) {
         if (path == null || !Files.isRegularFile(path)) {
             throw new IllegalArgumentException("Font file does not exist: " + path);
         }
 
         try {
-            MinecraftClient client = MinecraftClient.getInstance();
-            FontLoader loader =
-                    new net.minecraft.client.font.TrueTypeFontLoader(FONT_LOCATION, fontSize, OVERSAMPLE, SHIFT, "");
-            Font provider = loader.build()
+            Minecraft client = Minecraft.getInstance();
+            GlyphProviderDefinition loader =
+                    new net.minecraft.client.gui.font.providers.TrueTypeGlyphProviderDefinition(
+                            FONT_LOCATION, fontSize, OVERSAMPLE, SHIFT, "");
+            GlyphProvider provider = loader.unpack()
                     .left()
                     .orElseThrow(() -> new IllegalStateException("Failed to create TTF loader"))
                     .load(new LocalFontResourceManager(client.getResourceManager(), FONT_LOCATION, path));
-            FontStorage storage = new FontStorage(client.getTextureManager(), fontId);
-            storage.setFonts(
-                    List.of(new Font.FontFilterPair(
-                            provider, net.minecraft.client.font.FontFilterType.FilterMap.NO_FILTER)),
+            FontSet storage = new FontSet(client.getTextureManager(), fontId);
+            storage.reload(
+                    List.of(new GlyphProvider.Conditional(
+                            provider, net.minecraft.client.gui.font.FontOption.Filter.ALWAYS_PASS)),
                     Set.of());
-            var defaultFontStorage = ((me.matl114.accessors.access.TextRendererAccess) (Object) client.textRenderer)
-                    .getFontStorageAccessor();
-            TextRenderer renderer =
-                    new TextRenderer(id -> id.equals(fontId) ? storage : defaultFontStorage.apply(id), false);
+            var defaultFontStorage =
+                    ((me.matl114.accessors.access.TextRendererAccess) (Object) client.font).getFontStorageAccessor();
+            Font renderer = new Font(id -> id.equals(fontId) ? storage : defaultFontStorage.apply(id), false);
             return new LoadedFont(fontId, provider, storage, renderer, fontSize);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load local font: " + path, e);
@@ -107,7 +107,7 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
         String systemRoot = System.getenv("SystemRoot");
 
         addRoot(roots, Path.of(javaHome, "lib", "fonts"));
-        switch (Util.getOperatingSystem()) {
+        switch (Util.getPlatform()) {
             case WINDOWS -> {
                 addRoot(roots, Path.of(userHome, "AppData", "Local", "Microsoft", "Windows", "Fonts"));
                 if (systemRoot != null) addRoot(roots, Path.of(systemRoot, "Fonts"));
@@ -204,121 +204,121 @@ public final class LocalFontTextDrawer extends ResourceFontTextDrawer implements
     }
 
     private record LoadedFont(
-            Identifier fontId, Font provider, FontStorage storage, TextRenderer renderer, float fontSize) {}
+            ResourceLocation fontId, GlyphProvider provider, FontSet storage, Font renderer, float fontSize) {}
 
     private static final class LocalFontResourceManager implements ResourceManager {
         private final ResourceManager delegate;
-        private final Identifier resourceId;
+        private final ResourceLocation resourceId;
         private final Path path;
-        private final ResourcePack pack;
+        private final PackResources pack;
 
-        private LocalFontResourceManager(ResourceManager delegate, Identifier location, Path path) {
+        private LocalFontResourceManager(ResourceManager delegate, ResourceLocation location, Path path) {
             this.delegate = delegate;
-            this.resourceId = location.withPrefixedPath("font/");
+            this.resourceId = location.withPrefix("font/");
             this.path = path;
             this.pack = new LocalFontResourcePack(resourceId, path);
         }
 
         @Override
-        public Set<String> getAllNamespaces() {
-            Set<String> namespaces = new HashSet<>(delegate.getAllNamespaces());
+        public Set<String> getNamespaces() {
+            Set<String> namespaces = new HashSet<>(delegate.getNamespaces());
             namespaces.add(resourceId.getNamespace());
             return namespaces;
         }
 
         @Override
-        public java.util.Optional<Resource> getResource(Identifier id) {
-            if (resourceId.equals(id)) return Optional.of(new Resource(pack, InputSupplier.create(path)));
+        public java.util.Optional<Resource> getResource(ResourceLocation id) {
+            if (resourceId.equals(id)) return Optional.of(new Resource(pack, IoSupplier.create(path)));
             return delegate.getResource(id);
         }
 
         @Override
-        public List<Resource> getAllResources(Identifier id) {
+        public List<Resource> getResourceStack(ResourceLocation id) {
             if (resourceId.equals(id)) {
-                List<Resource> resources = new ArrayList<>(delegate.getAllResources(id));
-                resources.add(new Resource(pack, InputSupplier.create(path)));
+                List<Resource> resources = new ArrayList<>(delegate.getResourceStack(id));
+                resources.add(new Resource(pack, IoSupplier.create(path)));
                 return resources;
             }
-            return delegate.getAllResources(id);
+            return delegate.getResourceStack(id);
         }
 
         @Override
-        public Map<Identifier, Resource> findResources(
-                String startingPath, Predicate<Identifier> allowedPathPredicate) {
-            Map<Identifier, Resource> resources =
-                    new java.util.HashMap<>(delegate.findResources(startingPath, allowedPathPredicate));
+        public Map<ResourceLocation, Resource> listResources(
+                String startingPath, Predicate<ResourceLocation> allowedPathPredicate) {
+            Map<ResourceLocation, Resource> resources =
+                    new java.util.HashMap<>(delegate.listResources(startingPath, allowedPathPredicate));
             if (resourceId.getPath().startsWith(startingPath) && allowedPathPredicate.test(resourceId)) {
-                resources.put(resourceId, new Resource(pack, InputSupplier.create(path)));
+                resources.put(resourceId, new Resource(pack, IoSupplier.create(path)));
             }
             return resources;
         }
 
         @Override
-        public Map<Identifier, List<Resource>> findAllResources(
-                String startingPath, Predicate<Identifier> allowedPathPredicate) {
-            Map<Identifier, List<Resource>> resources =
-                    new java.util.HashMap<>(delegate.findAllResources(startingPath, allowedPathPredicate));
+        public Map<ResourceLocation, List<Resource>> listResourceStacks(
+                String startingPath, Predicate<ResourceLocation> allowedPathPredicate) {
+            Map<ResourceLocation, List<Resource>> resources =
+                    new java.util.HashMap<>(delegate.listResourceStacks(startingPath, allowedPathPredicate));
             if (resourceId.getPath().startsWith(startingPath) && allowedPathPredicate.test(resourceId)) {
                 List<Resource> matches = new ArrayList<>(resources.getOrDefault(resourceId, List.of()));
-                matches.add(new Resource(pack, InputSupplier.create(path)));
+                matches.add(new Resource(pack, IoSupplier.create(path)));
                 resources.put(resourceId, matches);
             }
             return resources;
         }
 
         @Override
-        public Stream<ResourcePack> streamResourcePacks() {
-            return Stream.concat(delegate.streamResourcePacks(), Stream.of(pack));
+        public Stream<PackResources> listPacks() {
+            return Stream.concat(delegate.listPacks(), Stream.of(pack));
         }
     }
 
-    private static final class LocalFontResourcePack implements ResourcePack {
-        private final Identifier resourceId;
+    private static final class LocalFontResourcePack implements PackResources {
+        private final ResourceLocation resourceId;
         private final Path path;
 
-        private static final ResourcePackInfo INFO = new ResourcePackInfo(
+        private static final PackLocationInfo INFO = new PackLocationInfo(
                 "slimefunhelper-local-font",
-                Text.literal("SlimefunHelper local font"),
-                ResourcePackSource.NONE,
+                Component.literal("SlimefunHelper local font"),
+                PackSource.DEFAULT,
                 Optional.empty());
 
-        private LocalFontResourcePack(Identifier resourceId, Path path) {
+        private LocalFontResourcePack(ResourceLocation resourceId, Path path) {
             this.resourceId = resourceId;
             this.path = path;
         }
 
         @Override
-        public InputSupplier<InputStream> openRoot(String... segments) {
+        public IoSupplier<InputStream> getRootResource(String... segments) {
             return null;
         }
 
         @Override
-        public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
-            return type == ResourceType.CLIENT_RESOURCES && resourceId.equals(id) ? InputSupplier.create(path) : null;
+        public IoSupplier<InputStream> getResource(PackType type, ResourceLocation id) {
+            return type == PackType.CLIENT_RESOURCES && resourceId.equals(id) ? IoSupplier.create(path) : null;
         }
 
         @Override
-        public void findResources(
-                ResourceType type, String namespace, String prefix, ResourcePack.ResultConsumer consumer) {
-            if (type == ResourceType.CLIENT_RESOURCES
+        public void listResources(
+                PackType type, String namespace, String prefix, PackResources.ResourceOutput consumer) {
+            if (type == PackType.CLIENT_RESOURCES
                     && resourceId.getNamespace().equals(namespace)
                     && resourceId.getPath().startsWith(prefix)) {
-                consumer.accept(resourceId, InputSupplier.create(path));
+                consumer.accept(resourceId, IoSupplier.create(path));
             }
         }
 
         @Override
-        public Set<String> getNamespaces(ResourceType type) {
+        public Set<String> getNamespaces(PackType type) {
             return Set.of("slimefunhelper");
         }
 
         @Override
-        public <T> T parseMetadata(net.minecraft.resource.metadata.ResourceMetadataSerializer<T> metadataSerializer) {
+        public <T> T getMetadataSection(net.minecraft.server.packs.metadata.MetadataSectionType<T> metadataSerializer) {
             return null;
         }
 
         @Override
-        public ResourcePackInfo getInfo() {
+        public PackLocationInfo location() {
             return INFO;
         }
 

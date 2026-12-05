@@ -20,16 +20,16 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
-import net.minecraft.entity.EntityStatuses;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class AutoTotem extends BaseModule {
     private final Random inventorRandom = new Random();
@@ -67,7 +67,7 @@ public class AutoTotem extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> enableHandItems = builder(
                     totem.add("enable-hand-items"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^()$"), Registries.ITEM))
+            .defaultValue(new EntrySet<>(new Regex("^()$"), BuiltInRegistries.ITEM))
             .build();
 
     public final FlagRef antiMiss = flagBuilder(totem.add("anti-miss")).build();
@@ -79,7 +79,7 @@ public class AutoTotem extends BaseModule {
         super.registerAll();
         registerListener(Listener.getPreGameTick(), this::onTick);
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
-        registerListener(Listener.getPacketPoint().getChannel(EntityStatusS2CPacket.class), this::onTotem);
+        registerListener(Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onTotem);
         registerListener(Listener.getPlayerRespawnPoint(), this::onPlayerInit);
         registerListener(Listener.getPlayerScrollHotBar(), this::onTotemMainHand);
     }
@@ -126,12 +126,12 @@ public class AutoTotem extends BaseModule {
         int forcedSlot = getForcedHotbarSlot();
 
         // stop from duplicate swap
-        if (mc.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) {
+        if (mc.player.getOffhandItem().getItem() == Items.TOTEM_OF_UNDYING) {
             restoreHotBar(forcedSlot, false);
             restoreForcedHotbar();
             return;
         }
-        if (!canBeAccepted(mc.player.getOffHandStack())) {
+        if (!canBeAccepted(mc.player.getOffhandItem())) {
             // well looks
             int toSlot = 40;
             if (!swap.canRun(cooldown.get())) {
@@ -149,17 +149,17 @@ public class AutoTotem extends BaseModule {
             if (forcedSlot >= 0) {
                 restoreHotBar(forcedSlot, true);
                 if (mainHandTotem.get()
-                        && mc.player.getInventory().getStack(forcedSlot).getItem() == Items.TOTEM_OF_UNDYING
+                        && mc.player.getInventory().getItem(forcedSlot).getItem() == Items.TOTEM_OF_UNDYING
                         && InventoryUtils.getSelectedSlot() != forcedSlot) {
                     if (++reswapCounter > 1) {
                         forcedHotbarPreviousSlot = InventoryUtils.getSelectedSlot();
-                        PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(forcedSlot);
+                        PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(forcedSlot);
                         reswapCounter = 0;
                     }
                 } else {
                     reswapCounter = 0;
                 }
-            } else if (mc.player.getMainHandStack().getItem() != Items.TOTEM_OF_UNDYING) {
+            } else if (mc.player.getMainHandItem().getItem() != Items.TOTEM_OF_UNDYING) {
                 if (mainHandTotem.get()) {
                     int toSlot = InventoryUtils.getSelectedSlot();
                     if (!swap.canRun(cooldown.get())) {
@@ -175,11 +175,11 @@ public class AutoTotem extends BaseModule {
         if (event.isCancelled()) return;
         int forcedSlot;
         if (enable.get() && mainHandTotem.get() && (forcedSlot = getForcedHotbarSlot()) >= 0) {
-            if (mc.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) {
+            if (mc.player.getOffhandItem().getItem() == Items.TOTEM_OF_UNDYING) {
                 return;
             }
-            if (canBeAccepted(mc.player.getOffHandStack())
-                    && mc.player.getInventory().getStack(forcedSlot).getItem() == Items.TOTEM_OF_UNDYING
+            if (canBeAccepted(mc.player.getOffhandItem())
+                    && mc.player.getInventory().getItem(forcedSlot).getItem() == Items.TOTEM_OF_UNDYING
                     && event.context != forcedSlot) {
                 if (InventoryUtils.getSelectedSlot() != forcedSlot) {
                     event.context(forcedSlot);
@@ -201,7 +201,7 @@ public class AutoTotem extends BaseModule {
         if (forcedSlot < 0 || forcedSlot >= 9) {
             return;
         }
-        ItemStack item = mc.player.getInventory().getStack(forcedSlot);
+        ItemStack item = mc.player.getInventory().getItem(forcedSlot);
         boolean hasTotem = forceTotem ? item.getItem() == Items.TOTEM_OF_UNDYING : canBeAccepted(item);
         if (!hasTotem) {
             if (swap.canRun(cooldown.get())) {
@@ -218,34 +218,34 @@ public class AutoTotem extends BaseModule {
         int previousSlot = forcedHotbarPreviousSlot;
         forcedHotbarPreviousSlot = -1;
         if (!checkNull()) {
-            PlayerInteractionAccess.of(mc.interactionManager).syncSelectedHotbar(previousSlot);
+            PlayerInteractionAccess.of(mc.gameMode).syncSelectedHotbar(previousSlot);
         }
     }
 
     private void swapTo(int toSlot) {
-        ScreenHandler handled = InvTasks.getCurrentServerScreenHandler(mc.player);
+        AbstractContainerMenu handled = InvTasks.getCurrentServerScreenHandler(mc.player);
         List<Slot> slots = handled.slots;
         int offHandSlot = 40;
         boolean hasTotem = false;
         for (var i = 0; i < slots.size(); ++i) {
             Slot slot = slots.get(i);
-            if ((slot.inventory instanceof PlayerInventory || handled == mc.player.playerScreenHandler)
-                    && slot.getStack().getItem() == Items.TOTEM_OF_UNDYING) {
+            if ((slot.container instanceof Inventory || handled == mc.player.inventoryMenu)
+                    && slot.getItem().getItem() == Items.TOTEM_OF_UNDYING) {
                 hasTotem = true;
-                if (slot.inventory instanceof PlayerInventory
-                        && (slot.getIndex() == offHandSlot
-                                || slot.getIndex() == toSlot
-                                || slot.getIndex() < 0
-                                || slot.getIndex() > InventoryUtils.getPlayerInvSize())) {
+                if (slot.container instanceof Inventory
+                        && (slot.getContainerSlot() == offHandSlot
+                                || slot.getContainerSlot() == toSlot
+                                || slot.getContainerSlot() < 0
+                                || slot.getContainerSlot() > InventoryUtils.getPlayerInvSize())) {
                     continue;
                 }
                 MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                InvTasks.clickSlotAsync(i, toSlot, SlotActionType.SWAP);
+                InvTasks.clickSlotAsync(i, toSlot, ClickType.SWAP);
                 handleTotemSwapSuccess();
                 return;
             }
         }
-        if (mc.player.getInventory().getStack(offHandSlot).getItem() == Items.TOTEM_OF_UNDYING) {
+        if (mc.player.getInventory().getItem(offHandSlot).getItem() == Items.TOTEM_OF_UNDYING) {
             hasTotem = true;
         }
         if (!hasTotem) {
@@ -257,35 +257,35 @@ public class AutoTotem extends BaseModule {
 
     TimerExecutor swap = new TimerExecutor();
 
-    public void onTotem(Event<EntityStatusS2CPacket> eventTotem) {
+    public void onTotem(Event<ClientboundEntityEventPacket> eventTotem) {
         if (checkNull()) return;
         if (enable.get()
                 && antiMiss.get()
-                && eventTotem.context.getStatus() == EntityStatuses.USE_TOTEM_OF_UNDYING
-                && eventTotem.context.getEntity(mc.world) == mc.player) {
-            ItemStack stackInMainHand = mc.player.getMainHandStack();
+                && eventTotem.context.getEventId() == EntityEvent.PROTECTED_FROM_DEATH
+                && eventTotem.context.getEntity(mc.level) == mc.player) {
+            ItemStack stackInMainHand = mc.player.getMainHandItem();
             boolean find = false;
             int consumeSlot =
                     stackInMainHand.getItem() == Items.TOTEM_OF_UNDYING ? InventoryUtils.getSelectedSlot() : 40;
-            mc.player.getInventory().setStack(consumeSlot, ItemStack.EMPTY);
-            ScreenHandler handled = InvTasks.getCurrentServerScreenHandler(mc.player);
+            mc.player.getInventory().setItem(consumeSlot, ItemStack.EMPTY);
+            AbstractContainerMenu handled = InvTasks.getCurrentServerScreenHandler(mc.player);
             List<Slot> slots = handled.slots;
             // revert usage to avoid conflict
             for (var i = slots.size() - 1; i >= 0; --i) {
                 Slot slot = slots.get(i);
                 if (i != consumeSlot
-                        && (slot.inventory instanceof PlayerInventory || handled == mc.player.playerScreenHandler)
-                        && slot.getStack().getItem() == Items.TOTEM_OF_UNDYING) {
+                        && (slot.container instanceof Inventory || handled == mc.player.inventoryMenu)
+                        && slot.getItem().getItem() == Items.TOTEM_OF_UNDYING) {
                     find = true;
-                    if ((slot.inventory instanceof PlayerInventory
-                            && (slot.getIndex() == 40
-                                    || slot.getIndex() == getForcedHotbarSlot()
-                                    || slot.getIndex() < 0
-                                    || slot.getIndex() > InventoryUtils.getPlayerInvSize()))) {
+                    if ((slot.container instanceof Inventory
+                            && (slot.getContainerSlot() == 40
+                                    || slot.getContainerSlot() == getForcedHotbarSlot()
+                                    || slot.getContainerSlot() < 0
+                                    || slot.getContainerSlot() > InventoryUtils.getPlayerInvSize()))) {
                         continue;
                     }
                     MovTasks.getMovExtra().sendPacketsForInventoryAction();
-                    InvTasks.clickSlotAsync(i, consumeSlot, SlotActionType.SWAP);
+                    InvTasks.clickSlotAsync(i, consumeSlot, ClickType.SWAP);
                     handleTotemSwapSuccess();
                     // pre tick
                     swap.mark(1);

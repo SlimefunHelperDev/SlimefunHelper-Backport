@@ -23,8 +23,8 @@ import me.matl114.managers.config.Config;
 import me.matl114.managers.config.MapRef;
 import me.matl114.managers.config.Ref;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 
 public class ConfigMultiLevelList extends DynamicListWidget {
     private static final int DEFAULT_INDENT_WIDTH = 20;
@@ -173,8 +173,8 @@ public class ConfigMultiLevelList extends DynamicListWidget {
                 () -> {
                     String configKey = groupPath.getConfig().getTranslationKey();
                     String configPath =
-                            groupPath.getConfig().getRegistryKey().getValue().getPath();
-                    return Text.translatable(
+                            groupPath.getConfig().getRegistryKey().location().getPath();
+                    return Component.translatable(
                             configKey.substring(0, configKey.length() - configPath.length()) + groupPath.asString());
                 },
                 List::of,
@@ -188,23 +188,24 @@ public class ConfigMultiLevelList extends DynamicListWidget {
                 .setElementHandler(new AbstractElement()
                         .withInputHandler(InputHandler.clickRun(() -> expanded.setValue(!expanded.getValue())))));
         headerSubScreen.addDrawableChild(header);
-        headerSubScreen.addDrawableChild(ExecutableWidget.instance(
-                        groupWidth - headerHeight, 2, headerHeight, headerHeight)
-                .setRenderHandler(new AbstractElement()
-                        .combineRender(factory.createLabel(TextProvider.of(Text.empty()), TooltipHandler.of(List.of())))
-                        .combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
-                            context.setShaderColor(Colors.WHITE);
-                            context.drawGuiTexture(
-                                    expanded.getValue()
-                                            ? Constants.EXPAND_GUI_ON_SPRITE
-                                            : Constants.EXPAND_GUI_OFF_SPRITE,
-                                    2,
-                                    2,
-                                    0,
-                                    8,
-                                    8);
-                            context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                        })));
+        headerSubScreen.addDrawableChild(
+                ExecutableWidget.instance(groupWidth - headerHeight, 2, headerHeight, headerHeight)
+                        .setRenderHandler(new AbstractElement()
+                                .combineRender(factory.createLabel(
+                                        TextProvider.of(Component.empty()), TooltipHandler.of(List.of())))
+                                .combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
+                                    context.setShaderColor(CommonColors.WHITE);
+                                    context.drawGuiTexture(
+                                            expanded.getValue()
+                                                    ? Constants.EXPAND_GUI_ON_SPRITE
+                                                    : Constants.EXPAND_GUI_OFF_SPRITE,
+                                            2,
+                                            2,
+                                            0,
+                                            8,
+                                            8);
+                                    context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                                })));
         addVisibleWidget(headerSubScreen, visible);
     }
 

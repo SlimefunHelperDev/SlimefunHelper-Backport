@@ -4,22 +4,21 @@ import java.util.Objects;
 import me.matl114.accessors.gui.TextFieldAccess;
 import me.matl114.gui.McWidgetHelpers;
 import me.matl114.utils.config.Value;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 
-public class ValueSyncTextFieldWidget<T> extends TextFieldWidget {
+public class ValueSyncTextFieldWidget<T> extends EditBox {
     Value<T> attrKeyValue;
     String lastStoredAttrKeyValue;
 
-    public ValueSyncTextFieldWidget(
-            Value<T> attrKeyValue, TextRenderer textRenderer, int x, int y, int width, int height) {
-        super(textRenderer, x, y, width, height, Text.empty());
+    public ValueSyncTextFieldWidget(Value<T> attrKeyValue, Font textRenderer, int x, int y, int width, int height) {
+        super(textRenderer, x, y, width, height, Component.empty());
         setMaxLength(32768);
-        setText(attrKeyValue.getInput());
+        setValue(attrKeyValue.getInput());
         this.attrKeyValue = attrKeyValue;
-        setChangedListener(this::syncChanges);
+        setResponder(this::syncChanges);
         TextFieldAccess.of(this)
                 .setBorderColorProvider(McWidgetHelpers.getWrongRedTextBoxColorProvider(this.attrKeyValue::isValidate));
     }
@@ -32,24 +31,24 @@ public class ValueSyncTextFieldWidget<T> extends TextFieldWidget {
         } else {
             // internal change, update from internal
             lastStoredAttrKeyValue = attrKeyValue.getInput();
-            setText(lastStoredAttrKeyValue);
+            setValue(lastStoredAttrKeyValue);
         }
     }
 
     private void checkAttrKeyValueUpdate() {
         if (!Objects.equals(lastStoredAttrKeyValue, attrKeyValue.getInput())) {
             lastStoredAttrKeyValue = attrKeyValue.getInput();
-            setText(lastStoredAttrKeyValue);
+            setValue(lastStoredAttrKeyValue);
         }
     }
 
-    public String getText() {
+    public String getValue() {
         checkAttrKeyValueUpdate();
-        return super.getText();
+        return super.getValue();
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
         checkAttrKeyValueUpdate();
         super.renderWidget(context, mouseX, mouseY, deltaTicks);
     }

@@ -12,8 +12,8 @@ import me.matl114.utils.ColorUtils;
 import me.matl114.utils.config.NumberClamp;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
 
 public record WrapRGBA(TextColor textColor, int alpha) implements NBTParsable<WrapRGBA> {
     public static final NBTType<WrapRGBA> TYPE = new NBTType<>(
@@ -37,7 +37,7 @@ public record WrapRGBA(TextColor textColor, int alpha) implements NBTParsable<Wr
                                 .generateValueWidget(factory, 0, 0, colorWidth, dy))
                         .addDrawableChild(alphaValue.generateValueWidget(factory, colorWidth, 0, alphaWidth, dy));
             },
-            new WrapRGBA(TextColor.fromFormatting(Formatting.WHITE), 255));
+            new WrapRGBA(TextColor.fromLegacyFormat(ChatFormatting.WHITE), 255));
 
     public WrapRGBA withTextColor(TextColor textColor) {
         return new WrapRGBA(textColor, alpha);
@@ -72,6 +72,6 @@ public record WrapRGBA(TextColor textColor, int alpha) implements NBTParsable<Wr
     }
 
     public int color() {
-        return ColorUtils.withAlphaInt(textColor.getRgb(), alpha);
+        return ColorUtils.withAlphaInt(textColor.getValue(), alpha);
     }
 }

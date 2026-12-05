@@ -2,8 +2,8 @@ package me.matl114.utils.worldgen.features;
 
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.gen.GenerationStep;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.GenerationStep;
 
 /**
  * Hard-coded vanilla overworld {@code minecraft:monster_room} placed features.
@@ -20,9 +20,9 @@ import net.minecraft.world.gen.GenerationStep;
  * both features, the {@code biome} placement filter always passes in the overworld.
  */
 public record DungeonFeatureConfig(
-        Identifier placedFeatureId,
+        ResourceLocation placedFeatureId,
         int featureIndex,
-        GenerationStep.Feature generationStep,
+        GenerationStep.Decoration generationStep,
         int attemptsPerChunk,
         int minY,
         int maxYInclusive) {
@@ -33,18 +33,18 @@ public record DungeonFeatureConfig(
 
     /** {@code count: 10}, Y uniform from absolute 0 to {@code below_top: 0}. */
     public static final DungeonFeatureConfig MONSTER_ROOM = new DungeonFeatureConfig(
-            Identifier.ofVanilla("monster_room"),
+            ResourceLocation.withDefaultNamespace("monster_room"),
             2,
-            GenerationStep.Feature.UNDERGROUND_STRUCTURES,
+            GenerationStep.Decoration.UNDERGROUND_STRUCTURES,
             10,
             0,
             OVERWORLD_TOP_Y_INCLUSIVE);
 
     /** {@code count: 4}, Y uniform from {@code above_bottom: 6} to absolute -1. */
     public static final DungeonFeatureConfig MONSTER_ROOM_DEEP = new DungeonFeatureConfig(
-            Identifier.ofVanilla("monster_room_deep"),
+            ResourceLocation.withDefaultNamespace("monster_room_deep"),
             3,
-            GenerationStep.Feature.UNDERGROUND_STRUCTURES,
+            GenerationStep.Decoration.UNDERGROUND_STRUCTURES,
             4,
             OVERWORLD_BOTTOM_Y + 6,
             -1);

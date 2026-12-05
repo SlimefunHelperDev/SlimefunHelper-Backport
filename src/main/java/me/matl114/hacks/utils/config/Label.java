@@ -8,7 +8,7 @@ import me.matl114.managers.config.NBTParsable;
 import me.matl114.managers.config.NBTType;
 import me.matl114.managers.config.Ref;
 import me.matl114.utils.ChatUtils;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public record Label(String label) implements NBTParsable<Label> {
     public static NBTType<Label> TYPE = new NBTType<>(
@@ -17,7 +17,7 @@ public record Label(String label) implements NBTParsable<Label> {
             (factory, w, x, y, dx, dy) -> {
                 String label = w.get().label();
                 return factory.createTitle(
-                        el -> Text.translatableWithFallback(label, label),
+                        el -> Component.translatableWithFallback(label, label),
                         TooltipHandler.of(ChatUtils.parseTooltipsTranslation(label + ".tooltips", "")),
                         x,
                         y,

@@ -43,20 +43,20 @@ import me.matl114.utils.worldgen.structures.PredictedChestAlternatives;
 import me.matl114.utils.worldgen.structures.StructureConfig;
 import me.matl114.utils.worldgen.structures.StructureDecorationIndex;
 import me.matl114.utils.worldgen.structures.StructurePosition;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class StructureLabel extends BaseModule {
@@ -76,13 +76,15 @@ public class StructureLabel extends BaseModule {
             TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<>(),
             StructureLabel::daemonThread);
-    private static final Identifier END_CITIES = Identifier.ofVanilla("end_cities");
-    private static final Identifier ANCIENT_CITIES = Identifier.ofVanilla("ancient_cities");
-    private static final Identifier TRIAL_CHAMBERS = Identifier.ofVanilla("trial_chambers");
-    private static final Identifier DESERT_PYRAMIDS = Identifier.ofVanilla("desert_pyramids");
-    private static final Identifier RUINED_PORTALS = Identifier.ofVanilla("ruined_portals");
-    private static final Identifier DESERT_PYRAMID_LOOT = Identifier.ofVanilla("chests/desert_pyramid");
-    private static final Identifier RUINED_PORTAL_LOOT = Identifier.ofVanilla("chests/ruined_portal");
+    private static final ResourceLocation END_CITIES = ResourceLocation.withDefaultNamespace("end_cities");
+    private static final ResourceLocation ANCIENT_CITIES = ResourceLocation.withDefaultNamespace("ancient_cities");
+    private static final ResourceLocation TRIAL_CHAMBERS = ResourceLocation.withDefaultNamespace("trial_chambers");
+    private static final ResourceLocation DESERT_PYRAMIDS = ResourceLocation.withDefaultNamespace("desert_pyramids");
+    private static final ResourceLocation RUINED_PORTALS = ResourceLocation.withDefaultNamespace("ruined_portals");
+    private static final ResourceLocation DESERT_PYRAMID_LOOT =
+            ResourceLocation.withDefaultNamespace("chests/desert_pyramid");
+    private static final ResourceLocation RUINED_PORTAL_LOOT =
+            ResourceLocation.withDefaultNamespace("chests/ruined_portal");
     private static final String VISITED_STRUCTURE_KEY = "slimefunhelper:structure_label_visited";
 
     private static Thread daemonThread(Runnable task) {
@@ -140,27 +142,27 @@ public class StructureLabel extends BaseModule {
             .build();
 
     public final IntRef endCityColorId = intBuilder(root.add("end-city-color-id"))
-            .defaultValue(Formatting.YELLOW.ordinal())
+            .defaultValue(ChatFormatting.YELLOW.ordinal())
             .validator(Configs.intRange(0, 15))
             .build();
 
     public final IntRef elytraColorId = intBuilder(root.add("elytra-color-id"))
-            .defaultValue(Formatting.GREEN.ordinal())
+            .defaultValue(ChatFormatting.GREEN.ordinal())
             .validator(Configs.intRange(0, 15))
             .build();
 
     public final IntRef ancientCityColorId = intBuilder(root.add("ancient-city-color-id"))
-            .defaultValue(Formatting.AQUA.ordinal())
+            .defaultValue(ChatFormatting.AQUA.ordinal())
             .validator(Configs.intRange(0, 15))
             .build();
 
     public final IntRef desertPyramidColorId = intBuilder(root.add("desert-pyramid-color-id"))
-            .defaultValue(Formatting.GOLD.ordinal())
+            .defaultValue(ChatFormatting.GOLD.ordinal())
             .validator(Configs.intRange(0, 15))
             .build();
 
     public final IntRef ruinedPortalColorId = intBuilder(root.add("ruined-portal-color-id"))
-            .defaultValue(Formatting.RED.ordinal())
+            .defaultValue(ChatFormatting.RED.ordinal())
             .validator(Configs.intRange(0, 15))
             .build();
 
@@ -171,11 +173,11 @@ public class StructureLabel extends BaseModule {
             .build();
 
     public final NBTRef<WrapColor> renderColor = builder(root.add("render-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.RED))
+            .defaultValue(new WrapColor(ChatFormatting.RED))
             .build();
 
-    public final RenderCollector<Box> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
-    public final RenderCollector<Vec3d> tracerCollector = RenderCollectors.createTracerCollector();
+    public final RenderCollector<AABB> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
+    public final RenderCollector<Vec3> tracerCollector = RenderCollectors.createTracerCollector();
 
     private final Map<AreaKey, List<EndCityResult>> cachedAreas = new ConcurrentHashMap<>();
     private final Map<AreaKey, List<StructurePosition>> cachedStructures = new ConcurrentHashMap<>();
@@ -291,7 +293,7 @@ public class StructureLabel extends BaseModule {
         if (!prepareContextAsync()) {
             return;
         }
-        AreaKey playerArea = AreaKey.fromBlock(mc.player.getBlockPos());
+        AreaKey playerArea = AreaKey.fromBlock(mc.player.blockPosition());
         long radius = currentCacheRadiusAreas();
         AreaKey previousPlayerArea = lastPlayerArea;
         boolean movedArea = previousPlayerArea != null && !playerArea.equals(previousPlayerArea);
@@ -306,8 +308,8 @@ public class StructureLabel extends BaseModule {
                 pendingTasks.add(future);
             }
         }
-        markNearbyStructuresVisited(mc.player.getBlockPos());
-        requestAncientCityChestsNearPlayer(mc.player.getBlockPos());
+        markNearbyStructuresVisited(mc.player.blockPosition());
+        requestAncientCityChestsNearPlayer(mc.player.blockPosition());
         if (++waypointSyncTicks >= 20) {
             waypointSyncTicks = 0;
             if (waypointDirty) {
@@ -318,7 +320,7 @@ public class StructureLabel extends BaseModule {
     }
 
     private boolean prepareContextAsync() {
-        RegistryKey<World> worldKey = mc.world.getRegistryKey();
+        ResourceKey<Level> worldKey = mc.level.dimension();
         ContextRequest pending = pendingContextRequest;
         if (!WorldTasks.hasSeed()) {
             missingSeedTimer.run(100, () -> logI18N("message.module.structure-label.input-seed"));
@@ -341,18 +343,18 @@ public class StructureLabel extends BaseModule {
         pendingContextRequest = request;
         Future<?> future = submitStructureTask(() -> {
             try {
-                Map<Identifier, StructureConfig> configs = new java.util.LinkedHashMap<>();
-                Map<Identifier, StructureConfig> vanillaConfigs = StructureConfig.vanillaConfigs();
-                for (Identifier id : vanillaConfigs.keySet()) {
+                Map<ResourceLocation, StructureConfig> configs = new java.util.LinkedHashMap<>();
+                Map<ResourceLocation, StructureConfig> vanillaConfigs = StructureConfig.vanillaConfigs();
+                for (ResourceLocation id : vanillaConfigs.keySet()) {
                     if (isSupportedStructure(id, worldKey)) {
                         configs.put(id, vanillaConfigs.get(id));
                     }
                 }
                 CubiomesOverworldBiomeSampler biomeSampler = null;
-                if (World.OVERWORLD.equals(worldKey)) {
+                if (Level.OVERWORLD.equals(worldKey)) {
                     biomeSampler = CubiomesOverworldBiomeSampler.create(seed);
                 }
-                Map<Identifier, StructureDecorationIndex.Index> structureIndices =
+                Map<ResourceLocation, StructureDecorationIndex.Index> structureIndices =
                         StructureDecorationIndex.collectDefault();
                 if (!isCurrent(request)) {
                     return;
@@ -553,7 +555,7 @@ public class StructureLabel extends BaseModule {
             return;
         }
         boolean hasLootStructure = structures.stream().anyMatch(structure -> {
-            Identifier structureSet = structure.config().structureSetId();
+            ResourceLocation structureSet = structure.config().structureSetId();
             return RUINED_PORTALS.equals(structureSet)
                     || (DESERT_PYRAMIDS.equals(structureSet)
                             && viableDesertPyramids.contains(StructureKey.of(structure)));
@@ -602,7 +604,7 @@ public class StructureLabel extends BaseModule {
                             if (!RUINED_PORTALS.equals(portal.config().structureSetId())) {
                                 continue;
                             }
-                            List<PredictedChest> portalChests = World.NETHER.equals(current.worldKey())
+                            List<PredictedChest> portalChests = Level.NETHER.equals(current.worldKey())
                                     ? netherSampler == null
                                             ? List.of()
                                             : populator.generateRuinedPortalChests(portal, netherSampler)
@@ -755,7 +757,7 @@ public class StructureLabel extends BaseModule {
                                 chest.possiblePositions().getFirst(), generated));
                         if (generated.stream()
                                 .flatMap(List::stream)
-                                .anyMatch(stack -> stack.isOf(Items.ENCHANTED_GOLDEN_APPLE))) {
+                                .anyMatch(stack -> stack.is(Items.ENCHANTED_GOLDEN_APPLE))) {
                             appleChests.add(chest);
                         }
                     } else if (chest.containsEnchantedGoldenApple().orElse(false)) {
@@ -824,7 +826,7 @@ public class StructureLabel extends BaseModule {
         cachedStructures.put(area, List.copyOf(structures));
         pendingAreas.remove(area);
         if (structures.stream().anyMatch(structure -> {
-            Identifier structureSet = structure.config().structureSetId();
+            ResourceLocation structureSet = structure.config().structureSetId();
             return END_CITIES.equals(structureSet)
                     || ANCIENT_CITIES.equals(structureSet)
                     || TRIAL_CHAMBERS.equals(structureSet);
@@ -1006,7 +1008,7 @@ public class StructureLabel extends BaseModule {
     }
 
     private void rebuildWaypoints() {
-        if (mc.world == null) {
+        if (mc.level == null) {
             return;
         }
         XaeroHelper helper = XaeroHelper.INSTANCE;
@@ -1068,7 +1070,7 @@ public class StructureLabel extends BaseModule {
     private WaypointSpec createAppleChestWaypointSpec(PredictedChestAlternatives prediction) {
         BlockPos position = prediction.possiblePositions().getFirst();
         boolean desertPyramid = DESERT_PYRAMID_LOOT.equals(prediction.lootTable());
-        double scale = mc.world.getDimension().coordinateScale();
+        double scale = mc.level.dimensionType().coordinateScale();
         int x = (int) Math.round(position.getX() * scale);
         int z = (int) Math.round(position.getZ() * scale);
         return new WaypointSpec(
@@ -1078,7 +1080,7 @@ public class StructureLabel extends BaseModule {
                 desertPyramid ? "Desert Pyramid" : "Ruined Portal",
                 desertPyramid ? "DP" : "RP",
                 isVisitedChunk(new ChunkPos(position))
-                        ? Formatting.GRAY.ordinal()
+                        ? ChatFormatting.GRAY.ordinal()
                         : desertPyramid ? desertPyramidColorId.get() : ruinedPortalColorId.get(),
                 0,
                 true,
@@ -1147,9 +1149,9 @@ public class StructureLabel extends BaseModule {
     }
 
     private WaypointSpec createWaypointSpec(StructurePosition structure, boolean elytra) {
-        Identifier structureSet = structure.config().structureSetId();
+        ResourceLocation structureSet = structure.config().structureSetId();
         int color = isVisitedStructure(structure)
-                ? Formatting.GRAY.ordinal()
+                ? ChatFormatting.GRAY.ordinal()
                 : END_CITIES.equals(structureSet)
                         ? elytra ? elytraColorId.get() : endCityColorId.get()
                         : ANCIENT_CITIES.equals(structureSet) || TRIAL_CHAMBERS.equals(structureSet)
@@ -1175,14 +1177,14 @@ public class StructureLabel extends BaseModule {
                         : DESERT_PYRAMIDS.equals(structureSet)
                                 ? "DP"
                                 : RUINED_PORTALS.equals(structureSet) ? "RP" : elytra ? "E" : "C";
-        double scale = mc.world.getDimension().coordinateScale();
+        double scale = mc.level.dimensionType().coordinateScale();
         int x = (int) Math.round((structure.blockX() + 8) * scale);
         int z = (int) Math.round((structure.blockZ() + 8) * scale);
         return new WaypointSpec(x, 64, z, name, initials, color, 0, true, true);
     }
 
     private void markNearbyStructuresVisited(BlockPos playerPos) {
-        if (mc.world == null) {
+        if (mc.level == null) {
             return;
         }
         boolean changed = false;
@@ -1303,7 +1305,7 @@ public class StructureLabel extends BaseModule {
         double ancientRangeSquared = (double) ANCIENT_LOOT_SEARCH_MARGIN * ANCIENT_LOOT_SEARCH_MARGIN;
         int color = renderColor.get().withAlpha(255);
         int openedColor = openedAppleChestColor.get().withAlpha(255);
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos playerPos = mc.player.blockPosition();
         AreaKey playerArea = AreaKey.fromBlock(playerPos);
         Set<BlockPos> rendered = new HashSet<>();
         renderPredictedAppleChests(
@@ -1364,13 +1366,13 @@ public class StructureLabel extends BaseModule {
                     rendered.addAll(positions);
                     int actualColor = hasChestHistory(synchronizedAppleChest) ? openedColor : color;
                     boxCollector.submit(chestBox(synchronizedAppleChest), actualColor);
-                    tracerCollector.submit(synchronizedAppleChest.toCenterPos(), actualColor);
+                    tracerCollector.submit(synchronizedAppleChest.getCenter(), actualColor);
                     continue;
                 }
                 if (positions.size() == 1) {
                     if (rendered.add(first)) {
-                        boxCollector.submit(new Box(first), chestColor);
-                        tracerCollector.submit(first.toCenterPos(), chestColor);
+                        boxCollector.submit(new AABB(first), chestColor);
+                        tracerCollector.submit(first.getCenter(), chestColor);
                     }
                     continue;
                 }
@@ -1379,7 +1381,7 @@ public class StructureLabel extends BaseModule {
                 if (rendered.add(first)) {
                     rendered.addAll(positions);
                     boxCollector.submit(
-                            new Box(
+                            new AABB(
                                     first.getX() + 0.375,
                                     minY,
                                     first.getZ() + 0.375,
@@ -1388,7 +1390,7 @@ public class StructureLabel extends BaseModule {
                                     first.getZ() + 0.625),
                             chestColor);
                     tracerCollector.submit(
-                            new Vec3d(first.getX() + 0.5, (minY + maxY + 1) * 0.5, first.getZ() + 0.5), chestColor);
+                            new Vec3(first.getX() + 0.5, (minY + maxY + 1) * 0.5, first.getZ() + 0.5), chestColor);
                 }
             }
         }
@@ -1397,7 +1399,7 @@ public class StructureLabel extends BaseModule {
     private static boolean isWithinRenderRange(
             BlockPos position, BlockPos playerPos, double rangeSquared, boolean horizontalDistance) {
         if (!horizontalDistance) {
-            return position.getSquaredDistance(playerPos) <= rangeSquared;
+            return position.distSqr(playerPos) <= rangeSquared;
         }
         long dx = (long) position.getX() - playerPos.getX();
         long dz = (long) position.getZ() - playerPos.getZ();
@@ -1412,11 +1414,11 @@ public class StructureLabel extends BaseModule {
     private boolean containsEnchantedGoldenApple(BlockEntity blockEntity) {
         // Clients do not receive unopened chest loot contents. Only mark an apple once its
         // item stack has actually been synchronized by the server.
-        if (!(blockEntity instanceof Inventory inventory)) {
+        if (!(blockEntity instanceof Container inventory)) {
             return false;
         }
-        for (int slot = 0; slot < inventory.size(); slot++) {
-            if (inventory.getStack(slot).isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot).is(Items.ENCHANTED_GOLDEN_APPLE)) {
                 return true;
             }
         }
@@ -1424,10 +1426,10 @@ public class StructureLabel extends BaseModule {
     }
 
     private boolean containsSynchronizedApple(BlockPos pos) {
-        if (mc.world == null || !mc.world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (mc.level == null || !mc.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
             return false;
         }
-        BlockEntity blockEntity = mc.world.getBlockEntity(pos);
+        BlockEntity blockEntity = mc.level.getBlockEntity(pos);
         return blockEntity != null
                 && blockEntity.getType() == BlockEntityType.CHEST
                 && containsEnchantedGoldenApple(blockEntity);
@@ -1435,19 +1437,19 @@ public class StructureLabel extends BaseModule {
 
     private boolean hasChestHistory(BlockPos pos) {
         ChestHistory history = ChestHistory.INSTANCE;
-        if (history == null || mc.world == null) {
+        if (history == null || mc.level == null) {
             return false;
         }
-        ContainerPosition single = ContainerPosition.ofSingle(mc.world, pos);
+        ContainerPosition single = ContainerPosition.ofSingle(mc.level, pos);
         if (history.getEntry(single) != null) {
             return true;
         }
-        ContainerPosition resolved = ContainerPosition.resolve(mc.world, pos);
+        ContainerPosition resolved = ContainerPosition.resolve(mc.level, pos);
         return !resolved.equals(single) && history.getEntry(resolved) != null;
     }
 
     private boolean isStructureBiomeViable(StructurePosition structure) {
-        Identifier setId = structure.config().structureSetId();
+        ResourceLocation setId = structure.config().structureSetId();
         StructureKey key = StructureKey.of(structure);
         if (END_CITIES.equals(setId)) {
             EndCityResult city = cachedCities.get(CityKey.of(structure));
@@ -1465,12 +1467,12 @@ public class StructureLabel extends BaseModule {
         return true;
     }
 
-    private Box chestBox(BlockPos pos) {
-        if (mc.world == null) {
-            return new Box(pos);
+    private AABB chestBox(BlockPos pos) {
+        if (mc.level == null) {
+            return new AABB(pos);
         }
-        VoxelShape shape = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos);
-        return shape.isEmpty() ? new Box(pos) : shape.getBoundingBox().offset(pos);
+        VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        return shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
     }
 
     private void onRender3D(Event<Render3D> event) {
@@ -1504,11 +1506,11 @@ public class StructureLabel extends BaseModule {
         if (cached != null && cached.matches(current)) {
             return cached;
         }
-        CubiomesOverworldBiomeSampler overworldSampler = World.OVERWORLD.equals(current.worldKey())
+        CubiomesOverworldBiomeSampler overworldSampler = Level.OVERWORLD.equals(current.worldKey())
                 ? CubiomesOverworldBiomeSampler.create(current.seed())
                 : null;
         CubiomesNetherBiomeSampler netherSampler =
-                World.NETHER.equals(current.worldKey()) ? CubiomesNetherBiomeSampler.create(current.seed()) : null;
+                Level.NETHER.equals(current.worldKey()) ? CubiomesNetherBiomeSampler.create(current.seed()) : null;
         LootBiomeSamplers created =
                 new LootBiomeSamplers(current.seed(), current.worldKey(), overworldSampler, netherSampler);
         if (isCurrent(current)) {
@@ -1596,7 +1598,7 @@ public class StructureLabel extends BaseModule {
 
     private record PredictedChestContents(BlockPos position, Optional<List<ItemStack>> contents) {
         private PredictedChestContents {
-            position = position.toImmutable();
+            position = position.immutable();
             contents =
                     contents.map(stacks -> stacks.stream().map(ItemStack::copy).toList());
         }
@@ -1609,34 +1611,34 @@ public class StructureLabel extends BaseModule {
     }
 
     private boolean isSupportedDimension() {
-        return World.END.equals(mc.world.getRegistryKey())
-                || World.OVERWORLD.equals(mc.world.getRegistryKey())
-                || World.NETHER.equals(mc.world.getRegistryKey());
+        return Level.END.equals(mc.level.dimension())
+                || Level.OVERWORLD.equals(mc.level.dimension())
+                || Level.NETHER.equals(mc.level.dimension());
     }
 
-    private boolean isSupportedStructure(Identifier id, RegistryKey<World> worldKey) {
-        if (World.END.equals(worldKey)) {
+    private boolean isSupportedStructure(ResourceLocation id, ResourceKey<Level> worldKey) {
+        if (Level.END.equals(worldKey)) {
             return END_CITIES.equals(id);
         }
-        if (World.NETHER.equals(worldKey)) {
-            return Identifier.ofVanilla("ruined_portals").equals(id);
+        if (Level.NETHER.equals(worldKey)) {
+            return ResourceLocation.withDefaultNamespace("ruined_portals").equals(id);
         }
         return !END_CITIES.equals(id);
     }
 
-    private record ContextRequest(long generation, long seed, RegistryKey<World> worldKey) {}
+    private record ContextRequest(long generation, long seed, ResourceKey<Level> worldKey) {}
 
     private record GenerationContext(
             long generation,
             long seed,
-            RegistryKey<World> worldKey,
-            Map<Identifier, StructureConfig> configs,
+            ResourceKey<Level> worldKey,
+            Map<ResourceLocation, StructureConfig> configs,
             Populator populator,
             @Nullable CubiomesOverworldBiomeSampler biomeSampler) {}
 
     private record LootBiomeSamplers(
             long seed,
-            RegistryKey<World> worldKey,
+            ResourceKey<Level> worldKey,
             @Nullable CubiomesOverworldBiomeSampler overworld,
             @Nullable CubiomesNetherBiomeSampler nether) {
         private boolean matches(GenerationContext current) {
@@ -1644,13 +1646,13 @@ public class StructureLabel extends BaseModule {
         }
     }
 
-    private record StructureKey(Identifier structureSet, long chunkX, long chunkZ) {
+    private record StructureKey(ResourceLocation structureSet, long chunkX, long chunkZ) {
         private static StructureKey of(StructurePosition position) {
             return new StructureKey(position.config().structureSetId(), position.chunkX(), position.chunkZ());
         }
     }
 
-    private record AppleChestWaypointKey(Identifier lootTable, int x, int z) {}
+    private record AppleChestWaypointKey(ResourceLocation lootTable, int x, int z) {}
 
     private record WaypointSpec(
             int x,

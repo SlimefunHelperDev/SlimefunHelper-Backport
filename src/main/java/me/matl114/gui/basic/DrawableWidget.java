@@ -7,17 +7,22 @@ import me.matl114.utils.ScreenUtils;
 import me.matl114.versioned.api.VDrawContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.*;
-import net.minecraft.client.gui.navigation.GuiNavigation;
-import net.minecraft.client.gui.navigation.GuiNavigationPath;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.Widget;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(EnvType.CLIENT)
-public abstract class DrawableWidget implements Element, Drawable, Widget, Selectable, Draggable {
+public abstract class DrawableWidget
+        implements GuiEventListener, Renderable, LayoutElement, NarratableEntry, Draggable {
     public DrawableWidget(int x, int y, int dx, int dy) {
         this.x = x;
         this.y = y;
@@ -124,7 +129,7 @@ public abstract class DrawableWidget implements Element, Drawable, Widget, Selec
      * @param delta
      */
     @Override
-    public final void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public final void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         VDrawContext vd = VDrawContext.of(context);
         render0(vd, mouseX, mouseY, delta, false);
         vd.tryDraw();
@@ -333,26 +338,28 @@ public abstract class DrawableWidget implements Element, Drawable, Widget, Selec
 
     // ------------------------------------- public functions left for -------------------------------------
 
-    public final void forEachChild(Consumer<ClickableWidget> consumer) {}
+    public final void visitWidgets(Consumer<AbstractWidget> consumer) {}
 
-    public Selectable.SelectionType getType() {
-        return this.currentMouseHighlighting ? Selectable.SelectionType.HOVERED : Selectable.SelectionType.NONE;
+    public NarratableEntry.NarrationPriority narrationPriority() {
+        return this.currentMouseHighlighting
+                ? NarratableEntry.NarrationPriority.HOVERED
+                : NarratableEntry.NarrationPriority.NONE;
     }
 
-    public final void appendNarrations(NarrationMessageBuilder builder) {}
+    public final void updateNarration(NarrationElementOutput builder) {}
 
     @Nullable
-    public final GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
+    public final ComponentPath nextFocusPath(FocusNavigationEvent navigation) {
         return null;
     }
 
     @Nullable
-    public final GuiNavigationPath getFocusedPath() {
+    public final ComponentPath getCurrentFocusPath() {
         return null;
     }
 
-    public final ScreenRect getNavigationFocus() {
-        return ScreenRect.empty();
+    public final ScreenRectangle getRectangle() {
+        return ScreenRectangle.empty();
     }
     // -------------------------------- API compat
     // dragging api

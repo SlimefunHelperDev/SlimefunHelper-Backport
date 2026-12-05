@@ -15,15 +15,15 @@ import me.matl114.managers.config.ListRef;
 import me.matl114.utils.Debug;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.CustomModelDataComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
 import org.yaml.snakeyaml.Yaml;
 
 public class SlimefunModels extends BaseModule {
@@ -56,29 +56,29 @@ public class SlimefunModels extends BaseModule {
         registerListener(RenderListener.getItemDataOverrideForModel(), this::onItemOverride);
     }
 
-    private final Map<Identifier, Optional<ItemModel>> modelCache = new HashMap<>();
+    private final Map<ResourceLocation, Optional<ItemModel>> modelCache = new HashMap<>();
 
     public void onResourceReload() {
         customModelDatas.clear();
         loadCustomModelDatas();
     }
 
-    public void onModelSupply(Event<Set<Identifier>> event) {
+    public void onModelSupply(Event<Set<ResourceLocation>> event) {
         if (enableModel.get()) {
             event.context().addAll(walkThroughResourcePacks(event.getArgs(0), false));
         }
     }
 
-    public void onModelOverride(Event<Identifier> event) {
+    public void onModelOverride(Event<ResourceLocation> event) {
         if (event.context != null) return;
 
         if (enableModel.get()) {
             ItemStack stack = event.getArgs(0);
-            NbtCompound nbt = ItemStackUtils.getCustomDataReadOnly(stack);
+            CompoundTag nbt = ItemStackUtils.getCustomDataReadOnly(stack);
             try {
                 String id = ItemStackUtils.getSfId(nbt);
                 if (id != null) {
-                    Identifier identifier = customItemModels.get(id);
+                    ResourceLocation identifier = customItemModels.get(id);
                     if (identifier != null) {
                         Optional<ItemModel> modelOptional =
                                 modelCache.computeIfAbsent(identifier, RenderListener::getOptionalModelOf);
@@ -99,18 +99,18 @@ public class SlimefunModels extends BaseModule {
             if (!stack.isEmpty()) {
                 String id = ItemStackUtils.getSfId(stack);
                 if (id != null && customModelDatas.containsKey(id)) {
-                    CustomModelDataComponent val = customModelDatas.get(id);
+                    CustomModelData val = customModelDatas.get(id);
 
                     ItemStack stackCopy = stack.copy();
-                    ItemStackUtils.setOrRemoveChange(stackCopy, DataComponentTypes.CUSTOM_MODEL_DATA, val);
+                    ItemStackUtils.setOrRemoveChange(stackCopy, DataComponents.CUSTOM_MODEL_DATA, val);
                     event.context(stackCopy);
                 }
             }
         }
     }
 
-    private final Map<String, CustomModelDataComponent> customModelDatas = new HashMap<>();
-    private final Map<String, Identifier> customItemModels = new HashMap<>();
+    private final Map<String, CustomModelData> customModelDatas = new HashMap<>();
+    private final Map<String, ResourceLocation> customItemModels = new HashMap<>();
     private static final String OUR_NAMESPACE = "slimefunhelper";
 
     public void loadCustomModelDatas() {
@@ -144,17 +144,17 @@ public class SlimefunModels extends BaseModule {
         }
     }
 
-    public Collection<Identifier> walkThroughResourcePacks(ResourceManager resourceManager, boolean allLoad) {
+    public Collection<ResourceLocation> walkThroughResourcePacks(ResourceManager resourceManager, boolean allLoad) {
         customItemModels.clear();
         modelCache.clear();
-        Collection<Identifier> id = new LinkedHashSet<>();
-        List<ResourcePack> packs = resourceManager.streamResourcePacks().toList();
+        Collection<ResourceLocation> id = new LinkedHashSet<>();
+        List<PackResources> packs = resourceManager.listPacks().toList();
         List<String> modelPathPattern = autoModelPattern.get();
         String pattern = modelPathPattern.stream().map(i -> "(" + i + ")").collect(Collectors.joining("|"));
         var predicate = Pattern.compile(pattern).asMatchPredicate();
-        for (ResourcePack pack : packs) {
+        for (PackResources pack : packs) {
 
-            String name = pack.getId();
+            String name = pack.packId();
             if (name.equals("minecraft")
                     || name.equals("realms")
                     || name.startsWith("fabric-")
@@ -163,11 +163,11 @@ public class SlimefunModels extends BaseModule {
                 continue;
             }
             if (name.equals(OUR_NAMESPACE)) {
-                pack.findResources(ResourceType.CLIENT_RESOURCES, "slimefunhelper", "models/slimefunitem", (i, j) -> {
+                pack.listResources(PackType.CLIENT_RESOURCES, "slimefunhelper", "models/slimefunitem", (i, j) -> {
                     String realNamespace = i.getNamespace();
                     if (!i.getPath().endsWith(".json")) return;
                     String realPath = i.getPath().replaceFirst("^models/", "").replaceAll(".json$", "");
-                    Identifier fullPathId = new Identifier(realNamespace, realPath);
+                    ResourceLocation fullPathId = new ResourceLocation(realNamespace, realPath);
                     // Debug.info("load custom slimefun item model:", fullPathId);
                     String[] splits = realPath.split("/");
                     customItemModels.put(
@@ -176,11 +176,11 @@ public class SlimefunModels extends BaseModule {
                     id.add(fullPathId);
                 });
             } else {
-                Set<String> namespacess = pack.getNamespaces(ResourceType.CLIENT_RESOURCES);
+                Set<String> namespacess = pack.getNamespaces(PackType.CLIENT_RESOURCES);
 
                 for (String namespace : namespacess) {
                     // Debug.info("in namespace ",namespace);
-                    pack.findResources(ResourceType.CLIENT_RESOURCES, namespace, "models", (i, j) -> {
+                    pack.listResources(PackType.CLIENT_RESOURCES, namespace, "models", (i, j) -> {
                         /// Debug.info("finding resource ",i,j);
                         String realNamespace = i.getNamespace();
                         if (!i.getPath().endsWith(".json")) return;
@@ -188,11 +188,11 @@ public class SlimefunModels extends BaseModule {
                                 i.getPath().replaceFirst("^models/", "").replaceAll(".json$", "");
                         String[] splits = realPath.split("/");
                         String trueId = splits[splits.length - 1];
-                        Identifier shouldId = new Identifier(realNamespace, trueId);
+                        ResourceLocation shouldId = new ResourceLocation(realNamespace, trueId);
                         // Debug.info(shouldId);
-                        Identifier fullPathId = new Identifier(realNamespace, realPath);
-                        Identifier shouldModelId = "item".equals(splits[0])
-                                ? new Identifier(
+                        ResourceLocation fullPathId = new ResourceLocation(realNamespace, realPath);
+                        ResourceLocation shouldModelId = "item".equals(splits[0])
+                                ? new ResourceLocation(
                                         realNamespace, String.join("/", Arrays.copyOfRange(splits, 1, splits.length)))
                                 : fullPathId;
                         boolean testResult = predicate.test(shouldModelId.toString());

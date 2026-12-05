@@ -39,23 +39,28 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.item.*;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemFrameItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AntiCrystal extends BaseModule {
     public AntiCrystal() {
@@ -107,7 +112,7 @@ public class AntiCrystal extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> noDropBlockList = builder(
                     fireworks.add("no-drop-block-list"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(.*glass|.*leaves)"), Registries.BLOCK))
+            .defaultValue(new EntrySet<>(new Regex("^(.*glass|.*leaves)"), BuiltInRegistries.BLOCK))
             .build();
 
     public final FlagRef fabricatedPlace =
@@ -164,21 +169,21 @@ public class AntiCrystal extends BaseModule {
     TimerExecutor useTimer = new TimerExecutor();
 
     private boolean checkNoEntity(BlockPos pos) {
-        Box boxbox = new Box(pos).stretch(0, 1, 0);
-        var entities = mc.world.getOtherEntities(null, boxbox, (en) -> {
+        AABB boxbox = new AABB(pos).expandTowards(0, 1, 0);
+        var entities = mc.level.getEntities((net.minecraft.world.entity.Entity) null, boxbox, (en) -> {
             if (en instanceof FireworkRocketEntity firework) {
                 // try escape
-                if (!MathUtils.isInXZBox(boxbox, firework.getPos())) {
+                if (!MathUtils.isInXZBox(boxbox, firework.position())) {
                     return false;
                 }
-                var level = firework.getStack().get(DataComponentTypes.FIREWORKS);
+                var level = firework.getItem().get(DataComponents.FIREWORKS);
                 if (level != null) {
                     return FireworkRocketEntityAccess.of(firework).getLiveTicks()
                             < (level.flightDuration() + 1) * eachLevelDelay.get();
                 } else {
                     return true;
                 }
-            } else if (en instanceof ArrowEntity arrow) {
+            } else if (en instanceof Arrow arrow) {
                 return EntityAccess.of(arrow).getLivingTicks() < arrowEffectiveTicks.get();
             } else {
                 return true;
@@ -189,7 +194,7 @@ public class AntiCrystal extends BaseModule {
 
     private IndexEntry<ItemStack> findFireworks() {
         return InventoryUtils.findPlayerItem(
-                s -> s.isOf(Items.FIREWORK_ROCKET), ghostHand.get().getSearchSize(false), false, false);
+                s -> s.is(Items.FIREWORK_ROCKET), ghostHand.get().getSearchSize(false), false, false);
     }
 
     private IndexEntry<ItemStack> findItemFrame() {
@@ -200,7 +205,7 @@ public class AntiCrystal extends BaseModule {
     private IndexEntry<ItemStack> findInfBow() {
         return InventoryUtils.findPlayerItem(
                 s -> s.getItem() instanceof BowItem
-                        && s.get(DataComponentTypes.ENCHANTMENTS) instanceof ItemEnchantmentsComponent ench
+                        && s.get(DataComponents.ENCHANTMENTS) instanceof ItemEnchantments ench
                         && ItemStackUtils.getEnchantmentLevel(ench, Enchantments.INFINITY) > 0,
                 ghostHand.get().getSearchSize(false),
                 false,
@@ -210,10 +215,10 @@ public class AntiCrystal extends BaseModule {
     private IndexEntry<ItemStack> findMultiCrossBow() {
         return InventoryUtils.findPlayerItem(
                 s -> s.getItem() instanceof CrossbowItem
-                        && s.get(DataComponentTypes.ENCHANTMENTS) instanceof ItemEnchantmentsComponent ench
+                        && s.get(DataComponents.ENCHANTMENTS) instanceof ItemEnchantments ench
                         && ItemStackUtils.getEnchantmentLevel(ench, Enchantments.MULTISHOT) > 0
-                        && s.get(DataComponentTypes.CHARGED_PROJECTILES) instanceof ChargedProjectilesComponent charged
-                        && !charged.getProjectiles().isEmpty(),
+                        && s.get(DataComponents.CHARGED_PROJECTILES) instanceof ChargedProjectiles charged
+                        && !charged.getItems().isEmpty(),
                 ghostHand.get().getSearchSize(false),
                 false,
                 false);
@@ -224,27 +229,31 @@ public class AntiCrystal extends BaseModule {
     }
 
     Runnable bowCallback = null;
-    Vec3d targetPoint;
+    Vec3 targetPoint;
 
     public void onPreInputEvent() {
         if (checkNull()) return;
         if (bowCallback != null) {
             if (mc.player.isUsingItem()) {
-                if (mc.player.getActiveItem().isOf(Items.BOW)) {
-                    if (mc.player.getItemUseTime() >= ticks.get()) {
+                if (mc.player.getUseItem().is(Items.BOW)) {
+                    if (mc.player.getTicksUsingItem() >= ticks.get()) {
                         if (ViaFabricPlusHooks.isSupportDupRot()) {
                             LegacySnapRotManager.INSTANCE.snapAt(
-                                    targetPoint.subtract(mc.player.getEyePos()).normalize(), false);
+                                    targetPoint
+                                            .subtract(mc.player.getEyePosition())
+                                            .normalize(),
+                                    false);
                         }
-                        mc.options.useKey.setPressed(false);
-                        mc.interactionManager.stopUsingItem(mc.player);
+                        mc.options.keyUse.setDown(false);
+                        mc.gameMode.releaseUsingItem(mc.player);
                         useTimer.mark();
                         ;
                     } else {
-                        mc.options.useKey.setPressed(true);
-                        if (!ViaFabricPlusHooks.isSupportDupRot() && mc.player.getItemUseTime() >= ticks.get() - 1) {
-                            var pitchYaw = EntityUtils.rotationToPitchYaw(
-                                    targetPoint.subtract(mc.player.getEyePos()).normalize());
+                        mc.options.keyUse.setDown(true);
+                        if (!ViaFabricPlusHooks.isSupportDupRot() && mc.player.getTicksUsingItem() >= ticks.get() - 1) {
+                            var pitchYaw = EntityUtils.rotationToPitchYaw(targetPoint
+                                    .subtract(mc.player.getEyePosition())
+                                    .normalize());
                             PlayerInputManager.INSTANCE.addInputModifier(
                                     PlayerInputManager.Modifier.empty(0)
                                             .withPitch(pitchYaw.x)
@@ -254,13 +263,13 @@ public class AntiCrystal extends BaseModule {
                     }
                 } else {
                     // reset usage
-                    mc.options.useKey.setPressed(false);
+                    mc.options.keyUse.setDown(false);
                 }
             }
         }
         if (bowCallback != null) {
             if (!mc.player.isUsingItem()) {
-                KeyBindAccess.of(mc.options.useKey).resetKeyState();
+                KeyBindAccess.of(mc.options.keyUse).resetKeyState();
                 try {
                     bowCallback.run();
                     ;
@@ -287,10 +296,10 @@ public class AntiCrystal extends BaseModule {
                         .filter(s -> {
                             return ExplosionUtils.calculateExplosionRawDamage(
                                             10,
-                                            s.toBottomCenterPos(),
+                                            s.getBottomCenter(),
                                             mc.player.getBoundingBox(),
                                             ExplosionUtils.fromWorldWithOverrides(
-                                                    mc.world, Map.of(s, Blocks.AIR.getDefaultState())),
+                                                    mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),
                                             ExplosionUtils.EXPLOSION_RESISTENCE)
                                     > 2.0D;
                         })
@@ -300,10 +309,10 @@ public class AntiCrystal extends BaseModule {
                         .filter(s -> {
                             return ExplosionUtils.calculateExplosionRawDamage(
                                             10,
-                                            s.toBottomCenterPos(),
+                                            s.getBottomCenter(),
                                             mc.player.getBoundingBox(),
                                             ExplosionUtils.fromWorldWithOverrides(
-                                                    mc.world, Map.of(s, Blocks.AIR.getDefaultState())),
+                                                    mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),
                                             ExplosionUtils.EXPLOSION_RESISTENCE)
                                     > 2.0D;
                         })
@@ -314,43 +323,42 @@ public class AntiCrystal extends BaseModule {
                 if (supply != null) {
                     for (var re : needConsider) {
                         if (!checkNoEntity(re)) continue;
-                        if (SequencedActionManager.INSTANCE.isWaitingBlockResponse(
-                                        re, s -> s.isOf(Items.FIREWORK_ROCKET))
+                        if (SequencedActionManager.INSTANCE.isWaitingBlockResponse(re, s -> s.is(Items.FIREWORK_ROCKET))
                                 || SequencedActionManager.INSTANCE.isWaitingBlockResponse(
-                                        re.down(), s -> s.isOf(Items.FIREWORK_ROCKET))) {
+                                        re.below(), s -> s.is(Items.FIREWORK_ROCKET))) {
                             continue;
                         }
                         if (onlyCeiling.get()) {
-                            BlockState upState = mc.world.getBlockState(re.up());
+                            BlockState upState = mc.level.getBlockState(re.above());
                             if (upState.isAir()
-                                    || upState.isLiquid()
-                                    || upState.getCollisionShape(mc.world, re.up())
+                                    || upState.liquid()
+                                    || upState.getCollisionShape(mc.level, re.above())
                                             .isEmpty()) {
                                 continue;
                             }
                         }
-                        BlockState state = mc.world.getBlockState(re);
+                        BlockState state = mc.level.getBlockState(re);
                         if (!state.isAir()
                                 && onlyWhenNotObsidian.get()
                                 && noDropBlockList.get().test(state.getBlock())) {
                             continue;
                         }
                         BlockHitResult hitResult;
-                        if (fabricatedPlace.get() && (!state.isAir() && !state.isLiquid())) {
-                            hitResult = InteractionTasks.createHitResult(re, mc.player.getPos());
-                            Vec3d hitPoint = re.toBottomCenterPos()
+                        if (fabricatedPlace.get() && (!state.isAir() && !state.liquid())) {
+                            hitResult = InteractionTasks.createHitResult(re, mc.player.position());
+                            Vec3 hitPoint = re.getBottomCenter()
                                     .add(
-                                            hitResult.getSide().getOffsetX() * -0.15,
+                                            hitResult.getDirection().getStepX() * -0.15,
                                             0,
-                                            hitResult.getSide().getOffsetZ() * -0.15);
+                                            hitResult.getDirection().getStepZ() * -0.15);
                             HitResultAccess.of(hitResult).setPos(hitPoint);
                         } else {
                             BlockHitResult hitResult1 = InteractionTasks.createHitResult(re, Direction.DOWN);
-                            if ((!(!state.isAir() && !state.isLiquid()))
+                            if ((!(!state.isAir() && !state.liquid()))
                                     || !InteractionTasks.checkPositionPlace(hitResult1)) {
-                                BlockPos reDown = re.down();
-                                BlockState downState = mc.world.getBlockState(reDown);
-                                if (!downState.isAir() && !downState.isLiquid()) {
+                                BlockPos reDown = re.below();
+                                BlockState downState = mc.level.getBlockState(reDown);
+                                if (!downState.isAir() && !downState.liquid()) {
                                     BlockHitResult hitResult2 = InteractionTasks.createHitResult(reDown, Direction.UP);
                                     if (InteractionTasks.checkPositionPlace(hitResult2)) {
                                         hitResult = hitResult2;
@@ -368,7 +376,7 @@ public class AntiCrystal extends BaseModule {
                         if (hitResult == null) {
                             continue;
                         }
-                        if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), hitResult.getBlockPos())
+                        if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), hitResult.getBlockPos())
                                 && InteractUtils.canInteractAndPlace(
                                         mc.player, InteractionTasks.getInteractEntry(hitResult))) {
                             Runnable runnable =
@@ -386,17 +394,17 @@ public class AntiCrystal extends BaseModule {
                 place:
                 for (var re : surroundings) {
                     if (!checkNoEntity(re)) continue;
-                    BlockState state = mc.world.getBlockState(re);
+                    BlockState state = mc.level.getBlockState(re);
                     if (!state.isAir()) continue;
                     var supply = findItemFrame();
                     if (supply != null) {
                         for (var direction : Direction.values()) {
                             BlockHitResult result =
-                                    InteractionTasks.createHitResult(re.offset(direction), direction.getOpposite());
+                                    InteractionTasks.createHitResult(re.relative(direction), direction.getOpposite());
                             if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(
-                                            result.getBlockPos(), (rer) -> rer.isOf(Items.ITEM_FRAME))
+                                            result.getBlockPos(), (rer) -> rer.is(Items.ITEM_FRAME))
                                     && InteractExtra.INSTANCE.isWithinInteractRange(
-                                            mc.player.getPos(), result.getBlockPos())
+                                            mc.player.position(), result.getBlockPos())
                                     && InteractionTasks.checkPositionPlace(result)
                                     && InteractUtils.canInteractAndPlace(
                                             mc.player, InteractionTasks.getInteractEntry(result))) {
@@ -414,7 +422,7 @@ public class AntiCrystal extends BaseModule {
             }
             shoot:
             if (bow.get() && bowCallback == null && useTimer.canRun(6)) {
-                if (SequencedActionManager.INSTANCE.isWaitingItemResponse(s -> s.isOf(Items.CROSSBOW))) {
+                if (SequencedActionManager.INSTANCE.isWaitingItemResponse(s -> s.is(Items.CROSSBOW))) {
                     return;
                 }
 
@@ -426,42 +434,42 @@ public class AntiCrystal extends BaseModule {
                             .filter(s -> s.predictBreakingProgress() > Math.min(0.35, progressPercentage.get()))
                             .map(MiningProgressManager.BlockBreakTracker::getBlockPos)
                             .filter(Objects::nonNull)
-                            .filter(s -> new Box(s).squaredMagnitude(mc.player.getEyePos()) < 2.25)
+                            .filter(s -> new AABB(s).distanceToSqr(mc.player.getEyePosition()) < 2.25)
                             .filter(s -> {
                                 return ExplosionUtils.calculateExplosionRawDamage(
                                                 10,
-                                                s.toBottomCenterPos(),
+                                                s.getBottomCenter(),
                                                 mc.player.getBoundingBox(),
                                                 ExplosionUtils.fromWorldWithOverrides(
-                                                        mc.world, Map.of(s, Blocks.AIR.getDefaultState())),
+                                                        mc.level, Map.of(s, Blocks.AIR.defaultBlockState())),
                                                 ExplosionUtils.EXPLOSION_RESISTENCE)
                                         > 2.0D;
                             })
                             .collect(Collectors.toSet());
                     for (var re : pendingMinesEarly) {
                         if (!checkNoEntity(re)) continue;
-                        List<Vec3d> validHitPoints = Stream.of(
-                                        new Vec3d(re.getX(), re.getY() + 1, re.getZ()),
-                                        new Vec3d(re.getX() + 1, re.getY() + 1, re.getZ()),
-                                        new Vec3d(re.getX(), re.getY() + 1, re.getZ() + 1),
-                                        new Vec3d(re.getX() + 1, re.getY() + 1, re.getZ() + 1))
-                                .sorted(Comparator.comparingDouble(s -> s.squaredDistanceTo(mc.player.getEyePos())))
+                        List<Vec3> validHitPoints = Stream.of(
+                                        new Vec3(re.getX(), re.getY() + 1, re.getZ()),
+                                        new Vec3(re.getX() + 1, re.getY() + 1, re.getZ()),
+                                        new Vec3(re.getX(), re.getY() + 1, re.getZ() + 1),
+                                        new Vec3(re.getX() + 1, re.getY() + 1, re.getZ() + 1))
+                                .sorted(Comparator.comparingDouble(s -> s.distanceToSqr(mc.player.getEyePosition())))
                                 .toList();
-                        for (Vec3d hitPoint : validHitPoints) {
-                            Vec3d eyePos = mc.player.getEyePos().subtract(0, 0.1, 0);
-                            Vec3d targetDirection = hitPoint.subtract(eyePos);
+                        for (Vec3 hitPoint : validHitPoints) {
+                            Vec3 eyePos = mc.player.getEyePosition().subtract(0, 0.1, 0);
+                            Vec3 targetDirection = hitPoint.subtract(eyePos);
                             if (!RaycastUtils.raycastHitAnyBlockOrEntity(mc.player, eyePos, eyePos.add(targetDirection))
                                     && RaycastUtils.raycastAnySolidBlock(
                                             mc.player,
-                                            eyePos.add(targetDirection.multiply(0.9)),
-                                            eyePos.add(targetDirection.multiply(1.1)))) {
+                                            eyePos.add(targetDirection.scale(0.9)),
+                                            eyePos.add(targetDirection.scale(1.1)))) {
                                 if (crossbowFirst != null) {
                                     Runnable cbb = InvExtra.INSTANCE.swapItemToHand(
                                             crossbowFirst.index(), false, ghostHand.get());
                                     if (cbb != null) {
                                         InteractionTasks.interactItem(
-                                                Hand.MAIN_HAND,
-                                                hitPoint.subtract(mc.player.getEyePos())
+                                                InteractionHand.MAIN_HAND,
+                                                hitPoint.subtract(mc.player.getEyePosition())
                                                         .normalize(),
                                                 true,
                                                 Interact.INSTANCE.swingHandBlock.get());
@@ -472,15 +480,15 @@ public class AntiCrystal extends BaseModule {
                                     Runnable cbb =
                                             InvExtra.INSTANCE.swapItemToHand(supply.index(), false, ghostHand.get());
                                     if (cbb != null) {
-                                        ClientAccess.of(mc).simulateUseItem(Hand.MAIN_HAND);
+                                        ClientAccess.of(mc).simulateUseItem(InteractionHand.MAIN_HAND);
                                         if (mc.player.isUsingItem()
-                                                && mc.player.getActiveItem().isOf(Items.BOW)
-                                                && mc.player.getActiveHand() == Hand.MAIN_HAND) {
-                                            mc.options.useKey.setPressed(true);
+                                                && mc.player.getUseItem().is(Items.BOW)
+                                                && mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+                                            mc.options.keyUse.setDown(true);
                                             bowCallback = cbb;
                                             targetPoint = hitPoint;
                                         } else {
-                                            KeyBindAccess.of(mc.options.useKey).resetKeyState();
+                                            KeyBindAccess.of(mc.options.keyUse).resetKeyState();
                                             cbb.run();
                                         }
                                         break shoot;

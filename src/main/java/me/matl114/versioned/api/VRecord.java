@@ -5,7 +5,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import java.util.UUID;
-import net.minecraft.component.type.ProfileComponent;
+import net.minecraft.world.item.component.ResolvableProfile;
 
 public interface VRecord {
     public static UUID getId(GameProfile profile) {
@@ -20,33 +20,33 @@ public interface VRecord {
         return profile.getProperties();
     }
 
-    public static UUID getGameProfileId(ProfileComponent profileComponent) {
-        return profileComponent.uuid().orElse(new UUID(0L, 0L));
+    public static UUID getGameProfileId(ResolvableProfile profileComponent) {
+        return profileComponent.id().orElse(new UUID(0L, 0L));
     }
 
-    public static String getGameProfileName(ProfileComponent profileComponent) {
+    public static String getGameProfileName(ResolvableProfile profileComponent) {
         return profileComponent.name().orElse("");
     }
 
-    public static PropertyMap getGameProfileProperties(ProfileComponent profileComponent) {
+    public static PropertyMap getGameProfileProperties(ResolvableProfile profileComponent) {
         return profileComponent.properties();
     }
 
-    public static ProfileComponent staticProfile(UUID uuid, String name, PropertyMap properties) {
+    public static ResolvableProfile staticProfile(UUID uuid, String name, PropertyMap properties) {
 
         GameProfile profile = new GameProfile(uuid, name);
         profile.getProperties().putAll(properties);
-        return new ProfileComponent(profile);
+        return new ResolvableProfile(profile);
     }
 
-    public static ProfileComponent dynamicProfile(String name) {
-        return new ProfileComponent(java.util.Optional.of(name), java.util.Optional.empty(), new PropertyMap());
+    public static ResolvableProfile dynamicProfile(String name) {
+        return new ResolvableProfile(java.util.Optional.of(name), java.util.Optional.empty(), new PropertyMap());
     }
 
-    public static ProfileComponent withProperty(ProfileComponent component, PropertyMap properties) {
+    public static ResolvableProfile withProperty(ResolvableProfile component, PropertyMap properties) {
         PropertyMap copy = new PropertyMap();
         copy.putAll(properties);
-        return new ProfileComponent(component.name(), component.uuid(), copy);
+        return new ResolvableProfile(component.name(), component.id(), copy);
     }
 
     public static PropertyMap createProperty(Multimap<String, Property> ppt) {

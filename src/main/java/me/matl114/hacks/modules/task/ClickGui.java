@@ -47,14 +47,14 @@ import me.matl114.managers.file.FileStorage;
 import me.matl114.managers.input.*;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 public class ClickGui extends BaseModule {
@@ -136,7 +136,7 @@ public class ClickGui extends BaseModule {
         return configElementFactory;
     }
 
-    private boolean isGuiStyle(net.minecraft.util.Identifier id) {
+    private boolean isGuiStyle(net.minecraft.resources.ResourceLocation id) {
         return ClickGuiStyles.getOrDefault(guiStyle.get().value()).id().equals(id);
     }
 
@@ -157,8 +157,8 @@ public class ClickGui extends BaseModule {
         if (HotKeyUtils.isValidState()) {
             openClickGui();
             return true;
-        } else if (mc.currentScreen instanceof ClassicClickGuiScreen gui) {
-            gui.close();
+        } else if (mc.screen instanceof ClassicClickGuiScreen gui) {
+            gui.onClose();
             return true;
         } else return false;
     }
@@ -167,17 +167,17 @@ public class ClickGui extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPostInitializeScreen().getChannel(MultiplayerScreen.class), this::onScreenInitialize);
+                Listener.getPostInitializeScreen().getChannel(JoinMultiplayerScreen.class), this::onScreenInitialize);
     }
 
     public void openGameOptionsMenu() {
-        GameOptions options = mc.options;
-        List<SimpleOption<?>> options1 = new ArrayList<>();
-        for (var field : GameOptions.class.getDeclaredFields()) {
+        Options options = mc.options;
+        List<OptionInstance<?>> options1 = new ArrayList<>();
+        for (var field : Options.class.getDeclaredFields()) {
             field.setAccessible(true);
-            if (field.getType().isAssignableFrom(SimpleOption.class)) {
+            if (field.getType().isAssignableFrom(OptionInstance.class)) {
                 try {
-                    SimpleOption<?> option = (SimpleOption<?>) field.get(options);
+                    OptionInstance<?> option = (OptionInstance<?>) field.get(options);
                     if (option != null) {
                         options1.add(option);
                     }
@@ -189,7 +189,7 @@ public class ClickGui extends BaseModule {
         ScrollableListWidget widget = new ScrollableListWidget(20, 20, 360, 280);
         int yLevel = 0;
         for (var sim : options1) {
-            var re = sim.createWidget(mc.options);
+            var re = sim.createButton(mc.options);
             widget.addScrollingWidget(new ContentDelegateWidget<>(20, yLevel, 320, 40).setContentDelegate(re));
             //                SubScreenWidget.instance(20, 0 , 320, 40)
             //                    .addDrawableChild(
@@ -201,19 +201,19 @@ public class ClickGui extends BaseModule {
             //            )
             yLevel += re.getHeight();
         }
-        SimpleScreen screen = new SimpleScreen(Text.literal("Options Screen"), 400, 320, widget);
+        SimpleScreen screen = new SimpleScreen(Component.literal("Options Screen"), 400, 320, widget);
 
         ScreenAccess.of(screen).openFromCurrent();
     }
 
     private WeakReference<ContentDelegateWidget<ExecutableWidget>> delegateWidget = null;
 
-    public void onScreenInitialize(Event<MultiplayerScreen> screenEvent) {
-        if (screenEvent.context() instanceof MultiplayerScreen mp) {
+    public void onScreenInitialize(Event<JoinMultiplayerScreen> screenEvent) {
+        if (screenEvent.context() instanceof JoinMultiplayerScreen mp) {
             // todo: add
             ExecutableWidget executableWidget = ExecutableWidget.instance(0, 0, 100, 20)
                     .setElementHandler(VanillaElementFactory.INSTANCE.createButton(
-                            TextProvider.of(Text.literal("SlimefunHelper")),
+                            TextProvider.of(Component.literal("SlimefunHelper")),
                             TooltipHandler.of(List.of()),
                             ButtonAction.run(this::openClickGui),
                             () -> true,
@@ -231,10 +231,10 @@ public class ClickGui extends BaseModule {
     }
 
     public void resetGui() {
-        if (mc.currentScreen instanceof ClassicClickGuiScreen guiMain) {
-            guiMain.close();
+        if (mc.screen instanceof ClassicClickGuiScreen guiMain) {
+            guiMain.onClose();
         }
-        internalGuiData.write(new NbtCompound(), NbtOps.INSTANCE);
+        internalGuiData.write(new CompoundTag(), NbtOps.INSTANCE);
     }
 
     public List<String> getModules() {
@@ -245,7 +245,7 @@ public class ClickGui extends BaseModule {
 
     public ClickGuiMetaData getClickGuiMetadata() {
         refreshGuiStyleChoices();
-        NbtCompound data = internalGuiData.asReadOnly(NbtOps.INSTANCE);
+        CompoundTag data = internalGuiData.asReadOnly(NbtOps.INSTANCE);
         var result = ClickGuiMetaData.CODEC.decode(NbtOps.INSTANCE, data);
         ClickGuiMetaData meta;
         if (result.isSuccess()) {
@@ -265,9 +265,9 @@ public class ClickGui extends BaseModule {
     }
 
     public void setClickGuiMeta(ClickGuiMetaData meta) {
-        NbtCompound encoded = (NbtCompound)
+        CompoundTag encoded = (CompoundTag)
                 ClickGuiMetaData.CODEC.encodeStart(NbtOps.INSTANCE, meta).getOrThrow();
-        NbtCompound data = internalGuiData.asReadOnly(NbtOps.INSTANCE);
+        CompoundTag data = internalGuiData.asReadOnly(NbtOps.INSTANCE);
         data = data.copy();
         for (String key : List.of(
                 "module_list_metas",
@@ -278,7 +278,7 @@ public class ClickGui extends BaseModule {
                 "extra_datas")) {
             data.remove(key);
         }
-        for (String key : encoded.getKeys()) {
+        for (String key : encoded.keySet()) {
             data.put(key, encoded.get(key).copy());
         }
         internalGuiData.write(data, NbtOps.INSTANCE);
@@ -305,22 +305,23 @@ public class ClickGui extends BaseModule {
         return group.getModules().stream().filter(BaseModule::shouldShowInGui);
     }
 
-    public Text getModuleName(BaseModule baseModule) {
-        return Text.translatableWithFallback(
+    public Component getModuleName(BaseModule baseModule) {
+        return Component.translatableWithFallback(
                 "widget.click-gui.module-name." + baseModule.getModuleManager().getName() + "." + baseModule.getName(),
                 baseModule.getName());
     }
 
-    private static final List<Text> TOOLTIP_HAS_BIND = List.of(Text.literal("左键切换模块是否启用"), Text.literal("右键打开模块配置界面"));
-    private static final List<Text> TOOLTIPS_NO_BIND = List.of(Text.literal("点击打开模块配置界面"));
+    private static final List<Component> TOOLTIP_HAS_BIND =
+            List.of(Component.literal("左键切换模块是否启用"), Component.literal("右键打开模块配置界面"));
+    private static final List<Component> TOOLTIPS_NO_BIND = List.of(Component.literal("点击打开模块配置界面"));
 
-    public List<Text> getModuleButtonTooltips(BaseModule baseModule) {
-        List<Text> texts = new ArrayList<>(ChatUtils.parseTooltipsTranslation(
+    public List<Component> getModuleButtonTooltips(BaseModule baseModule) {
+        List<Component> texts = new ArrayList<>(ChatUtils.parseTooltipsTranslation(
                 "widget.click-gui.module-name." + baseModule.getModuleManager().getName() + "." + baseModule.getName()
                         + ".tooltips",
                 ""));
         if (!texts.isEmpty()) {
-            texts.add(Text.empty());
+            texts.add(Component.empty());
         }
         if (baseModule.getBindFlag() != null) {
             texts.addAll(TOOLTIP_HAS_BIND);
@@ -330,7 +331,7 @@ public class ClickGui extends BaseModule {
         return texts;
     }
 
-    public List<Text> getModuleDescriptionTooltips(BaseModule baseModule) {
+    public List<Component> getModuleDescriptionTooltips(BaseModule baseModule) {
         return ChatUtils.parseTooltipsTranslation(
                 "widget.click-gui.module-name." + baseModule.getModuleManager().getName() + "." + baseModule.getName()
                         + ".tooltips",
@@ -465,8 +466,8 @@ public class ClickGui extends BaseModule {
         return new ConditionalWidget(() -> subs.stream().anyMatch(WrapperConfigRef::shouldShow), group);
     }
 
-    public Text getConfigSubGroupTitle(String prefix) {
-        return Text.translatable("config.index." + prefix);
+    public Component getConfigSubGroupTitle(String prefix) {
+        return Component.translatable("config.index." + prefix);
     }
 
     public String getConfigSubGroupMetaKey(BaseModule baseModule, String prefix) {
@@ -570,7 +571,7 @@ public class ClickGui extends BaseModule {
                 .flatMap(s -> s.getEditableConfig().stream())
                 .toList();
         DrawableWidget widget = createConfigScreen(
-                Text.translatable("widget.click-gui.selection.CmdMacros"),
+                Component.translatable("widget.click-gui.selection.CmdMacros"),
                 List::of,
                 configRefs,
                 WidgetUtils.DEFAULT_CONFIG_SCREEN_LAYOUT,
@@ -598,7 +599,7 @@ public class ClickGui extends BaseModule {
                 .map(entry -> Pair.of("widget.click-gui.baritone." + entry.getKey(), (ValueAccessor) entry.getValue()))
                 .toList();
         var widget = WidgetUtils.createValueAccessorsEditScreen(
-                Text.translatable("widget.click-gui.selection.Baritone"),
+                Component.translatable("widget.click-gui.selection.Baritone"),
                 List::of,
                 (List) baritones,
                 WidgetUtils.DEFAULT_CONFIG_SCREEN_LAYOUT,
@@ -608,8 +609,8 @@ public class ClickGui extends BaseModule {
     }
 
     public DynamicListWidget createConfigScreen(
-            Text title,
-            Supplier<List<Text>> titleTooltips,
+            Component title,
+            Supplier<List<Component>> titleTooltips,
             List<BaseModule.WrapperConfigRef<?>> configs,
             WidgetUtils.ConfigScreenLayout layout,
             ElementFactory factory) {
@@ -665,7 +666,7 @@ public class ClickGui extends BaseModule {
         Map<String, SliderGroupMeta> sliderGroupMetaMap;
         Map<String, Boolean> subGroupMetaMap;
         Map<String, Boolean> sliderMetaMap;
-        Map<Identifier, NbtCompound> extraDatas;
+        Map<ResourceLocation, CompoundTag> extraDatas;
 
         @Setter
         String searching;
@@ -694,7 +695,7 @@ public class ClickGui extends BaseModule {
                 Map<String, Boolean> subGroupMetaMap,
                 Map<String, Boolean> sliderMetaMap,
                 String searching,
-                Map<Identifier, NbtCompound> extraDatas) {
+                Map<ResourceLocation, CompoundTag> extraDatas) {
             this.moduleMetaMap = new LinkedHashMap<>(moduleCoordinates);
             this.sliderGroupMetaMap = new LinkedHashMap<>(sliderGroupMetaMap);
             this.subGroupMetaMap = new LinkedHashMap<>(subGroupMetaMap);
@@ -709,13 +710,13 @@ public class ClickGui extends BaseModule {
                 Map<String, Boolean> subGroupMetaMap,
                 Map<String, Boolean> sliderMetaMap,
                 String searching,
-                Map<Identifier, NbtCompound> extraDatas) {
+                Map<ResourceLocation, CompoundTag> extraDatas) {
             return new ClickGuiMetaData(
                     moduleCoordinates, sliderGroupMetaMap, subGroupMetaMap, sliderMetaMap, searching, extraDatas);
         }
 
-        public NbtCompound getExtraData(Identifier id) {
-            return extraDatas.computeIfAbsent(id, key -> new NbtCompound());
+        public CompoundTag getExtraData(ResourceLocation id) {
+            return extraDatas.computeIfAbsent(id, key -> new CompoundTag());
         }
 
         public void checkDefault(String moduleName, int x, int y) {
@@ -761,7 +762,7 @@ public class ClickGui extends BaseModule {
             int yLevel = 0;
             for (int i = 0; i < sze; ++i, ++cntY) {
                 int idx = cntY * (wX + DEFAULT_GAP);
-                if (idx + wX > mc.getWindow().getScaledWidth()) {
+                if (idx + wX > mc.getWindow().getGuiScaledWidth()) {
                     cntY = 0;
                     idx = 0;
                     yLevel += 1;
@@ -783,7 +784,7 @@ public class ClickGui extends BaseModule {
             int yLevel = 0;
             for (String moduleName : moduleNames) {
                 int x = cntX * (wX + DEFAULT_GAP);
-                if (x + wX > mc.getWindow().getScaledWidth()) {
+                if (x + wX > mc.getWindow().getGuiScaledWidth()) {
                     cntX = 0;
                     x = 0;
                     yLevel += 1;
@@ -807,7 +808,7 @@ public class ClickGui extends BaseModule {
                                 .optionalFieldOf("slider_metas", Map.of())
                                 .forGetter(ClickGuiMetaData::getSliderMetaMap),
                         Codec.STRING.optionalFieldOf("searching", "").forGetter(ClickGuiMetaData::getSearching),
-                        Codec.unboundedMap(Identifier.CODEC, NbtCompound.CODEC)
+                        Codec.unboundedMap(ResourceLocation.CODEC, CompoundTag.CODEC)
                                 .optionalFieldOf("extra_datas", Map.of())
                                 .forGetter(ClickGuiMetaData::getExtraDatas))
                 .apply(instance, ClickGuiMetaData::fromCodec));

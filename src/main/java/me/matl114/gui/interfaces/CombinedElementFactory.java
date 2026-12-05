@@ -15,19 +15,19 @@ import me.matl114.hacks.utils.config.GuiSetting;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.config.WrapperFactory;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 public final class CombinedElementFactory implements ElementFactory {
     private final Supplier<GuiSetting> settingSupplier;
-    private final Map<Identifier, ElementFactory> delegates = new HashMap<>();
+    private final Map<ResourceLocation, ElementFactory> delegates = new HashMap<>();
 
     public CombinedElementFactory(Supplier<GuiSetting> settingSupplier) {
         this.settingSupplier = settingSupplier;
     }
 
     private ElementFactory delegate(ElementType type) {
-        Identifier id = settingSupplier.get().style(type);
+        ResourceLocation id = settingSupplier.get().style(type);
         ElementStyle style = ElementFactories.getOrCustom(id);
         return delegates.computeIfAbsent(style.id(), ignored -> style.factory().apply(settingSupplier));
     }

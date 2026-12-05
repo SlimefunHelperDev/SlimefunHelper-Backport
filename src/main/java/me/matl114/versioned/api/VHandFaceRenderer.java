@@ -1,19 +1,19 @@
 package me.matl114.versioned.api;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.resources.ResourceLocation;
 
 /** Version-independent entry points for first-person model highlighting. */
 public interface VHandFaceRenderer {
     void begin();
 
-    void submitArm(ModelPart part, MatrixStack matrices, Identifier texture, int light);
+    void submitArm(ModelPart part, PoseStack matrices, ResourceLocation texture, int light);
 
-    void submitItem(MatrixStack matrices, List<BakedQuad> quads, RenderLayer layer, int color);
+    void submitItem(PoseStack matrices, List<BakedQuad> quads, RenderType layer, int color);
 
     void render(int color);
 

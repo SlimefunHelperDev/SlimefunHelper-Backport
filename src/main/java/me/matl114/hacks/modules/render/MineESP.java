@@ -26,14 +26,14 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.ColorUtils;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 
 public class MineESP extends BaseModule {
@@ -60,19 +60,19 @@ public class MineESP extends BaseModule {
             flagBuilder(root.add("ghost-hand-predict")).build();
 
     public final NBTRef<WrapColor> colorName = builder(root.add("name-color"), WrapColor.class)
-            .defaultValue(new WrapColor((Formatting.WHITE)))
+            .defaultValue(new WrapColor((ChatFormatting.WHITE)))
             .build();
 
     public final NBTRef<WrapColor> colorFrame = builder(root.add("frame-color"), WrapColor.class)
-            .defaultValue(new WrapColor((Formatting.AQUA)))
+            .defaultValue(new WrapColor((ChatFormatting.AQUA)))
             .build();
 
     public final NBTRef<WrapColor> colorFrameDouble = builder(root.add("frame-double-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.AQUA))
+            .defaultValue(new WrapColor(ChatFormatting.AQUA))
             .build();
 
     public final NBTRef<WrapColor> colorProgress = builder(root.add("progress-color"), WrapColor.class)
-            .defaultValue(new WrapColor((Formatting.GOLD)))
+            .defaultValue(new WrapColor((ChatFormatting.GOLD)))
             .build();
 
     public final FlagRef renderGrid2D = flagBuilder(root.add("render-grid-2d")).build();
@@ -92,11 +92,11 @@ public class MineESP extends BaseModule {
             .build();
 
     public final NBTRef<WrapColor> colorGridBreaking = builder(root.add("grid-breaking-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.RED))
+            .defaultValue(new WrapColor(ChatFormatting.RED))
             .build();
 
     public final NBTRef<WrapColor> colorGridDouble = builder(root.add("grid-double-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.AQUA))
+            .defaultValue(new WrapColor(ChatFormatting.AQUA))
             .build();
 
     public final NBTRef<WrapColor> colorGridSolid = builder(root.add("grid-solid-color"), WrapColor.class)
@@ -115,8 +115,8 @@ public class MineESP extends BaseModule {
         registerListener(RenderListener.getRender2DEvent(), this::onRender2D);
     }
 
-    final RenderCollector<Box> frameRenderer = RenderCollectors.createBoxCollector(true, false, false);
-    final RenderCollector<Box> progressRenderer = RenderCollectors.createBoxCollector(true, true, false);
+    final RenderCollector<AABB> frameRenderer = RenderCollectors.createBoxCollector(true, false, false);
+    final RenderCollector<AABB> progressRenderer = RenderCollectors.createBoxCollector(true, true, false);
     final RenderCollector<RenderElements.Text> textRenderer = RenderCollectors.createTextCollector();
 
     public void onUpdate() {
@@ -150,20 +150,20 @@ public class MineESP extends BaseModule {
                         }
                     }
                     if (renderName.get()) {
-                        Text text = ChatUtils.stringToText(re.player.getNameForScoreboard() + "\n" + breakState);
+                        Component text = ChatUtils.stringToText(re.player.getScoreboardName() + "\n" + breakState);
                         textRenderer.submit(
                                 new RenderElements.Text(
-                                        text, currentMining.toCenterPos().add(0, 0.2, 0), 0.5f),
+                                        text, currentMining.getCenter().add(0, 0.2, 0), 0.5f),
                                 colorName.get().withAlpha(255));
                     }
                     if (renderBox.get()) {
                         frameRenderer.submit(
-                                new Box(currentMining), colorFrame.get().withAlpha(255));
+                                new AABB(currentMining), colorFrame.get().withAlpha(255));
                         float progressPF = Math.clamp(progressPercentage / 100.0F, 0.0F, 1.0F);
                         progressRenderer.submit(
-                                new Box(
-                                        currentMining.toCenterPos().add(RenderTasks.FROM.multiply(progressPF)),
-                                        currentMining.toCenterPos().add(RenderTasks.TO.multiply(progressPF))),
+                                new AABB(
+                                        currentMining.getCenter().add(RenderTasks.FROM.scale(progressPF)),
+                                        currentMining.getCenter().add(RenderTasks.TO.scale(progressPF))),
                                 colorProgress.get().withAlpha(64));
                     }
                 }
@@ -172,20 +172,20 @@ public class MineESP extends BaseModule {
                     String breakState = "Double";
                     int progressPercentage = re.doubleBreakProgress * 10;
                     if (renderName.get()) {
-                        Text text = Text.literal(re.player.getNameForScoreboard() + "\n" + breakState);
+                        Component text = Component.literal(re.player.getScoreboardName() + "\n" + breakState);
                         textRenderer.submit(
                                 new RenderElements.Text(
-                                        text, currentMining.toCenterPos().add(0, 0.2, 0), 0.5f),
+                                        text, currentMining.getCenter().add(0, 0.2, 0), 0.5f),
                                 colorName.get().withAlpha(255));
                     }
                     if (renderBox.get()) {
                         frameRenderer.submit(
-                                new Box(currentMining), colorFrame.get().withAlpha(255));
+                                new AABB(currentMining), colorFrame.get().withAlpha(255));
                         float progressPF = Math.clamp(progressPercentage / 100.0F, 0.0F, 1.0F);
                         progressRenderer.submit(
-                                new Box(
-                                        currentMining.toCenterPos().add(RenderTasks.FROM.multiply(progressPF)),
-                                        currentMining.toCenterPos().add(RenderTasks.TO.multiply(progressPF))),
+                                new AABB(
+                                        currentMining.getCenter().add(RenderTasks.FROM.scale(progressPF)),
+                                        currentMining.getCenter().add(RenderTasks.TO.scale(progressPF))),
                                 colorProgress.get().withAlpha(64));
                     }
                 }
@@ -213,7 +213,7 @@ public class MineESP extends BaseModule {
             return;
         }
 
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         GridCell[][] gridCells = buildProjectedGrid(player);
         if (gridCells == null) {
             return;
@@ -241,7 +241,7 @@ public class MineESP extends BaseModule {
                     vdraw.popMatrix();
                 }
 
-                vdraw.fill(-2, -2, 2, 2, Colors.RED);
+                vdraw.fill(-2, -2, 2, 2, CommonColors.RED);
 
                 renderGridOverlay(vdraw, gridCells, rotationRadians, playerOffsetX, playerOffsetY);
             } finally {
@@ -252,11 +252,11 @@ public class MineESP extends BaseModule {
         }
     }
 
-    private GridCell[][] buildProjectedGrid(ClientPlayerEntity player) {
+    private GridCell[][] buildProjectedGrid(LocalPlayer player) {
         int[] occupiedBlocks = new int[] {0};
         int footY = (int) Math.floor(player.getBoundingBox().minY);
-        int centerX = MathHelper.floor(player.getX());
-        int centerZ = MathHelper.floor(player.getZ());
+        int centerX = Mth.floor(player.getX());
+        int centerZ = Mth.floor(player.getZ());
 
         GridCell[][] baseStates = new GridCell[GRID_SIZE][GRID_SIZE];
         for (int row = 0; row < GRID_SIZE; ++row) {
@@ -280,9 +280,9 @@ public class MineESP extends BaseModule {
 
         for (int y = minY; y < maxYExclusive; ++y) {
             BlockPos pos = new BlockPos(x, y, z);
-            BlockState state = mc.world.getBlockState(pos);
-            if (!state.isAir() && !state.isLiquid()) {
-                if (state.isFullCube(mc.world, pos)) {
+            BlockState state = mc.level.getBlockState(pos);
+            if (!state.isAir() && !state.liquid()) {
+                if (state.isCollisionShapeFullBlock(mc.level, pos)) {
                     occupiedBlocks[0] += 1;
                     hasFullCube = true;
                 }
@@ -314,16 +314,16 @@ public class MineESP extends BaseModule {
     }
 
     private float getGridRotationRadians() {
-        float yaw = mc.gameRenderer.getCamera().getYaw();
+        float yaw = mc.gameRenderer.getMainCamera().getYRot();
         return (float) Math.toRadians(180 - yaw);
     }
 
-    private float getPlayerCellOffsetX(ClientPlayerEntity player) {
-        return (float) ((player.getX() - (MathHelper.floor(player.getX()) + 0.5)) * gridCellSize.get());
+    private float getPlayerCellOffsetX(LocalPlayer player) {
+        return (float) ((player.getX() - (Mth.floor(player.getX()) + 0.5)) * gridCellSize.get());
     }
 
-    private float getPlayerCellOffsetY(ClientPlayerEntity player) {
-        return (float) ((player.getZ() - (MathHelper.floor(player.getZ()) + 0.5)) * gridCellSize.get());
+    private float getPlayerCellOffsetY(LocalPlayer player) {
+        return (float) ((player.getZ() - (Mth.floor(player.getZ()) + 0.5)) * gridCellSize.get());
     }
 
     private void rotateGridToView(VDrawContext vdraw, float rotationRadians) {

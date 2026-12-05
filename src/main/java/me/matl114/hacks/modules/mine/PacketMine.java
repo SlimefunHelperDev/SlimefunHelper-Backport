@@ -32,17 +32,17 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Util;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class PacketMine extends BaseModule {
     private static final long TICK_MINE_EVENT_WINDOW_MS = 50L;
@@ -112,7 +112,7 @@ public class PacketMine extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> whiteListRegex = builder(
                     packetMine.add("mine-white-list"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^()$"), Registries.BLOCK))
+            .defaultValue(new EntrySet<>(new Regex("^()$"), BuiltInRegistries.BLOCK))
             .build();
 
     BlockPos lastMinePos;
@@ -138,9 +138,9 @@ public class PacketMine extends BaseModule {
     private void refreshRequestedBlock() {
         if (checkNull()
                 || (requestedBlock != null
-                        && (mc.world.getBlockState(requestedBlock).isAir()
+                        && (mc.level.getBlockState(requestedBlock).isAir()
                                 || !InteractExtra.INSTANCE.isWithinInteractRange(
-                                        mc.player.getPos(), requestedBlock)))) {
+                                        mc.player.position(), requestedBlock)))) {
             clearRequest();
         }
     }
@@ -155,7 +155,7 @@ public class PacketMine extends BaseModule {
     }
 
     private boolean wasRecentlyTicked() {
-        return lastTickTime > 0L && Util.getMeasuringTimeMs() - lastTickTime <= TICK_MINE_EVENT_WINDOW_MS;
+        return lastTickTime > 0L && Util.getMillis() - lastTickTime <= TICK_MINE_EVENT_WINDOW_MS;
     }
 
     private void onBlockUpdate(Event<BlockUpdate> event) {
@@ -185,21 +185,21 @@ public class PacketMine extends BaseModule {
     }
 
     public BlockPos getCurrentMiningPos() {
-        if (mc.interactionManager == null) {
+        if (mc.gameMode == null) {
             return null;
         }
-        return PlayerInteractionAccess.of(mc.interactionManager).getCurrentMiningPos();
+        return PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
     }
 
     public void cancelPacketMine(BlockPos pos) {
         BlockPos po = getCurrentMiningPos();
         if (Objects.equals(po, pos)) {
-            PlayerInteractionAccess.of(mc.interactionManager).resetCurrentMiningPos();
+            PlayerInteractionAccess.of(mc.gameMode).resetCurrentMiningPos();
         }
     }
 
     public void onTick() {
-        if (!mc.options.attackKey.isPressed()) {
+        if (!mc.options.keyAttack.isDown()) {
             clearRequest();
         }
         if (isActive()) {
@@ -211,7 +211,7 @@ public class PacketMine extends BaseModule {
                         if (!MineExtra.INSTANCE.handleMineMode(request, legalMiningMode.get())) {
                             return;
                         }
-                        PlayerInteractionAccess.of(mc.interactionManager).sendStartBreakPacket(request);
+                        PlayerInteractionAccess.of(mc.gameMode).sendStartBreakPacket(request);
                     }
                     delayMine = false;
                 }
@@ -220,7 +220,7 @@ public class PacketMine extends BaseModule {
             if (eatingAbort.get() && mc.player.isUsingItem()) {
                 return;
             }
-            BlockPos pos = PlayerInteractionAccess.of(mc.interactionManager).getCurrentMiningPos();
+            BlockPos pos = PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
             if (mineOnce.get() && Objects.equals(pos, lastMinePos)) {
                 return;
             }
@@ -229,23 +229,23 @@ public class PacketMine extends BaseModule {
     }
 
     public void tickMine() {
-        lastTickTime = Util.getMeasuringTimeMs();
-        if (mc.interactionManager != null && mc.player != null) {
-            BlockPos pos = PlayerInteractionAccess.of(mc.interactionManager).getCurrentMiningPos();
+        lastTickTime = Util.getMillis();
+        if (mc.gameMode != null && mc.player != null) {
+            BlockPos pos = PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
             if (pos == null) return;
 
             Runnable currentTickCallback = null;
             BlockBreak postMineCallback = null;
             float progress = 0;
-            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) {
+            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) {
                 boolean waitingACK = realBreak.get() && SequencedActionManager.INSTANCE.isWaitingStopBreakResponse(pos);
                 if (!waitingACK) {
-                    BlockState blockState = mc.world.getBlockState(pos);
+                    BlockState blockState = mc.level.getBlockState(pos);
                     IndexEntry<ItemStack> currentItemSlot = getCurrentUsableTool(blockState);
 
                     ItemStack currentTool = currentItemSlot.val();
                     if (tickMine(blockState, currentTool)) {
-                        progress = PlayerInteractionAccess.of(mc.interactionManager)
+                        progress = PlayerInteractionAccess.of(mc.gameMode)
                                 .predictCurrentMiningProgressWithTool(currentTool);
                         Event<BlockBreak> eventPre = new Event<>(
                                 new BlockBreak(pos, BlockBreak.Stage.PRE, currentTool, progress), true, false);
@@ -254,7 +254,7 @@ public class PacketMine extends BaseModule {
                             if (!MineExtra.INSTANCE.handleMineMode(pos, legalMiningMode.get())) {
                                 return;
                             }
-                            if (groundDeceive.get() && !mc.player.isOnGround()) {
+                            if (groundDeceive.get() && !mc.player.onGround()) {
                                 boolean shouldExecute = true;
                                 if (groundOnlyWhenNoControl.get()
                                         && !PlayerInputUtils.of(mc.options).hasMovementControl()) {
@@ -262,8 +262,8 @@ public class PacketMine extends BaseModule {
                                 }
                                 if (shouldExecute) {
 
-                                    mc.getNetworkHandler()
-                                            .sendPacket(LegacySnapRotManager.INSTANCE.createSnapAt(
+                                    mc.getConnection()
+                                            .send(LegacySnapRotManager.INSTANCE.createSnapAt(
                                                     PlayerStateManager.INSTANCE.lastPitch,
                                                     PlayerStateManager.INSTANCE.lastYaw,
                                                     true));
@@ -276,8 +276,8 @@ public class PacketMine extends BaseModule {
 
                             for (int i = 0; i < multiplePackets.get(); ++i) {
                                 if (swingHand.get())
-                                    mc.getNetworkHandler().sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-                                PlayerInteractionAccess.of(mc.interactionManager)
+                                    mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                                PlayerInteractionAccess.of(mc.gameMode)
                                         .sendBreakPacket(pos, !(realBreak.get() && progress > 0.7F));
                             }
                             currentTickCallback = callback;
@@ -288,9 +288,9 @@ public class PacketMine extends BaseModule {
                             && currentItemSlot.index() != InventoryUtils.getSelectedSlot()
                             && isMineable(blockState)) {
                         // swap ahead
-                        var access = PlayerInteractionAccess.of(mc.interactionManager);
+                        var access = PlayerInteractionAccess.of(mc.gameMode);
                         float speed = access.predictCurrentMiningProgressWithTool(currentTool, 1, false);
-                        if (groundDeceive.get() && !mc.player.isOnGround()) {
+                        if (groundDeceive.get() && !mc.player.onGround()) {
                             speed *= 5;
                         }
                         MineExtra.INSTANCE.submitProgress(speed);
@@ -302,7 +302,7 @@ public class PacketMine extends BaseModule {
                 }
             }
             if (autoToolDoubleBreak.get()
-                    && PlayerInteractionAccess.of(mc.interactionManager).getCurrentFailBreakPos() != null) {
+                    && PlayerInteractionAccess.of(mc.gameMode).getCurrentFailBreakPos() != null) {
                 MineExtra.INSTANCE.tickGhostHandDoubleBreak(currentTickCallback, ghostHand.get(), groundDeceive.get());
             } else {
                 if (currentTickCallback != null) {
@@ -316,8 +316,8 @@ public class PacketMine extends BaseModule {
                         postMineCallback.stack(),
                         postMineCallback.progress()));
             } else if (WorldUtils.isChunkLoaded(pos)) {
-                BlockState state = mc.world.getBlockState(pos);
-                if (state.isAir() || state.isLiquid()) {
+                BlockState state = mc.level.getBlockState(pos);
+                if (state.isAir() || state.liquid()) {
                     lastMinePos = pos;
                 }
             }
@@ -327,8 +327,8 @@ public class PacketMine extends BaseModule {
     public void onMineBlockAction(Event<HitResult> event) {
         if (event.context instanceof BlockHitResult hitResult) {
             lastMinePos = null;
-            BlockPos pos = hitResult.getBlockPos().toImmutable();
-            if (checkNull() || mc.world.getBlockState(pos).isAir()) {
+            BlockPos pos = hitResult.getBlockPos().immutable();
+            if (checkNull() || mc.level.getBlockState(pos).isAir()) {
                 clearRequest();
                 return;
             }
@@ -342,7 +342,7 @@ public class PacketMine extends BaseModule {
         }
         if (!isActive() || !wasRecentlyTicked()) return;
         if (event.context instanceof BlockHitResult hitResult) {
-            BlockPos pos = hitResult.getBlockPos().toImmutable();
+            BlockPos pos = hitResult.getBlockPos().immutable();
             if (!MineExtra.INSTANCE.handleMineMode(pos, legalMiningMode.get())) {
                 event.cancel();
                 delayMine = true;
@@ -364,12 +364,12 @@ public class PacketMine extends BaseModule {
     public IndexEntry<ItemStack> getCurrentUsableTool(BlockState currentState) {
         if (autoTool.get()) {
             BlockState calS;
-            if (currentState.isAir() || currentState.isLiquid()) {
-                calS = Blocks.OBSIDIAN.getDefaultState();
+            if (currentState.isAir() || currentState.liquid()) {
+                calS = Blocks.OBSIDIAN.defaultBlockState();
             } else {
                 calS = currentState;
             }
-            if (calS.getBlock().getHardness() <= 0) {
+            if (calS.getBlock().defaultDestroyTime() <= 0) {
                 return InventoryUtils.getSelectedItem();
             }
             var re = InventoryUtils.findBestPlayerItem(
@@ -388,8 +388,8 @@ public class PacketMine extends BaseModule {
     }
 
     public boolean isMineable(BlockState state) {
-        return state.getBlock().getHardness() >= 0.0F
-                && !state.isLiquid()
+        return state.getBlock().defaultDestroyTime() >= 0.0F
+                && !state.liquid()
                 && (airBreak.get() || !state.isAir())
                 && (!whiteList.get() || !whiteListRegex.get().test(state.getBlock()));
     }
@@ -398,9 +398,9 @@ public class PacketMine extends BaseModule {
         // do not mine liquid, that's a disaster
         // do not mine air, shit
         if (isMineable(state)) {
-            var access = PlayerInteractionAccess.of(mc.interactionManager);
+            var access = PlayerInteractionAccess.of(mc.gameMode);
             float speed = access.predictCurrentMiningProgressWithTool(tool);
-            if (groundDeceive.get() && !mc.player.isOnGround()) {
+            if (groundDeceive.get() && !mc.player.onGround()) {
                 speed *= 5;
             }
             MineExtra.INSTANCE.submitProgress(speed);

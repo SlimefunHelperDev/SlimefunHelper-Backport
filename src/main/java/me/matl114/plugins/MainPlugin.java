@@ -20,9 +20,9 @@ import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.fabric.impl.client.model.loading.ModelLoadingPluginManager;
 import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 public final class MainPlugin implements SlimefunHelperPlugin {
     public static final String ID = SlimefunHelper.MOD_ID;
@@ -32,8 +32,8 @@ public final class MainPlugin implements SlimefunHelperPlugin {
         this.container = container;
     }
 
-    public static Identifier identifier(String path) {
-        return Identifier.of(ID, path);
+    public static ResourceLocation identifier(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
     }
 
     @Override
@@ -56,26 +56,26 @@ public final class MainPlugin implements SlimefunHelperPlugin {
 
     @Override
     public void postInitialize() {
-        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES)
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES)
                 .registerReloadListener(new SimpleSynchronousResourceReloadListener() {
                     @Override
-                    public Identifier getFabricId() {
+                    public ResourceLocation getFabricId() {
                         return identifier("reload_listener");
                     }
 
                     @Override
-                    public void reload(ResourceManager manager) {
+                    public void onResourceManagerReload(ResourceManager manager) {
                         Debug.info("Resource reload for SlimefunHelper");
                         Config.reloadAll();
                         RenderListener.onResourceReload(manager);
                     }
                 });
-        ModelLoadingPluginManager.<Collection<Identifier>>registerPlugin(
+        ModelLoadingPluginManager.<Collection<ResourceLocation>>registerPlugin(
                 (resourceManager, executor) -> CompletableFuture.supplyAsync(() -> {
                     Config.reloadAll();
                     return Set.of();
                 }),
-                (PreparableModelLoadingPlugin<Collection<Identifier>>) (data, pluginContext) -> {});
+                (PreparableModelLoadingPlugin<Collection<ResourceLocation>>) (data, pluginContext) -> {});
         GuiMain.init();
         RegistryBootstrap.init();
         SlimefunHelperApi.init();

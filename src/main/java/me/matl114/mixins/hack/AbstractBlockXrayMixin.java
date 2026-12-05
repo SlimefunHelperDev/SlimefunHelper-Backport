@@ -1,20 +1,20 @@
 package me.matl114.mixins.hack;
 
 import me.matl114.hacks.modules.render.Xray;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(AbstractBlock.class)
+@Mixin(BlockBehaviour.class)
 public abstract class AbstractBlockXrayMixin {
-    @Inject(method = "getAmbientOcclusionLightLevel", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getShadeBrightness", at = @At("HEAD"), cancellable = true)
     private void slimefunhelper$disableAmbientOcclusion(
-            BlockState state, BlockView world, BlockPos pos, CallbackInfoReturnable<Float> cir) {
+            BlockState state, BlockGetter world, BlockPos pos, CallbackInfoReturnable<Float> cir) {
         if (Xray.isXrayActive()) cir.setReturnValue(1.0F);
     }
 }

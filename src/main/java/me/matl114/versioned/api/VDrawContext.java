@@ -5,22 +5,22 @@ import java.util.Optional;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.versioned.impl.DrawContext_v1_21_8;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipData;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 public interface VDrawContext {
-    public static VDrawContext of(DrawContext context) {
+    public static VDrawContext of(GuiGraphics context) {
         return new DrawContext_v1_21_8(context);
     }
     // MatrixStack will be deprecated in the future in GUI drawing, to compat old code, we have to use these wrappers
     // Matrix changes stay local until a drawing operation needs the vanilla context.
-    public DrawContext pushMatrix();
+    public GuiGraphics pushMatrix();
 
     public void popMatrix();
 
@@ -36,7 +36,7 @@ public interface VDrawContext {
 
     public void setShaderAlpha(float alpha);
 
-    default void drawTexture(Identifier texture, int x, int y, int u, int v, int width, int height) {
+    default void drawTexture(ResourceLocation texture, int x, int y, int u, int v, int width, int height) {
         this.drawTexture(texture, x, y, 0, (float) u, (float) v, width, height, 256, 256);
     }
 
@@ -47,7 +47,7 @@ public interface VDrawContext {
      * the dimensions of the rectangle.
      */
     default void drawTexture(
-            Identifier texture,
+            ResourceLocation texture,
             int x,
             int y,
             int z,
@@ -64,7 +64,7 @@ public interface VDrawContext {
      * Draws a textured rectangle from a region in a texture.
      */
     default void drawTexture(
-            Identifier texture,
+            ResourceLocation texture,
             int x,
             int y,
             int width,
@@ -86,7 +86,7 @@ public interface VDrawContext {
      * the dimensions of the rectangle.
      */
     default void drawTexture(
-            Identifier texture,
+            ResourceLocation texture,
             int x,
             int y,
             float u,
@@ -99,7 +99,7 @@ public interface VDrawContext {
     }
 
     default void drawTexture(
-            Identifier texture,
+            ResourceLocation texture,
             int x1,
             int x2,
             int y1,
@@ -124,14 +124,14 @@ public interface VDrawContext {
                 (v + (float) regionHeight) / (float) textureHeight);
     }
 
-    default void drawGuiTexture(Identifier texture, int x, int y, int width, int height) {
+    default void drawGuiTexture(ResourceLocation texture, int x, int y, int width, int height) {
         this.drawGuiTexture(texture, x, y, 0, width, height);
     }
 
-    public void drawGuiTexture(Identifier texture, int x, int y, int z, int width, int height);
+    public void drawGuiTexture(ResourceLocation texture, int x, int y, int z, int width, int height);
     //
     public void drawGuiTexture(
-            Identifier texture,
+            ResourceLocation texture,
             int textureWidth,
             int textureHeight,
             int u,
@@ -142,27 +142,27 @@ public interface VDrawContext {
             int width,
             int height);
 
-    default void drawSprite(Sprite sprite, int x, int y, int z, int width, int height) {
+    default void drawSprite(TextureAtlasSprite sprite, int x, int y, int z, int width, int height) {
         if (width != 0 && height != 0) {
             this.drawTexturedQuad(
-                    sprite.getAtlasId(),
+                    sprite.atlasLocation(),
                     x,
                     x + width,
                     y,
                     y + height,
                     z,
-                    sprite.getMinU(),
-                    sprite.getMaxU(),
-                    sprite.getMinV(),
-                    sprite.getMaxV());
+                    sprite.getU0(),
+                    sprite.getU1(),
+                    sprite.getV0(),
+                    sprite.getV1());
         }
     }
 
     public void drawTexturedQuad(
-            Identifier texture, int x1, int x2, int y1, int y2, int z, float u1, float u2, float v1, float v2);
+            ResourceLocation texture, int x1, int x2, int y1, int y2, int z, float u1, float u2, float v1, float v2);
 
     public void drawGuiTextureQuad(
-            Identifier texture, int x1, int x2, int y1, int y2, int z, float u1, float u2, float v1, float v2);
+            ResourceLocation texture, int x1, int x2, int y1, int y2, int z, float u1, float u2, float v1, float v2);
     //    {
     //        float baseSpriteWidth = 256f;
     //        int ui1 = (int) (u1 * baseSpriteWidth);
@@ -177,13 +177,14 @@ public interface VDrawContext {
     //        drawGuiTexture(texture, (int) textureWidth, (int) textureHeight, ui1, vi1, x1, y1, z, width, height);
     //    }
 
-    public Sprite getGuiSprite(Identifier i);
+    public TextureAtlasSprite getGuiSprite(ResourceLocation i);
 
     default TextDrawer getTextDrawer() {
         return TextRenderers.get();
     }
 
-    default void drawCenteredTextWithShadow(TextDrawer textDrawer, OrderedText text, int centerX, int y, int color) {
+    default void drawCenteredTextWithShadow(
+            TextDrawer textDrawer, FormattedCharSequence text, int centerX, int y, int color) {
         this.drawText(textDrawer, text, centerX - textDrawer.getWidth(text) / 2, y, color, false);
     }
 
@@ -191,7 +192,7 @@ public interface VDrawContext {
         this.drawText(textDrawer, text, x, y, color, false);
     }
 
-    public void drawText(TextDrawer textDrawer, OrderedText text, int x, int y, int color, boolean shadow);
+    public void drawText(TextDrawer textDrawer, FormattedCharSequence text, int x, int y, int color, boolean shadow);
 
     public void drawText(TextDrawer textDrawer, @Nullable String text, int x, int y, int color, boolean shadow);
 
@@ -222,7 +223,7 @@ public interface VDrawContext {
 
     public void lineGuiGradient(int x1, int y1, int x2, int y2, int color1, int color2, int depth);
 
-    public void drawTooltip(List<Text> text, Optional<TooltipData> data, int x, int y);
+    public void drawTooltip(List<Component> text, Optional<TooltipComponent> data, int x, int y);
 
     public void drawItem(ItemStack stack, int x, int y, int seed, int z);
 

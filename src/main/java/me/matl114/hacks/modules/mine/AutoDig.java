@@ -21,12 +21,12 @@ import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoDig extends BaseModule {
     public AutoDig() {
@@ -70,28 +70,28 @@ public class AutoDig extends BaseModule {
     }
 
     private void onAutoDigTick() {
-        if (!isActive() || mc.player == null || mc.world == null || QueueMine.INSTANCE == null) {
+        if (!isActive() || mc.player == null || mc.level == null || QueueMine.INSTANCE == null) {
             return;
         }
 
-        Box playerBox = mc.player.getBoundingBox();
+        AABB playerBox = mc.player.getBoundingBox();
         if (removeTargetsNoLongerUnderfoot(playerBox) || !QueueMine.INSTANCE.breakRequest.isEmpty()) {
             return;
         }
 
-        BlockPos occupiedPos = mc.player.getBlockPos();
+        BlockPos occupiedPos = mc.player.blockPosition();
         int topTargetY = occupiedPos.getY() - 1;
-        int minTargetY = Math.max(occupiedPos.getY() - searchRange.get(), mc.world.getBottomY());
+        int minTargetY = Math.max(occupiedPos.getY() - searchRange.get(), mc.level.getMinY());
         List<List<BlockPos>> targetLayers = new ArrayList<>();
         for (int y = topTargetY; y >= minTargetY; y--) {
             List<BlockPos> layerTargets = new ArrayList<>();
             boolean layerInRange = false;
             for (BlockPos target : MathUtils.getOccupiedHorizontalBlockPositions(playerBox, y)) {
-                if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), target)) {
+                if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), target)) {
                     continue;
                 }
                 layerInRange = true;
-                if (isMineable(mc.world.getBlockState(target))) {
+                if (isMineable(mc.level.getBlockState(target))) {
                     layerTargets.add(target);
                 }
             }
@@ -117,7 +117,7 @@ public class AutoDig extends BaseModule {
         }
     }
 
-    private boolean removeTargetsNoLongerUnderfoot(Box playerBox) {
+    private boolean removeTargetsNoLongerUnderfoot(AABB playerBox) {
         boolean removedTarget = false;
         Iterator<BlockPos> iterator = queuedTargets.iterator();
         while (iterator.hasNext()) {
@@ -133,34 +133,34 @@ public class AutoDig extends BaseModule {
         return removedTarget;
     }
 
-    private boolean isUnderfoot(Box playerBox, BlockPos pos) {
-        return pos.getY() < mc.player.getBlockPos().getY()
+    private boolean isUnderfoot(AABB playerBox, BlockPos pos) {
+        return pos.getY() < mc.player.blockPosition().getY()
                 && MathUtils.getOccupiedHorizontalBlockPositions(playerBox, pos.getY())
                         .contains(pos)
-                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos);
+                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos);
     }
 
     private boolean isMineable(BlockState state) {
-        if (state.isAir() || state.isLiquid() || state.getBlock().getHardness() < 0.0F) {
+        if (state.isAir() || state.liquid() || state.getBlock().defaultDestroyTime() < 0.0F) {
             return false;
         }
         return PacketMine.INSTANCE == null || PacketMine.INSTANCE.isMineable(state);
     }
 
     private void onAutoDigInput() {
-        if (!isActive() || !snap.get() || mc.player == null || !mc.player.isOnGround() || mc.player.isFallFlying()) {
+        if (!isActive() || !snap.get() || mc.player == null || !mc.player.onGround() || mc.player.isFallFlying()) {
             return;
         }
-        ClientPlayerEntity player = mc.player;
-        if (player.getPose() == EntityPose.SWIMMING) {
+        LocalPlayer player = mc.player;
+        if (player.getPose() == Pose.SWIMMING) {
             return;
         }
 
-        if (snapCenter == null || !MathUtils.isInBox(snapCenter.toCenterPos(), player.getPos(), 1.0)) {
+        if (snapCenter == null || !MathUtils.isInBox(snapCenter.getCenter(), player.position(), 1.0)) {
             snapCenter =
                     PlayerStateManager.INSTANCE == null ? null : PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
             if (snapCenter == null) {
-                snapCenter = player.getBlockPos();
+                snapCenter = player.blockPosition();
             }
         }
 
@@ -173,12 +173,12 @@ public class AutoDig extends BaseModule {
         }
 
         if (!PlayerInputUtils.of(mc.options).hasMovement()) {
-            Vec3d lookHorizontal = center.toCenterPos().subtract(player.getPos());
+            Vec3 lookHorizontal = center.getCenter().subtract(player.position());
             float yaw = EntityUtils.rotationToYaw(lookHorizontal);
             RotationManager.INSTANCE.push(RotationManager.ofDirection(Optional.empty(), Optional.of(yaw))
                     .preTick((rotation, currentPlayer, matchRaycast) -> {
                         PlayerInputUtils.Input movement = PlayerInputUtils.tryCorrectMovementInput(
-                                new PlayerInputUtils.Input(true, false, false, false), yaw, currentPlayer.getYaw());
+                                new PlayerInputUtils.Input(true, false, false, false), yaw, currentPlayer.getYRot());
                         PlayerInputManager.INSTANCE.addInputModifier(
                                 PlayerInputManager.Modifier.empty(0)
                                         .forward(movement.forward())

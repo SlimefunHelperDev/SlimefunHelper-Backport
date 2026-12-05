@@ -41,19 +41,26 @@ import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.EnumAttrKeyValue;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.ShulkerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.*;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class PositionPredict extends BaseModule {
     public static PositionPredict INSTANCE;
@@ -94,7 +101,7 @@ public class PositionPredict extends BaseModule {
 
     public final FlagRef debugRender =
             flagBuilder(attack.add("debug-render-prediction")).build();
-    Int2ObjectArrayMap<List<Vec3d>> recordedPoints = new Int2ObjectArrayMap<>();
+    Int2ObjectArrayMap<List<Vec3>> recordedPoints = new Int2ObjectArrayMap<>();
 
     public final FlagRef placeRecorder = flagBuilder(attBot.add("place-recorder"))
             .updateListener(s -> this.recordedPoints.clear())
@@ -125,7 +132,7 @@ public class PositionPredict extends BaseModule {
 
     public static Predictor getPlayerPredictor(Entity id) {
         // only OtherClientPlayerEntity can accept packet predictor
-        if (id instanceof PlayerEntity pl && !(pl instanceof OtherClientPlayerEntity)) {
+        if (id instanceof Player pl && !(pl instanceof RemotePlayer)) {
             return new LocalEntityPredictor(id);
         }
         synchronized (asyncLoadedPlayerPositionTrackers) {
@@ -141,46 +148,41 @@ public class PositionPredict extends BaseModule {
     }
 
     private static void onPacket(Packet<?> ev) {
-        if (ev instanceof BundleS2CPacket bundle) {
-            for (var re : bundle.getPackets()) {
+        if (ev instanceof ClientboundBundlePacket bundle) {
+            for (var re : bundle.subPackets()) {
                 onPacket(re);
             }
             return;
         }
-        if (ev instanceof GameJoinS2CPacket
-                || (ev instanceof PlayerRespawnS2CPacket respawn
-                        && (mc.world == null
+        if (ev instanceof ClientboundLoginPacket
+                || (ev instanceof ClientboundRespawnPacket respawn
+                        && (mc.level == null
                                 || !Objects.equals(
-                                        mc.world.getRegistryKey(),
+                                        mc.level.dimension(),
                                         respawn.commonPlayerSpawnInfo().dimension())))) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
                 asyncLoadedPlayerPositionTrackers.clear();
             }
             return;
         }
-        if (ev instanceof EntitySpawnS2CPacket packet && packet.getEntityType() == EntityType.PLAYER) {
+        if (ev instanceof ClientboundAddEntityPacket packet && packet.getType() == EntityType.PLAYER) {
             PredictorImpl newPredictor = new PredictorImpl();
             newPredictor.initializeTrackedPosition(
-                    packet.getEntityId(),
-                    packet.getX(),
-                    packet.getY(),
-                    packet.getZ(),
-                    packet.getPitch(),
-                    packet.getYaw());
+                    packet.getId(), packet.getX(), packet.getY(), packet.getZ(), packet.getXRot(), packet.getYRot());
             synchronized (asyncLoadedPlayerPositionTrackers) {
-                asyncLoadedPlayerPositionTrackers.put(packet.getEntityId(), newPredictor);
+                asyncLoadedPlayerPositionTrackers.put(packet.getId(), newPredictor);
             }
             return;
         }
-        if (ev instanceof EntitiesDestroyS2CPacket destroy) {
+        if (ev instanceof ClientboundRemoveEntitiesPacket destroy) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
                 destroy.getEntityIds().forEach(asyncLoadedPlayerPositionTrackers::remove);
             }
         }
         PredictorImpl impl;
-        if (ev instanceof EntityS2CPacket packet) {
+        if (ev instanceof ClientboundMoveEntityPacket packet) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
-                impl = asyncLoadedPlayerPositionTrackers.get(packet.id);
+                impl = asyncLoadedPlayerPositionTrackers.get(packet.entityId);
             }
 
             if (impl != null) {
@@ -188,9 +190,9 @@ public class PositionPredict extends BaseModule {
             }
             return;
         }
-        if (ev instanceof EntityPositionS2CPacket packet) {
+        if (ev instanceof ClientboundTeleportEntityPacket packet) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
-                impl = asyncLoadedPlayerPositionTrackers.get(packet.entityId());
+                impl = asyncLoadedPlayerPositionTrackers.get(packet.id());
             }
 
             if (impl != null) {
@@ -198,7 +200,7 @@ public class PositionPredict extends BaseModule {
             }
             return;
         }
-        if (ev instanceof EntityPositionSyncS2CPacket sync) {
+        if (ev instanceof ClientboundEntityPositionSyncPacket sync) {
             synchronized (asyncLoadedPlayerPositionTrackers) {
                 impl = asyncLoadedPlayerPositionTrackers.get(sync.id());
             }
@@ -212,24 +214,24 @@ public class PositionPredict extends BaseModule {
 
     public void onRender(Event<Render3D> event) {
         if (playerSyncPositionPeek.get()) {
-            List<Box> boxes = new ArrayList<>();
-            for (var re : mc.world.getPlayers()) {
-                Vec3d trackedPos = re.getPos();
-                Vec3d currentPos = getPredictor(re).getCurrentSyncedPos();
-                if (currentPos.squaredDistanceTo(trackedPos) > 1E-2) {
-                    boxes.add(re.dimensions.getBoxAt(currentPos));
+            List<AABB> boxes = new ArrayList<>();
+            for (var re : mc.level.players()) {
+                Vec3 trackedPos = re.position();
+                Vec3 currentPos = getPredictor(re).getCurrentSyncedPos();
+                if (currentPos.distanceToSqr(trackedPos) > 1E-2) {
+                    boxes.add(re.dimensions.makeBoundingBox(currentPos));
                 }
             }
             if (!boxes.isEmpty()) {
                 RenderUtils.startDrawVirtual(event.context.stack());
                 try {
                     VRender.getInstance().createLinesLayer(((operation, vertexConsumer) -> {
-                        for (Box box : boxes) {
+                        for (AABB box : boxes) {
                             operation.drawOutlinedBox(
                                     event.context.stack(),
                                     vertexConsumer,
-                                    box.getMinPos(),
-                                    box.getMaxPos(),
+                                    box.getMinPosition(),
+                                    box.getMaxPosition(),
                                     playerSyncPosColor.get().withAlpha(255));
                         }
                     }));
@@ -241,23 +243,23 @@ public class PositionPredict extends BaseModule {
         if (debugRender.get()) {
             RenderUtils.startDrawVirtual(event.context.stack());
             try {
-                List<Box> boxes = new ArrayList<>();
-                Vec3d camera = RenderUtils.getCameraPos().negate();
-                for (var re : mc.world.getPlayers()) {
+                List<AABB> boxes = new ArrayList<>();
+                Vec3 camera = RenderUtils.getCameraPos().reverse();
+                for (var re : mc.level.players()) {
                     if (re != mc.getCameraEntity()) {
-                        Vec3d pos = flyPredictArgument
+                        Vec3 pos = flyPredictArgument
                                 .get()
                                 .predict(re); // predictFlyingPosition(re, 2, renderUseArgument1.get());
-                        boxes.add(mc.player.dimensions.getBoxAt(pos).offset(camera));
+                        boxes.add(mc.player.dimensions.makeBoundingBox(pos).move(camera));
                     }
                 }
                 VRender.getInstance().createLinesLayer(((operation, vertexConsumer) -> {
-                    for (Box box : boxes) {
+                    for (AABB box : boxes) {
                         operation.drawOutlinedBox(
                                 event.context.stack(),
                                 vertexConsumer,
-                                box.getMinPos(),
-                                box.getMaxPos(),
+                                box.getMinPosition(),
+                                box.getMaxPosition(),
                                 Color.MAGENTA.getRGB());
                     }
                 }));
@@ -266,7 +268,7 @@ public class PositionPredict extends BaseModule {
                     int hash = ColorUtils.withAlphaInt(
                             Hashing.sha256().hashInt(re.getIntKey()).hashCode(), 255);
                     VRender.getInstance().createLinesLayer(((operation, vertexConsumer) -> {
-                        for (Vec3d box : lst) {
+                        for (Vec3 box : lst) {
                             box = box.add(camera);
                             operation.drawOutlinedBox(
                                     event.context.stack(),
@@ -294,28 +296,28 @@ public class PositionPredict extends BaseModule {
         return EntityInternalAccess.of(entity).getPositionPredictor();
     }
 
-    public Vec3d predictKnownMovement(Entity entity) {
+    public Vec3 predictKnownMovement(Entity entity) {
         return EntityInternalAccess.of(entity).getPositionPredictor().getKnownDeltaMovement();
     }
 
-    public Vec3d getExactAttackPosition(Entity target) {
+    public Vec3 getExactAttackPosition(Entity target) {
         if (mc.player == null) return null;
-        if (target instanceof ShulkerEntity) {
+        if (target instanceof Shulker) {
             // consider wtf shit , this entity collides with player
             // consider all collisions use bounding box not directions
-            Vec3d vec3 = target.getPos();
+            Vec3 vec3 = target.position();
             //            BlockPos posAt = BlockPos.ofFloored(vec3);
-            Box boundingBox = target.getBoundingBox();
+            AABB boundingBox = target.getBoundingBox();
             for (Direction dir : Direction.values()) {
 
-                Vec3d testPos =
+                Vec3 testPos =
                         switch (dir) {
-                            case UP -> vec3.withAxis(Direction.Axis.Y, boundingBox.maxY + 0.1);
-                            case DOWN -> vec3.withAxis(Direction.Axis.Y, boundingBox.minY - 2);
-                            case NORTH -> vec3.withAxis(Direction.Axis.Z, boundingBox.minZ - 0.5);
-                            case SOUTH -> vec3.withAxis(Direction.Axis.Z, boundingBox.maxZ + 0.5);
-                            case EAST -> vec3.withAxis(Direction.Axis.X, boundingBox.maxX + 0.5);
-                            case WEST -> vec3.withAxis(Direction.Axis.X, boundingBox.minX - 0.5);
+                            case UP -> vec3.with(Direction.Axis.Y, boundingBox.maxY + 0.1);
+                            case DOWN -> vec3.with(Direction.Axis.Y, boundingBox.minY - 2);
+                            case NORTH -> vec3.with(Direction.Axis.Z, boundingBox.minZ - 0.5);
+                            case SOUTH -> vec3.with(Direction.Axis.Z, boundingBox.maxZ + 0.5);
+                            case EAST -> vec3.with(Direction.Axis.X, boundingBox.maxX + 0.5);
+                            case WEST -> vec3.with(Direction.Axis.X, boundingBox.minX - 0.5);
                         };
 
                 if (!MovTasks.ENGIN.checkEnvironmentCollision(mc.player, testPos, true)) {
@@ -325,31 +327,31 @@ public class PositionPredict extends BaseModule {
             return null;
         } else {
             boolean considerAntiShield = considerAntiShield(target);
-            Vec3d deltaMovments;
+            Vec3 deltaMovments;
             if (considerAntiShield) {
-                deltaMovments = target.getRotationVector().normalize().multiply(-0.2);
-            } else if (target instanceof PlayerEntity playerEntity) {
+                deltaMovments = target.getLookAngle().normalize().scale(-0.2);
+            } else if (target instanceof Player playerEntity) {
                 var re = attackPredictArgument.get();
 
-                Vec3d predictedPosition = re.predict(
+                Vec3 predictedPosition = re.predict(
                         playerEntity); /// predictAttackPosition(playerEntity, re.ticksLater(), re.ticksHistory(),
                 // re.mode());
-                deltaMovments = predictedPosition.subtract(target.getPos());
+                deltaMovments = predictedPosition.subtract(target.position());
             } else {
-                Vec3d targetFacing = mc.player.getPos().subtract(target.getPos());
-                Vec3d targetFacingHorizontal = new Vec3d(targetFacing.x, 0.0d, targetFacing.z);
+                Vec3 targetFacing = mc.player.position().subtract(target.position());
+                Vec3 targetFacingHorizontal = new Vec3(targetFacing.x, 0.0d, targetFacing.z);
                 double multiply = 0.5;
-                deltaMovments = targetFacingHorizontal.normalize().multiply(multiply);
+                deltaMovments = targetFacingHorizontal.normalize().scale(multiply);
             }
 
-            Vec3d targetPos = target.getPos();
-            Vec3d actualMove = MovTasks.ENGIN.simulateMovement(mc.player, targetPos, deltaMovments);
+            Vec3 targetPos = target.position();
+            Vec3 actualMove = MovTasks.ENGIN.simulateMovement(mc.player, targetPos, deltaMovments);
             return targetPos.add(actualMove);
         }
     }
 
-    public Vec3d predictAimPositionForEntity(Entity entity, float finalVelocity) {
-        Vec3d estimatedDelta = entity.getPos().subtract(mc.player.getPos());
+    public Vec3 predictAimPositionForEntity(Entity entity, float finalVelocity) {
+        Vec3 estimatedDelta = entity.position().subtract(mc.player.position());
         double estimateSpeed = estimatedDelta.length() / (finalVelocity);
         int estimateTick;
         if (estimateSpeed < 2.0) {
@@ -360,9 +362,9 @@ public class PositionPredict extends BaseModule {
             estimateTick = (int) (estimateSpeed - 2.0D);
         }
 
-        return entity.getEyePos()
-                .subtract(entity.getPos())
-                .multiply(0.75)
+        return entity.getEyePosition()
+                .subtract(entity.position())
+                .scale(0.75)
                 .add(flyPredictArgument.get().predictWithExtraTicks(entity, estimateTick));
     }
 
@@ -370,15 +372,15 @@ public class PositionPredict extends BaseModule {
         return enableNoShield.get()
                 && target instanceof LivingEntity livingEntity
                 && livingEntity.isUsingItem()
-                && livingEntity.getActiveItem().getItem() instanceof ShieldItem;
+                && livingEntity.getUseItem().getItem() instanceof ShieldItem;
     }
 
-    public Vec3d predictPlayerMove(PlayerInputUtils.Input input) {
+    public Vec3 predictPlayerMove(PlayerInputUtils.Input input) {
         EntityMovementStatus<Entity> entityMovementStatus = new EntityMovementStatus<>(mc.player);
         if (mc.player.isFallFlying()) {
-            return mc.player.getVelocity();
-        } else if (mc.player.isInFluid()) {
-            return mc.player.getVelocity();
+            return mc.player.getDeltaMovement();
+        } else if (mc.player.isInLiquid()) {
+            return mc.player.getDeltaMovement();
         } else {
             return entityMovementStatus.calculateLastMoveVelocity(input.forwardSpeed(), input.sidewaysSpeed());
         }
@@ -412,7 +414,7 @@ public class PositionPredict extends BaseModule {
                     return subScreenWidget
                             .addDrawableChild(DisplayWidget.instance(0, 0, dy, dy)
                                     .setRenderHandler(factory.createExecuteButton(
-                                            TextProvider.of(Text.translatableWithFallback(
+                                            TextProvider.of(Component.translatableWithFallback(
                                                     "widget.nbt-parsable.predict-argument.ticks", "F:")),
                                             TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                                     "widget.nbt-parsable.predict-argument.ticks.tooltips", "")),
@@ -421,7 +423,7 @@ public class PositionPredict extends BaseModule {
                                     .generateValueWidget(factory, dy, 0, half - dy, dy))
                             .addDrawableChild(DisplayWidget.instance(half, 0, dy, dy)
                                     .setRenderHandler(factory.createExecuteButton(
-                                            TextProvider.of(Text.translatableWithFallback(
+                                            TextProvider.of(Component.translatableWithFallback(
                                                     "widget.nbt-parsable.predict-argument.history", "H:")),
                                             TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                                     "widget.nbt-parsable.predict-argument.history.tooltips", "")),
@@ -430,7 +432,7 @@ public class PositionPredict extends BaseModule {
                                     .generateValueWidget(factory, half + dy, 0, half - dy, dy))
                             .addDrawableChild(DisplayWidget.instance(2 * half, 0, dy, dy)
                                     .setRenderHandler(factory.createExecuteButton(
-                                            TextProvider.of(Text.translatableWithFallback(
+                                            TextProvider.of(Component.translatableWithFallback(
                                                     "widget.nbt-parsable.predict-argument.mode", "M:")),
                                             TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                                     "widget.nbt-parsable.predict-argument.mode.tooltips", "")),
@@ -449,24 +451,24 @@ public class PositionPredict extends BaseModule {
             return TYPE;
         }
 
-        public Vec3d predict(Entity entity) {
+        public Vec3 predict(Entity entity) {
             return predict0(entity, ticksLater);
         }
 
-        public Vec3d predict0(Entity entity, double ticksLater) {
+        public Vec3 predict0(Entity entity, double ticksLater) {
             int floor = (int) Math.floor(ticksLater);
-            Vec3d floorPos =
+            Vec3 floorPos =
                     EntityInternalAccess.of(entity).getPositionPredictor().predict(floor, mode.ordinal(), ticksHistory);
             if (Math.abs(floor - ticksLater) < 1E-2) {
                 return floorPos;
             }
-            Vec3d roofPos = EntityInternalAccess.of(entity)
+            Vec3 roofPos = EntityInternalAccess.of(entity)
                     .getPositionPredictor()
                     .predict(floor + 1, mode.ordinal(), ticksHistory);
-            return floorPos.multiply(floor + 1 - ticksLater).add(roofPos.multiply(ticksLater - floor));
+            return floorPos.scale(floor + 1 - ticksLater).add(roofPos.scale(ticksLater - floor));
         }
 
-        public Vec3d predictWithExtraTicks(Entity entity, double ticks) {
+        public Vec3 predictWithExtraTicks(Entity entity, double ticks) {
             return predict0(entity, ticksLater + ticks);
         }
     }

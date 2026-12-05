@@ -62,33 +62,33 @@ import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.inventory.MutableInventory;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.component.ComponentType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ShulkerBoxScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.function.Consumers;
 import org.apache.commons.lang3.mutable.MutableObject;
 
@@ -134,7 +134,7 @@ public class KitReplenish extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> dropBlackListedItem = builder(
                     replenishRoot.add("drop-black-listed-item"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(netherite.*|elytra)$"), Registries.ITEM))
+            .defaultValue(new EntrySet<>(new Regex("^(netherite.*|elytra)$"), BuiltInRegistries.ITEM))
             .build();
 
     public final KeyBindRef hotkeyReplenish = hotkey(replenishRoot.add("execute-replenish"), new MultiKeyBind())
@@ -202,8 +202,8 @@ public class KitReplenish extends BaseModule {
                     return;
                 }
                 if (transaction.stage == Transaction.STAGE_REORDER_INVENTORY) {
-                    if (mc.currentScreen != null) {
-                        mc.currentScreen.close();
+                    if (mc.screen != null) {
+                        mc.screen.onClose();
                     }
                     if (transaction.rule.type() == Type.AUTO) {
                         resortInventories(
@@ -248,29 +248,29 @@ public class KitReplenish extends BaseModule {
                 }
                 if (transaction.stage == Transaction.STAGE_USE_ENDER_CHEST) {
                     if (!enderChestRequest) {
-                        if (mc.currentScreen instanceof GenericContainerScreen screen) {
-                            var handler = screen.getScreenHandler();
-                            Inventory inventory = handler.getInventory();
+                        if (mc.screen instanceof ContainerScreen screen) {
+                            var handler = screen.getMenu();
+                            Container inventory = handler.getContainer();
                             IndexEntry<ItemStack> stack = findShulker(inventory, transaction);
                             int idx;
                             if (stack != null
-                                    && (idx = handler.getSlotIndex(inventory, stack.index())
+                                    && (idx = handler.findSlot(inventory, stack.index())
                                                     .orElse(-1))
                                             >= 0) {
                                 IndexEntry<Slot> anyStack = InventoryUtils.findBestScreenSlot(
                                         handler.slots,
                                         (sl) -> {
-                                            if (!(sl.inventory instanceof PlayerInventory)) return null;
-                                            var st = sl.getStack();
+                                            if (!(sl.container instanceof Inventory)) return null;
+                                            var st = sl.getItem();
                                             if (st.isEmpty()) {
                                                 return 1E8;
                                             } else {
-                                                if (st.isOf(Items.TOTEM_OF_UNDYING)
-                                                        || st.isOf(Items.OBSIDIAN)
-                                                        || st.isOf(Items.SHULKER_BOX)) {
+                                                if (st.is(Items.TOTEM_OF_UNDYING)
+                                                        || st.is(Items.OBSIDIAN)
+                                                        || st.is(Items.SHULKER_BOX)) {
                                                     return 128.0D - st.getCount();
                                                 } else {
-                                                    return (double) st.getMaxCount();
+                                                    return (double) st.getMaxStackSize();
                                                 }
                                             }
                                         },
@@ -278,10 +278,10 @@ public class KitReplenish extends BaseModule {
                                 if (anyStack != null) {
                                     InvExtra.INSTANCE.swapScreenSlots(idx, anyStack.index());
                                     transaction.findResult = new IndexEntry<>(
-                                            anyStack.val().getIndex(),
-                                            anyStack.val().getStack());
+                                            anyStack.val().getContainerSlot(),
+                                            anyStack.val().getItem());
                                     transaction.stage = Transaction.STAGE_SWITCH_HOT_BAR;
-                                    screen.close();
+                                    screen.onClose();
                                 } else {
                                     if (log.get()) {
                                         logI18N("message.kit-manager.kit-replenish.failure.no-space-in-inventory");
@@ -320,7 +320,7 @@ public class KitReplenish extends BaseModule {
                 }
                 if (transaction.stage == Transaction.STAGE_PLACE_SHULKER) {
                     int index = transaction.findResult.index();
-                    ItemStack stack = mc.player.getInventory().getStack(index);
+                    ItemStack stack = mc.player.getInventory().getItem(index);
                     if (isShulker(stack)) {
                         var block = searchAvailableShulkerPosition().findAny().orElse(null);
                         if (block != null) {
@@ -368,7 +368,7 @@ public class KitReplenish extends BaseModule {
                     }
                 }
                 if (transaction.stage == Transaction.STAGE_APPLY_INV) {
-                    if (mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler screenHandler) {
+                    if (mc.player.containerMenu instanceof ShulkerBoxMenu screenHandler) {
                         if (transaction.rule.type() == Type.NONE) {
                             transaction.complete(true);
                             logI18N("message.kit-manager.kit-replenish.success.replenish-finish");
@@ -403,9 +403,8 @@ public class KitReplenish extends BaseModule {
                             dropUnmatched(
                                     transaction.inventory, transaction.rule.from(), transaction.rule.to(), transaction);
                         }
-                        if (transaction.rule.autoClose()
-                                && mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler) {
-                            mc.player.closeHandledScreen();
+                        if (transaction.rule.autoClose() && mc.player.containerMenu instanceof ShulkerBoxMenu) {
+                            mc.player.closeContainer();
                         }
                         if (log.get()) {
                             logI18N("message.kit-manager.kit-replenish.success.replenish-finish");
@@ -428,22 +427,22 @@ public class KitReplenish extends BaseModule {
                     enderChestRequest = false;
                 }
             }
-            if (ChestHistory.isEnderChest(mc.currentScreen)) {
+            if (ChestHistory.isEnderChest(mc.screen)) {
                 if (log.get()) {
                     logI18N("message.kit-manager.kit-replenish.success.open-ender-chest");
                 }
                 enderChestRequest = false;
             } else {
-                if (mc.currentScreen != null) {
-                    mc.currentScreen.close();
+                if (mc.screen != null) {
+                    mc.screen.onClose();
                 }
                 BlockPos pos = findCurrentOpenEnderChest();
                 if (pos != null) {
                     if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos))
-                        Interact.INSTANCE.interactBlock(InteractionTasks.createHitResult(pos, mc.player.getPos()));
+                        Interact.INSTANCE.interactBlock(InteractionTasks.createHitResult(pos, mc.player.position()));
                 } else {
                     IndexEntry<ItemStack> stackEnderChest =
-                            InventoryUtils.findPlayerItem(s -> s.isOf(Items.ENDER_CHEST), false, false);
+                            InventoryUtils.findPlayerItem(s -> s.is(Items.ENDER_CHEST), false, false);
                     if (stackEnderChest != null) {
                         var re = searchAvailableChestLikePosition(true)
                                 .findFirst()
@@ -490,7 +489,7 @@ public class KitReplenish extends BaseModule {
                 Optional<Slot> currentPlayerSlot = shulkerBoxRequest.playerScreenSlot();
                 if (currentPlayerSlot.isPresent()) {
                     Slot slot = shulkerBoxRequest.playerScreenSlot().get();
-                    var idx = mc.player.currentScreenHandler.getSlotIndex(slot.inventory, slot.getIndex());
+                    var idx = mc.player.containerMenu.findSlot(slot.container, slot.getContainerSlot());
                     if (idx.isPresent()) {
                         slotIndex = idx.getAsInt();
                     } else {
@@ -500,7 +499,7 @@ public class KitReplenish extends BaseModule {
                 }
                 if (currentPlayerSlot.isEmpty()) {
                     var entry = InventoryUtils.findScreenSlot(
-                            mc.player.currentScreenHandler.slots, s -> isShulker(s.getStack()), false);
+                            mc.player.containerMenu.slots, s -> isShulker(s.getItem()), false);
                     if (entry == null) {
                         if (log.get()) {
                             logI18N("message.kit-manager.kit-replenish.failure.no-shulker");
@@ -516,14 +515,14 @@ public class KitReplenish extends BaseModule {
                 Preconditions.checkArgument(slotIndex >= 0, "?");
                 var re = shulkerBoxRequest.placePos().get();
                 BlockPos pos = re.getFirst();
-                if (!(mc.world.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity)) {
+                if (!(mc.level.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity)) {
                     int slot = slotIndex;
                     Runnable runnable = InvExtra.INSTANCE.swapInventorySlotToHand(slot);
                     if (runnable != null) {
                         Interact.INSTANCE.interactBlock(
                                 shulkerBoxRequest.placePos().get().getSecond());
                         runnable.run();
-                        if (!(mc.world.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity)) {
+                        if (!(mc.level.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity)) {
                             if (log.get()) {
                                 logI18N("message.kit-manager.kit-replenish.failure.place-failure");
                             }
@@ -541,16 +540,16 @@ public class KitReplenish extends BaseModule {
                     }
                 }
 
-                if (mc.world.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity shulkerCurrent
-                        && InteractUtils.canShulkerOpen(mc.world, pos, mc.world.getBlockState(pos))) {
-                    if (mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler shulker) {
-                        shulkerBoxRequest.successCallback().accept(mc.player.currentScreenHandler);
+                if (mc.level.getBlockEntity(pos) instanceof ShulkerBoxBlockEntity shulkerCurrent
+                        && InteractUtils.canShulkerOpen(mc.level, pos, mc.level.getBlockState(pos))) {
+                    if (mc.player.containerMenu instanceof ShulkerBoxMenu shulker) {
+                        shulkerBoxRequest.successCallback().accept(mc.player.containerMenu);
                         shulkerBoxRequest = null;
                         break shulker_place;
                     } else {
                         // use predictor
                         // sb player shift
-                        if (mc.player.shouldCancelInteraction()) break shulker_place;
+                        if (mc.player.isSecondaryUseActive()) break shulker_place;
                         if (shulkerBoxRequest.useZeroTick()) {
                             Interact.INSTANCE.interactBlock(pos);
                             InvTasks.executePredictInventoryAction(
@@ -577,31 +576,31 @@ public class KitReplenish extends BaseModule {
         }
     }
 
-    private Inventory convertShulkerCurrentToViaItems(Inventory inventory) {
-        Inventory newInventory = new MutableInventory(inventory.size(), new ArrayList<>());
+    private Container convertShulkerCurrentToViaItems(Container inventory) {
+        Container newInventory = new MutableInventory(inventory.getContainerSize(), new ArrayList<>());
         Map<ReplenishTemplate, ItemStack> playerInventoryTemplate = new HashMap<>();
         for (var re : InventoryUtils.iterable(mc.player.getInventory())) {
             if (!re.isEmpty()) {
                 playerInventoryTemplate.put(ReplenishTemplate.of(re), re);
             }
         }
-        for (var re = 0; re < inventory.size(); re++) {
-            ItemStack stackTemplate = inventory.getStack(re);
+        for (var re = 0; re < inventory.getContainerSize(); re++) {
+            ItemStack stackTemplate = inventory.getItem(re);
             if (stackTemplate.isEmpty()) {
-                newInventory.setStack(re, stackTemplate);
+                newInventory.setItem(re, stackTemplate);
             } else {
                 ItemStack optional = playerInventoryTemplate.get(ReplenishTemplate.of(stackTemplate));
                 if (optional == null) {
-                    newInventory.setStack(re, stackTemplate);
+                    newInventory.setItem(re, stackTemplate);
                 } else {
-                    newInventory.setStack(re, optional.copyWithCount(stackTemplate.getCount()));
+                    newInventory.setItem(re, optional.copyWithCount(stackTemplate.getCount()));
                 }
             }
         }
         return newInventory;
     }
 
-    public IndexEntry<ItemStack> findShulker(Inventory inventory, Transaction transaction) {
+    public IndexEntry<ItemStack> findShulker(Container inventory, Transaction transaction) {
         Function<ItemStack, Double> rule =
                 switch (shulkerMatchChoice.get()) {
                     case NUM_MATCH -> (stack) -> estimateShulkerNumberValue(stack, transaction.toReplenishSummary);
@@ -615,15 +614,15 @@ public class KitReplenish extends BaseModule {
         return stack.getItem() instanceof BlockItem bl && bl.getBlock() instanceof ShulkerBoxBlock;
     }
 
-    private Double estimateShulkerSlotValue(ItemStack stack, Inventory view) {
-        if (isShulker(stack) && stack.contains(DataComponentTypes.CONTAINER)) {
-            ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
-            if (container != null && !Objects.equals(ContainerComponent.DEFAULT, container)) {
-                Inventory shulkerView = InventoryUtils.createReadOnlyInventory(container.stacks);
-                int size = Math.min(view.size(), shulkerView.size());
+    private Double estimateShulkerSlotValue(ItemStack stack, Container view) {
+        if (isShulker(stack) && stack.has(DataComponents.CONTAINER)) {
+            ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+            if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
+                Container shulkerView = InventoryUtils.createReadOnlyInventory(container.items);
+                int size = Math.min(view.getContainerSize(), shulkerView.getContainerSize());
                 double score = 0;
                 for (var i = 0; i < size; ++i) {
-                    if (ItemStack.areItemsEqual(view.getStack(i), shulkerView.getStack(i))) {
+                    if (ItemStack.isSameItem(view.getItem(i), shulkerView.getItem(i))) {
                         score += 1;
                     }
                 }
@@ -633,11 +632,11 @@ public class KitReplenish extends BaseModule {
         return null;
     }
 
-    private Double estimateShulkerItemMatchValue(ItemStack stack, Inventory view) {
-        if (isShulker(stack) && stack.contains(DataComponentTypes.CONTAINER)) {
-            ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
-            if (container != null && !Objects.equals(ContainerComponent.DEFAULT, container)) {
-                Inventory shulkerView = InventoryUtils.createReadOnlyInventory(container.stacks);
+    private Double estimateShulkerItemMatchValue(ItemStack stack, Container view) {
+        if (isShulker(stack) && stack.has(DataComponents.CONTAINER)) {
+            ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+            if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
+                Container shulkerView = InventoryUtils.createReadOnlyInventory(container.items);
                 Map<Item, Integer> itemTypeCount = new LinkedHashMap<>();
                 boolean hasSame = false;
                 for (var re : InventoryUtils.iterable(view)) {
@@ -648,7 +647,7 @@ public class KitReplenish extends BaseModule {
                     } else {
                         int countSlot = -1;
                         for (var item : InventoryUtils.iterable(shulkerView)) {
-                            if (item.isOf(type)) {
+                            if (item.is(type)) {
                                 hasSame = true;
                                 countSlot += 1;
                             }
@@ -670,23 +669,23 @@ public class KitReplenish extends BaseModule {
     }
 
     private Double estimateShulkerNumberValue(ItemStack stack, Map<ReplenishTemplate, Integer> replenishSupply) {
-        if (isShulker(stack) && stack.contains(DataComponentTypes.CONTAINER)) {
-            ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
-            if (container != null && !Objects.equals(ContainerComponent.DEFAULT, container)) {
+        if (isShulker(stack) && stack.has(DataComponents.CONTAINER)) {
+            ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+            if (container != null && !Objects.equals(ItemContainerContents.EMPTY, container)) {
                 Map<ReplenishTemplate, Integer> integerMap = new LinkedHashMap<>(replenishSupply);
                 for (var re : integerMap.entrySet()) {
-                    int maxCount = re.getKey().stackTemplate().getMaxCount();
+                    int maxCount = re.getKey().stackTemplate().getMaxStackSize();
                     if (maxCount < 64) {
                         re.setValue(re.getValue() * 64 / maxCount);
                     }
                 }
                 Map<ReplenishTemplate, Integer> extraItems = new LinkedHashMap<>();
                 boolean hasNeeded = false;
-                for (var re : container.iterateNonEmpty()) {
+                for (var re : container.nonEmptyItems()) {
                     ReplenishTemplate sample = ReplenishTemplate.of(re);
                     Integer need = integerMap.get(sample);
                     int weightedCount = re.getCount();
-                    int maxCount = re.getItem().getMaxCount();
+                    int maxCount = re.getItem().getDefaultMaxStackSize();
                     if (maxCount < 64) {
                         weightedCount = weightedCount * 64 / maxCount;
                     }
@@ -721,7 +720,7 @@ public class KitReplenish extends BaseModule {
         }
     }
 
-    private void applyReplenish(ScreenHandler handler, Transaction transaction) {
+    private void applyReplenish(AbstractContainerMenu handler, Transaction transaction) {
         MovTasks.getMovExtra().sendPacketsForInventoryAction();
         switch (transaction.rule.type()) {
             case AUTO, STRICT -> {
@@ -736,21 +735,21 @@ public class KitReplenish extends BaseModule {
         }
     }
 
-    private void applyReplenishStrict(ScreenHandler handler, Transaction transaction) {
-        Inventory topInventory = InventoryUtils.getTopInventory(handler);
+    private void applyReplenishStrict(AbstractContainerMenu handler, Transaction transaction) {
+        Container topInventory = InventoryUtils.getTopInventory(handler);
         Rule rule = transaction.rule;
 
         int from = rule.from();
         int to = rule.to();
-        Inventory templateInventory = transaction.inventory;
-        Inventory playerInventory = mc.player.getInventory();
+        Container templateInventory = transaction.inventory;
+        Container playerInventory = mc.player.getInventory();
         for (var i = from; i < to; ++i) {
             // do not move my leftovers
             if (i == transaction.leftEmptySlotForShulker) {
                 continue;
             }
-            ItemStack templateItem = templateInventory.getStack(i);
-            ItemStack currentStack = playerInventory.getStack(i);
+            ItemStack templateItem = templateInventory.getItem(i);
+            ItemStack currentStack = playerInventory.getItem(i);
             if (templateItem.isEmpty() || isShulker(templateItem)) {
                 continue;
             }
@@ -764,12 +763,12 @@ public class KitReplenish extends BaseModule {
                     continue;
                 }
             }
-            int slotI = handler.getSlotIndex(playerInventory, i).getAsInt();
-            for (var s = 0; s < topInventory.size(); ++s) {
-                ItemStack stack = topInventory.getStack(s);
+            int slotI = handler.findSlot(playerInventory, i).getAsInt();
+            for (var s = 0; s < topInventory.getContainerSize(); ++s) {
+                ItemStack stack = topInventory.getItem(s);
                 if (canReplenish(templateItem, stack)) {
                     InvExtra.INSTANCE.mergeScreenSlotTo(s, slotI);
-                    if (playerInventory.getStack(i).getCount() >= templateItem.getCount()) {
+                    if (playerInventory.getItem(i).getCount() >= templateItem.getCount()) {
                         break;
                     }
                 }
@@ -778,20 +777,20 @@ public class KitReplenish extends BaseModule {
         emptyLeftSlot(handler, transaction);
     }
 
-    private void applyReplenishGreedy(ScreenHandler handler, Transaction transaction) {
-        Inventory topInventory = InventoryUtils.getTopInventory(handler);
+    private void applyReplenishGreedy(AbstractContainerMenu handler, Transaction transaction) {
+        Container topInventory = InventoryUtils.getTopInventory(handler);
         Rule rule = transaction.rule;
 
         int from = rule.from();
         int to = rule.to();
-        PlayerInventory playerInventory = mc.player.getInventory();
+        Inventory playerInventory = mc.player.getInventory();
         List<IndexEntry<ReplenishTemplate>> toReplenished = transaction.toReplenishSummary.entrySet().stream()
                 .map(s -> new IndexEntry<>(
-                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxCount(), s.getKey()))
+                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxStackSize(), s.getKey()))
                 .collect(Collectors.toCollection(ArrayList::new));
         List<IndexEntry<ReplenishTemplate>> overwhelm = transaction.overwhelmSummary.entrySet().stream()
                 .map(s -> new IndexEntry<>(
-                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxCount(), s.getKey()))
+                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxStackSize(), s.getKey()))
                 .collect(Collectors.toCollection(ArrayList::new));
         Comparator<IndexEntry<ReplenishTemplate>> collector = Comparator.<IndexEntry<ReplenishTemplate>>comparingInt(
                         IndexEntry::index)
@@ -802,8 +801,8 @@ public class KitReplenish extends BaseModule {
         while (!toReplenished.isEmpty()) {
             IndexEntry<ReplenishTemplate> replenishItem = toReplenished.remove(0);
             int supplyIndex = -1;
-            for (var i = 0; i < topInventory.size(); ++i) {
-                if (replenishItem.val().match(topInventory.getStack(i))) {
+            for (var i = 0; i < topInventory.getContainerSize(); ++i) {
+                if (replenishItem.val().match(topInventory.getItem(i))) {
                     supplyIndex = i;
                     break;
                 }
@@ -811,10 +810,10 @@ public class KitReplenish extends BaseModule {
             if (supplyIndex < 0) {
                 continue;
             }
-            int count = topInventory.getStack(supplyIndex).getCount();
-            int maxCount = replenishItem.val().stackTemplate().getMaxCount();
+            int count = topInventory.getItem(supplyIndex).getCount();
+            int maxCount = replenishItem.val().stackTemplate().getMaxStackSize();
             take(handler, playerInventory, supplyIndex);
-            int count2 = topInventory.getStack(supplyIndex).getCount();
+            int count2 = topInventory.getItem(supplyIndex).getCount();
             if (count2 >= count) {
                 // no such space
                 if (transaction.rule.dump()) {
@@ -826,7 +825,7 @@ public class KitReplenish extends BaseModule {
                         int min = Integer.MAX_VALUE;
                         for (var re = from; re < to; ++re) {
                             if (re == transaction.leftEmptySlotForShulker) continue;
-                            var reItem = playerInventory.getStack(re);
+                            var reItem = playerInventory.getItem(re);
                             if (isShulker(reItem)) continue;
                             if (dropBlackListedItem.get().test(reItem.getItem())) continue;
                             if (template.match(reItem)) {
@@ -837,17 +836,17 @@ public class KitReplenish extends BaseModule {
                             }
                         }
                         if (minSlot >= 0) {
-                            int targetSlot = handler.getSlotIndex(playerInventory, minSlot)
-                                    .orElse(-1);
+                            int targetSlot =
+                                    handler.findSlot(playerInventory, minSlot).orElse(-1);
                             if (targetSlot >= 0) {
                                 save(handler, targetSlot);
-                                if (handler.slots.get(targetSlot).getStack().isEmpty()) {
+                                if (handler.slots.get(targetSlot).getItem().isEmpty()) {
                                     take(handler, playerInventory, supplyIndex);
                                 } else {
                                     InvExtra.INSTANCE.swapScreenSlots(supplyIndex, targetSlot);
                                 }
                                 int newAmount = sac.index()
-                                        - min * 64 / template.stackTemplate().getMaxCount();
+                                        - min * 64 / template.stackTemplate().getMaxStackSize();
                                 if (newAmount > 0) {
                                     overwhelm.add(new IndexEntry<>(newAmount, template));
                                     overwhelm.sort(collector);
@@ -877,12 +876,12 @@ public class KitReplenish extends BaseModule {
         emptyLeftSlot(handler, transaction);
     }
 
-    private void applyReplenishOrdered(ScreenHandler handler, Transaction transaction) {
-        Inventory topInventory = InventoryUtils.getTopInventory(handler);
+    private void applyReplenishOrdered(AbstractContainerMenu handler, Transaction transaction) {
+        Container topInventory = InventoryUtils.getTopInventory(handler);
         Rule rule = transaction.rule;
         List<IndexEntry<ReplenishTemplate>> overwhelm = transaction.overwhelmSummary.entrySet().stream()
                 .map(s -> new IndexEntry<>(
-                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxCount(), s.getKey()))
+                        s.getValue() * 64 / s.getKey().stackTemplate().getMaxStackSize(), s.getKey()))
                 .collect(Collectors.toCollection(ArrayList::new));
         Comparator<IndexEntry<ReplenishTemplate>> collector = Comparator.<IndexEntry<ReplenishTemplate>>comparingInt(
                         IndexEntry::index)
@@ -890,18 +889,18 @@ public class KitReplenish extends BaseModule {
         overwhelm.sort(collector);
         int from = rule.from();
         int to = rule.to();
-        PlayerInventory playerInventory = mc.player.getInventory();
+        Inventory playerInventory = mc.player.getInventory();
         Map<ReplenishTemplate, Integer> replenishCount = new LinkedHashMap<>(transaction.toReplenishSummary);
-        for (var i = 0; i < topInventory.size(); ++i) {
+        for (var i = 0; i < topInventory.getContainerSize(); ++i) {
             if (replenishCount.isEmpty()) break;
-            ItemStack stack = topInventory.getStack(i);
+            ItemStack stack = topInventory.getItem(i);
             if (stack.isEmpty()) continue;
             ReplenishTemplate sample = ReplenishTemplate.of(stack);
             Integer value = replenishCount.get(sample);
             if (value != null) {
                 int count = stack.getCount();
                 take(handler, playerInventory, i);
-                int count2 = topInventory.getStack(i).getCount();
+                int count2 = topInventory.getItem(i).getCount();
                 if (count <= count2) {
                     if (transaction.rule.dump()) {
                         // todo: find a swap place
@@ -912,7 +911,7 @@ public class KitReplenish extends BaseModule {
                             int min = Integer.MAX_VALUE;
                             for (var re = from; re < to; ++re) {
                                 if (re == transaction.leftEmptySlotForShulker) continue;
-                                var reItem = playerInventory.getStack(re);
+                                var reItem = playerInventory.getItem(re);
                                 if (isShulker(reItem)) continue;
                                 if (dropBlackListedItem.get().test(reItem.getItem())) continue;
                                 if (template.match(reItem)) {
@@ -923,11 +922,11 @@ public class KitReplenish extends BaseModule {
                                 }
                             }
                             if (minSlot >= 0) {
-                                int targetSlot = handler.getSlotIndex(playerInventory, minSlot)
+                                int targetSlot = handler.findSlot(playerInventory, minSlot)
                                         .orElse(-1);
                                 if (targetSlot >= 0) {
                                     save(handler, targetSlot);
-                                    if (handler.slots.get(targetSlot).getStack().isEmpty()) {
+                                    if (handler.slots.get(targetSlot).getItem().isEmpty()) {
                                         take(handler, playerInventory, i);
                                     } else {
                                         InvExtra.INSTANCE.swapScreenSlots(i, targetSlot);
@@ -935,7 +934,7 @@ public class KitReplenish extends BaseModule {
                                     int newAmount = sac.index()
                                             - min
                                                     * 64
-                                                    / template.stackTemplate().getMaxCount();
+                                                    / template.stackTemplate().getMaxStackSize();
                                     if (newAmount > 0) {
                                         overwhelm.add(new IndexEntry<>(newAmount, template));
                                         overwhelm.sort(collector);
@@ -966,64 +965,64 @@ public class KitReplenish extends BaseModule {
         emptyLeftSlot(handler, transaction);
     }
 
-    private void emptyLeftSlot(ScreenHandler handler, Transaction transaction) {
+    private void emptyLeftSlot(AbstractContainerMenu handler, Transaction transaction) {
         if (transaction.leftEmptySlotForShulker < 0) {
             return;
         }
-        OptionalInt slotIndex = handler.getSlotIndex(mc.player.getInventory(), transaction.leftEmptySlotForShulker);
+        OptionalInt slotIndex = handler.findSlot(mc.player.getInventory(), transaction.leftEmptySlotForShulker);
         if (slotIndex.isPresent()
                 && !mc.player
                         .getInventory()
-                        .getStack(transaction.leftEmptySlotForShulker)
+                        .getItem(transaction.leftEmptySlotForShulker)
                         .isEmpty()) {
             for (int i = 0; i < InventoryUtils.getPlayerBackpackSize(); ++i) {
                 if (i != transaction.leftEmptySlotForShulker
-                        && mc.player.getInventory().getStack(i).isEmpty()) {
+                        && mc.player.getInventory().getItem(i).isEmpty()) {
                     InvExtra.INSTANCE.swapInventoryIndexes(transaction.leftEmptySlotForShulker, i);
                     return;
                 }
             }
-            mc.interactionManager.clickSlot(
-                    handler.syncId, slotIndex.getAsInt(), 0, SlotActionType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleInventoryMouseClick(
+                    handler.containerId, slotIndex.getAsInt(), 0, ClickType.QUICK_MOVE, mc.player);
         }
     }
 
-    private void stackInventories(Inventory inventory, int from, int to, Transaction trans) {
+    private void stackInventories(Container inventory, int from, int to, Transaction trans) {
         if (checkNull()) {
             return;
         }
-        PlayerInventory playerInventory = mc.player.getInventory();
-        ScreenHandler handler = mc.player.currentScreenHandler;
-        from = Math.clamp(from, 0, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
-        to = Math.clamp(to, from, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
+        Inventory playerInventory = mc.player.getInventory();
+        AbstractContainerMenu handler = mc.player.containerMenu;
+        from = Math.clamp(from, 0, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
+        to = Math.clamp(to, from, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
         boolean[] matches = new boolean[InventoryUtils.getPlayerBackpackSize()];
         for (int i = from; i < to; ++i) {
-            ItemStack template = playerInventory.getStack(i);
+            ItemStack template = playerInventory.getItem(i);
             if (template.isEmpty()) {
                 matches[i] = true;
                 continue;
             }
-            int targetSlot = handler.getSlotIndex(playerInventory, i).orElse(-1);
+            int targetSlot = handler.findSlot(playerInventory, i).orElse(-1);
             if (targetSlot < 0) {
                 matches[i] = true;
                 continue;
             }
-            if (template.getCount() < template.getMaxCount()) {
+            if (template.getCount() < template.getMaxStackSize()) {
                 for (var j = 0; j < InventoryUtils.getPlayerBackpackSize(); ++j) {
                     if (matches[j]) {
                         continue;
                     }
-                    ItemStack stackJ = playerInventory.getStack(j);
-                    if (stackJ.getCount() >= stackJ.getMaxCount()) {
+                    ItemStack stackJ = playerInventory.getItem(j);
+                    if (stackJ.getCount() >= stackJ.getMaxStackSize()) {
                         matches[j] = true;
                         continue;
                     }
-                    int fromSlot = handler.getSlotIndex(playerInventory, j).orElse(-1);
-                    if (ItemStack.areItemsAndComponentsEqual(stackJ, template)) {
+                    int fromSlot = handler.findSlot(playerInventory, j).orElse(-1);
+                    if (ItemStack.isSameItemSameComponents(stackJ, template)) {
                         InvExtra.INSTANCE.mergeScreenSlotTo(fromSlot, targetSlot);
                     }
-                    template = playerInventory.getStack(i);
-                    if (template.getCount() >= template.getMaxCount()) {
+                    template = playerInventory.getItem(i);
+                    if (template.getCount() >= template.getMaxStackSize()) {
                         break;
                     }
                 }
@@ -1032,29 +1031,29 @@ public class KitReplenish extends BaseModule {
         }
     }
 
-    private void resortInventories(Inventory inventory, int from, int to, Transaction trans) {
+    private void resortInventories(Container inventory, int from, int to, Transaction trans) {
         if (checkNull()) {
             return;
         }
-        PlayerInventory playerInventory = mc.player.getInventory();
-        ScreenHandler handler = mc.player.currentScreenHandler;
-        from = Math.clamp(from, 0, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
-        to = Math.clamp(to, from, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
+        Inventory playerInventory = mc.player.getInventory();
+        AbstractContainerMenu handler = mc.player.containerMenu;
+        from = Math.clamp(from, 0, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
+        to = Math.clamp(to, from, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
         boolean[] matches = new boolean[InventoryUtils.getPlayerBackpackSize()];
         for (int i = from; i < to; ++i) {
             if (i == trans.leftEmptySlotForShulker) {
                 continue;
             }
-            int targetSlot = handler.getSlotIndex(playerInventory, i).orElse(-1);
+            int targetSlot = handler.findSlot(playerInventory, i).orElse(-1);
             if (targetSlot < 0) {
                 matches[i] = true;
                 continue;
             }
-            ItemStack templateStack = inventory.getStack(i);
+            ItemStack templateStack = inventory.getItem(i);
             if (isShulker(templateStack)) {
                 continue;
             }
-            ItemStack currentStack = playerInventory.getStack(i);
+            ItemStack currentStack = playerInventory.getItem(i);
             if (canReplenish(templateStack, currentStack)) {
                 matches[i] = true;
             } else if (!templateStack.isEmpty()) {
@@ -1069,16 +1068,16 @@ public class KitReplenish extends BaseModule {
             if (i == trans.leftEmptySlotForShulker) {
                 continue;
             }
-            int targetSlot = handler.getSlotIndex(playerInventory, i).orElse(-1);
+            int targetSlot = handler.findSlot(playerInventory, i).orElse(-1);
             if (targetSlot < 0) {
                 matches[i] = true;
                 continue;
             }
-            ItemStack templateStack = inventory.getStack(i);
+            ItemStack templateStack = inventory.getItem(i);
             if (isShulker(templateStack)) {
                 continue;
             }
-            ItemStack currentStack = playerInventory.getStack(i);
+            ItemStack currentStack = playerInventory.getItem(i);
             matches[i] = canReplenish(templateStack, currentStack);
         }
         match_count:
@@ -1089,15 +1088,15 @@ public class KitReplenish extends BaseModule {
             if (!matches[i]) {
                 continue;
             }
-            int targetSlot = handler.getSlotIndex(playerInventory, i).orElse(-1);
+            int targetSlot = handler.findSlot(playerInventory, i).orElse(-1);
             if (targetSlot < 0) {
                 continue;
             }
-            ItemStack templateStack = inventory.getStack(i);
+            ItemStack templateStack = inventory.getItem(i);
             if (templateStack.isEmpty() || isShulker(templateStack)) {
                 continue;
             }
-            ItemStack currentStack = playerInventory.getStack(i);
+            ItemStack currentStack = playerInventory.getItem(i);
             if (!currentStack.isEmpty() && !canReplenish(templateStack, currentStack)) {
                 continue;
             }
@@ -1114,16 +1113,16 @@ public class KitReplenish extends BaseModule {
                 if (matches[j]) {
                     continue;
                 }
-                ItemStack otherStack = playerInventory.getStack(j);
+                ItemStack otherStack = playerInventory.getItem(j);
                 if (!canReplenish(templateStack, otherStack)) {
                     continue;
                 }
-                int sourceSlot = handler.getSlotIndex(playerInventory, j).orElse(-1);
+                int sourceSlot = handler.findSlot(playerInventory, j).orElse(-1);
                 if (sourceSlot < 0) {
                     continue;
                 }
                 InvExtra.INSTANCE.mergeScreenSlotTo(sourceSlot, targetSlot);
-                if (playerInventory.getStack(i).getCount() >= templateStack.getCount()) {
+                if (playerInventory.getItem(i).getCount() >= templateStack.getCount()) {
                     continue match_count;
                 }
             }
@@ -1134,30 +1133,30 @@ public class KitReplenish extends BaseModule {
                 if (!matches[j]) {
                     continue;
                 }
-                ItemStack otherStack = playerInventory.getStack(j);
+                ItemStack otherStack = playerInventory.getItem(j);
                 if (!canReplenish(templateStack, otherStack)) {
                     continue;
                 }
-                int sourceSlot = handler.getSlotIndex(playerInventory, j).orElse(-1);
+                int sourceSlot = handler.findSlot(playerInventory, j).orElse(-1);
                 if (sourceSlot < 0) {
                     continue;
                 }
                 InvExtra.INSTANCE.mergeScreenSlotTo(sourceSlot, targetSlot);
-                if (playerInventory.getStack(i).getCount() >= templateStack.getCount()) {
+                if (playerInventory.getItem(i).getCount() >= templateStack.getCount()) {
                     continue match_count;
                 }
             }
         }
     }
 
-    private void dropUnmatched(Inventory inventory, int from, int to, Transaction trans) {
+    private void dropUnmatched(Container inventory, int from, int to, Transaction trans) {
         if (checkNull()) {
             return;
         }
-        PlayerInventory playerInventory = mc.player.getInventory();
-        ScreenHandler handler = mc.player.currentScreenHandler;
-        from = Math.clamp(from, 0, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
-        to = Math.clamp(to, from, Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize()));
+        Inventory playerInventory = mc.player.getInventory();
+        AbstractContainerMenu handler = mc.player.containerMenu;
+        from = Math.clamp(from, 0, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
+        to = Math.clamp(to, from, Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize()));
         Map<ReplenishTemplate, Integer> templates = new LinkedHashMap<>();
         InventoryUtils.streamInventory(trans.viewInventory)
                 .forEach(s -> templates.merge(new ReplenishTemplate(s), s.getCount(), Integer::sum));
@@ -1171,11 +1170,11 @@ public class KitReplenish extends BaseModule {
             if (i == trans.leftEmptySlotForShulker) {
                 continue;
             }
-            int targetSlot = handler.getSlotIndex(playerInventory, i).orElse(-1);
+            int targetSlot = handler.findSlot(playerInventory, i).orElse(-1);
             if (targetSlot < 0) {
                 continue;
             }
-            ItemStack currentStack = playerInventory.getStack(i);
+            ItemStack currentStack = playerInventory.getItem(i);
             ReplenishTemplate template = new ReplenishTemplate(currentStack);
             Integer currentCount = templates.get(template);
             if (currentCount != null) {
@@ -1183,7 +1182,7 @@ public class KitReplenish extends BaseModule {
             }
             if (dropBlackListedItem.get().test(currentStack.getItem())) continue;
             ;
-            ItemStack templateStack = inventory.getStack(i);
+            ItemStack templateStack = inventory.getItem(i);
             if (isShulker(templateStack)) {
                 continue;
             }
@@ -1196,53 +1195,54 @@ public class KitReplenish extends BaseModule {
         }
     }
 
-    private void save(ScreenHandler handler, int slotIndex) {
+    private void save(AbstractContainerMenu handler, int slotIndex) {
         boolean find = false;
-        ItemStack stack = handler.slots.get(slotIndex).getStack();
+        ItemStack stack = handler.slots.get(slotIndex).getItem();
         if (stack.isEmpty()) return;
         if (InventoryUtils.isContainer(handler)) {
             for (var re : InventoryUtils.iterable(InventoryUtils.getTopInventory(handler))) {
                 if (re.isEmpty()
-                        || (re.getCount() < re.getMaxCount() && ItemStack.areItemsAndComponentsEqual(re, stack))) {
+                        || (re.getCount() < re.getMaxStackSize() && ItemStack.isSameItemSameComponents(re, stack))) {
                     find = true;
                     break;
                 }
             }
         }
         if (find) {
-            mc.interactionManager.clickSlot(handler.syncId, slotIndex, 0, SlotActionType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 0, ClickType.QUICK_MOVE, mc.player);
         }
     }
 
-    private void take(ScreenHandler handler, PlayerInventory inventory, int slotIndex) {
+    private void take(AbstractContainerMenu handler, Inventory inventory, int slotIndex) {
         boolean find = false;
-        ItemStack stack = handler.slots.get(slotIndex).getStack();
+        ItemStack stack = handler.slots.get(slotIndex).getItem();
         if (stack.isEmpty()) return;
         for (var re : InventoryUtils.iterable(inventory)) {
-            if (re.isEmpty() || (re.getCount() < re.getMaxCount() && ItemStack.areItemsAndComponentsEqual(re, stack))) {
+            if (re.isEmpty()
+                    || (re.getCount() < re.getMaxStackSize() && ItemStack.isSameItemSameComponents(re, stack))) {
                 find = true;
                 break;
             }
         }
         if (find) {
-            mc.interactionManager.clickSlot(handler.syncId, slotIndex, 0, SlotActionType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 0, ClickType.QUICK_MOVE, mc.player);
         }
     }
 
-    private void drop(ScreenHandler handler, int slotIndex) {
-        ItemStack stack = handler.slots.get(slotIndex).getStack();
+    private void drop(AbstractContainerMenu handler, int slotIndex) {
+        ItemStack stack = handler.slots.get(slotIndex).getItem();
         if (stack.isEmpty()) return;
         save(handler, slotIndex);
-        ItemStack stack2 = handler.slots.get(slotIndex).getStack();
+        ItemStack stack2 = handler.slots.get(slotIndex).getItem();
         if (stack2.isEmpty()) return;
-        mc.interactionManager.clickSlot(handler.syncId, slotIndex, 1, SlotActionType.THROW, mc.player);
+        mc.gameMode.handleInventoryMouseClick(handler.containerId, slotIndex, 1, ClickType.THROW, mc.player);
     }
 
     private int findResortSwapCandidate(
-            PlayerInventory playerInventory, ItemStack templateStack, int targetIndex, boolean[] alreadyMatches) {
+            Inventory playerInventory, ItemStack templateStack, int targetIndex, boolean[] alreadyMatches) {
         int fallback = -1;
         for (int i = 0; i < InventoryUtils.getPlayerBackpackSize(); ++i) {
-            ItemStack candidate = playerInventory.getStack(i);
+            ItemStack candidate = playerInventory.getItem(i);
             if (i == targetIndex) {
                 continue;
             }
@@ -1338,13 +1338,13 @@ public class KitReplenish extends BaseModule {
             sender.sendMessage("&c当前没有可导入的物品");
             return true;
         }
-        ContainerComponent component = stack.get(DataComponentTypes.CONTAINER);
+        ItemContainerContents component = stack.get(DataComponents.CONTAINER);
         if (component == null) {
             sender.sendMessage("&c当前物品不包含容器内容");
             return true;
         }
-        Inventory supplyInventory = loadShulkerAsSupplyInventory(component);
-        Kit kit = saveInventory(name, supplyInventory, supplyInventory.size(), Rule.DEFAULT);
+        Container supplyInventory = loadShulkerAsSupplyInventory(component);
+        Kit kit = saveInventory(name, supplyInventory, supplyInventory.getContainerSize(), Rule.DEFAULT);
         appendKit(kit);
         sender.sendMessage("&a已导入当前容器物品为Kit: " + name);
         return true;
@@ -1367,7 +1367,7 @@ public class KitReplenish extends BaseModule {
         sender.sendMessage("&a已清除临时补给Kit");
     }
 
-    private boolean onStartCommand(PlayerEntity ignored, ArgumentInputStream streamArgs) {
+    private boolean onStartCommand(Player ignored, ArgumentInputStream streamArgs) {
         replenishCurrentKit();
         return true;
     }
@@ -1384,11 +1384,11 @@ public class KitReplenish extends BaseModule {
             sender.sendMessage("&c未找到Kit: " + name);
             return;
         }
-        if (mc.interactionManager.getCurrentGameMode().isCreative()) {
+        if (mc.gameMode.getPlayerMode().isCreative()) {
             Rule rule = kit.rule();
-            Inventory inventory = createInventory(kit);
-            for (var i = 0; i < inventory.size(); ++i) {
-                InvTasks.setCreativeInventory(inventory.getStack(i), i);
+            Container inventory = createInventory(kit);
+            for (var i = 0; i < inventory.getContainerSize(); ++i) {
+                InvTasks.setCreativeInventory(inventory.getItem(i), i);
             }
         } else {
             sender.sendMessage("&c当前并不处于创造模式,无法使用该功能");
@@ -1402,25 +1402,25 @@ public class KitReplenish extends BaseModule {
             sender.sendMessage("&c未找到Kit: " + name);
             return;
         }
-        if (mc.interactionManager.getCurrentGameMode().isCreative()) {
+        if (mc.gameMode.getPlayerMode().isCreative()) {
             Rule rule = kit.rule();
-            Inventory inventory = createInventory(kit);
+            Container inventory = createInventory(kit);
             List<ItemStack> stacks = new ArrayList<>();
-            Inventory shulkerInventory = new MutableInventory(27, stacks);
+            Container shulkerInventory = new MutableInventory(27, stacks);
             int from = rule.from();
             for (var i = from; i < rule.to(); ++i) {
                 int idx = i - from;
-                if (idx >= shulkerInventory.size()) break;
-                if (idx >= inventory.size()) {
-                    shulkerInventory.setStack(idx, ItemStack.EMPTY);
+                if (idx >= shulkerInventory.getContainerSize()) break;
+                if (idx >= inventory.getContainerSize()) {
+                    shulkerInventory.setItem(idx, ItemStack.EMPTY);
                 } else {
-                    shulkerInventory.setStack(idx, inventory.getStack(i));
+                    shulkerInventory.setItem(idx, inventory.getItem(i));
                 }
             }
-            ContainerComponent shulkerComponent = ContainerComponent.fromStacks(stacks);
+            ItemContainerContents shulkerComponent = ItemContainerContents.fromItems(stacks);
             ItemStack newShulker = new ItemStack(Items.SHULKER_BOX);
-            newShulker.set(DataComponentTypes.CONTAINER, shulkerComponent);
-            newShulker.set(DataComponentTypes.CUSTOM_NAME, Text.literal(name));
+            newShulker.set(DataComponents.CONTAINER, shulkerComponent);
+            newShulker.set(DataComponents.CUSTOM_NAME, Component.literal(name));
             InvTasks.creativeGive(newShulker, 1);
         } else {
             sender.sendMessage("&c当前并不处于创造模式,无法使用该功能");
@@ -1459,8 +1459,8 @@ public class KitReplenish extends BaseModule {
         BlockPos currentShulkerPos;
         String name;
         Rule rule = Rule.DEFAULT;
-        Inventory inventory;
-        Inventory viewInventory;
+        Container inventory;
+        Container viewInventory;
         IndexEntry<ItemStack> findResult;
         boolean enableUseEnderChest = true;
         boolean useEnderChest = false;
@@ -1476,15 +1476,15 @@ public class KitReplenish extends BaseModule {
             toReplenishSummary = new LinkedHashMap<>();
             overwhelmSummary = new LinkedHashMap<>();
             for (int i = from; i < to; ++i) {
-                var re = inventory.getStack(i);
+                var re = inventory.getItem(i);
                 if (!re.isEmpty()) {
                     ReplenishTemplate sample = ReplenishTemplate.of(re);
                     toReplenishSummary.merge(sample, re.getCount(), Integer::sum);
                 }
             }
-            Inventory playerInventory = mc.player.getInventory();
+            Container playerInventory = mc.player.getInventory();
             for (int i = from; i < to; ++i) {
-                var re = playerInventory.getStack(i);
+                var re = playerInventory.getItem(i);
                 if (!re.isEmpty()) {
                     ReplenishTemplate sample = ReplenishTemplate.of(re);
                     Integer value = toReplenishSummary.get(sample);
@@ -1506,8 +1506,8 @@ public class KitReplenish extends BaseModule {
         public void setKit(@Nonnull Kit kit) {
             this.name = kit.name();
             this.rule = kit.rule();
-            Inventory kitInventory = createInventory(kit);
-            int maxSize = Math.min(kitInventory.size(), InventoryUtils.getPlayerBackpackSize());
+            Container kitInventory = createInventory(kit);
+            int maxSize = Math.min(kitInventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize());
             int from = Math.clamp(rule.from(), 0, maxSize);
             int to = Math.clamp(rule.to(), from, maxSize);
             this.rule = this.rule.withFrom(from).withTo(to);
@@ -1516,10 +1516,10 @@ public class KitReplenish extends BaseModule {
             createSummary();
         }
 
-        public void setInventory(@Nonnull Inventory inventory, String name) {
+        public void setInventory(@Nonnull Container inventory, String name) {
             this.name = name;
-            this.rule = new Rule(Type.GREEDY, 0, inventory.size(), false, false, false, true, false, false);
-            int maxSize = Math.min(inventory.size(), InventoryUtils.getPlayerBackpackSize());
+            this.rule = new Rule(Type.GREEDY, 0, inventory.getContainerSize(), false, false, false, true, false, false);
+            int maxSize = Math.min(inventory.getContainerSize(), InventoryUtils.getPlayerBackpackSize());
             int from = Math.clamp(rule.from(), 0, maxSize);
             int to = Math.clamp(rule.to(), from, maxSize);
             this.rule = this.rule.withFrom(from).withTo(to);
@@ -1572,7 +1572,7 @@ public class KitReplenish extends BaseModule {
             this.transaction = new Transaction();
             this.transaction.setKit(kit);
             this.transaction.setUseEnderChest(enableEnder.get());
-            if (mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler handler) {
+            if (mc.player.containerMenu instanceof ShulkerBoxMenu handler) {
                 this.transaction.stage = Transaction.STAGE_APPLY_INV;
                 logI18N("message.kit-manager.kit-replenish.request.skip-stage");
             }
@@ -1613,7 +1613,7 @@ public class KitReplenish extends BaseModule {
     public boolean openSelectedShulkerBox() {
         if (mc.player != null && shulkerBoxRequest == null) {
             Slot stack = ScreenUtils.getSelectingOrHandSlot();
-            if (stack != null && isShulker(stack.getStack())) {
+            if (stack != null && isShulker(stack.getItem())) {
                 setShulkerBoxRequest(new ShulkerBoxRequest(
                         Optional.empty(), Optional.of(stack), Consumers.nop(), Runnables.doNothing(), false));
                 return true;
@@ -1623,17 +1623,17 @@ public class KitReplenish extends BaseModule {
     }
 
     public Stream<Pair<BlockPos, BlockHitResult>> searchAvailableShulkerPosition() {
-        BlockPos playerPos = mc.player.getBlockPos();
-        Vec3d playerFeet = mc.player.getPos();
-        Direction playerLook = mc.player.getFacing();
+        BlockPos playerPos = mc.player.blockPosition();
+        Vec3 playerFeet = mc.player.position();
+        Direction playerLook = mc.player.getNearestViewDirection();
         return blockSeq.stream()
-                .map(playerPos::add)
+                .map(playerPos::offset)
                 .map(s -> {
-                    BlockState state = mc.world.getBlockState(s);
-                    if (!state.isAir() && !state.isLiquid() && !state.isReplaceable()) {
+                    BlockState state = mc.level.getBlockState(s);
+                    if (!state.isAir() && !state.liquid() && !state.canBeReplaced()) {
                         return null;
                     }
-                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), s)) {
+                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), s)) {
                         return null;
                     }
                     List<FlagEntry<BlockHitResult>> placeHitResult =
@@ -1645,13 +1645,13 @@ public class KitReplenish extends BaseModule {
                             .filter(hitResult -> {
                                 if (InteractUtils.canInteractAndPlace(mc.player, hitResult)
                                         && InteractExtra.INSTANCE.isWithinInteractRange(
-                                                mc.player.getPos(),
+                                                mc.player.position(),
                                                 hitResult.val().getBlockPos())) {
                                     BlockState targetState = InteractUtils.getBlockPlacement(
-                                            Blocks.SHULKER_BOX, mc.player, mc.world, hitResult.val());
+                                            Blocks.SHULKER_BOX, mc.player, mc.level, hitResult.val());
                                     if (targetState != null) {
                                         // can open
-                                        return InteractUtils.canShulkerOpen(mc.world, s, targetState);
+                                        return InteractUtils.canShulkerOpen(mc.level, s, targetState);
                                     } else {
                                         return false;
                                     }
@@ -1667,30 +1667,30 @@ public class KitReplenish extends BaseModule {
     }
 
     public Stream<Pair<BlockPos, BlockHitResult>> searchAvailableChestLikePosition(boolean ender) {
-        BlockPos playerPos = mc.player.getBlockPos();
-        Vec3d currentPos = mc.player.getPos();
-        Direction playerLook = mc.player.getFacing();
+        BlockPos playerPos = mc.player.blockPosition();
+        Vec3 currentPos = mc.player.position();
+        Direction playerLook = mc.player.getNearestViewDirection();
         return blockSeq.stream()
-                .map(playerPos::add)
+                .map(playerPos::offset)
                 .map(s -> {
-                    BlockState state = mc.world.getBlockState(s);
-                    if (!state.isAir() && !state.isLiquid() && !state.isReplaceable()) {
+                    BlockState state = mc.level.getBlockState(s);
+                    if (!state.isAir() && !state.liquid() && !state.canBeReplaced()) {
                         return null;
                     }
-                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), s)) {
+                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), s)) {
                         return null;
                     }
                     FlagEntry<BlockHitResult> hitResult =
                             Interact.INSTANCE.getPlaceSupportingResult(currentPos, s, playerLook);
                     if (InteractUtils.canInteractAndPlace(mc.player, hitResult)
                             && InteractExtra.INSTANCE.isWithinInteractRange(
-                                    mc.player.getPos(), hitResult.val().getBlockPos())) {
+                                    mc.player.position(), hitResult.val().getBlockPos())) {
                         BlockState expectedState = InteractUtils.getBlockPlacement(
-                                ender ? Blocks.ENDER_CHEST : Blocks.CHEST, mc.player, mc.world, hitResult.val());
+                                ender ? Blocks.ENDER_CHEST : Blocks.CHEST, mc.player, mc.level, hitResult.val());
                         if (expectedState != null
                                 && (ender
-                                        ? InteractUtils.canEnderChestOpen(mc.world, s)
-                                        : InteractUtils.canChestOpen(mc.world, s, expectedState))) {
+                                        ? InteractUtils.canEnderChestOpen(mc.level, s)
+                                        : InteractUtils.canChestOpen(mc.level, s, expectedState))) {
                             return Pair.of(s, hitResult.val());
                         } else {
                             return null;
@@ -1700,27 +1700,27 @@ public class KitReplenish extends BaseModule {
                     }
                 })
                 .filter(Objects::nonNull)
-                .sorted(Comparator.comparingDouble(s -> s.getFirst().getSquaredDistance(playerPos)));
+                .sorted(Comparator.comparingDouble(s -> s.getFirst().distSqr(playerPos)));
     }
 
     public BlockPos findCurrentOpenEnderChest() {
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos playerPos = mc.player.blockPosition();
         return blockSeq.stream()
-                .map(playerPos::add)
+                .map(playerPos::offset)
                 .map(s -> {
-                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), s)) {
+                    if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), s)) {
                         return null;
                     }
-                    BlockState state = mc.world.getBlockState(s);
+                    BlockState state = mc.level.getBlockState(s);
                     if (state.getBlock() == Blocks.ENDER_CHEST) {
-                        if (InteractUtils.canEnderChestOpen(mc.world, s)) {
+                        if (InteractUtils.canEnderChestOpen(mc.level, s)) {
                             return s;
                         }
                     }
                     return null;
                 })
                 .filter(Objects::nonNull)
-                .min(Comparator.comparingDouble(s -> s.getSquaredDistance(playerPos)))
+                .min(Comparator.comparingDouble(s -> s.distSqr(playerPos)))
                 .orElse(null);
     }
 
@@ -1760,12 +1760,12 @@ public class KitReplenish extends BaseModule {
                 () -> {
                     Kit kit = kitMap.getDefaultKit();
                     if (kit != null) {
-                        return Text.translatable(
+                        return Component.translatable(
                                 "widget.kit-manager.kit-default.present",
                                 kit.name(),
                                 kit.rule().type().getDisplay());
                     } else {
-                        return Text.translatable("widget.kit-manager.kit-default.absent");
+                        return Component.translatable("widget.kit-manager.kit-default.absent");
                     }
                 },
                 List::of,
@@ -1793,7 +1793,7 @@ public class KitReplenish extends BaseModule {
                 45,
                 250);
         ConfirmingWidgetScreen confirmScreen = new ConfirmingWidgetScreen(
-                Text.translatable("widget.kit-manager.open-kit-list.title"),
+                Component.translatable("widget.kit-manager.open-kit-list.title"),
                 (screen) -> new ListModifyWidget(mutableList, 0, 0, 330, screen.getContentHeight()),
                 () -> true,
                 () -> {
@@ -1812,7 +1812,7 @@ public class KitReplenish extends BaseModule {
             ElementFactory factory) {
         SubScreenWidget widget = new SubScreenWidget(0, 0, 250, 45);
         widget.addDrawableChild(factory.createToggleButton(
-                Text::empty,
+                Component::empty,
                 List::of,
                 ValueAccessor.of(() -> indexOf.getValue() == record, (bl) -> {
                     if (bl) {
@@ -1849,14 +1849,14 @@ public class KitReplenish extends BaseModule {
         widget.addDrawableChild(factory.createLabel(
                 () -> {
                     Rule rule = record.getOrPut(ruleKey, Rule.DEFAULT);
-                    return Text.translatable(
+                    return Component.translatable(
                             "widget.kit-manager.open-kit-list.rule.display",
                             rule.type().getDisplay(),
                             String.valueOf(rule.from()),
                             String.valueOf(rule.to()),
                             rule.dump()
-                                    ? Text.translatable("widget.kit-manager.open-kit-list.rule.dump.true")
-                                    : Text.translatable("widget.kit-manager.open-kit-list.rule.dump.false"));
+                                    ? Component.translatable("widget.kit-manager.open-kit-list.rule.dump.true")
+                                    : Component.translatable("widget.kit-manager.open-kit-list.rule.dump.false"));
                 },
                 List::of,
                 30,
@@ -1869,7 +1869,7 @@ public class KitReplenish extends BaseModule {
                     Rule rule = record.getOrPut(ruleKey, Rule.DEFAULT);
                     MutableRecord mut = MutableRecord.of(Rule.KEYS, rule);
                     DrawableWidget wd = WidgetUtils.createMutableRecordEditScreen(
-                            Text.literal(name.get()),
+                            Component.literal(name.get()),
                             List::of,
                             mut,
                             (id) -> "widget.kit-manager.open-kit-list.rule." + id,
@@ -1903,14 +1903,14 @@ public class KitReplenish extends BaseModule {
             maxSize.accept(record.getOrPut(maxSizeKey, 0));
         };
         Function<Kit, Runnable> openViewScreen = (temporaryKit) -> () -> {
-            Inventory mutableInventory = createInventory(temporaryKit);
+            Container mutableInventory = createInventory(temporaryKit);
             InventoryViewScreen screen = new InventoryViewScreen(
-                    mutableInventory, Text.literal(temporaryKit.name()), new ItemStack(Items.SHULKER_BOX), true);
+                    mutableInventory, Component.literal(temporaryKit.name()), new ItemStack(Items.SHULKER_BOX), true);
             screen.access().addCloseFuture(() -> {
                 Kit saveKit = saveInventory(
                         temporaryKit.name(),
                         mutableInventory,
-                        mutableInventory.size(),
+                        mutableInventory.getContainerSize(),
                         record.getOrPut(ruleKey, Rule.DEFAULT));
                 MutableRecord newRecord = MutableRecord.of(Kit.KEYS, saveKit);
                 record.replaceMap(newRecord);
@@ -1918,7 +1918,7 @@ public class KitReplenish extends BaseModule {
             });
             screen.access().openFromCurrent();
         };
-        if (mc.getNetworkHandler() != null) {
+        if (mc.getConnection() != null) {
             widget.addDrawableChild(factory.createExecuteButton(
                     "widget.kit-manager.open-kit-list.items",
                     ButtonAction.run(() -> {
@@ -1952,7 +1952,7 @@ public class KitReplenish extends BaseModule {
         return widget;
     }
 
-    public static Inventory createInventory(Kit kit) {
+    public static Container createInventory(Kit kit) {
         List<IndexEntry<ItemStack>> list = kit.toItem();
         int maxSize = kit.maxSize();
         ItemStack[] stackArray = new ItemStack[maxSize];
@@ -1968,31 +1968,31 @@ public class KitReplenish extends BaseModule {
 
     private static final List<ItemStack> EMPTY_SLOTS = Collections.nCopies(9, ItemStack.EMPTY);
 
-    public static Inventory loadShulkerAsSupplyInventory(ContainerComponent component) {
+    public static Container loadShulkerAsSupplyInventory(ItemContainerContents component) {
         List<ItemStack> stacks = new ArrayList<>(EMPTY_SLOTS);
         component.stream().forEach(stacks::add);
         return InventoryUtils.createInventory(stacks);
     }
 
-    public Kit saveInventory(String name, Inventory inventory, int maxSize, Rule type) {
+    public Kit saveInventory(String name, Container inventory, int maxSize, Rule type) {
         List<IndexEntry<ItemStack>> stack = InventoryUtils.getInventoryEntries(inventory);
         return Kit.fromItem(name, stack, maxSize, type);
     }
 
-    private static final List<ComponentType<?>> MUST_MATCH = List.of(
-            DataComponentTypes.FIREWORKS,
-            DataComponentTypes.CONSUMABLE,
-            DataComponentTypes.DEATH_PROTECTION,
-            DataComponentTypes.POTION_CONTENTS,
-            DataComponentTypes.POTION_DURATION_SCALE,
-            DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER);
+    private static final List<DataComponentType<?>> MUST_MATCH = List.of(
+            DataComponents.FIREWORKS,
+            DataComponents.CONSUMABLE,
+            DataComponents.DEATH_PROTECTION,
+            DataComponents.POTION_CONTENTS,
+            DataComponents.POTION_DURATION_SCALE,
+            DataComponents.OMINOUS_BOTTLE_AMPLIFIER);
 
     public static boolean canReplenish(ItemStack template, ItemStack realStack) {
-        return template.isOf(realStack.getItem())
+        return template.is(realStack.getItem())
                 && MUST_MATCH.stream().allMatch(s -> Objects.equals(template.get(s), realStack.get(s)));
     }
 
-    public static record Kit(String name, List<IndexEntry<NbtCompound>> itemNBT, int maxSize, Rule rule) {
+    public static record Kit(String name, List<IndexEntry<CompoundTag>> itemNBT, int maxSize, Rule rule) {
         public static final Kit EMPTY = new Kit("", List.of(), 0, new Rule());
 
         public static List<String> KEYS = List.of("name", "item-nbt", "max-size", "rule");
@@ -2155,7 +2155,7 @@ public class KitReplenish extends BaseModule {
     public static record ShulkerBoxRequest(
             Optional<Pair<BlockPos, BlockHitResult>> placePos,
             Optional<Slot> playerScreenSlot,
-            Consumer<ScreenHandler> successCallback,
+            Consumer<AbstractContainerMenu> successCallback,
             Runnable failureCallback,
             boolean useZeroTick) {}
 }

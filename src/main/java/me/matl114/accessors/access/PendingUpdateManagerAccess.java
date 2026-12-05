@@ -3,12 +3,12 @@ package me.matl114.accessors.access;
 import java.util.Map;
 import java.util.Optional;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.PendingUpdateManager;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 public interface PendingUpdateManagerAccess {
-    public static PendingUpdateManagerAccess of(PendingUpdateManager manager) {
+    public static PendingUpdateManagerAccess of(BlockStatePredictionHandler manager) {
         return (PendingUpdateManagerAccess) manager;
     }
 

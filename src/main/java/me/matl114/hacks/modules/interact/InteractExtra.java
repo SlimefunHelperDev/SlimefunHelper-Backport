@@ -13,8 +13,11 @@ import me.matl114.managers.config.DoubleRef;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.IntRef;
 import me.matl114.utils.MathUtils;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.util.math.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector2i;
 
 public class InteractExtra extends BaseModule implements RayCastCalculator<BlockPos> {
@@ -116,16 +119,16 @@ public class InteractExtra extends BaseModule implements RayCastCalculator<Block
     }
 
     public double getBlockReachAttribute() {
-        return mc.player.getAttributeValue(EntityAttributes.BLOCK_INTERACTION_RANGE);
+        return mc.player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
     }
 
     public double getBlockReachDistance() {
-        return getBlockReachAttribute() + (mc.player.hasVehicle() ? ridingReachDistance.get() : reachDistance.get());
+        return getBlockReachAttribute() + (mc.player.isPassenger() ? ridingReachDistance.get() : reachDistance.get());
     }
 
     @Override
-    public Box getEffectiveBox(BlockPos target) {
-        return new Box(target);
+    public AABB getEffectiveBox(BlockPos target) {
+        return new AABB(target);
     }
 
     @Override
@@ -139,7 +142,7 @@ public class InteractExtra extends BaseModule implements RayCastCalculator<Block
     public DoubleStream getPotentialEyeHeights() {
         if (grimExpandEyeHeight.get()) {
             double scale = mc.player.getScale();
-            if (mc.player.isFallFlying() || mc.player.isUsingRiptide() || mc.player.isSwimming()) {
+            if (mc.player.isFallFlying() || mc.player.isAutoSpinAttack() || mc.player.isSwimming()) {
                 return DoubleStream.concat(
                         Arrays.stream(FALL_FLYING_EYE_HEIGHTS).map(s -> s * scale),
                         DoubleStream.of(mc.player.dimensions.eyeHeight()));
@@ -151,29 +154,29 @@ public class InteractExtra extends BaseModule implements RayCastCalculator<Block
         return DoubleStream.of(mc.player.dimensions.eyeHeight());
     }
 
-    public Stream<Vec3d> getPotentialEyeHeights(Vec3d playerPos) {
+    public Stream<Vec3> getPotentialEyeHeights(Vec3 playerPos) {
         return getPotentialEyeHeights().mapToObj(s -> playerPos.add(0, s, 0));
     }
 
-    public boolean isWithinInteractRange(Vec3d pos, BlockPos bp) {
-        if (new Box(bp).squaredMagnitude(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
+    public boolean isWithinInteractRange(Vec3 pos, BlockPos bp) {
+        if (new AABB(bp).distanceToSqr(pos.add(0, mc.player.dimensions.eyeHeight(), 0))
                 > MathUtils.s2(1.0D + getBlockReachAttribute())) {
             return false;
         }
         return isWithinInteractRange(pos, bp, getBlockReachDistance());
     }
 
-    public boolean isWithinInteractRange(Vec3d pos, BlockPos bp, double range) {
-        return isWithinInteractRange(pos, new Box(bp), range);
+    public boolean isWithinInteractRange(Vec3 pos, BlockPos bp, double range) {
+        return isWithinInteractRange(pos, new AABB(bp), range);
     }
 
-    private boolean isWithinInteractRange(Vec3d pos, Box box, double range) {
-        if (box.squaredMagnitude(pos) > MathUtils.s2(range + 2 + mc.player.dimensions.eyeHeight())) {
+    private boolean isWithinInteractRange(Vec3 pos, AABB box, double range) {
+        if (box.distanceToSqr(pos) > MathUtils.s2(range + 2 + mc.player.dimensions.eyeHeight())) {
             // filter all outofrange
             // optimize calculation
             return false;
         }
-        return getPotentialEyeHeights(pos).anyMatch(ps -> box.squaredMagnitude(ps) < MathUtils.s2(range));
+        return getPotentialEyeHeights(pos).anyMatch(ps -> box.distanceToSqr(ps) < MathUtils.s2(range));
     }
 
     public void onCooldown(Event<Integer> event) {

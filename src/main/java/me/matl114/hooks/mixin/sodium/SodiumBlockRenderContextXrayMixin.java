@@ -2,10 +2,10 @@ package me.matl114.hooks.mixin.sodium;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import me.matl114.hacks.modules.render.Xray;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,7 +22,7 @@ public abstract class SodiumBlockRenderContextXrayMixin {
     protected BlockState state;
 
     @Shadow
-    protected BlockRenderView level;
+    protected BlockAndTintGetter level;
 
     @Shadow
     protected BlockPos pos;

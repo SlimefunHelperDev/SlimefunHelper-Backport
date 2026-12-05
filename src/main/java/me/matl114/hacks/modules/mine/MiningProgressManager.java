@@ -14,16 +14,16 @@ import me.matl114.hacks.utils.WorldUtils;
 import me.matl114.managers.Tasks;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.utils.inventory.ItemStackSample;
-import net.minecraft.block.BlockState;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class MiningProgressManager extends BaseModule {
     public static MiningProgressManager INSTANCE;
@@ -39,7 +39,7 @@ public class MiningProgressManager extends BaseModule {
         registerListener(Listener.getEntityRemoveListener().getChannel(EntityType.PLAYER), this::onEntityRemove);
         registerListener(Listener.getPlayerRespawnPoint(), this::onWorldChange);
         registerListener(
-                Listener.getPacketPostHandlePoint().getChannel(BlockBreakingProgressS2CPacket.class),
+                Listener.getPacketPostHandlePoint().getChannel(ClientboundBlockDestructionPacket.class),
                 this::onBlockProgressUpdate);
         registerListener(Listener.getPreGameTick(), this::onUpdate);
     }
@@ -58,10 +58,10 @@ public class MiningProgressManager extends BaseModule {
         trackedMap.clear();
     }
 
-    public void onBlockProgressUpdate(Event<BlockBreakingProgressS2CPacket> eventProgress) {
-        int eid = eventProgress.context.getEntityId();
+    public void onBlockProgressUpdate(Event<ClientboundBlockDestructionPacket> eventProgress) {
+        int eid = eventProgress.context.getId();
         BlockPos ps = eventProgress.context.getPos();
-        if (mc.world.getEntityById(eid) instanceof PlayerEntity pl) {
+        if (mc.level.getEntity(eid) instanceof Player pl) {
             int progress = eventProgress.context.getProgress();
             if (progress == 255) {
                 // 傻逼吧。
@@ -75,17 +75,17 @@ public class MiningProgressManager extends BaseModule {
     public void onUpdate() {
         if (checkNull()) return;
         for (var re : trackedMap.values()) {
-            re.tickWorld(mc.world);
+            re.tickWorld(mc.level);
         }
     }
 
     @Getter
     public static class BlockBreakTracker {
-        public BlockBreakTracker(PlayerEntity player) {
+        public BlockBreakTracker(Player player) {
             this.player = player;
         }
 
-        public PlayerEntity player;
+        public Player player;
         public BlockPos blockPos;
         public int breakingStartTick = 0;
         public int breakingProgress = -1;
@@ -136,7 +136,7 @@ public class MiningProgressManager extends BaseModule {
             }
         }
 
-        public void tickWorld(World world) {
+        public void tickWorld(Level world) {
             if (potentialDoubleBreak != null
                     && world.getBlockState(potentialDoubleBreak).isAir()) {
                 potentialDoubleBreak = null;
@@ -150,7 +150,7 @@ public class MiningProgressManager extends BaseModule {
 
         public boolean canMine(double extra) {
             return InteractExtra.INSTANCE.isWithinInteractRange(
-                    this.player.getPos(), this.blockPos, InteractExtra.INSTANCE.getBlockReachDistance() + extra);
+                    this.player.position(), this.blockPos, InteractExtra.INSTANCE.getBlockReachDistance() + extra);
         }
 
         public float predictBreakingProgress() {
@@ -162,18 +162,18 @@ public class MiningProgressManager extends BaseModule {
                     * (Tasks.getTick() - potentialDoubleBreakStartTick + 1);
         }
 
-        private static float predictGhostHandBreakSpeed(PlayerEntity player, BlockPos pos) {
+        private static float predictGhostHandBreakSpeed(Player player, BlockPos pos) {
             PlayerStateManager.PlayerStatus status = PlayerStateManager.INSTANCE.getPlayerStatus(player);
-            BlockState blockState = mc.world.getBlockState(pos);
+            BlockState blockState = mc.level.getBlockState(pos);
             ItemStack bestTool = status == null
-                    ? player.getStackInHand(Hand.MAIN_HAND)
+                    ? player.getItemInHand(InteractionHand.MAIN_HAND)
                     : status.trackedInventoryItems.stream()
                             .max(Comparator.comparingDouble(s -> {
                                 return WorldUtils.getPlayerBlockBreakingSpeedWithCanMineMultiply(
                                         player, blockState, s.sample(), false);
                             }))
                             .map(ItemStackSample::sample)
-                            .orElse(player.getStackInHand(Hand.MAIN_HAND));
+                            .orElse(player.getItemInHand(InteractionHand.MAIN_HAND));
             ItemStack stackCopy = bestTool.copy();
             if (!stackCopy.isEmpty()) {
                 int level = ItemStackUtils.getEnchantmentLevel(
@@ -185,7 +185,7 @@ public class MiningProgressManager extends BaseModule {
 
             float speed =
                     WorldUtils.getPlayerBlockBreakingSpeedWithCanMineMultiply(player, blockState, stackCopy, false);
-            return WorldUtils.calcBlockBreakingDelta(blockState, mc.world, pos, speed);
+            return WorldUtils.calcBlockBreakingDelta(blockState, mc.level, pos, speed);
         }
     }
 }

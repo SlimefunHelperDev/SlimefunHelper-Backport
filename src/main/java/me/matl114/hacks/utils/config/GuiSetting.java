@@ -31,26 +31,26 @@ import me.matl114.managers.config.NBTType;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 @With
 public record GuiSetting(
         TextConfig textConfig,
-        Map<Identifier, CustomGuiConfig> customConfig,
+        Map<ResourceLocation, CustomGuiConfig> customConfig,
         AlignConfig alignConfig,
-        Identifier backgroundStyle,
-        Identifier titleStyle,
-        Identifier labelStyle,
-        Identifier buttonStyle,
-        Identifier inputStyle,
-        Identifier sliderStyle,
-        Identifier selectorTabStyle,
+        ResourceLocation backgroundStyle,
+        ResourceLocation titleStyle,
+        ResourceLocation labelStyle,
+        ResourceLocation buttonStyle,
+        ResourceLocation inputStyle,
+        ResourceLocation sliderStyle,
+        ResourceLocation selectorTabStyle,
         boolean enableSlider)
         implements NBTParsable<GuiSetting>, GuiColorSamplier {
 
     public GuiSetting {
-        Map<Identifier, CustomGuiConfig> configs = new LinkedHashMap<>();
+        Map<ResourceLocation, CustomGuiConfig> configs = new LinkedHashMap<>();
         if (customConfig != null) configs.putAll(customConfig);
         for (ElementStyle style : ElementFactories.values()) {
             if (style.useConfig()) configs.putIfAbsent(style.id(), style.defaultedConfig());
@@ -60,14 +60,14 @@ public record GuiSetting(
 
     public GuiSetting(
             TextConfig textConfig,
-            Map<Identifier, CustomGuiConfig> customConfig,
+            Map<ResourceLocation, CustomGuiConfig> customConfig,
             AlignConfig alignConfig,
-            Identifier backgroundStyle,
-            Identifier titleStyle,
-            Identifier labelStyle,
-            Identifier buttonStyle,
-            Identifier inputStyle,
-            Identifier sliderStyle,
+            ResourceLocation backgroundStyle,
+            ResourceLocation titleStyle,
+            ResourceLocation labelStyle,
+            ResourceLocation buttonStyle,
+            ResourceLocation inputStyle,
+            ResourceLocation sliderStyle,
             boolean enableSlider) {
         this(
                 textConfig,
@@ -99,8 +99,8 @@ public record GuiSetting(
             GuiStyle.CUSTOM,
             CustomGuiConfig.DEFAULT.withInactiveFrameColor(CustomGuiConfig.DEFAULT_INACTIVE_FRAME_COLOR)));
 
-    private static final Codec<Map<Identifier, CustomGuiConfig>> CUSTOM_CONFIG_CODEC =
-            Codec.unboundedMap(Identifier.CODEC, CustomGuiConfig.CODEC);
+    private static final Codec<Map<ResourceLocation, CustomGuiConfig>> CUSTOM_CONFIG_CODEC =
+            Codec.unboundedMap(ResourceLocation.CODEC, CustomGuiConfig.CODEC);
 
     public static final Codec<GuiSetting> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                     TextConfig.CODEC
@@ -112,25 +112,25 @@ public record GuiSetting(
                     AlignConfig.CODEC
                             .optionalFieldOf("align_config", AlignConfig.DEFAULT)
                             .forGetter(GuiSetting::alignConfig),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("background_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::backgroundStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("title_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::titleStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("label_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::labelStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("button_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::buttonStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("input_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::inputStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("slider_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::sliderStyle),
-                    Identifier.CODEC
+                    ResourceLocation.CODEC
                             .optionalFieldOf("selector_tab_style", GuiStyle.CUSTOM)
                             .forGetter(GuiSetting::selectorTabStyle),
                     Codec.BOOL.optionalFieldOf("enable_slider", true).forGetter(GuiSetting::enableSlider))
@@ -144,22 +144,22 @@ public record GuiSetting(
         return TYPE;
     }
 
-    private static Map<Identifier, CustomGuiConfig> defaultConfigs() {
-        Map<Identifier, CustomGuiConfig> result = new LinkedHashMap<>();
+    private static Map<ResourceLocation, CustomGuiConfig> defaultConfigs() {
+        Map<ResourceLocation, CustomGuiConfig> result = new LinkedHashMap<>();
         for (ElementStyle style : ElementFactories.values()) {
             if (style.useConfig()) result.put(style.id(), style.defaultedConfig());
         }
         return result;
     }
 
-    public CustomGuiConfig customConfig(Identifier id) {
+    public CustomGuiConfig customConfig(ResourceLocation id) {
         ElementStyle style = ElementFactories.get(id);
         CustomGuiConfig fallback = style == null ? CustomGuiConfig.DEFAULT : style.defaultedConfig();
         return customConfig.getOrDefault(id, fallback);
     }
 
-    public GuiSetting withCustomConfig(Identifier id, CustomGuiConfig config) {
-        Map<Identifier, CustomGuiConfig> configs = new LinkedHashMap<>(customConfig);
+    public GuiSetting withCustomConfig(ResourceLocation id, CustomGuiConfig config) {
+        Map<ResourceLocation, CustomGuiConfig> configs = new LinkedHashMap<>(customConfig);
         configs.put(id, config);
         return withCustomConfig(configs);
     }
@@ -167,13 +167,13 @@ public record GuiSetting(
     public GuiSetting normalizeStyles() {
         GuiSetting result = this;
         for (ElementType type : ElementType.values()) {
-            Identifier style = result.style(type);
+            ResourceLocation style = result.style(type);
             if (ElementFactories.get(style) == null) result = result.withStyle(type, GuiStyle.CUSTOM);
         }
         return result;
     }
 
-    public Identifier style(ElementType type) {
+    public ResourceLocation style(ElementType type) {
         return switch (type) {
             case BACKGROUND -> backgroundStyle;
             case TITLE -> titleStyle;
@@ -280,7 +280,7 @@ public record GuiSetting(
         return alignConfig.sliderTextAlign();
     }
 
-    private GuiSetting withStyle(ElementType type, Identifier value) {
+    private GuiSetting withStyle(ElementType type, ResourceLocation value) {
         return switch (type) {
             case BACKGROUND -> withBackgroundStyle(value);
             case TITLE -> withTitleStyle(value);
@@ -314,7 +314,7 @@ public record GuiSetting(
         ButtonAction openEditor = ButtonAction.run(() -> openEditorScreen(factory, source));
         SubScreenWidget widget = new SubScreenWidget(x, y, dx, dy);
         widget.addDrawableChild(factory.createExecuteButton(
-                () -> Text.translatable("widget.nbt-parsable.gui-config.open-edit-screen"),
+                () -> Component.translatable("widget.nbt-parsable.gui-config.open-edit-screen"),
                 () -> ChatUtils.parseTooltipsTranslation(
                         "widget.nbt-parsable.gui-config.open-edit-screen.tooltips", ""),
                 openEditor,
@@ -345,15 +345,15 @@ public record GuiSetting(
 
     private static ValueAccessor<StringEnum> styleAccessor(AttrKeyValue<GuiSetting> source, ElementType type) {
         List<String> values =
-                ElementFactories.ids().stream().map(Identifier::toString).toList();
+                ElementFactories.ids().stream().map(ResourceLocation::toString).toList();
         return accessor(source, () -> new StringEnum(source.get().style(type).toString(), values), value -> {
-            Identifier id = Identifier.tryParse(value.value());
+            ResourceLocation id = ResourceLocation.tryParse(value.value());
             return source.get().withStyle(type, id == null ? GuiStyle.CUSTOM : id);
         });
     }
 
-    private static Identifier styleId(ValueAccessor<StringEnum> style) {
-        Identifier id = Identifier.tryParse(style.getValue().value());
+    private static ResourceLocation styleId(ValueAccessor<StringEnum> style) {
+        ResourceLocation id = ResourceLocation.tryParse(style.getValue().value());
         return id == null ? GuiStyle.CUSTOM : id;
     }
 
@@ -370,7 +370,7 @@ public record GuiSetting(
             AttrKeyValue<GuiSetting> source,
             ValueAccessor<StringEnum> style,
             Function<CustomGuiConfig, CustomGuiConfig> updater) {
-        Identifier id = styleId(style);
+        ResourceLocation id = styleId(style);
         return source.get().withCustomConfig(id, updater.apply(source.get().customConfig(id)));
     }
 
@@ -390,7 +390,7 @@ public record GuiSetting(
                 source, () -> source.get().enableSlider(), value -> source.get().withEnableSlider(value));
 
         list.addDrawableChild(factory.createTitle(
-                () -> Text.translatable("widget.nbt-parsable.gui-config.edit-screen.title"),
+                () -> Component.translatable("widget.nbt-parsable.gui-config.edit-screen.title"),
                 List::of,
                 0,
                 0,
@@ -684,7 +684,7 @@ public record GuiSetting(
             ElementFactory factory) {
         int height = 12;
         DrawableWidget header = factory.createLabel(
-                () -> Text.translatable("widget.gui-settings.group." + name),
+                () -> Component.translatable("widget.gui-settings.group." + name),
                 List::of,
                 0,
                 2,

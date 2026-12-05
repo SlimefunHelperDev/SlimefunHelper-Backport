@@ -11,12 +11,12 @@ import me.matl114.hacks.modules.move.ElytraExtra;
 import me.matl114.hacks.modules.survival.BaritoneFix;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.World;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,30 +26,30 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ElytraBehavior.class)
 public abstract class ElytraBehaviourMixin {
     @WrapOperation(
-            method = "a(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
+            method = "a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lbaritone/api/utils/IPlayerController;processRightClick(Lnet/minecraft/client/network/ClientPlayerEntity;Lnet/minecraft/world/World;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;"),
+                                    "Lbaritone/api/utils/IPlayerController;processRightClick(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"),
             require = 0)
-    public ActionResult onUseFireworks(
+    public InteractionResult onUseFireworks(
             IPlayerController instance,
-            ClientPlayerEntity player,
-            World world,
-            Hand hand,
-            Operation<ActionResult> original) {
+            LocalPlayer player,
+            Level world,
+            InteractionHand hand,
+            Operation<InteractionResult> original) {
         if (BaritoneFix.INSTANCE.enableGhostHandFireworks.get()) {
             if (!ElytraExtra.INSTANCE.isCurrentWaitingFireworkLaunch()) {
                 ElytraExtra.INSTANCE.sendCustomUseFireworkPacket();
             }
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
         return original.call(instance, player, world, hand);
     }
 
     @WrapOperation(
-            method = "a(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;ZZ)V",
+            method = "a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;ZZ)V",
             at =
                     @At(
                             value = "INVOKE",
@@ -67,17 +67,19 @@ public abstract class ElytraBehaviourMixin {
         return original.call(instance, b, predicate);
     }
 
+    // TODO(Ravel): target method a with the signature not found
+    // TODO(Ravel): target method a with the signature not found
     @WrapOperation(
             method =
                     "a(Lbaritone/process/elytra/ElytraBehavior$SolverContext;Lnet/minecraft/util/math/Vec3d;ILit/unimi/dsi/fastutil/floats/FloatArrayList;III)Lbaritone/process/elytra/ElytraBehavior$PitchResult;",
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/util/math/Box;expand(DDD)Lnet/minecraft/util/math/Box;"),
+                            target = "Lnet/minecraft/world/phys/AABB;inflate(DDD)Lnet/minecraft/world/phys/AABB;"),
             require = 0)
-    private Box fixHitBoxCalculation(Box instance, double x, double y, double z, Operation<Box> original) {
+    private AABB fixHitBoxCalculation(AABB instance, double x, double y, double z, Operation<AABB> original) {
         if (BaritoneFix.INSTANCE.fixSimulateError.get()) {
-            return instance.offset(x, y, z);
+            return instance.move(x, y, z);
         }
         return original.call(instance, x, y, z);
     }

@@ -7,8 +7,8 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import me.matl114.gui.basic.*;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.Nullable;
 
 @Accessors(chain = true)
@@ -39,17 +39,18 @@ public abstract class IconElement extends BoxElement {
 
         @Getter
         @Setter
-        private Identifier inactiveId;
+        private ResourceLocation inactiveId;
 
         @Getter
         @Setter
-        private Identifier activeId;
+        private ResourceLocation activeId;
 
         public boolean drawGuiTexture() {
             return guiTexture;
         }
 
-        public SimpleIconElement(Identifier inactiveId, Identifier activeId, boolean gui, ButtonAction action) {
+        public SimpleIconElement(
+                ResourceLocation inactiveId, ResourceLocation activeId, boolean gui, ButtonAction action) {
             super(action);
             this.inactiveId = inactiveId;
             this.activeId = activeId;
@@ -67,7 +68,8 @@ public abstract class IconElement extends BoxElement {
         }
 
         @Override
-        public @Nullable Identifier getTextureId(VDrawContext context, DrawableWidget element, boolean highlight) {
+        public @Nullable ResourceLocation getTextureId(
+                VDrawContext context, DrawableWidget element, boolean highlight) {
             return isActive() ? activeId : inactiveId;
         }
     }
@@ -87,29 +89,36 @@ public abstract class IconElement extends BoxElement {
     //        }
     //    }
 
-    public static IconElement fixed(Identifier identifier, ButtonAction action) {
+    public static IconElement fixed(ResourceLocation identifier, ButtonAction action) {
         return new SimpleIconElement(identifier, identifier, false, action);
     }
 
-    public static IconElement stated(Identifier activeState, Identifier inactiveState, ButtonAction action) {
+    public static IconElement stated(
+            ResourceLocation activeState, ResourceLocation inactiveState, ButtonAction action) {
         return new SimpleIconElement(inactiveState, activeState, false, action);
     }
 
     public static IconElement statePredicate(
-            Identifier activeState, Identifier inactiveState, ButtonAction action, Predicate<IconElement> activation) {
+            ResourceLocation activeState,
+            ResourceLocation inactiveState,
+            ButtonAction action,
+            Predicate<IconElement> activation) {
         return ((SimpleIconElement) stated(activeState, inactiveState, action)).setActivePredicate(activation);
     }
 
-    public static IconElement fixedGui(Identifier identifier, ButtonAction action) {
+    public static IconElement fixedGui(ResourceLocation identifier, ButtonAction action) {
         return new SimpleIconElement(identifier, identifier, true, action);
     }
 
-    public static SimpleIconElement statedGui(Identifier active, Identifier inactive, ButtonAction action) {
+    public static SimpleIconElement statedGui(ResourceLocation active, ResourceLocation inactive, ButtonAction action) {
         return new SimpleIconElement(inactive, active, true, action);
     }
 
     public static SimpleIconElement statedGuiPredicate(
-            Identifier activeState, Identifier inactiveState, ButtonAction action, Predicate<IconElement> activation) {
+            ResourceLocation activeState,
+            ResourceLocation inactiveState,
+            ButtonAction action,
+            Predicate<IconElement> activation) {
         return ((SimpleIconElement) statedGui(activeState, inactiveState, action)).setActivePredicate(activation);
     }
 
@@ -118,18 +127,18 @@ public abstract class IconElement extends BoxElement {
         withRenderer(new FrameElement((element, highlight) -> {
             ColorProvider provider = highLightColor;
             return provider == null
-                    ? (highlight ? Integer.valueOf(Colors.WHITE) : null)
+                    ? (highlight ? Integer.valueOf(CommonColors.WHITE) : null)
                     : provider.provideTextColor(element, highlight);
         }));
     }
 
     @Nullable
-    public abstract Identifier getTextureId(VDrawContext context, DrawableWidget element, boolean highlight);
+    public abstract ResourceLocation getTextureId(VDrawContext context, DrawableWidget element, boolean highlight);
 
     public abstract boolean drawGuiTexture();
 
     public void renderTexture(VDrawContext context, DrawableWidget element, boolean highlight) {
-        Identifier id = getTextureId(context, element, highlight);
+        ResourceLocation id = getTextureId(context, element, highlight);
         if (id != null) {
             if (drawGuiTexture()) {
                 context.drawGuiTexture(id, 0, 0, element.getTextureWidth(), element.getTextureHeight());

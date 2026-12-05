@@ -23,19 +23,27 @@ import me.matl114.events.packets.PacketStorage;
 import me.matl114.events.packets.PacketStorageRecvImpl;
 import me.matl114.events.packets.PacketStorageSendImpl;
 import me.matl114.managers.ScheduleService;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.CommonPackets;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.PacketType;
-import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
-import net.minecraft.network.packet.c2s.config.ReadyC2SPacket;
-import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
-import net.minecraft.network.packet.s2c.play.*;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.CommonPacketTypes;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.level.Level;
 
 public class PacketManager {
     // this queue should be accessed only in event loop
@@ -73,22 +81,24 @@ public class PacketManager {
     // must visit in eventLoop
     public static boolean startFlushIn = false;
     public static boolean startFlushOut = false;
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
-    private static Set<PacketType<?>> disconnectTypes =
-            Set.of(CommonPackets.DISCONNECT, PlayPackets.START_CONFIGURATION, PlayPackets.RESPAWN);
+    private static final Minecraft mc = Minecraft.getInstance();
+    private static Set<PacketType<?>> disconnectTypes = Set.of(
+            CommonPacketTypes.CLIENTBOUND_DISCONNECT,
+            GamePacketTypes.CLIENTBOUND_START_CONFIGURATION,
+            GamePacketTypes.CLIENTBOUND_RESPAWN);
 
     public static boolean isDisconnectOrRespawn(PacketType<?> recv) {
         return disconnectTypes.contains(recv);
     }
 
-    public static boolean handleQueueInPacket(Packet<?> packet, ClientConnection connection) {
+    public static boolean handleQueueInPacket(Packet<?> packet, Connection connection) {
         // do not handle flushing packets
         if (startFlushIn) {
             return false;
         }
         checkImmediatelyFlush();
         // todo: what about BundlePacket
-        if (connection.getPacketListener() instanceof ClientPlayPacketListener play) {
+        if (connection.getPacketListener() instanceof ClientGamePacketListener play) {
             Event<PacketStorage.Recv> queueEvent = new Event<>(
                     new PacketStorageRecvImpl(packet, System.currentTimeMillis(), connection),
                     true,
@@ -118,15 +128,15 @@ public class PacketManager {
     }
 
     public static void schedule(Runnable runnable) {
-        if (mc.getNetworkHandler() == null) {
+        if (mc.getConnection() == null) {
             runnable.run();
             return;
         }
-        scheduleInEventLoop(mc.getNetworkHandler().getConnection(), runnable);
+        scheduleInEventLoop(mc.getConnection().getConnection(), runnable);
     }
 
-    public static void scheduleInEventLoop(@Nonnull ClientConnection connection, Runnable runnable) {
-        if (connection.isOpen()) {
+    public static void scheduleInEventLoop(@Nonnull Connection connection, Runnable runnable) {
+        if (connection.isConnected()) {
             if (connection.channel.eventLoop().inEventLoop(Thread.currentThread())) {
                 runnable.run();
             } else {
@@ -145,16 +155,16 @@ public class PacketManager {
     }
 
     public static boolean handleQueueOutPacket(
-            Packet<?> packet, BiConsumer<Packet<?>, Boolean> callback, ClientConnection connection) {
+            Packet<?> packet, BiConsumer<Packet<?>, Boolean> callback, Connection connection) {
         if (startFlushOut) {
             return false;
         }
         // just come to PLAY stage, do not queue
-        if (packet instanceof ReadyC2SPacket) {
+        if (packet instanceof ServerboundFinishConfigurationPacket) {
             //
             return false;
         }
-        if (connection.getPacketListener() instanceof ClientPlayPacketListener play) {
+        if (connection.getPacketListener() instanceof ClientGamePacketListener play) {
             Event<PacketStorage.Send> queueEvent = new Event<>(
                     new PacketStorageSendImpl(packet, System.currentTimeMillis(), callback), true, false, connection);
             packetQueueOutEvent.handleValue(queueEvent);
@@ -167,14 +177,14 @@ public class PacketManager {
     }
 
     private static void flushInBoundInternal(boolean escapePipeline) {
-        if (mc.getNetworkHandler() != null) {
+        if (mc.getConnection() != null) {
             Runnable task = () -> {
                 try {
                     if (startFlushIn) {
                         return;
                     }
-                    if (mc.getNetworkHandler() != null
-                            && mc.getNetworkHandler().getConnection().isOpen()) {
+                    if (mc.getConnection() != null
+                            && mc.getConnection().getConnection().isConnected()) {
                         // flush
                         // do not trigger recursive call
                         startFlushIn = true;
@@ -193,7 +203,7 @@ public class PacketManager {
                                             packet,
                                             true,
                                             false,
-                                            mc.getNetworkHandler().getConnection(),
+                                            mc.getConnection().getConnection(),
                                             false);
                                     packetQueueInEvent.handleValue(queueEvent);
                                     if (queueEvent.isCancelled()) {
@@ -214,10 +224,10 @@ public class PacketManager {
                     packetQueueIn.clear();
                 }
             };
-            if (mc.getNetworkHandler().getConnection().channel.eventLoop().inEventLoop(Thread.currentThread())) {
+            if (mc.getConnection().getConnection().channel.eventLoop().inEventLoop(Thread.currentThread())) {
                 task.run();
             } else {
-                mc.getNetworkHandler().getConnection().channel.eventLoop().execute(task);
+                mc.getConnection().getConnection().channel.eventLoop().execute(task);
             }
         } else {
             packetQueueIn.clear();
@@ -226,10 +236,9 @@ public class PacketManager {
 
     public static void flushOutBound(Runnable postFlushTask) {
 
-        if (mc.getNetworkHandler() != null
-                && mc.getNetworkHandler().getConnection().isOpen()) {
+        if (mc.getConnection() != null && mc.getConnection().getConnection().isConnected()) {
             // flush
-            ClientConnection conn = mc.getNetworkHandler().getConnection();
+            Connection conn = mc.getConnection().getConnection();
             scheduleInEventLoop(conn, () -> {
                 startFlushOut = true;
                 try {
@@ -238,7 +247,7 @@ public class PacketManager {
                         for (var re : storages) {
                             re.send(false);
                         }
-                        mc.getNetworkHandler().getConnection().flush();
+                        mc.getConnection().getConnection().flushChannel();
                     }
                 } finally {
                     startFlushOut = false;
@@ -253,10 +262,9 @@ public class PacketManager {
     }
 
     public static void flushOutBound(Function<PacketStorage, FlushAction> pdd, Runnable postFlushTask) {
-        if (mc.getNetworkHandler() != null
-                && mc.getNetworkHandler().getConnection().isOpen()) {
+        if (mc.getConnection() != null && mc.getConnection().getConnection().isConnected()) {
             // flush
-            ClientConnection conn = mc.getNetworkHandler().getConnection();
+            Connection conn = mc.getConnection().getConnection();
             scheduleInEventLoop(conn, () -> {
                 startFlushOut = true;
                 var iter = packetQueueOut.iterator();
@@ -278,7 +286,7 @@ public class PacketManager {
                         for (var re : storages) {
                             re.send(false);
                         }
-                        mc.getNetworkHandler().getConnection().flush();
+                        mc.getConnection().getConnection().flushChannel();
                     }
                 } finally {
                     startFlushOut = false;
@@ -292,22 +300,22 @@ public class PacketManager {
     }
 
     public static boolean isAsyncOrNotTransactionC2SPacket(Packet<?> pkt) {
-        if (pkt instanceof KeepAliveC2SPacket
-                || pkt instanceof ChatCommandSignedC2SPacket
-                || pkt instanceof ChatMessageC2SPacket
-                || pkt instanceof CommandExecutionC2SPacket
-                || pkt instanceof RequestCommandCompletionsC2SPacket) return true;
+        if (pkt instanceof ServerboundKeepAlivePacket
+                || pkt instanceof ServerboundChatCommandSignedPacket
+                || pkt instanceof ServerboundChatPacket
+                || pkt instanceof ServerboundChatCommandPacket
+                || pkt instanceof ServerboundCommandSuggestionPacket) return true;
         return false;
     }
 
     private static final ReferenceSet<PacketType<?>> packetSet1 = new ReferenceArraySet<>();
 
     static {
-        packetSet1.add(CommonPackets.KEEP_ALIVE_C2S);
-        packetSet1.add(PlayPackets.CHAT_COMMAND_SIGNED);
-        packetSet1.add(PlayPackets.CHAT_COMMAND);
-        packetSet1.add(PlayPackets.CHAT);
-        packetSet1.add(PlayPackets.COMMAND_SUGGESTION);
+        packetSet1.add(CommonPacketTypes.SERVERBOUND_KEEP_ALIVE);
+        packetSet1.add(GamePacketTypes.SERVERBOUND_CHAT_COMMAND_SIGNED);
+        packetSet1.add(GamePacketTypes.SERVERBOUND_CHAT_COMMAND);
+        packetSet1.add(GamePacketTypes.SERVERBOUND_CHAT);
+        packetSet1.add(GamePacketTypes.SERVERBOUND_COMMAND_SUGGESTION);
     }
 
     public static boolean isAsyncOrNotTransactionC2SPacket(PacketType<?> pkt) {
@@ -317,26 +325,26 @@ public class PacketManager {
     private static final ReferenceSet<PacketType<?>> packetSet2 = new ReferenceArraySet<>();
 
     static {
-        packetSet2.add(CommonPackets.KEEP_ALIVE_S2C);
-        packetSet2.add(PlayPackets.PLAYER_CHAT);
-        packetSet2.add(PlayPackets.SYSTEM_CHAT);
-        packetSet2.add(PlayPackets.CONTAINER_CLOSE_S2C);
+        packetSet2.add(CommonPacketTypes.CLIENTBOUND_KEEP_ALIVE);
+        packetSet2.add(GamePacketTypes.CLIENTBOUND_PLAYER_CHAT);
+        packetSet2.add(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT);
+        packetSet2.add(GamePacketTypes.CLIENTBOUND_CONTAINER_CLOSE);
     }
 
     public static boolean isInventoryPacket(Packet<?> pkt) {
-        return pkt instanceof ClickSlotC2SPacket || pkt instanceof CloseHandledScreenC2SPacket;
+        return pkt instanceof ServerboundContainerClickPacket || pkt instanceof ServerboundContainerClosePacket;
     }
 
     public static boolean isInventoryPacket(PacketType<?> pkt) {
-        return pkt == PlayPackets.CONTAINER_CLICK || pkt == PlayPackets.CONTAINER_CLOSE_C2S;
+        return pkt == GamePacketTypes.SERVERBOUND_CONTAINER_CLICK || pkt == GamePacketTypes.SERVERBOUND_CONTAINER_CLOSE;
     }
 
     public static boolean isAsyncOrNotTransactionS2CPacket(Packet<?> pkt) {
-        if (pkt instanceof KeepAliveS2CPacket
-                || pkt instanceof ChatMessageS2CPacket
-                || pkt instanceof GameMessageS2CPacket
-                || pkt instanceof CloseScreenS2CPacket
-                || pkt instanceof ChunkDataS2CPacket) return true;
+        if (pkt instanceof ClientboundKeepAlivePacket
+                || pkt instanceof ClientboundPlayerChatPacket
+                || pkt instanceof ClientboundSystemChatPacket
+                || pkt instanceof ClientboundContainerClosePacket
+                || pkt instanceof ClientboundLevelChunkWithLightPacket) return true;
         return false;
     }
 
@@ -354,12 +362,12 @@ public class PacketManager {
 
     @Getter
     @Cancelable
-    @ExtraArgs({ClientConnection.class, boolean.class})
+    @ExtraArgs({Connection.class, boolean.class})
     public static EventChannel<PacketStorage.Recv> packetQueueInEvent = new EventChannel<>();
 
     @Getter
     @Cancelable
-    @ExtraArgs({ClientConnection.class})
+    @ExtraArgs({Connection.class})
     public static EventChannel<PacketStorage.Send> packetQueueOutEvent = new EventChannel<>();
 
     @Getter
@@ -370,7 +378,7 @@ public class PacketManager {
         clearAndShutdown();
     }
 
-    public static void onWorldSwitch(Event<World> event) {
+    public static void onWorldSwitch(Event<Level> event) {
         clearAndShutdown();
     }
 
@@ -379,7 +387,7 @@ public class PacketManager {
     }
 
     private static void flushInEveryMs() {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (packetQueueIn.isEmpty()) return;
         flushInBoundInternal(false);
     }

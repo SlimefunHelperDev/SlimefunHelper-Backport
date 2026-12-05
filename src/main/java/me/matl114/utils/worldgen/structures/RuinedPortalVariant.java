@@ -1,13 +1,13 @@
 package me.matl114.utils.worldgen.structures;
 
 import java.util.Set;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
 
 /** Cubiomes 1.21.x ruined portal template and placement flags. */
 public record RuinedPortalVariant(
-        Identifier template,
+        ResourceLocation template,
         String biomeCategory,
         int rotation,
         boolean mirrored,
@@ -45,7 +45,7 @@ public record RuinedPortalVariant(
     private static final Set<String> NETHER_BIOMES =
             Set.of("basalt_deltas", "crimson_forest", "nether_wastes", "soul_sand_valley", "warped_forest");
 
-    public static RuinedPortalVariant generate(long seed, StructurePosition structure, Identifier biomeId) {
+    public static RuinedPortalVariant generate(long seed, StructurePosition structure, ResourceLocation biomeId) {
         JavaLegacyRandom random = StructureStartRandom.forCandidate(seed, structure);
         String family = biomeVariant(biomeId.getPath());
         boolean underground = false;
@@ -63,13 +63,14 @@ public record RuinedPortalVariant(
     }
 
     /** Generates the actual 1.21.11 vanilla variant, including its Nether air-pocket draw. */
-    public static RuinedPortalVariant generateVanilla(long seed, StructurePosition structure, Identifier biomeId) {
+    public static RuinedPortalVariant generateVanilla(
+            long seed, StructurePosition structure, ResourceLocation biomeId) {
         return generateVanillaForStructure(seed, structure, structureIdForBiome(biomeId));
     }
 
     /** Generates one vanilla portal type before its final-height biome-tag check. */
     public static RuinedPortalVariant generateVanillaForStructure(
-            long seed, StructurePosition structure, Identifier structureId) {
+            long seed, StructurePosition structure, ResourceLocation structureId) {
         String family =
                 switch (structureId.getPath()) {
                     case "ruined_portal" -> "plains";
@@ -113,7 +114,7 @@ public record RuinedPortalVariant(
                     default -> underground ? VerticalPlacement.UNDERGROUND : VerticalPlacement.ON_LAND_SURFACE;
                 };
         return new RuinedPortalVariant(
-                Identifier.ofVanilla("ruined_portal/" + templateName),
+                ResourceLocation.withDefaultNamespace("ruined_portal/" + templateName),
                 family,
                 rotation,
                 mirrored,
@@ -128,7 +129,7 @@ public record RuinedPortalVariant(
     public BlockPos chestPosition(BlockPos structureOrigin) {
         int[] transformed = transformTemplatePoint(
                 templateData.chestX(), templateData.chestZ(), templateData.sizeX() / 2, templateData.sizeZ() / 2);
-        return structureOrigin.add(transformed[0], templateData.chestY(), transformed[1]);
+        return structureOrigin.offset(transformed[0], templateData.chestY(), transformed[1]);
     }
 
     public HorizontalBounds horizontalBounds(StructurePosition structure) {
@@ -152,7 +153,7 @@ public record RuinedPortalVariant(
     }
 
     /** Registry member whose vanilla biome tag matches this portal biome family. */
-    public Identifier structureId() {
+    public ResourceLocation structureId() {
         String suffix =
                 switch (biomeCategory) {
                     case "desert" -> "desert";
@@ -163,7 +164,7 @@ public record RuinedPortalVariant(
                     case "nether_wastes" -> "nether";
                     default -> null;
                 };
-        return Identifier.ofVanilla(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
+        return ResourceLocation.withDefaultNamespace(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
     }
 
     int originY(long seed, StructurePosition structure, CubiomesOverworldBiomeSampler terrain) {
@@ -240,7 +241,7 @@ public record RuinedPortalVariant(
         return "plains";
     }
 
-    public static Identifier structureIdForBiome(Identifier biomeId) {
+    public static ResourceLocation structureIdForBiome(ResourceLocation biomeId) {
         String suffix =
                 switch (biomeVariant(biomeId.getPath())) {
                     case "desert" -> "desert";
@@ -251,7 +252,7 @@ public record RuinedPortalVariant(
                     case "nether_wastes" -> "nether";
                     default -> null;
                 };
-        return Identifier.ofVanilla(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
+        return ResourceLocation.withDefaultNamespace(suffix == null ? "ruined_portal" : "ruined_portal_" + suffix);
     }
 
     public enum VerticalPlacement {

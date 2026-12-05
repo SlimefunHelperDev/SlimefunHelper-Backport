@@ -7,7 +7,7 @@ public interface GuiRenderStateLayerAccess {
 
     public void setDepth(int depth);
 
-    public static GuiRenderStateLayerAccess of(GuiRenderState.Layer layer) {
+    public static GuiRenderStateLayerAccess of(GuiRenderState.Node layer) {
         return (GuiRenderStateLayerAccess) layer;
     }
 }

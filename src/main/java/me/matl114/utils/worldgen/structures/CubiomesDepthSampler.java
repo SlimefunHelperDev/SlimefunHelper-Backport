@@ -1,10 +1,10 @@
 package me.matl114.utils.worldgen.structures;
 
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.noise.DoublePerlinNoiseSampler;
-import net.minecraft.world.gen.noise.NoiseConfig;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
 /** Ports cubiomes' {@code sampleClimatePara(NP_DEPTH)} approximation. */
 final class CubiomesDepthSampler {
@@ -14,11 +14,11 @@ final class CubiomesDepthSampler {
     private static final int WEIRDNESS = 3;
     private static final Node SPLINE = createSpline();
 
-    private final DoublePerlinNoiseSampler continentalness;
-    private final DoublePerlinNoiseSampler erosion;
-    private final DoublePerlinNoiseSampler weirdness;
+    private final NormalNoise continentalness;
+    private final NormalNoise erosion;
+    private final NormalNoise weirdness;
 
-    CubiomesDepthSampler(NoiseConfig noiseConfig) {
+    CubiomesDepthSampler(RandomState noiseConfig) {
         continentalness = sampler(noiseConfig, "continentalness");
         erosion = sampler(noiseConfig, "erosion");
         weirdness = sampler(noiseConfig, "ridge");
@@ -29,9 +29,9 @@ final class CubiomesDepthSampler {
     }
 
     double sample(double quartX, double quartZ) {
-        float c = (float) continentalness.sample(quartX, 0.0, quartZ);
-        float e = (float) erosion.sample(quartX, 0.0, quartZ);
-        float w = (float) weirdness.sample(quartX, 0.0, quartZ);
+        float c = (float) continentalness.getValue(quartX, 0.0, quartZ);
+        float e = (float) erosion.getValue(quartX, 0.0, quartZ);
+        float w = (float) weirdness.getValue(quartX, 0.0, quartZ);
         float peaksAndValleys = -3.0F * (Math.abs(Math.abs(w) - 0.6666667F) - 0.33333334F);
         float[] parameters = {c, e, peaksAndValleys, w};
         float offset = evaluate(SPLINE, parameters) + 0.015F;
@@ -40,9 +40,9 @@ final class CubiomesDepthSampler {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static DoublePerlinNoiseSampler sampler(NoiseConfig noiseConfig, String id) {
-        RegistryKey noiseKey = RegistryKey.of(RegistryKeys.NOISE_PARAMETERS, Identifier.ofVanilla(id));
-        return noiseConfig.getOrCreateSampler(noiseKey);
+    private static NormalNoise sampler(RandomState noiseConfig, String id) {
+        ResourceKey noiseKey = ResourceKey.create(Registries.NOISE, ResourceLocation.withDefaultNamespace(id));
+        return noiseConfig.getOrCreateNoise(noiseKey);
     }
 
     private static Node createSpline() {

@@ -2,51 +2,51 @@ package me.matl114.gui.basic;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 public interface TextProvider {
-    Text getText(DrawableWidget element);
+    Component getText(DrawableWidget element);
 
     // DO NO CALL
-    default OrderedText getLabel(DrawableWidget element) {
-        Text text = getText(element);
-        return text == null ? null : text.asOrderedText();
+    default FormattedCharSequence getLabel(DrawableWidget element) {
+        Component text = getText(element);
+        return text == null ? null : text.getVisualOrderText();
     }
 
     default TextAlign getAlign(DrawableWidget element) {
         return TextAlign.MIDDLE;
     }
 
-    static TextProvider of(Text text) {
+    static TextProvider of(Component text) {
         return of(element -> text);
     }
 
-    static TextProvider of(Supplier<Text> text) {
+    static TextProvider of(Supplier<Component> text) {
         return of(element -> text.get());
     }
 
-    static TextProvider of(Function<DrawableWidget, Text> text) {
+    static TextProvider of(Function<DrawableWidget, Component> text) {
         return text::apply;
     }
 
-    static TextProvider of(Text text, TextAlign align) {
+    static TextProvider of(Component text, TextAlign align) {
         return of(element -> text, align);
     }
 
-    static TextProvider of(Supplier<Text> text, TextAlign align) {
+    static TextProvider of(Supplier<Component> text, TextAlign align) {
         return of(element -> text.get(), align);
     }
 
-    static TextProvider of(Function<DrawableWidget, Text> text, TextAlign align) {
+    static TextProvider of(Function<DrawableWidget, Component> text, TextAlign align) {
         return withAlign(of(text), align);
     }
 
-    static TextProvider of(Function<DrawableWidget, Text> text, Function<DrawableWidget, TextAlign> align) {
+    static TextProvider of(Function<DrawableWidget, Component> text, Function<DrawableWidget, TextAlign> align) {
         TextProvider provider = of(text);
         return new TextProvider() {
             @Override
-            public Text getText(DrawableWidget element) {
+            public Component getText(DrawableWidget element) {
                 return provider.getText(element);
             }
 
@@ -63,7 +63,7 @@ public interface TextProvider {
         }
         return new TextProvider() {
             @Override
-            public Text getText(DrawableWidget element) {
+            public Component getText(DrawableWidget element) {
                 return provider.getText(element);
             }
 

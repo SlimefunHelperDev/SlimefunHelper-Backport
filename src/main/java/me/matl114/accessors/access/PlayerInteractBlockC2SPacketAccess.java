@@ -1,16 +1,16 @@
 package me.matl114.accessors.access;
 
 import java.util.Optional;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 
 public interface PlayerInteractBlockC2SPacketAccess {
-    void setHand(Hand hand);
+    void setHand(InteractionHand hand);
 
     void setBlockHitResult(BlockHitResult blockHitResult);
 
@@ -24,17 +24,17 @@ public interface PlayerInteractBlockC2SPacketAccess {
 
     void setUseContext(UseContext stack);
 
-    public static record UseContext(ItemStack stack, ActionResult actionResult, Optional<BlockPos> placePos) {
+    public static record UseContext(ItemStack stack, InteractionResult actionResult, Optional<BlockPos> placePos) {
         public boolean isEmpty() {
             return stack.isEmpty() || !(stack.getItem() instanceof BlockItem);
         }
 
         public boolean isAccepted() {
-            return actionResult.isAccepted();
+            return actionResult.consumesAction();
         }
     }
 
-    static PlayerInteractBlockC2SPacketAccess of(PlayerInteractBlockC2SPacket packet) {
+    static PlayerInteractBlockC2SPacketAccess of(ServerboundUseItemOnPacket packet) {
         return (PlayerInteractBlockC2SPacketAccess) packet;
     }
 }

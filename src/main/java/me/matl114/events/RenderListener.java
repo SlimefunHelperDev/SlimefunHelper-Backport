@@ -1,5 +1,6 @@
 package me.matl114.events;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,23 +17,22 @@ import me.matl114.events.impl.RenderSlot;
 import me.matl114.events.impl.TooltipsRender;
 import me.matl114.events.model.GuiModel;
 import me.matl114.utils.Debug;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.ReportedException;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.crash.CrashException;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.joml.Matrix4f;
 
 public class RenderListener {
     public static void init() {}
 
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
 
     @Getter
     @Modifiable
@@ -45,27 +45,27 @@ public class RenderListener {
     @ExtraArgs(
             value = {ItemStack.class},
             names = {"originalItemStack"})
-    private static final EventChannel<Identifier> customModelOverride = new EventChannel<>();
+    private static final EventChannel<ResourceLocation> customModelOverride = new EventChannel<>();
 
-    public static Identifier wrapAsModModel(Identifier id) {
+    public static ResourceLocation wrapAsModModel(ResourceLocation id) {
         return id;
     }
 
-    public static Optional<ItemModel> getModModel(Identifier id) {
+    public static Optional<ItemModel> getModModel(ResourceLocation id) {
         return Optional.ofNullable(getModelOf(wrapAsModModel(id)));
     }
 
-    public static Optional<ItemModel> getOptionalModelOf(Identifier id) {
+    public static Optional<ItemModel> getOptionalModelOf(ResourceLocation id) {
         return Optional.ofNullable(getModelOf(id));
     }
 
-    public static ItemModel getModelOf(Identifier modeled) {
+    public static ItemModel getModelOf(ResourceLocation modeled) {
         return getCustomModelOf(modeled);
     }
 
-    public static ItemModel getCustomModelOf(Identifier identifier) {
-        ItemModel model = mc.getBakedModelManager().getItemModel(identifier);
-        return model == mc.getBakedModelManager().missingModels.item() ? null : model;
+    public static ItemModel getCustomModelOf(ResourceLocation identifier) {
+        ItemModel model = mc.getModelManager().getItemModel(identifier);
+        return model == mc.getModelManager().missingModels.item() ? null : model;
     }
 
     public static final String RESOURCE_SPECIAL_VARIANT = "fabric_resource";
@@ -90,7 +90,7 @@ public class RenderListener {
 
     @Getter
     @Cancelable
-    private static final EventChannel<MatrixStack> applyWorldBobView = new EventChannel<>();
+    private static final EventChannel<PoseStack> applyWorldBobView = new EventChannel<>();
 
     // 在屏幕之上渲染的
     @Getter
@@ -101,7 +101,7 @@ public class RenderListener {
     @Broadcast
     private static final EventChannel<Render2D> render2DEvent = new EventChannel<>();
 
-    public static void renderWorldTasks(MatrixStack stack, float tickDelta) {
+    public static void renderWorldTasks(PoseStack stack, float tickDelta) {
         // GL11.glEnable(GL11.GL_LINE_SMOOTH);
 
         try {
@@ -109,7 +109,7 @@ public class RenderListener {
             Event<Render3D> renderEvent = new Event<>(new Render3D(stack, tickDelta), false, false);
 
             render3DEvent.handleValue(renderEvent);
-        } catch (ConcurrentModificationException | NullPointerException | CrashException e) {
+        } catch (ConcurrentModificationException | NullPointerException | ReportedException e) {
             Debug.info("Error while handling Render Event:", e.getMessage());
         } finally {
             // GL11.glDisable(GL11.GL_LINE_SMOOTH);
@@ -136,30 +136,30 @@ public class RenderListener {
     @Getter
     @Broadcast
     @ExtraArgs(value = {ResourceManager.class})
-    private static final EventChannel<Set<Identifier>> asyncItemModelSupply = new EventChannel<>();
+    private static final EventChannel<Set<ResourceLocation>> asyncItemModelSupply = new EventChannel<>();
 
     public static void onResourceReload(ResourceManager manager) {
         Event<ResourceManager> resourceReloadEvent = new Event<>(manager, false, false);
         resourceReload.handleValue(resourceReloadEvent);
     }
 
-    public static Collection<Identifier> getReloadingResources(ResourceManager manager) {
-        Event<Set<Identifier>> resourceReloadEvent = new Event<>(new LinkedHashSet<>(), false, false, manager);
+    public static Collection<ResourceLocation> getReloadingResources(ResourceManager manager) {
+        Event<Set<ResourceLocation>> resourceReloadEvent = new Event<>(new LinkedHashSet<>(), false, false, manager);
         asyncItemModelSupply.handleValue(resourceReloadEvent);
         return resourceReloadEvent.context();
     }
 
     @Getter
     @Broadcast
-    @ExtraArgs(value = {ResourceManager.class, Identifier.class})
-    private static final EventChannel<Set<Identifier>> atlasSourceSupply = new EventChannel<>();
+    @ExtraArgs(value = {ResourceManager.class, ResourceLocation.class})
+    private static final EventChannel<Set<ResourceLocation>> atlasSourceSupply = new EventChannel<>();
 
     @Getter
     @Broadcast
     @ExtraArgs(
             value = {ItemStack.class, boolean.class, boolean.class},
             names = {"itemStack", "advance", "creative"})
-    private static final EventChannel<List<Text>> tooltipShow = new EventChannel<>();
+    private static final EventChannel<List<Component>> tooltipShow = new EventChannel<>();
 
     @Getter
     @Cancelable

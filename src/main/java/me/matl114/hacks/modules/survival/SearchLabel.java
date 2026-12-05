@@ -25,26 +25,25 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
 import me.matl114.versioned.api.VDataFlag;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BiomeTags;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class SearchLabel extends BaseModule {
     public final ModulePath travellingControl = makePath(Configs.SURVIVAL_CONFIG, "travelling-control");
@@ -66,7 +65,7 @@ public class SearchLabel extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> importantBlocks = builder(
                     searchControl.add("important-blocks"), EntrySet.<Block>parameter())
-            .defaultValue(new EntrySet<>(Registries.BLOCK, List.of(Blocks.CHEST, Blocks.SHULKER_BOX)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.BLOCK, List.of(Blocks.CHEST, Blocks.SHULKER_BOX)))
             .build();
 
     public final IntRef importantBlocksCount = intBuilder(searchControl.add("block-counts"))
@@ -76,8 +75,8 @@ public class SearchLabel extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> instantBlocks = builder(
                     searchControl.add("instant-blocks"), EntrySet.<Block>parameter())
-            .defaultValue(
-                    new EntrySet<>(Registries.BLOCK, List.of(Blocks.SHULKER_BOX, Blocks.CRAFTER, Blocks.ENDER_CHEST)))
+            .defaultValue(new EntrySet<>(
+                    BuiltInRegistries.BLOCK, List.of(Blocks.SHULKER_BOX, Blocks.CRAFTER, Blocks.ENDER_CHEST)))
             .build();
 
     public final FlagRef labelImportantItems =
@@ -85,7 +84,8 @@ public class SearchLabel extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> importantItems = builder(
                     searchControl.add("important-items"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.ELYTRA, Items.FILLED_MAP, Items.SHULKER_BOX)))
+            .defaultValue(
+                    new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.ELYTRA, Items.FILLED_MAP, Items.SHULKER_BOX)))
             .build();
 
     public final IntRef importantItemsCount = intBuilder(searchControl.add("item-counts"))
@@ -99,7 +99,7 @@ public class SearchLabel extends BaseModule {
     public final NBTRef<EntrySet<EntityType<?>>> importantEntities = builder(
                     searchControl.add("important-entities"), EntrySet.<EntityType<?>>parameter())
             .defaultValue(new EntrySet<>(
-                    Registries.ENTITY_TYPE,
+                    BuiltInRegistries.ENTITY_TYPE,
                     List.of(EntityType.PLAYER, EntityType.CHEST_MINECART, EntityType.HOPPER_MINECART)))
             .build();
 
@@ -110,8 +110,8 @@ public class SearchLabel extends BaseModule {
 
     public final NBTRef<EntrySet<EntityType<?>>> instantEntities = builder(
                     searchControl.add("instant-entities"), EntrySet.<EntityType<?>>parameter())
-            .defaultValue(
-                    new EntrySet<>(Registries.ENTITY_TYPE, List.of(EntityType.MINECART, EntityType.HOPPER_MINECART)))
+            .defaultValue(new EntrySet<>(
+                    BuiltInRegistries.ENTITY_TYPE, List.of(EntityType.MINECART, EntityType.HOPPER_MINECART)))
             .build();
 
     public final FlagRef labelInWorldMap = builder(searchControl.add("label-in-world-map"), Boolean.class)
@@ -128,8 +128,10 @@ public class SearchLabel extends BaseModule {
     public final NBTRef<Holder<SoundEvent>> searchLabelSound = builder(
                     searchControl.add("sound"), Holder.<SoundEvent>parameter())
             .defaultValue(Holder.of(
-                    Registries.SOUND_EVENT,
-                    SoundNotify.SEARCH_LABEL_SOUND.map(RegistryEntry::value).orElse(null)))
+                    BuiltInRegistries.SOUND_EVENT,
+                    SoundNotify.SEARCH_LABEL_SOUND
+                            .map(net.minecraft.core.Holder::value)
+                            .orElse(null)))
             .build();
 
     public final FlagRef log =
@@ -164,9 +166,9 @@ public class SearchLabel extends BaseModule {
         if (serverStorage == null) {
             return;
         }
-        var currentWorldMap = serverStorage.chunkStorageMap.get(mc.world.getRegistryKey());
+        var currentWorldMap = serverStorage.chunkStorageMap.get(mc.level.dimension());
         if (currentWorldMap == null) {
-            loadedWorld = mc.world.getRegistryKey();
+            loadedWorld = mc.level.dimension();
             return;
         }
         for (var re : currentWorldMap.entrySet()) {
@@ -180,7 +182,7 @@ public class SearchLabel extends BaseModule {
                 addTo(pos, createWaypoint(pos, record));
             }
         }
-        loadedWorld = mc.world.getRegistryKey();
+        loadedWorld = mc.level.dimension();
     }
 
     private String createLabel(ChunkRecord record) {
@@ -200,18 +202,18 @@ public class SearchLabel extends BaseModule {
     private IXWaypoint createWaypoint(ChunkPos pos, ChunkRecord record) {
         int color;
         if (record.typeEntities.isPresent()) {
-            color = Formatting.RED.ordinal();
+            color = ChatFormatting.RED.ordinal();
         } else if (record.typeItem.isPresent()) {
-            color = Formatting.YELLOW.ordinal();
+            color = ChatFormatting.YELLOW.ordinal();
         } else {
-            color = Formatting.GREEN.ordinal();
+            color = ChatFormatting.GREEN.ordinal();
         }
-        double scale = mc.world.getDimension().coordinateScale();
+        double scale = mc.level.dimensionType().coordinateScale();
 
         return XaeroHelper.INSTANCE.createWaypoint(
-                (int) (pos.getCenterX() * scale),
+                (int) (pos.getMiddleBlockX() * scale),
                 64,
-                (int) (pos.getCenterZ() * scale),
+                (int) (pos.getMiddleBlockZ() * scale),
                 createLabel(record),
                 "L",
                 color,
@@ -228,7 +230,7 @@ public class SearchLabel extends BaseModule {
     }
 
     private void remove(ChunkPos pos) {
-        XaeroHelper.INSTANCE.removeWaypoint(this, new BlockPos(pos.getCenterX(), 64, pos.getCenterZ()));
+        XaeroHelper.INSTANCE.removeWaypoint(this, new BlockPos(pos.getMiddleBlockX(), 64, pos.getMiddleBlockZ()));
     }
 
     private void update(ChunkPos pos, ChunkRecord record) {
@@ -250,7 +252,8 @@ public class SearchLabel extends BaseModule {
             }
             if (notifySound.get()) {
                 SoundNotify.INSTANCE.playSound(
-                        Optional.ofNullable(this.searchLabelSound.get().entry()).map(Registries.SOUND_EVENT::getEntry));
+                        Optional.ofNullable(this.searchLabelSound.get().entry())
+                                .map(BuiltInRegistries.SOUND_EVENT::wrapAsHolder));
             }
             if (log.get()) {
                 logI18N("message.module.search-label.label-update", createLabel(record));
@@ -294,7 +297,7 @@ public class SearchLabel extends BaseModule {
     }
 
     ChunkPos lastChunkPos = null;
-    RegistryKey<World> loadedWorld = null;
+    ResourceKey<Level> loadedWorld = null;
 
     @Override
     public void onEnableModule() {
@@ -321,14 +324,14 @@ public class SearchLabel extends BaseModule {
 
     public void onPostTick() {
         if (checkNull()) return;
-        if (enable.get() && labelInWorldMap.get() && !Objects.equals(loadedWorld, mc.world.getRegistryKey())) {
+        if (enable.get() && labelInWorldMap.get() && !Objects.equals(loadedWorld, mc.level.dimension())) {
             loadCurrentData();
         }
         if (enable.get()) {
-            if (!Objects.equals(lastChunkPos, mc.player.getChunkPos())) {
-                if (mc.player.isOnGround()) {
-                    lastChunkPos = mc.player.getChunkPos();
-                    markReached(mc.player.getChunkPos());
+            if (!Objects.equals(lastChunkPos, mc.player.chunkPosition())) {
+                if (mc.player.onGround()) {
+                    lastChunkPos = mc.player.chunkPosition();
+                    markReached(mc.player.chunkPosition());
                 }
             }
         }
@@ -337,8 +340,8 @@ public class SearchLabel extends BaseModule {
     public void onEntitySpawn(Event<Entity> entityEvent) {
         if (enable.get()
                 && labelImportantEntities.get()
-                && entityEvent.context.squaredDistanceTo(mc.player.getPos()) > 256) {
-            ChunkPos pos = entityEvent.context.getChunkPos();
+                && entityEvent.context.distanceToSqr(mc.player.position()) > 256) {
+            ChunkPos pos = entityEvent.context.chunkPosition();
             ChunkStorage storage = ServerStorage.getChunkStorage(pos);
             ChunkRecord record =
                     storage == null ? ChunkRecord.EMPTY : storage.get(KEY_CHUNK_LABEL_RECORD, ChunkRecord.CODEC);
@@ -383,7 +386,7 @@ public class SearchLabel extends BaseModule {
             var entry = entryUpdateEvent.context().metadata();
             if (entry.id() == VDataFlag.ID_ITEM_FRAME_ITEMSTACK
                     && entry.value() instanceof ItemStack stack
-                    && entryUpdateEvent.context.entity() instanceof ItemFrameEntity item) {
+                    && entryUpdateEvent.context.entity() instanceof ItemFrame item) {
                 onItemEntity(item, stack);
             }
         }
@@ -392,8 +395,8 @@ public class SearchLabel extends BaseModule {
     public void onItemEntity(Entity entity, ItemStack itemStack) {
         if (!itemStack.isEmpty()
                 && importantItems.get().test(itemStack.getItem())
-                && entity.getPos().squaredDistanceTo(mc.player.getPos()) > 256) {
-            ChunkPos pos = entity.getChunkPos();
+                && entity.position().distanceToSqr(mc.player.position()) > 256) {
+            ChunkPos pos = entity.chunkPosition();
             ChunkStorage storage = ServerStorage.getChunkStorage(pos);
             ChunkRecord oldRecord =
                     storage == null ? ChunkRecord.EMPTY : storage.get(KEY_CHUNK_LABEL_RECORD, ChunkRecord.CODEC);
@@ -401,20 +404,19 @@ public class SearchLabel extends BaseModule {
             if (!oldRecord.reached() && oldRecord.typeItem().isEmpty()) {
                 if (1 >= importantItemsCount.get()
                         || 1
-                                        + (int) collectCurrentChunk(entity.getChunkPos()).stream()
+                                        + (int) collectCurrentChunk(entity.chunkPosition()).stream()
                                                 .filter(s -> {
                                                     if (s instanceof ItemEntity item
-                                                            && !item.getStack().isEmpty()) {
+                                                            && !item.getItem().isEmpty()) {
                                                         return importantItems
                                                                 .get()
-                                                                .test(item.getStack()
+                                                                .test(item.getItem()
                                                                         .getItem());
-                                                    } else if (s instanceof ItemFrameEntity frame
-                                                            && !frame.getHeldItemStack()
-                                                                    .isEmpty()) {
+                                                    } else if (s instanceof ItemFrame frame
+                                                            && !frame.getItem().isEmpty()) {
                                                         return importantItems
                                                                 .get()
-                                                                .test(frame.getHeldItemStack()
+                                                                .test(frame.getItem()
                                                                         .getItem());
                                                     } else {
                                                         return false;
@@ -451,7 +453,7 @@ public class SearchLabel extends BaseModule {
                                     {
                                         if (allStates == null) {
                                             allStates = WorldUtils.scannChunk(
-                                                    mc.world.getChunk(chunkPos.x, chunkPos.z), (bp, bs) -> !bs.isAir());
+                                                    mc.level.getChunk(chunkPos.x, chunkPos.z), (bp, bs) -> !bs.isAir());
                                         }
                                         Map<BlockPos, BlockState> filtered = new HashMap<>();
                                         for (var re : allStates.entrySet()) {
@@ -504,20 +506,20 @@ public class SearchLabel extends BaseModule {
 
     private Set<Entity> collectCurrentChunk(ChunkPos chunkPos) {
         Set<Entity> currentChunkEntities = new HashSet<>();
-        for (var re : mc.world.getEntities()) {
+        for (var re : mc.level.entitiesForRendering()) {
             if (MathUtils.intersectsXZ(
                     re.getBoundingBox(),
-                    chunkPos.getStartX(),
-                    chunkPos.getStartZ(),
-                    chunkPos.getStartX() + 16,
-                    chunkPos.getStartZ() + 16)) {
+                    chunkPos.getMinBlockX(),
+                    chunkPos.getMinBlockZ(),
+                    chunkPos.getMinBlockX() + 16,
+                    chunkPos.getMinBlockZ() + 16)) {
                 currentChunkEntities.add(re);
             }
         }
         return currentChunkEntities;
     }
 
-    private static final BlockState DEFAULT_STATE = Blocks.AIR.getDefaultState();
+    private static final BlockState DEFAULT_STATE = Blocks.AIR.defaultBlockState();
 
     private static final Set<Block> OVERWORLD_STRUCTURE_BLOCKS = Set.of(
             Blocks.MOSSY_COBBLESTONE,
@@ -629,18 +631,18 @@ public class SearchLabel extends BaseModule {
                 continue;
             }
 
-            Block above = allBlocks.getOrDefault(pos.up(), DEFAULT_STATE).getBlock();
+            Block above = allBlocks.getOrDefault(pos.above(), DEFAULT_STATE).getBlock();
 
-            Block below = allBlocks.getOrDefault(pos.down(), DEFAULT_STATE).getBlock();
+            Block below = allBlocks.getOrDefault(pos.below(), DEFAULT_STATE).getBlock();
 
-            if (mc.world.getDimension().hasCeiling()) {
+            if (mc.level.dimensionType().hasCeiling()) {
                 if (isNetherStructureContainer(pos, above, below)) {
                     filteredValues.put(pos, entry.getValue());
                 }
                 continue;
             }
 
-            if (!mc.world.getDimension().hasSkyLight()) {
+            if (!mc.level.dimensionType().hasSkyLight()) {
                 if (isEndStructureContainer(pos, above, below)) {
                     filteredValues.put(pos, entry.getValue());
                 }
@@ -656,86 +658,86 @@ public class SearchLabel extends BaseModule {
     }
 
     private boolean isOverworldStructureContainer(BlockPos pos, Block above, Block below) {
-        RegistryEntry<Biome> biome = mc.world.getBiome(pos);
+        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
 
-        if (biome.isIn(BiomeTags.DESERT_PYRAMID_HAS_STRUCTURE) && contains(DESERT_PYRAMID_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_DESERT_PYRAMID) && contains(DESERT_PYRAMID_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.JUNGLE_TEMPLE_HAS_STRUCTURE) && contains(JUNGLE_TEMPLE_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_JUNGLE_TEMPLE) && contains(JUNGLE_TEMPLE_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.OCEAN_MONUMENT_HAS_STRUCTURE) && contains(OCEAN_STRUCTURE_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_OCEAN_MONUMENT) && contains(OCEAN_STRUCTURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if ((biome.isIn(BiomeTags.OCEAN_RUIN_COLD_HAS_STRUCTURE) || biome.isIn(BiomeTags.OCEAN_RUIN_WARM_HAS_STRUCTURE))
+        if ((biome.is(BiomeTags.HAS_OCEAN_RUIN_COLD) || biome.is(BiomeTags.HAS_OCEAN_RUIN_WARM))
                 && contains(OCEAN_STRUCTURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.STRONGHOLD_HAS_STRUCTURE) && contains(UNDERGROUND_STRUCTURE_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_STRONGHOLD) && contains(UNDERGROUND_STRUCTURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if ((biome.isIn(BiomeTags.MINESHAFT_HAS_STRUCTURE) || biome.isIn(BiomeTags.MINESHAFT_MESA_HAS_STRUCTURE))
+        if ((biome.is(BiomeTags.HAS_MINESHAFT) || biome.is(BiomeTags.HAS_MINESHAFT_MESA))
                 && contains(UNDERGROUND_STRUCTURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.ANCIENT_CITY_HAS_STRUCTURE) && contains(ANCIENT_CITY_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_ANCIENT_CITY) && contains(ANCIENT_CITY_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.TRIAL_CHAMBERS_HAS_STRUCTURE) && contains(TRIAL_CHAMBER_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_TRIAL_CHAMBERS) && contains(TRIAL_CHAMBER_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.PILLAGER_OUTPOST_HAS_STRUCTURE) && contains(PILLAGER_OUTPOST_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_PILLAGER_OUTPOST) && contains(PILLAGER_OUTPOST_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.WOODLAND_MANSION_HAS_STRUCTURE) && contains(WOODLAND_MANSION_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_WOODLAND_MANSION) && contains(WOODLAND_MANSION_BLOCKS, above, below)) {
             return true;
         }
 
-        if ((biome.isIn(BiomeTags.SHIPWRECK_HAS_STRUCTURE) || biome.isIn(BiomeTags.SHIPWRECK_BEACHED_HAS_STRUCTURE))
+        if ((biome.is(BiomeTags.HAS_SHIPWRECK) || biome.is(BiomeTags.HAS_SHIPWRECK_BEACHED))
                 && contains(SHIPWRECK_BLOCKS, above, below)) {
             return true;
         }
 
-        if ((biome.isIn(BiomeTags.VILLAGE_DESERT_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.VILLAGE_PLAINS_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.VILLAGE_SAVANNA_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.VILLAGE_SNOWY_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.VILLAGE_TAIGA_HAS_STRUCTURE))
+        if ((biome.is(BiomeTags.HAS_VILLAGE_DESERT)
+                        || biome.is(BiomeTags.HAS_VILLAGE_PLAINS)
+                        || biome.is(BiomeTags.HAS_VILLAGE_SAVANNA)
+                        || biome.is(BiomeTags.HAS_VILLAGE_SNOWY)
+                        || biome.is(BiomeTags.HAS_VILLAGE_TAIGA))
                 && contains(VILLAGE_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.SWAMP_HUT_HAS_STRUCTURE) && contains(SWAMP_HUT_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_SWAMP_HUT) && contains(SWAMP_HUT_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.IGLOO_HAS_STRUCTURE) && contains(IGLOO_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_IGLOO) && contains(IGLOO_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.BURIED_TREASURE_HAS_STRUCTURE) && contains(BURIED_TREASURE_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_BURIED_TREASURE) && contains(BURIED_TREASURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.TRAIL_RUINS_HAS_STRUCTURE) && contains(OVERWORLD_STRUCTURE_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_TRAIL_RUINS) && contains(OVERWORLD_STRUCTURE_BLOCKS, above, below)) {
             return true;
         }
 
-        if ((biome.isIn(BiomeTags.RUINED_PORTAL_DESERT_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.RUINED_PORTAL_JUNGLE_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.RUINED_PORTAL_OCEAN_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.RUINED_PORTAL_SWAMP_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.RUINED_PORTAL_MOUNTAIN_HAS_STRUCTURE)
-                        || biome.isIn(BiomeTags.RUINED_PORTAL_STANDARD_HAS_STRUCTURE))
+        if ((biome.is(BiomeTags.HAS_RUINED_PORTAL_DESERT)
+                        || biome.is(BiomeTags.HAS_RUINED_PORTAL_JUNGLE)
+                        || biome.is(BiomeTags.HAS_RUINED_PORTAL_OCEAN)
+                        || biome.is(BiomeTags.HAS_RUINED_PORTAL_SWAMP)
+                        || biome.is(BiomeTags.HAS_RUINED_PORTAL_MOUNTAIN)
+                        || biome.is(BiomeTags.HAS_RUINED_PORTAL_STANDARD))
                 && contains(Set.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN), above, below)) {
             return true;
         }
@@ -744,24 +746,23 @@ public class SearchLabel extends BaseModule {
     }
 
     private boolean isNetherStructureContainer(BlockPos pos, Block above, Block below) {
-        RegistryEntry<Biome> biome = mc.world.getBiome(pos);
+        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
 
-        if (biome.isIn(BiomeTags.NETHER_FORTRESS_HAS_STRUCTURE) && contains(NETHER_FORTRESS_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_NETHER_FORTRESS) && contains(NETHER_FORTRESS_BLOCKS, above, below)) {
             return true;
         }
 
-        if (biome.isIn(BiomeTags.BASTION_REMNANT_HAS_STRUCTURE) && contains(BASTION_BLOCKS, above, below)) {
+        if (biome.is(BiomeTags.HAS_BASTION_REMNANT) && contains(BASTION_BLOCKS, above, below)) {
             return true;
         }
 
-        return biome.isIn(BiomeTags.RUINED_PORTAL_NETHER_HAS_STRUCTURE)
-                && contains(NETHER_RUINED_PORTAL_BLOCKS, above, below);
+        return biome.is(BiomeTags.HAS_RUINED_PORTAL_NETHER) && contains(NETHER_RUINED_PORTAL_BLOCKS, above, below);
     }
 
     private boolean isEndStructureContainer(BlockPos pos, Block above, Block below) {
-        RegistryEntry<Biome> biome = mc.world.getBiome(pos);
+        net.minecraft.core.Holder<Biome> biome = mc.level.getBiome(pos);
 
-        return biome.isIn(BiomeTags.END_CITY_HAS_STRUCTURE) && contains(END_CITY_BLOCKS, above, below);
+        return biome.is(BiomeTags.HAS_END_CITY) && contains(END_CITY_BLOCKS, above, below);
     }
 
     private boolean contains(Set<Block> blocks, Block above, Block below) {
@@ -781,13 +782,16 @@ public class SearchLabel extends BaseModule {
                 new ChunkRecord(Optional.empty(), Optional.empty(), Optional.empty(), false);
         public static final Codec<ChunkRecord> CODEC = RecordCodecBuilder.create(oinstance -> oinstance
                 .group(
-                        Registries.BLOCK
-                                .getCodec()
+                        BuiltInRegistries.BLOCK
+                                .byNameCodec()
                                 .optionalFieldOf("type-block")
                                 .forGetter(ChunkRecord::typeBlock),
-                        Registries.ITEM.getCodec().optionalFieldOf("item-type").forGetter(ChunkRecord::typeItem),
-                        Registries.ENTITY_TYPE
-                                .getCodec()
+                        BuiltInRegistries.ITEM
+                                .byNameCodec()
+                                .optionalFieldOf("item-type")
+                                .forGetter(ChunkRecord::typeItem),
+                        BuiltInRegistries.ENTITY_TYPE
+                                .byNameCodec()
                                 .optionalFieldOf("entity-type")
                                 .forGetter(ChunkRecord::typeEntities),
                         Codec.BOOL.optionalFieldOf("reached", false).forGetter(ChunkRecord::reached))

@@ -9,7 +9,7 @@ import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 public class SlidingInputElement<T> extends TextFieldElement {
     private final Value<T> value;
@@ -45,7 +45,7 @@ public class SlidingInputElement<T> extends TextFieldElement {
         try {
             T current = this.value.get();
             Double currentPercentage = this.sliderFactory.get(current);
-            return MathHelper.clamp(currentPercentage == null ? 0.0 : currentPercentage, 0.0, 1.0);
+            return Mth.clamp(currentPercentage == null ? 0.0 : currentPercentage, 0.0, 1.0);
         } catch (Throwable ignored) {
             return 0.0;
         }
@@ -58,7 +58,7 @@ public class SlidingInputElement<T> extends TextFieldElement {
         syncWidgetState(element);
         double localX = translateMouseX(element, mouseX);
         double trackWidth = Math.max(1.0, element.getTextureWidth() - 2.0);
-        double selected = MathHelper.clamp((localX - 1.0) / trackWidth, 0.0, 1.0);
+        double selected = Mth.clamp((localX - 1.0) / trackWidth, 0.0, 1.0);
         try {
             T next = this.sliderFactory.create(selected);
             this.value.accept(next);
@@ -71,7 +71,7 @@ public class SlidingInputElement<T> extends TextFieldElement {
     @Override
     protected void renderInputBackgroundOverlay(DrawableWidget element, VDrawContext context, int mouseX, int mouseY) {
         int trackWidth = Math.max(0, element.getTextureWidth() - 2);
-        int progress = MathHelper.clamp(MathHelper.floor(trackWidth * getPercentage()) + 2, 0, trackWidth);
+        int progress = Mth.clamp(Mth.floor(trackWidth * getPercentage()) + 2, 0, trackWidth);
         if (progress > 0) {
             context.fill(
                     1, 1, 1 + progress, Math.max(1, element.getTextureHeight() - 1), this.sliderColor.getColorInt());

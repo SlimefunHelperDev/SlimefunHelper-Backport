@@ -27,23 +27,23 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AnchorAura extends BaseModule {
     private static final float ANCHOR_POWER = 5.0F;
@@ -137,7 +137,7 @@ public class AnchorAura extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> blockingBlock = builder(
                     blocking.add("blocking-block"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.OBSIDIAN)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.OBSIDIAN)))
             .build();
 
     public final DoubleRef blockReduce = doubleBuilder(blocking.add("block-reduce"))
@@ -181,7 +181,7 @@ public class AnchorAura extends BaseModule {
     }
 
     public Map<BlockPos, AnchorCache> trackedAnchorPositions = new LinkedHashMap<>();
-    public List<PlayerEntity> targetEntity = List.of();
+    public List<Player> targetEntity = List.of();
     private AnchorPlan pendingPlace;
     private double maxExistingDamageValue = Double.NEGATIVE_INFINITY;
 
@@ -193,8 +193,8 @@ public class AnchorAura extends BaseModule {
 
     public void refreshTarget() {
         targetEntity = TargetSelector.INSTANCE.getAttackableEntities(range.get()).stream()
-                .filter(PlayerEntity.class::isInstance)
-                .map(PlayerEntity.class::cast)
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
                 .filter(EntityUtils::isEntityValid)
                 .filter(player -> player != mc.player)
                 .toList();
@@ -224,35 +224,32 @@ public class AnchorAura extends BaseModule {
         return true;
     }
 
-    public Map<PlayerEntity, Double> calculateAnchorDamage(BlockPos pos) {
+    public Map<Player, Double> calculateAnchorDamage(BlockPos pos) {
         return calculateAnchorDamage(pos, null, true);
     }
 
-    private Map<PlayerEntity, Double> calculateAnchorDamage(
-            BlockPos pos, Map<PlayerEntity, Box> predictedBoxes, boolean usePredict) {
+    private Map<Player, Double> calculateAnchorDamage(
+            BlockPos pos, Map<Player, AABB> predictedBoxes, boolean usePredict) {
         return calculateAnchorDamage(pos, predictedBoxes, usePredict, Map.of());
     }
 
-    private Map<PlayerEntity, Double> calculateAnchorDamage(
-            BlockPos pos,
-            Map<PlayerEntity, Box> predictedBoxes,
-            boolean usePredict,
-            Map<BlockPos, BlockState> overrides) {
-        Map<PlayerEntity, Double> damageMap = new LinkedHashMap<>();
-        if (mc.world == null || mc.player == null) {
+    private Map<Player, Double> calculateAnchorDamage(
+            BlockPos pos, Map<Player, AABB> predictedBoxes, boolean usePredict, Map<BlockPos, BlockState> overrides) {
+        Map<Player, Double> damageMap = new LinkedHashMap<>();
+        if (mc.level == null || mc.player == null) {
             return damageMap;
         }
-        Vec3d explosionPos = pos.toCenterPos();
+        Vec3 explosionPos = pos.getCenter();
         overrides = new HashMap<>(overrides);
-        overrides.put(pos, Blocks.AIR.getDefaultState());
-        ExplosionUtils.BlockStateAccess access = ExplosionUtils.fromWorldWithOverrides(mc.world, overrides);
+        overrides.put(pos, Blocks.AIR.defaultBlockState());
+        ExplosionUtils.BlockStateAccess access = ExplosionUtils.fromWorldWithOverrides(mc.level, overrides);
         damageMap.put(mc.player, (double) ExplosionUtils.calculateExplosionRawDamage(
                 ANCHOR_POWER, explosionPos, mc.player.getBoundingBox(), access, ExplosionUtils.ALL_TERRAIN));
-        for (PlayerEntity target : targetEntity) {
+        for (Player target : targetEntity) {
             if (!EntityUtils.isEntityValid(target) || target == mc.player) {
                 continue;
             }
-            Box targetBox = getTargetDamageBox(target, predictedBoxes, usePredict);
+            AABB targetBox = getTargetDamageBox(target, predictedBoxes, usePredict);
             damageMap.put(target, (double) ExplosionUtils.calculateExplosionRawDamage(
                     ANCHOR_POWER, explosionPos, targetBox, access, ExplosionUtils.EXPLOSION_RESISTENCE));
         }
@@ -260,21 +257,21 @@ public class AnchorAura extends BaseModule {
     }
 
     public void tickAnchorPosition() {
-        Map<PlayerEntity, Box> predictedBoxes = new HashMap<>();
+        Map<Player, AABB> predictedBoxes = new HashMap<>();
 
         var iter = trackedAnchorPositions.entrySet().iterator();
         while (iter.hasNext()) {
             var entry = iter.next();
             BlockPos pos = entry.getKey();
-            BlockState blockState = mc.world.getBlockState(pos);
+            BlockState blockState = mc.level.getBlockState(pos);
             if (blockState.getBlock() instanceof RespawnAnchorBlock
-                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) {
-                Map<PlayerEntity, Double> damageMap = calculateAnchorDamage(pos, predictedBoxes, true);
+                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) {
+                Map<Player, Double> damageMap = calculateAnchorDamage(pos, predictedBoxes, true);
                 if (isSuitableExplodePos(pos, damageMap)) {
                     entry.getValue().damageCache = damageMap;
                     // do not override this
                     if (entry.getValue().powerLevel == 0) {
-                        entry.getValue().powerLevel = blockState.get(RespawnAnchorBlock.CHARGES);
+                        entry.getValue().powerLevel = blockState.getValue(RespawnAnchorBlock.CHARGE);
                     }
                 } else {
                     iter.remove();
@@ -283,24 +280,24 @@ public class AnchorAura extends BaseModule {
                 iter.remove();
             }
         }
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos playerPos = mc.player.blockPosition();
         for (var blocks : interactRangeBlocks) {
-            BlockPos testPos = playerPos.add(blocks);
-            BlockState state = mc.world.getBlockState(testPos);
+            BlockPos testPos = playerPos.offset(blocks);
+            BlockState state = mc.level.getBlockState(testPos);
 
             if (state.getBlock() instanceof RespawnAnchorBlock
                     && !trackedAnchorPositions.containsKey(testPos)
-                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), testPos)) {
-                Map<PlayerEntity, Double> damageMap = calculateAnchorDamage(testPos, predictedBoxes, true);
+                    && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), testPos)) {
+                Map<Player, Double> damageMap = calculateAnchorDamage(testPos, predictedBoxes, true);
                 if (isSuitableExplodePos(testPos, damageMap)) {
                     trackedAnchorPositions.put(
-                            testPos, new AnchorCache(state.get(RespawnAnchorBlock.CHARGES), damageMap));
+                            testPos, new AnchorCache(state.getValue(RespawnAnchorBlock.CHARGE), damageMap));
                 }
             }
         }
     }
 
-    private boolean isSuitableExplodePos(BlockPos pos, Map<PlayerEntity, Double> damageMap) {
+    private boolean isSuitableExplodePos(BlockPos pos, Map<Player, Double> damageMap) {
         if (damageMap == null || damageMap.isEmpty()) {
             return false;
         }
@@ -310,7 +307,7 @@ public class AnchorAura extends BaseModule {
         return isTargetDamageAcceptable(damageMap);
     }
 
-    private boolean isSelfDamageAcceptable(Map<PlayerEntity, Double> damageMap) {
+    private boolean isSelfDamageAcceptable(Map<Player, Double> damageMap) {
         double selfDamage = damageMap.getOrDefault(mc.player, Double.POSITIVE_INFINITY);
         float finalDamage = DamageUtils.getFinalDamage(
                 mc.player,
@@ -319,7 +316,7 @@ public class AnchorAura extends BaseModule {
         return finalDamage <= selfFinalDamageThreshold.get();
     }
 
-    private boolean isTargetDamageAcceptable(Map<PlayerEntity, Double> damageMap) {
+    private boolean isTargetDamageAcceptable(Map<Player, Double> damageMap) {
         return getBestEnemyDamage(damageMap) >= targetDamageThreshold.get();
     }
 
@@ -331,9 +328,9 @@ public class AnchorAura extends BaseModule {
     //    }
 
     public boolean isSuitablePosition(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
-        return (state.isAir() || state.isLiquid() || state.isReplaceable())
-                && CombatManager.INSTANCE.canBlockPlace(mc.player, pos, Blocks.RESPAWN_ANCHOR.getDefaultState());
+        BlockState state = mc.level.getBlockState(pos);
+        return (state.isAir() || state.liquid() || state.canBeReplaced())
+                && CombatManager.INSTANCE.canBlockPlace(mc.player, pos, Blocks.RESPAWN_ANCHOR.defaultBlockState());
     }
 
     int timer = 0;
@@ -341,10 +338,10 @@ public class AnchorAura extends BaseModule {
     public void onPostInputEvents() {
         if (checkNull()) return;
         if (enable.get()) {
-            if (!InteractUtils.canRespawnAnchorExplode(mc.world)) {
+            if (!InteractUtils.canRespawnAnchorExplode(mc.level)) {
                 logI18N(
                         "message.module.anchor-arua.invalid-dimension",
-                        mc.world.getRegistryKey().getValue());
+                        mc.level.dimension().location());
                 enable.set(false);
                 return;
             }
@@ -391,11 +388,11 @@ public class AnchorAura extends BaseModule {
         int success = 0;
         for (var i = 0; i < entries.size() && success < multiply; ++i) {
             BlockPos targetPos = entries.get(i).getKey();
-            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), targetPos)) {
+            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), targetPos)) {
                 AnchorCache cache = entries.get(i).getValue();
-                Map<PlayerEntity, Double> damageMap = cache.damageCache;
+                Map<Player, Double> damageMap = cache.damageCache;
                 if (considerInvulnerability.get()) {
-                    Map<PlayerEntity, Double> adjustedDamageMap = calculateInvulnerabilityDamageMap(damageMap);
+                    Map<Player, Double> adjustedDamageMap = calculateInvulnerabilityDamageMap(damageMap);
                     double rawDamage = getBestEnemyDamage(damageMap);
                     if (getBestEnemyDamage(adjustedDamageMap) < targetDamageThreshold.get()) {
                         maxExistingDamageValue = Math.max(maxExistingDamageValue, rawDamage);
@@ -409,17 +406,16 @@ public class AnchorAura extends BaseModule {
     }
 
     public IndexEntry<ItemStack> supplyItem(Item item) {
-        return InventoryUtils.findPlayerItem(s -> s.isOf(item), ghostHand.get().getSearchSize(false), false, false);
+        return InventoryUtils.findPlayerItem(s -> s.is(item), ghostHand.get().getSearchSize(false), false, false);
     }
 
     public IndexEntry<ItemStack> supplyNoItem(Item item) {
-        var re = InventoryUtils.findPlayerItem(
-                s -> !s.isOf(item), ghostHand.get().getSearchSize(false), false, true);
+        var re = InventoryUtils.findPlayerItem(s -> !s.is(item), ghostHand.get().getSearchSize(false), false, true);
         return re == null ? InventoryUtils.getSelectedItem() : re;
     }
 
     public int litBlockPos(BlockPos targetPos, AnchorCache cache) {
-        BlockState state = mc.world.getBlockState(targetPos);
+        BlockState state = mc.level.getBlockState(targetPos);
         int interactCount = 0;
         if (state.getBlock() instanceof RespawnAnchorBlock) {
             int level = cache.powerLevel;
@@ -436,8 +432,8 @@ public class AnchorAura extends BaseModule {
                 if (callback == null) {
                     return interactCount;
                 }
-                boolean completed =
-                        InteractionTasks.handlePlaceMode(mode.get(), hitResult, Hand.MAIN_HAND, swingHand.get());
+                boolean completed = InteractionTasks.handlePlaceMode(
+                        mode.get(), hitResult, InteractionHand.MAIN_HAND, swingHand.get());
                 interactCount++;
                 level = 1;
                 cache.powerLevel = level;
@@ -455,8 +451,8 @@ public class AnchorAura extends BaseModule {
                 if (callback == null) {
                     return interactCount;
                 }
-                boolean completed =
-                        InteractionTasks.handlePlaceMode(mode.get(), hitResult, Hand.MAIN_HAND, swingHand.get());
+                boolean completed = InteractionTasks.handlePlaceMode(
+                        mode.get(), hitResult, InteractionHand.MAIN_HAND, swingHand.get());
                 interactCount++;
                 level = 0;
                 cache.powerLevel = level;
@@ -473,9 +469,9 @@ public class AnchorAura extends BaseModule {
                     if (callback2 == null) {
                         return interactCount;
                     }
-                    mc.world.setBlockState(targetPos, Blocks.AIR.getDefaultState());
-                    boolean anchorCompleted =
-                            InteractionTasks.handlePlaceMode(mode.get(), hitResult, Hand.MAIN_HAND, swingHand.get());
+                    mc.level.setBlockAndUpdate(targetPos, Blocks.AIR.defaultBlockState());
+                    boolean anchorCompleted = InteractionTasks.handlePlaceMode(
+                            mode.get(), hitResult, InteractionHand.MAIN_HAND, swingHand.get());
                     interactCount++;
                     InteractionTasks.finishInteractGhostHand(mode.get(), callback2);
                     if (!anchorCompleted) {
@@ -493,16 +489,16 @@ public class AnchorAura extends BaseModule {
         if (targetEntity.isEmpty()) {
             return false;
         }
-        Map<PlayerEntity, Box> predictedBoxes = new HashMap<>();
+        Map<Player, AABB> predictedBoxes = new HashMap<>();
 
         AnchorPlan bestOption = null;
         double bestOptionValue = (considerInvulnerability.get() && considerExistingDamage.get())
                 ? Math.max(maxExistingDamageValue, Double.NEGATIVE_INFINITY)
                 : Double.NEGATIVE_INFINITY;
-        BlockPos currentPos = mc.player.getBlockPos();
+        BlockPos currentPos = mc.player.blockPosition();
         for (Vec3i delta : interactRangeBlocks) {
-            BlockPos pos = currentPos.add(delta);
-            if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) {
+            BlockPos pos = currentPos.offset(delta);
+            if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) {
                 continue;
             }
             if (!isSuitablePosition(pos)) {
@@ -514,10 +510,10 @@ public class AnchorAura extends BaseModule {
                 continue;
             }
             if (!InteractExtra.INSTANCE.isWithinInteractRange(
-                    mc.player.getPos(), hitResult.val().getBlockPos())) {
+                    mc.player.position(), hitResult.val().getBlockPos())) {
                 continue;
             }
-            Map<PlayerEntity, Double> damageMap = calculateAnchorDamage(pos, predictedBoxes, true);
+            Map<Player, Double> damageMap = calculateAnchorDamage(pos, predictedBoxes, true);
             AnchorPlan option;
             if (!isTargetDamageAcceptable(damageMap)) {
                 continue;
@@ -564,34 +560,34 @@ public class AnchorAura extends BaseModule {
     }
 
     private AnchorPlan findBlockingOption(
-            BlockPos anchorPos, BlockHitResult anchorHitResult, Map<PlayerEntity, Box> predictedBoxes) {
+            BlockPos anchorPos, BlockHitResult anchorHitResult, Map<Player, AABB> predictedBoxes) {
         IndexEntry<ItemStack> blockingItem = supplyBlockingBlock();
         if (blockingItem == null) {
             return null;
         }
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), anchorPos)) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), anchorPos)) {
             return null;
         }
 
         AnchorPlan bestOption = null;
         double bestOptionValue = Double.NEGATIVE_INFINITY;
         for (Direction direction : Direction.values()) {
-            BlockPos blockingPos = anchorPos.offset(direction);
+            BlockPos blockingPos = anchorPos.relative(direction);
             // when it is in head, it's too late
-            if (InteractionTasks.checkInHead(anchorPos, mc.player.getPos())
-                    || !InteractionTasks.checkPositionPlace(anchorPos, direction, mc.player.getPos())) {
+            if (InteractionTasks.checkInHead(anchorPos, mc.player.position())
+                    || !InteractionTasks.checkPositionPlace(anchorPos, direction, mc.player.position())) {
                 continue;
             }
 
-            BlockState blockingState = mc.world.getBlockState(blockingPos);
-            if (!blockingState.isAir() && !blockingState.isLiquid() && !blockingState.isReplaceable()) {
+            BlockState blockingState = mc.level.getBlockState(blockingPos);
+            if (!blockingState.isAir() && !blockingState.liquid() && !blockingState.canBeReplaced()) {
                 continue;
             }
             if (!CombatManager.INSTANCE.canCubePlace(mc.player, blockingPos)) {
                 continue;
             }
             var newDamageMap = calculateAnchorDamage(
-                    anchorPos, predictedBoxes, true, Map.of(blockingPos, Blocks.OBSIDIAN.getDefaultState()));
+                    anchorPos, predictedBoxes, true, Map.of(blockingPos, Blocks.OBSIDIAN.defaultBlockState()));
             if (!isSuitableExplodePos(anchorPos, newDamageMap)) {
                 continue;
             }
@@ -606,7 +602,7 @@ public class AnchorAura extends BaseModule {
         return bestOption;
     }
 
-    private double getMaxPlanValue(Map<PlayerEntity, Double> damageMap) {
+    private double getMaxPlanValue(Map<Player, Double> damageMap) {
         double value = getBestEnemyDamage(damageMap);
         return Math.max(value, value * blockReduce.get());
     }
@@ -621,7 +617,7 @@ public class AnchorAura extends BaseModule {
                 pos, airplace.get(), !mode.get().isLegal());
         if (InteractUtils.canInteractAndPlace(mc.player, hitResult)
                 && InteractExtra.INSTANCE.isWithinInteractRange(
-                        mc.player.getPos(), hitResult.val().getBlockPos())) {
+                        mc.player.position(), hitResult.val().getBlockPos())) {
             return placeAnchor(hitResult.val());
         }
         return false;
@@ -633,7 +629,8 @@ public class AnchorAura extends BaseModule {
         if (!InteractionTasks.canHandleInteract(mode.get(), hitResult)) return false;
         var runnable = InvExtra.INSTANCE.swapItemToHand(entry.index(), false, ghostHand.get());
         if (runnable == null) return false;
-        boolean finished = InteractionTasks.handlePlaceMode(mode.get(), hitResult, Hand.MAIN_HAND, swingHand.get());
+        boolean finished =
+                InteractionTasks.handlePlaceMode(mode.get(), hitResult, InteractionHand.MAIN_HAND, swingHand.get());
         InteractionTasks.finishInteractGhostHand(mode.get(), runnable);
         return finished;
     }
@@ -645,7 +642,7 @@ public class AnchorAura extends BaseModule {
         }
         return InventoryUtils.findPlayerItem(
                 stack -> stack.getItem() instanceof BlockItem
-                        && !stack.isOf(Items.GLOWSTONE)
+                        && !stack.is(Items.GLOWSTONE)
                         && allowedBlocks.test(stack.getItem()),
                 ghostHand.get().getSearchSize(false),
                 false,
@@ -654,17 +651,17 @@ public class AnchorAura extends BaseModule {
 
     private boolean placeBlockingBlock(AnchorPlan option) {
         if (option.blockingPos().isEmpty()) return false;
-        BlockState anchorPos = mc.world.getBlockState(option.anchorPos());
-        if (anchorPos.isAir() || anchorPos.isLiquid() || anchorPos.isReplaceable()) {
+        BlockState anchorPos = mc.level.getBlockState(option.anchorPos());
+        if (anchorPos.isAir() || anchorPos.liquid() || anchorPos.canBeReplaced()) {
             return false;
         }
         BlockPos blockingPos = option.blockingPos().get();
-        BlockState blockingState = mc.world.getBlockState(blockingPos);
-        if (!blockingState.isAir() && !blockingState.isLiquid() && !blockingState.isReplaceable()) {
+        BlockState blockingState = mc.level.getBlockState(blockingPos);
+        if (!blockingState.isAir() && !blockingState.liquid() && !blockingState.canBeReplaced()) {
             return false;
         }
-        Vec3d directionVec = Vec3d.of(blockingPos.subtract(option.anchorPos()));
-        Direction direction = Direction.getFacing(directionVec);
+        Vec3 directionVec = Vec3.atLowerCornerOf(blockingPos.subtract(option.anchorPos()));
+        Direction direction = Direction.getApproximateNearest(directionVec);
         BlockHitResult hitResult = InteractionTasks.createHitResult(option.anchorPos(), direction);
         if (!InteractionTasks.checkPositionPlace(hitResult)) {
             return false;
@@ -680,18 +677,19 @@ public class AnchorAura extends BaseModule {
         if (runnable == null) {
             return false;
         }
-        boolean completed = InteractionTasks.handlePlaceMode(mode.get(), hitResult, Hand.MAIN_HAND, swingHand.get());
+        boolean completed =
+                InteractionTasks.handlePlaceMode(mode.get(), hitResult, InteractionHand.MAIN_HAND, swingHand.get());
         InteractionTasks.finishInteractGhostHand(mode.get(), runnable);
         return completed;
     }
 
-    public void updateAnchor(BlockPos pos, Map<PlayerEntity, Double> damageMap) {
-        Map<PlayerEntity, Double> safeDamageMap =
+    public void updateAnchor(BlockPos pos, Map<Player, Double> damageMap) {
+        Map<Player, Double> safeDamageMap =
                 damageMap == null ? calculateAnchorDamage(pos) : new LinkedHashMap<>(damageMap);
         trackedAnchorPositions.put(pos, new AnchorCache(0, safeDamageMap));
     }
 
-    private Box getTargetDamageBox(PlayerEntity target, Map<PlayerEntity, Box> predictedBoxes, boolean usePredict) {
+    private AABB getTargetDamageBox(Player target, Map<Player, AABB> predictedBoxes, boolean usePredict) {
         if (!usePredict) {
             return target.getBoundingBox();
         }
@@ -701,30 +699,29 @@ public class AnchorAura extends BaseModule {
         return predictedBoxes.computeIfAbsent(target, this::createTargetDamageBox);
     }
 
-    private Box createTargetDamageBox(PlayerEntity target) {
-        Box currentBox = target.getBoundingBox();
-        Vec3d currentPos = target.getPos();
-        Vec3d syncedPos = PositionPredict.INSTANCE.getPredictor(target).getCurrentSyncedPos();
+    private AABB createTargetDamageBox(Player target) {
+        AABB currentBox = target.getBoundingBox();
+        Vec3 currentPos = target.position();
+        Vec3 syncedPos = PositionPredict.INSTANCE.getPredictor(target).getCurrentSyncedPos();
         if (syncedPos == null) {
             return currentBox;
         }
-        Vec3d syncMovement = syncedPos.subtract(currentPos);
+        Vec3 syncMovement = syncedPos.subtract(currentPos);
         if (!usePredictor.get()) {
-            return currentBox.offset(syncMovement);
+            return currentBox.move(syncMovement);
         }
-        Vec3d predictedPos =
-                PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
+        Vec3 predictedPos = PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
         if (predictedPos == null
-                || predictedPos.squaredDistanceTo(syncedPos) <= MathUtils.s2(PREDICT_POSITION_SWITCH_DISTANCE)) {
-            return currentBox.offset(syncMovement);
+                || predictedPos.distanceToSqr(syncedPos) <= MathUtils.s2(PREDICT_POSITION_SWITCH_DISTANCE)) {
+            return currentBox.move(syncMovement);
         }
-        Vec3d predictedMovement = MovTasks.simulateMovement(target, syncedPos, predictedPos.subtract(syncedPos), false);
-        return currentBox.offset(syncMovement.add(predictedMovement));
+        Vec3 predictedMovement = MovTasks.simulateMovement(target, syncedPos, predictedPos.subtract(syncedPos), false);
+        return currentBox.move(syncMovement.add(predictedMovement));
     }
 
-    private double getBestEnemyDamage(Map<PlayerEntity, Double> damageMap) {
+    private double getBestEnemyDamage(Map<Player, Double> damageMap) {
         double best = Double.NEGATIVE_INFINITY;
-        for (PlayerEntity target : targetEntity) {
+        for (Player target : targetEntity) {
             if (!EntityUtils.isEntityValid(target) || target == mc.player) {
                 continue;
             }
@@ -736,9 +733,9 @@ public class AnchorAura extends BaseModule {
         return best;
     }
 
-    private Map<PlayerEntity, Double> calculateInvulnerabilityDamageMap(Map<PlayerEntity, Double> damageMap) {
+    private Map<Player, Double> calculateInvulnerabilityDamageMap(Map<Player, Double> damageMap) {
         if (!considerInvulnerability.get()) return damageMap;
-        Map<PlayerEntity, Double> adjustedDamageMap = new LinkedHashMap<>(damageMap);
+        Map<Player, Double> adjustedDamageMap = new LinkedHashMap<>(damageMap);
         for (var entry : adjustedDamageMap.entrySet()) {
             CombatManager.DamageTracker tracker = CombatManager.INSTANCE.getDamageTracker(entry.getKey());
             if (tracker == null
@@ -750,7 +747,7 @@ public class AnchorAura extends BaseModule {
             if (damage == null) continue;
             double adjustedDamage = Math.min(
                     Math.min(
-                            (damage.floatValue() - DamageUtils.getRawDamageByDifficulty(mc.world, tracker.lastDamage))
+                            (damage.floatValue() - DamageUtils.getRawDamageByDifficulty(mc.level, tracker.lastDamage))
                                     * invulnerabilityDamageMultiplier.get(),
                             damage),
                     0);
@@ -766,7 +763,7 @@ public class AnchorAura extends BaseModule {
                 && eventPreMine.context().stage() == BlockBreak.Stage.PRE) {
             BlockPos pos = eventPreMine.context().blockPos();
             if (trackedAnchorPositions.containsKey(pos)
-                    && mc.world.getBlockState(pos).getBlock() instanceof RespawnAnchorBlock) {
+                    && mc.level.getBlockState(pos).getBlock() instanceof RespawnAnchorBlock) {
                 eventPreMine.cancel();
             }
         }
@@ -781,15 +778,15 @@ public class AnchorAura extends BaseModule {
             float floatValue = eventPostMine.context().progress();
             if (floatValue > 0.7f) {
                 BlockPos pos = eventPostMine.context().blockPos();
-                SequencedActionManager.INSTANCE.appendBlockBreakPrediction(pos, Blocks.AIR.getDefaultState());
-                Map<PlayerEntity, Double> damageMap = calculateAnchorDamage(pos, null, false);
+                SequencedActionManager.INSTANCE.appendBlockBreakPrediction(pos, Blocks.AIR.defaultBlockState());
+                Map<Player, Double> damageMap = calculateAnchorDamage(pos, null, false);
 
                 if (isTargetDamageAcceptable(damageMap)) {
                     FlagEntry<BlockHitResult> hitResult = InteractionTasks.getPlaceSupportingResult(
                             pos, airplace.get(), !mode.get().isLegal());
                     if (InteractUtils.canInteractAndPlace(mc.player, hitResult)
                             && InteractExtra.INSTANCE.isWithinInteractRange(
-                                    mc.player.getPos(), hitResult.val().getBlockPos())) {
+                                    mc.player.position(), hitResult.val().getBlockPos())) {
                         BlockHitResult hit = hitResult.val();
                         AnchorPlan plan;
 
@@ -838,12 +835,12 @@ public class AnchorAura extends BaseModule {
     @NoArgsConstructor
     public static class AnchorCache {
         int powerLevel;
-        Map<PlayerEntity, Double> damageCache;
+        Map<Player, Double> damageCache;
     }
 
     public static record AnchorPlan(
             BlockPos anchorPos,
             BlockHitResult anchorHitResult,
-            Map<PlayerEntity, Double> damageMap,
+            Map<Player, Double> damageMap,
             Optional<BlockPos> blockingPos) {}
 }

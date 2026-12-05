@@ -13,37 +13,38 @@ import me.matl114.events.impl.ChatRecv;
 import me.matl114.versioned.api.VRecord;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.MessageIndicator;
-import net.minecraft.client.network.message.MessageHandler;
-import net.minecraft.network.message.MessageSignatureData;
-import net.minecraft.network.message.MessageType;
-import net.minecraft.network.message.SignedMessage;
-import net.minecraft.text.Text;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
+import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.ChatListener;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.network.chat.PlayerChatMessage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(MessageHandler.class)
+@Mixin(ChatListener.class)
 public abstract class MessageHandlerEvents {
     @Shadow
-    private long lastProcessTime;
+    private long previousMessageTime;
 
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @WrapOperation(
             method = "method_45745",
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/client/gui/hud/ChatHud;addMessage(Lnet/minecraft/text/Text;)V"))
-    private void onProfilelessChatReceive(ChatHud instance, Text message, Operation<Void> original) {
+                            target =
+                                    "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;)V"))
+    private void onProfilelessChatReceive(ChatComponent instance, Component message, Operation<Void> original) {
         Event<ChatRecv> recv = new Event<>(
                 new ChatRecv(message, Optional.empty(), Optional.empty(), false, Optional.empty()), true, false);
         Listener.getChatMessageReceive().handleValue(recv);
@@ -59,12 +60,12 @@ public abstract class MessageHandlerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/network/message/MessageHandler;processChatMessageInternal(Lnet/minecraft/network/message/MessageType$Parameters;Lnet/minecraft/network/message/SignedMessage;Lnet/minecraft/text/Text;Lcom/mojang/authlib/GameProfile;ZLjava/time/Instant;)Z"))
+                                    "Lnet/minecraft/client/multiplayer/chat/ChatListener;showMessageToPlayer(Lnet/minecraft/network/chat/ChatType$Bound;Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/network/chat/Component;Lcom/mojang/authlib/GameProfile;ZLjava/time/Instant;)Z"))
     private boolean onProcessInternalChatMessaage(
-            MessageHandler instance,
-            MessageType.Parameters params,
-            SignedMessage message,
-            Text decorated,
+            ChatListener instance,
+            ChatType.Bound params,
+            PlayerChatMessage message,
+            Component decorated,
             GameProfile sender,
             boolean onlyShowSecureChat,
             Instant receptionTimestamp,
@@ -75,12 +76,12 @@ public abstract class MessageHandlerEvents {
                         Optional.ofNullable(sender),
                         Optional.ofNullable(sender).map(VRecord::getName),
                         false,
-                        Optional.ofNullable(params.type())),
+                        Optional.ofNullable(params.chatType())),
                 true,
                 false);
         Listener.getChatMessageReceive().handleValue(recv);
         if (recv.isCancelled()) {
-            this.lastProcessTime = Util.getMeasuringTimeMs();
+            this.previousMessageTime = Util.getMillis();
             return true;
         }
         return original.call(
@@ -93,22 +94,22 @@ public abstract class MessageHandlerEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/gui/hud/ChatHud;addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V"))
+                                    "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V"))
     private void onUnverifiedMessageReceive(
-            ChatHud instance,
-            Text message,
-            MessageSignatureData signatureData,
-            MessageIndicator indicator,
+            ChatComponent instance,
+            Component message,
+            MessageSignature signatureData,
+            GuiMessageTag indicator,
             Operation<Void> original,
             @Local(argsOnly = true) UUID uuid,
-            @Local(argsOnly = true) MessageType.Parameters parameters) {
+            @Local(argsOnly = true) ChatType.Bound parameters) {
         Event<ChatRecv> recv = new Event<>(
                 new ChatRecv(
                         message,
                         Optional.of(new GameProfile(uuid, "")),
                         Optional.empty(),
                         false,
-                        Optional.ofNullable(parameters.type())),
+                        Optional.ofNullable(parameters.chatType())),
                 true,
                 false);
         Listener.getChatMessageReceive().handleValue(recv);

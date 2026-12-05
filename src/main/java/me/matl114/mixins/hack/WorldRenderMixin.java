@@ -7,34 +7,34 @@ import java.util.Objects;
 import me.matl114.hacks.modules.render.NoRender;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.WeatherRendering;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.WeatherEffectRenderer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRenderMixin {
 
     @WrapOperation(
-            method = "hasBlindnessOrDarkness",
+            method = "doesMobEffectBlockSky",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/entity/LivingEntity;hasStatusEffect(Lnet/minecraft/registry/entry/RegistryEntry;)Z"))
+                                    "Lnet/minecraft/world/entity/LivingEntity;hasEffect(Lnet/minecraft/core/Holder;)Z"))
     public boolean hasBlindnessOrDarkness(
-            LivingEntity instance, RegistryEntry<StatusEffect> effect, Operation<Boolean> original) {
-        if (NoRender.INSTANCE.noDarkNess() && Objects.equals(effect, StatusEffects.DARKNESS)) {
+            LivingEntity instance, Holder<MobEffect> effect, Operation<Boolean> original) {
+        if (NoRender.INSTANCE.noDarkNess() && Objects.equals(effect, MobEffects.DARKNESS)) {
             return false;
         }
-        if (NoRender.INSTANCE.noBlindness() && Objects.equals(effect, StatusEffects.BLINDNESS)) {
+        if (NoRender.INSTANCE.noBlindness() && Objects.equals(effect, MobEffects.BLINDNESS)) {
             return false;
         }
         return original.call(instance, effect);
@@ -46,14 +46,14 @@ public abstract class WorldRenderMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/WeatherRendering;renderPrecipitation(Lnet/minecraft/world/World;Lnet/minecraft/client/render/VertexConsumerProvider;IFLnet/minecraft/util/math/Vec3d;)V"))
+                                    "Lnet/minecraft/client/renderer/WeatherEffectRenderer;render(Lnet/minecraft/world/level/Level;Lnet/minecraft/client/renderer/MultiBufferSource;IFLnet/minecraft/world/phys/Vec3;)V"))
     public boolean buildPrecipitationPiecesNoWeather(
-            WeatherRendering instance,
-            World world,
-            net.minecraft.client.render.VertexConsumerProvider vertexConsumers,
+            WeatherEffectRenderer instance,
+            Level world,
+            net.minecraft.client.renderer.MultiBufferSource vertexConsumers,
             int ticks,
             float tickProgress,
-            Vec3d cameraPos) {
+            Vec3 cameraPos) {
         if (NoRender.INSTANCE.noWeather()) {
             return false;
         }

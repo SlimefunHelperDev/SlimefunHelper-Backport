@@ -7,21 +7,22 @@ import me.matl114.hacks.modules.extra.BadPacketsFix;
 import me.matl114.hacks.modules.move.AutoResync;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityPosition;
-import net.minecraft.network.packet.s2c.play.*;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(ClientPlayNetworkHandler.class)
+@Mixin(ClientPacketListener.class)
 public abstract class ClientPlayNetworkHandlerMixin {
 
     @Inject(
-            method = "onPlayerList",
+            method = "handlePlayerInfoUpdate",
             at =
                     @At(
                             value = "INVOKE",
@@ -29,25 +30,25 @@ public abstract class ClientPlayNetworkHandlerMixin {
                             shift = At.Shift.BEFORE,
                             remap = false),
             cancellable = true)
-    public void onInvalidPlayerEntry(PlayerListS2CPacket packet, CallbackInfo ci) {
+    public void onInvalidPlayerEntry(ClientboundPlayerInfoUpdatePacket packet, CallbackInfo ci) {
         if (BadPacketsFix.INSTANCE.fixInvalidPlayerEntryUpdate.get()) {
             ci.cancel();
         }
     }
 
     @WrapOperation(
-            method = "onPlayerPositionLook",
+            method = "handleMovePlayer",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/network/ClientPlayNetworkHandler;setPosition(Lnet/minecraft/entity/EntityPosition;Ljava/util/Set;Lnet/minecraft/entity/Entity;Z)Z"))
+                                    "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z"))
     private boolean wrapSetPositionLook(
-            EntityPosition pos, Set<PositionFlag> flags, Entity entity, boolean bl, Operation<Boolean> original) {
+            PositionMoveRotation pos, Set<Relative> flags, Entity entity, boolean bl, Operation<Boolean> original) {
         if (AutoResync.INSTANCE.noVelocitySetback.get()) {
-            Vec3d currentVelocity = entity.getVelocity();
+            Vec3 currentVelocity = entity.getDeltaMovement();
             boolean re = original.call(pos, flags, entity, bl);
-            entity.setVelocity(currentVelocity);
+            entity.setDeltaMovement(currentVelocity);
             return re;
         } else {
             return original.call(pos, flags, entity, bl);

@@ -45,24 +45,28 @@ import me.matl114.utils.*;
 import me.matl114.utils.collections.FlagEntry;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.RenderCollector;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.decoration.BlockAttachedEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class CrystalAura extends BaseModule {
     private static final int CRYSTAL_SEARCH_RADIUS = 5;
@@ -185,7 +189,7 @@ public class CrystalAura extends BaseModule {
             toggleHotkey(fill.addHotkey(), new MultiKeyBind(), fill.addEnable()).build();
 
     public final NBTRef<EntrySet<Item>> fillWhiteList = builder(fill.add("white-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.GLASS, Items.OAK_LEAVES)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.GLASS, Items.OAK_LEAVES)))
             .build();
 
     public final FlagRef fillIgnoreDamage = builder(fill.add("fill-ignore-damage"), Boolean.class)
@@ -221,7 +225,7 @@ public class CrystalAura extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> liquidFillWhiteList = builder(
                     liquidFill.add("fill-white-list"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.GLASS, Items.OAK_LEAVES)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.GLASS, Items.OAK_LEAVES)))
             .build();
 
     public final ModulePath damageBlock = root.add("auto-block");
@@ -231,7 +235,7 @@ public class CrystalAura extends BaseModule {
 
     public final NBTRef<EntrySet<Item>> blockingBlock = builder(
                     damageBlock.add("blocking-block"), EntrySet.<Item>parameter())
-            .defaultValue(new EntrySet<>(Registries.ITEM, List.of(Items.OBSIDIAN)))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.ITEM, List.of(Items.OBSIDIAN)))
             .build();
 
     public final DoubleRef blockReduce = builder(damageBlock.add("block-reduce"), DoubleRef.TYPE)
@@ -262,7 +266,7 @@ public class CrystalAura extends BaseModule {
     TimerExecutor supplyBaseExecutor = new TimerExecutor();
     TimerExecutor supplyFillBlockExecutor = new TimerExecutor();
     TimerExecutor tickAttackExecutor = new TimerExecutor();
-    List<PlayerEntity> currentTarget = List.of();
+    List<Player> currentTarget = List.of();
     List<CrystalPlan> pendingBases = new ArrayList<>();
     private InteractionQueue blockingQueue;
     private InteractionQueue fillLiquidQueue;
@@ -270,7 +274,7 @@ public class CrystalAura extends BaseModule {
     private boolean placeCrystalAfterBlocking;
     Map<BlockPos, Integer> trackedGlasses = new ConcurrentHashMap<>();
     int timer = 0;
-    RenderCollector<Box> debugRender = RenderCollectors.createBoxCollector(true, false, false);
+    RenderCollector<AABB> debugRender = RenderCollectors.createBoxCollector(true, false, false);
     boolean nextHitSkipDamageTest;
     double maxExistingDamageValue = Double.NEGATIVE_INFINITY;
 
@@ -297,9 +301,9 @@ public class CrystalAura extends BaseModule {
                 shouldWorkFill = true;
                 fillWorkingTick = false;
             }
-            var access = PlayerInteractionAccess.of(mc.interactionManager);
+            var access = PlayerInteractionAccess.of(mc.gameMode);
             BlockPos pos = access.getCurrentMiningPos();
-            Pair<BlockPos, BlockState> currentPair = Pair.of(pos, mc.world.getBlockState(pos));
+            Pair<BlockPos, BlockState> currentPair = Pair.of(pos, mc.level.getBlockState(pos));
             if (!Objects.equals(currentPair, lastMiningTarget)) {
                 lastMiningTarget = currentPair;
                 if (SequencedActionManager.INSTANCE.isWaitingStopBreakResponse(pos)) {
@@ -358,14 +362,14 @@ public class CrystalAura extends BaseModule {
         if (supplyCrystalItem() == null) {
             return;
         }
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) return;
-        BlockState currentState = mc.world.getBlockState(pos);
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) return;
+        BlockState currentState = mc.level.getBlockState(pos);
         if (!currentState.isAir()) return;
         if (!canFillPos(pos)) {
             return;
         }
         // within range check, do not check crystal range, because human can move
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos.down())) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos.below())) {
             return;
         }
         if (!checkFillPlace(pos)) {
@@ -381,13 +385,13 @@ public class CrystalAura extends BaseModule {
             return;
         }
         Map<BlockPos, BlockState> overrideStates = new HashMap<>();
-        overrideStates.put(pos, Blocks.AIR.getDefaultState());
-        BlockPos failBreak = PlayerInteractionAccess.of(mc.interactionManager).getCurrentFailBreakPos();
+        overrideStates.put(pos, Blocks.AIR.defaultBlockState());
+        BlockPos failBreak = PlayerInteractionAccess.of(mc.gameMode).getCurrentFailBreakPos();
         if (failBreak != null) {
-            overrideStates.put(failBreak, Blocks.AIR.getDefaultState());
+            overrideStates.put(failBreak, Blocks.AIR.defaultBlockState());
         }
         if (!fillIgnoreDamage.get()) {
-            Map<PlayerEntity, Double> damageMap = calculateCrystalDamage(pos.toBottomCenterPos(), overrideStates);
+            Map<Player, Double> damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrideStates);
             if (!isSuitableAttackExplodePos(damageMap)) {
                 return;
             }
@@ -423,13 +427,13 @@ public class CrystalAura extends BaseModule {
         return true;
     }
 
-    private List<EndCrystalEntity> findAttackableCrystals() {
+    private List<EndCrystal> findAttackableCrystals() {
         double attackRange = CombatExtra.INSTANCE.getAttackRange();
         return CombatManager.INSTANCE.trackedEndCrystals.stream()
                 .filter(EntityUtils::isEntityValid)
                 .filter(crystal -> !CombatManager.INSTANCE.isPendingCrystalRemoval(crystal))
                 .filter(crystal ->
-                        TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), crystal, attackRange))
+                        TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), crystal, attackRange))
                 .toList();
     }
 
@@ -442,16 +446,16 @@ public class CrystalAura extends BaseModule {
         }
         boolean attack = false;
 
-        List<Map.Entry<EndCrystalEntity, Map<PlayerEntity, Double>>> candidates = new ArrayList<>();
-        for (EndCrystalEntity crystal : findAttackableCrystals()) {
+        List<Map.Entry<EndCrystal, Map<Player, Double>>> candidates = new ArrayList<>();
+        for (EndCrystal crystal : findAttackableCrystals()) {
             if (CombatManager.INSTANCE.isPendingCrystalRemoval(crystal)) {
                 continue;
             }
             if (!EntityUtils.isEntityValid(crystal)) {
                 continue;
             }
-            Map<PlayerEntity, Double> damageMap = calculateCrystalDamage(crystal.getPos());
-            Map<PlayerEntity, Double> attackDamageMap =
+            Map<Player, Double> damageMap = calculateCrystalDamage(crystal.position());
+            Map<Player, Double> attackDamageMap =
                     considerInvulnerability.get() ? calculateInvulnerabilityDamageMap(damageMap) : damageMap;
             if (isSuitableExplodePos(damageMap)) {
                 if ((skipTick || isSuitableAttackExplodePos(attackDamageMap))) {
@@ -465,7 +469,7 @@ public class CrystalAura extends BaseModule {
         if (tickAttackExecutor.canRun(attackDelay.get())) {
             candidates.sort(Map.Entry.comparingByValue(this::compareCrystalEntries));
             for (var crystalEntry : candidates) {
-                EndCrystalEntity crystal = crystalEntry.getKey();
+                EndCrystal crystal = crystalEntry.getKey();
                 debugRender.submit(crystal.getBoundingBox(), ColorUtils.withAlphaInt(Color.MAGENTA, 255));
                 tickAttackExecutor.mark();
                 if (!CombatManager.INSTANCE.attackCrystal(crystal)) {
@@ -483,8 +487,8 @@ public class CrystalAura extends BaseModule {
             return;
         }
         currentTarget = TargetSelector.INSTANCE.getAttackableEntities(range.get()).stream()
-                .filter(PlayerEntity.class::isInstance)
-                .map(PlayerEntity.class::cast)
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
                 .filter(EntityUtils::isEntityValid)
                 .filter(player -> player != mc.player)
                 .toList();
@@ -496,7 +500,7 @@ public class CrystalAura extends BaseModule {
             var plan = iter.next();
             iter.remove();
             BlockPos basePos = plan.option().basePos();
-            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), basePos)
+            if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), basePos)
                     && isBasePlacedCrystalInAttackRange(basePos)
                     && canPlaceCrystalAtBase(basePos)) {
                 placeBlockingAndCrystal(plan);
@@ -517,8 +521,8 @@ public class CrystalAura extends BaseModule {
                 ? Math.max(maxExistingDamageValue, Double.NEGATIVE_INFINITY)
                 : Double.NEGATIVE_INFINITY;
         double bestSelfDamage = Double.POSITIVE_INFINITY;
-        Map<PlayerEntity, Double> bestDamageMap = Map.of();
-        Set<EndCrystalEntity> currentPreRemovals = Set.of();
+        Map<Player, Double> bestDamageMap = Map.of();
+        Set<EndCrystal> currentPreRemovals = Set.of();
         BlockPos bestLiquidPos = null;
         double bestLiquidScore = Double.NEGATIVE_INFINITY;
         boolean canAutoBase = autoBase.get();
@@ -532,29 +536,29 @@ public class CrystalAura extends BaseModule {
                 canAutoBase = false;
             }
         }
-        List<EndCrystalEntity> currentInAttackRange = findAttackableCrystals();
-        BlockPos currentPlayerPos = mc.player.getBlockPos();
+        List<EndCrystal> currentInAttackRange = findAttackableCrystals();
+        BlockPos currentPlayerPos = mc.player.blockPosition();
         double collisionDamage = -1.0D;
         List<BlockPos> searchBlockPos = interactRangeBlocks.stream()
-                .map(currentPlayerPos::add)
-                .filter(s -> InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), s))
+                .map(currentPlayerPos::offset)
+                .filter(s -> InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), s))
                 .filter(this::isBasePlacedCrystalInAttackRange)
-                .filter(s -> canPlaceCrystal(s.up())
-                        || (enableLiquidFill.get() && trackedGlasses.isEmpty() && isLiquidFillTarget(s.up())))
+                .filter(s -> canPlaceCrystal(s.above())
+                        || (enableLiquidFill.get() && trackedGlasses.isEmpty() && isLiquidFillTarget(s.above())))
                 .sorted(Comparator.comparingDouble(s -> currentTarget.stream()
-                        .map(v -> new Box(s).squaredMagnitude(v.getPos()))
+                        .map(v -> new AABB(s).distanceToSqr(v.position()))
                         .min(Double::compare)
                         .orElse(Double.POSITIVE_INFINITY)))
                 .toList();
         // already has a targeting, just consider about invulerability
         boolean shouldConsiderExisting = bestEnemyDamage >= targetDamageThreshold.get();
         for (BlockPos pos : searchBlockPos) {
-            BlockPos crystalPos = pos.up();
+            BlockPos crystalPos = pos.above();
             if (!canPlaceCrystal(crystalPos)) {
                 IndexEntry<ItemStack> fillItem = supplyLiquidFillBlock();
                 if (fillItem != null && canPlaceLiquidFill(crystalPos, fillItem.val(), getLiquidFillHit(crystalPos))) {
-                    Map<PlayerEntity, Double> liquidDamage = calculateCrystalDamage(
-                            getCrystalExplosionPos(pos), Map.of(crystalPos, Blocks.AIR.getDefaultState()));
+                    Map<Player, Double> liquidDamage = calculateCrystalDamage(
+                            getCrystalExplosionPos(pos), Map.of(crystalPos, Blocks.AIR.defaultBlockState()));
                     if (isSuitableExplodePos(liquidDamage) && isSuitableAttackExplodePos(liquidDamage)) {
                         double score = getBestEnemyDamage(liquidDamage) * fillLiquidPunishment.get();
                         if (score >= targetDamageThreshold.get() && score > bestLiquidScore) {
@@ -575,7 +579,7 @@ public class CrystalAura extends BaseModule {
                         InteractionTasks.getPlaceSupportingResult(pos, airplaceBase.get(), !legal);
                 if (InteractUtils.canInteractAndPlace(mc.player, hitResultEntry)
                         && InteractExtra.INSTANCE.isWithinInteractRange(
-                                mc.player.getPos(), hitResultEntry.val().getBlockPos())) {
+                                mc.player.position(), hitResultEntry.val().getBlockPos())) {
                     option = new AutoBase(pos, hitResultEntry.val());
                 } else {
                     continue;
@@ -584,18 +588,18 @@ public class CrystalAura extends BaseModule {
                 continue;
             }
             // entity blocking
-            Set<EndCrystalEntity> entitySet = new HashSet<>();
+            Set<EndCrystal> entitySet = new HashSet<>();
             Set<Entity> entitySet2 = new HashSet<>();
-            var result = CombatManager.INSTANCE.isCrystalConditionedBlockedByEntity(pos.up(), (check) -> {
+            var result = CombatManager.INSTANCE.isCrystalConditionedBlockedByEntity(pos.above(), (check) -> {
                 // let entity test pass explosion-removing entities
                 if (check instanceof CombatManager.EntityBlock entity) {
-                    if (entity.entity() instanceof EndCrystalEntity end && new Box(pos.up()).contains(end.getPos())) {
+                    if (entity.entity() instanceof EndCrystal end && new AABB(pos.above()).contains(end.position())) {
                         // crystal at here
                         return true;
                     }
-                    if (entity.entity() instanceof EndCrystalEntity end
-                            && TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), end)
-                            && isSuitableExplodePos(calculateCrystalDamage(end.getPos()))) {
+                    if (entity.entity() instanceof EndCrystal end
+                            && TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), end)
+                            && isSuitableExplodePos(calculateCrystalDamage(end.position()))) {
                         entitySet.add(end);
                         return false;
                     } else if (canExplodeRemoveEntity(entity.entity())) {
@@ -619,13 +623,13 @@ public class CrystalAura extends BaseModule {
             }
 
             CrystalPlan plan = new CrystalPlan(option, Optional.empty());
-            Vec3d explosionPos = getCrystalExplosionPos(pos);
+            Vec3 explosionPos = getCrystalExplosionPos(pos);
             var maxDamageMap = estimateCrystalMaxDamage(explosionPos);
             if (getMaxedPlanValue(getBestEnemyDamage(maxDamageMap)) < bestEnemyDamage) {
                 // fast skip, do not waste time on useless point
                 continue;
             }
-            Map<PlayerEntity, Double> damageMap = calculateCrystalDamage(explosionPos, getDamageOverrides(plan));
+            Map<Player, Double> damageMap = calculateCrystalDamage(explosionPos, getDamageOverrides(plan));
             double enemyDamage = getBestEnemyDamage(damageMap);
             if (getMaxedPlanValue(enemyDamage) < bestEnemyDamage) {
                 // fast skip
@@ -665,8 +669,8 @@ public class CrystalAura extends BaseModule {
                 && bestLiquidScore > bestEnemyDamage
                 && (!shouldConsiderExisting
                         || isSuitableAttackExplodePos(calculateInvulnerabilityDamageMap(calculateCrystalDamage(
-                                getCrystalExplosionPos(bestLiquidPos.down()),
-                                Map.of(bestLiquidPos, Blocks.AIR.getDefaultState())))))
+                                getCrystalExplosionPos(bestLiquidPos.below()),
+                                Map.of(bestLiquidPos, Blocks.AIR.defaultBlockState())))))
                 && placeLiquidFill(bestLiquidPos);
         if (bestPlan == null) {
             return liquidPlaced;
@@ -701,7 +705,7 @@ public class CrystalAura extends BaseModule {
             }
         }
 
-        debugRender.submit(new Box(bestPlan.option().basePos()), ColorUtils.withAlphaInt(Color.MAGENTA, 255));
+        debugRender.submit(new AABB(bestPlan.option().basePos()), ColorUtils.withAlphaInt(Color.MAGENTA, 255));
         if (!currentPreRemovals.isEmpty()) {
             for (var re : currentPreRemovals) {
                 if (!CombatManager.INSTANCE.attackCrystal(re)) {
@@ -720,9 +724,9 @@ public class CrystalAura extends BaseModule {
     private Map<BlockPos, BlockState> getDamageOverrides(CrystalPlan plan) {
         Map<BlockPos, BlockState> overrides = new HashMap<>();
         if (plan.option().needBase()) {
-            overrides.put(plan.option().basePos(), Blocks.OBSIDIAN.getDefaultState());
+            overrides.put(plan.option().basePos(), Blocks.OBSIDIAN.defaultBlockState());
         }
-        plan.blockingPos().ifPresent(pos -> overrides.put(pos, Blocks.OBSIDIAN.getDefaultState()));
+        plan.blockingPos().ifPresent(pos -> overrides.put(pos, Blocks.OBSIDIAN.defaultBlockState()));
         return overrides;
     }
 
@@ -749,7 +753,7 @@ public class CrystalAura extends BaseModule {
         }
 
         Direction[] directions = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP};
-        BlockPos crystalPos = option.basePos().up();
+        BlockPos crystalPos = option.basePos().above();
         CrystalPlan bestHorizontalPlan = null;
         CrystalPlan bestHorizontalScaffoldPlan = null;
         CrystalPlan bestTopPlan = null;
@@ -757,13 +761,13 @@ public class CrystalAura extends BaseModule {
         double bestHorizontalScaffoldValue = Double.NEGATIVE_INFINITY;
         double bestTopValue = Double.NEGATIVE_INFINITY;
         for (Direction direction : directions) {
-            BlockPos blockingPos = crystalPos.offset(direction);
-            BlockState blockingState = mc.world.getBlockState(blockingPos);
-            if (!(blockingState.isAir() || blockingState.isLiquid() || blockingState.isReplaceable())) {
+            BlockPos blockingPos = crystalPos.relative(direction);
+            BlockState blockingState = mc.level.getBlockState(blockingPos);
+            if (!(blockingState.isAir() || blockingState.liquid() || blockingState.canBeReplaced())) {
                 continue;
             }
-            if (InteractionTasks.checkInHead(blockingPos, mc.player.getPos())
-                    || !InteractionTasks.checkPositionPlace(crystalPos, direction, mc.player.getPos())) {
+            if (InteractionTasks.checkInHead(blockingPos, mc.player.position())
+                    || !InteractionTasks.checkPositionPlace(crystalPos, direction, mc.player.position())) {
                 continue;
             }
             // check entity and blocking
@@ -778,7 +782,7 @@ public class CrystalAura extends BaseModule {
                 continue;
             }
 
-            Map<PlayerEntity, Double> damageMap =
+            Map<Player, Double> damageMap =
                     calculateCrystalDamage(getCrystalExplosionPos(option.basePos()), getDamageOverrides(plan));
             if (!isSuitableExplodePos(damageMap)) {
                 continue;
@@ -813,34 +817,34 @@ public class CrystalAura extends BaseModule {
         if (blockingItem == null) {
             return null;
         }
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos)) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos)) {
             return null;
         }
 
         CrystalPlan bestOption = null;
         double bestOptionValue = Double.NEGATIVE_INFINITY;
         for (Direction direction : Direction.values()) {
-            BlockPos blockingPos = pos.offset(direction);
+            BlockPos blockingPos = pos.relative(direction);
             // when it is in head, it's too late
-            if (InteractionTasks.checkInHead(pos, mc.player.getPos())
-                    || !InteractionTasks.checkPositionPlace(pos, direction, mc.player.getPos())) {
+            if (InteractionTasks.checkInHead(pos, mc.player.position())
+                    || !InteractionTasks.checkPositionPlace(pos, direction, mc.player.position())) {
                 continue;
             }
 
-            BlockState blockingState = mc.world.getBlockState(blockingPos);
-            if (!blockingState.isAir() && !blockingState.isLiquid() && !blockingState.isReplaceable()) {
+            BlockState blockingState = mc.level.getBlockState(blockingPos);
+            if (!blockingState.isAir() && !blockingState.liquid() && !blockingState.canBeReplaced()) {
                 continue;
             }
             if (!CombatManager.INSTANCE.canCubePlace(mc.player, blockingPos)) {
                 continue;
             }
-            CrystalPlan option = new CrystalPlan(new DirectPlace(pos.down()), Optional.of(blockingPos));
+            CrystalPlan option = new CrystalPlan(new DirectPlace(pos.below()), Optional.of(blockingPos));
             if (!InteractUtils.canInteractAndPlace(mc.player, getBlockingPlaceResult(option))) {
                 continue;
             }
             var newDamageMap = calculateCrystalDamage(
-                    getCrystalExplosionPos(pos.down()),
-                    Map.of(blockingPos, Blocks.OBSIDIAN.getDefaultState(), pos, Blocks.AIR.getDefaultState()));
+                    getCrystalExplosionPos(pos.below()),
+                    Map.of(blockingPos, Blocks.OBSIDIAN.defaultBlockState(), pos, Blocks.AIR.defaultBlockState()));
             if (!isSuitableExplodePos(newDamageMap)) {
                 continue;
             }
@@ -854,98 +858,97 @@ public class CrystalAura extends BaseModule {
         return bestOption;
     }
 
-    private Map<PlayerEntity, Double> calculateCrystalDamage(Vec3d explosionPos) {
+    private Map<Player, Double> calculateCrystalDamage(Vec3 explosionPos) {
         return calculateCrystalDamage(explosionPos, Map.of());
     }
 
-    private Map<PlayerEntity, Double> estimateCrystalMaxDamage(Vec3d explosionPos) {
-        Map<PlayerEntity, Double> damageMap = new LinkedHashMap<>();
-        if (mc.world == null || mc.player == null) {
+    private Map<Player, Double> estimateCrystalMaxDamage(Vec3 explosionPos) {
+        Map<Player, Double> damageMap = new LinkedHashMap<>();
+        if (mc.level == null || mc.player == null) {
             return damageMap;
         }
-        for (PlayerEntity target : currentTarget) {
+        for (Player target : currentTarget) {
             if (!EntityUtils.isEntityValid(target) || target == mc.player) {
                 continue;
             }
-            Vec3d realMovement = getTargetDamageMovement(target);
+            Vec3 realMovement = getTargetDamageMovement(target);
             damageMap.put(target, (double) ExplosionUtils.calculateExplosionMaxDamage(
-                    ExplosionUtils.END_CRYSTAL_POWER, target.getBoundingBox().offset(realMovement), explosionPos));
+                    ExplosionUtils.END_CRYSTAL_POWER, target.getBoundingBox().move(realMovement), explosionPos));
         }
         return damageMap;
     }
 
-    private Map<PlayerEntity, Double> calculateCrystalDamage(Vec3d explosionPos, Map<BlockPos, BlockState> overrides) {
-        Map<PlayerEntity, Double> damageMap = new LinkedHashMap<>();
-        if (mc.world == null || mc.player == null) {
+    private Map<Player, Double> calculateCrystalDamage(Vec3 explosionPos, Map<BlockPos, BlockState> overrides) {
+        Map<Player, Double> damageMap = new LinkedHashMap<>();
+        if (mc.level == null || mc.player == null) {
             return damageMap;
         }
 
         Map<BlockPos, BlockState> selfAccess = new LinkedHashMap<>(overrides);
-        var interact = PlayerInteractionAccess.of(mc.interactionManager);
+        var interact = PlayerInteractionAccess.of(mc.gameMode);
         if (interact.getCurrentMiningProgress(null) >= 1.0) {
-            selfAccess.put(interact.getCurrentMiningPos(), Blocks.AIR.getDefaultState());
+            selfAccess.put(interact.getCurrentMiningPos(), Blocks.AIR.defaultBlockState());
         }
 
         damageMap.put(mc.player, (double) ExplosionUtils.calculateExplosionRawDamage(
                 ExplosionUtils.END_CRYSTAL_POWER,
                 explosionPos,
                 mc.player.getBoundingBox(),
-                ExplosionUtils.fromWorldWithOverrides(mc.world, selfAccess),
+                ExplosionUtils.fromWorldWithOverrides(mc.level, selfAccess),
                 ExplosionUtils.ALL_TERRAIN));
         ExplosionUtils.BlockStateAccess access = overrides.isEmpty()
-                ? ExplosionUtils.fromWorld(mc.world)
-                : ExplosionUtils.fromWorldWithOverrides(mc.world, overrides);
-        for (PlayerEntity target : currentTarget) {
+                ? ExplosionUtils.fromWorld(mc.level)
+                : ExplosionUtils.fromWorldWithOverrides(mc.level, overrides);
+        for (Player target : currentTarget) {
             if (!EntityUtils.isEntityValid(target) || target == mc.player) {
                 continue;
             }
-            Vec3d realMovement = getTargetDamageMovement(target);
+            Vec3 realMovement = getTargetDamageMovement(target);
 
             damageMap.put(target, (double) ExplosionUtils.calculateExplosionRawDamage(
                     ExplosionUtils.END_CRYSTAL_POWER,
                     explosionPos,
-                    target.getBoundingBox().offset(realMovement),
+                    target.getBoundingBox().move(realMovement),
                     access,
                     ExplosionUtils.EXPLOSION_RESISTENCE));
         }
         return damageMap;
     }
 
-    private Vec3d getTargetDamageMovement(PlayerEntity target) {
-        Vec3d targetPos = target.getPos();
-        Vec3d syncedPos = PositionPredict.INSTANCE.getPredictor(target).getCurrentSyncedPos();
+    private Vec3 getTargetDamageMovement(Player target) {
+        Vec3 targetPos = target.position();
+        Vec3 syncedPos = PositionPredict.INSTANCE.getPredictor(target).getCurrentSyncedPos();
         if (syncedPos == null) {
-            return Vec3d.ZERO;
+            return Vec3.ZERO;
         }
 
-        Vec3d syncMovement = syncedPos.subtract(targetPos);
+        Vec3 syncMovement = syncedPos.subtract(targetPos);
         if (!usePredictor.get()) {
             return syncMovement;
         }
 
-        Vec3d predictionPos =
+        Vec3 predictionPos =
                 PositionPredict.INSTANCE.attackPredictArgument.get().predict(target);
-        if (predictionPos == null || predictionPos.squaredDistanceTo(syncedPos) <= MathUtils.s2(0.5)) {
+        if (predictionPos == null || predictionPos.distanceToSqr(syncedPos) <= MathUtils.s2(0.5)) {
             return syncMovement;
         }
 
-        Vec3d predictedMovement =
-                MovTasks.simulateMovement(target, syncedPos, predictionPos.subtract(syncedPos), false);
+        Vec3 predictedMovement = MovTasks.simulateMovement(target, syncedPos, predictionPos.subtract(syncedPos), false);
         return syncMovement.add(predictedMovement);
     }
 
-    private Vec3d getCrystalExplosionPos(BlockPos basePos) {
-        return basePos.up().toBottomCenterPos();
+    private Vec3 getCrystalExplosionPos(BlockPos basePos) {
+        return basePos.above().getBottomCenter();
     }
 
-    private boolean isSuitableAttackExplodePos(Map<PlayerEntity, Double> damageMap) {
+    private boolean isSuitableAttackExplodePos(Map<Player, Double> damageMap) {
         if (damageMap == null || damageMap.isEmpty()) {
             return false;
         }
         return getBestEnemyDamage(damageMap) >= targetDamageThreshold.get();
     }
 
-    private boolean isSuitableExplodePos(Map<PlayerEntity, Double> damageMap) {
+    private boolean isSuitableExplodePos(Map<Player, Double> damageMap) {
         if (damageMap == null || damageMap.isEmpty()) {
             return false;
         }
@@ -960,9 +963,9 @@ public class CrystalAura extends BaseModule {
         return true;
     }
 
-    private double getBestEnemyDamage(Map<PlayerEntity, Double> damageMap) {
+    private double getBestEnemyDamage(Map<Player, Double> damageMap) {
         double best = Double.NEGATIVE_INFINITY;
-        for (PlayerEntity target : currentTarget) {
+        for (Player target : currentTarget) {
             if (!EntityUtils.isEntityValid(target) || target == mc.player) {
                 continue;
             }
@@ -974,9 +977,9 @@ public class CrystalAura extends BaseModule {
         return best;
     }
 
-    private Map<PlayerEntity, Double> calculateInvulnerabilityDamageMap(Map<PlayerEntity, Double> damageMap) {
+    private Map<Player, Double> calculateInvulnerabilityDamageMap(Map<Player, Double> damageMap) {
         if (!considerInvulnerability.get()) return damageMap;
-        Map<PlayerEntity, Double> adjustedDamageMap = new LinkedHashMap<>(damageMap);
+        Map<Player, Double> adjustedDamageMap = new LinkedHashMap<>(damageMap);
         for (var entry : adjustedDamageMap.entrySet()) {
             CombatManager.DamageTracker tracker = CombatManager.INSTANCE.getDamageTracker(entry.getKey());
             if (tracker == null
@@ -988,7 +991,7 @@ public class CrystalAura extends BaseModule {
             if (damage == null) continue;
             double adjustedDamage = Math.min(
                     Math.min(
-                            (damage.floatValue() - DamageUtils.getRawDamageByDifficulty(mc.world, tracker.lastDamage))
+                            (damage.floatValue() - DamageUtils.getRawDamageByDifficulty(mc.level, tracker.lastDamage))
                                     * invulnerabilityDamageMultiplier.get(),
                             damage),
                     0);
@@ -998,21 +1001,22 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean isBasePlacedCrystalInAttackRange(BlockPos basePos) {
-        Vec3d place = basePos.up().toBottomCenterPos();
-        Box estimatedEndCrystalBox = new Box(place.x - 1, place.y, place.z - 1, place.x + 1, place.y + 2, place.z + 1);
-        return estimatedEndCrystalBox.squaredMagnitude(mc.player.getEyePos())
+        Vec3 place = basePos.above().getBottomCenter();
+        AABB estimatedEndCrystalBox =
+                new AABB(place.x - 1, place.y, place.z - 1, place.x + 1, place.y + 2, place.z + 1);
+        return estimatedEndCrystalBox.distanceToSqr(mc.player.getEyePosition())
                 <= MathUtils.s2(CombatExtra.INSTANCE.getAttackRange());
     }
 
     private boolean isCrystalBase(BlockState state) {
-        return state.isOf(Blocks.OBSIDIAN) || state.isOf(Blocks.BEDROCK);
+        return state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK);
     }
 
     private boolean canExplodeRemoveEntity(Entity entity) {
-        return entity instanceof EndCrystalEntity
+        return entity instanceof EndCrystal
                 || entity instanceof BlockAttachedEntity
-                || entity instanceof ExperienceOrbEntity
-                || entity instanceof ArmorStandEntity;
+                || entity instanceof ExperienceOrb
+                || entity instanceof ArmorStand;
     }
 
     private boolean canPlaceCrystal(BlockPos crystalPos) {
@@ -1021,7 +1025,7 @@ public class CrystalAura extends BaseModule {
 
     private boolean canPlaceCrystal(BlockPos crystalPos, Map<BlockPos, BlockState> overrides) {
         return overrides
-                .getOrDefault(crystalPos, mc.world.getBlockState(crystalPos))
+                .getOrDefault(crystalPos, mc.level.getBlockState(crystalPos))
                 .isAir();
     }
 
@@ -1030,7 +1034,7 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean isCrystalHasBase(BlockPos crystalPos, Map<BlockPos, BlockState> overrides) {
-        return isCrystalBase(overrides.getOrDefault(crystalPos.down(), mc.world.getBlockState(crystalPos.down())));
+        return isCrystalBase(overrides.getOrDefault(crystalPos.below(), mc.level.getBlockState(crystalPos.below())));
     }
 
     private boolean canPlaceCrystalAtPos(BlockPos crystalPos, Map<BlockPos, BlockState> overrides) {
@@ -1048,19 +1052,19 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean canPlaceCrystalAtBase(BlockPos basePos) {
-        return canPlaceCrystalAtPos(basePos.up(), Map.of());
+        return canPlaceCrystalAtPos(basePos.above(), Map.of());
     }
 
     private boolean isSuitableBasePos(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
-        return (state.isAir() || state.isLiquid() || state.isReplaceable())
-                && CombatManager.INSTANCE.canBlockPlace(mc.player, pos, Blocks.OBSIDIAN.getDefaultState())
-                && canPlaceCrystalAtPos(pos.up(), Map.of(pos, Blocks.OBSIDIAN.getDefaultState()));
+        BlockState state = mc.level.getBlockState(pos);
+        return (state.isAir() || state.liquid() || state.canBeReplaced())
+                && CombatManager.INSTANCE.canBlockPlace(mc.player, pos, Blocks.OBSIDIAN.defaultBlockState())
+                && canPlaceCrystalAtPos(pos.above(), Map.of(pos, Blocks.OBSIDIAN.defaultBlockState()));
     }
 
     private IndexEntry<ItemStack> supplyItem(Item item) {
         return InventoryUtils.findPlayerItem(
-                stack -> stack.isOf(item), ghostHand.get().getSearchSize(offhand.get()), false, false);
+                stack -> stack.is(item), ghostHand.get().getSearchSize(offhand.get()), false, false);
     }
 
     private boolean isFillBlock(ItemStack stack) {
@@ -1086,8 +1090,8 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean isLiquidFillTarget(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
-        return !state.isAir() && (state.isLiquid() || state.isReplaceable());
+        BlockState state = mc.level.getBlockState(pos);
+        return !state.isAir() && (state.liquid() || state.canBeReplaced());
     }
 
     private BlockHitResult getLiquidFillHit(BlockPos pos) {
@@ -1095,7 +1099,7 @@ public class CrystalAura extends BaseModule {
                 pos, airplaceBase.get(), !mode.get().isLegal());
         return InteractUtils.canInteractAndPlace(mc.player, result)
                         && InteractExtra.INSTANCE.isWithinInteractRange(
-                                mc.player.getPos(), result.val().getBlockPos())
+                                mc.player.position(), result.val().getBlockPos())
                 ? result.val()
                 : null;
     }
@@ -1106,12 +1110,12 @@ public class CrystalAura extends BaseModule {
                 || !isLiquidFillTarget(pos)
                 || !isLiquidFillBlock(stack)
                 || !isCrystalHasBase(pos)
-                || !canPlaceCrystalAtPos(pos, Map.of(pos, Blocks.AIR.getDefaultState()))
+                || !canPlaceCrystalAtPos(pos, Map.of(pos, Blocks.AIR.defaultBlockState()))
                 || hit == null) {
             return false;
         }
-        BlockState placement =
-                InteractUtils.getBlockPlacement(mc.player, offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, stack, hit);
+        BlockState placement = InteractUtils.getBlockPlacement(
+                mc.player, offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, stack, hit);
         return placement != null && CombatManager.INSTANCE.canBlockPlace(mc.player, pos, placement);
     }
 
@@ -1126,14 +1130,17 @@ public class CrystalAura extends BaseModule {
             Runnable restore = InvExtra.INSTANCE.swapItemToHand(entry.index(), offhand.get(), ghostHand.get());
             if (restore == null) return false;
             boolean placed = InteractionTasks.handlePlaceMode(
-                    placeMode, hit, offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                    placeMode,
+                    hit,
+                    offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                    swingHand.get());
             InteractionTasks.finishInteractGhostHand(placeMode, restore);
             if (placed && QueueMine.INSTANCE != null) QueueMine.INSTANCE.sumitMine(pos);
             return placed;
         }
         InteractionQueue queue = new InteractionQueue(
                 1,
-                offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
                 ghostHand.get(),
                 airplaceBase.get(),
                 placeMode,
@@ -1170,7 +1177,7 @@ public class CrystalAura extends BaseModule {
 
     private IndexEntry<ItemStack> supplyCrystalItem() {
         return InventoryUtils.findPlayerItem(
-                stack -> stack.isOf(Items.END_CRYSTAL), ghostHand.get().getSearchSize(offhand.get()), false, false);
+                stack -> stack.is(Items.END_CRYSTAL), ghostHand.get().getSearchSize(offhand.get()), false, false);
     }
 
     private IndexEntry<ItemStack> supplyBlockingBlock() {
@@ -1184,7 +1191,7 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean isTrackedGlassState(BlockState state) {
-        if (state == null || state.isAir() || state.isLiquid()) {
+        if (state == null || state.isAir() || state.liquid()) {
             return false;
         }
         Item item = state.getBlock().asItem();
@@ -1203,18 +1210,18 @@ public class CrystalAura extends BaseModule {
             trackedGlasses.clear();
             return false;
         }
-        trackedGlasses.keySet().removeIf(s -> s.getSquaredDistance(mc.player.getPos()) > MathUtils.s2(8));
+        trackedGlasses.keySet().removeIf(s -> s.distToCenterSqr(mc.player.position()) > MathUtils.s2(8));
         var iter = trackedGlasses.entrySet().iterator();
         boolean removal = false;
         while (iter.hasNext()) {
             var entry = iter.next();
             BlockPos pos = entry.getKey();
-            BlockState state = mc.world.getBlockState(pos);
+            BlockState state = mc.level.getBlockState(pos);
 
             if (isTrackedGlassState(state)) {
                 Map<BlockPos, BlockState> overrides =
-                        Map.of(pos, Blocks.AIR.getDefaultState(), pos.down(), Blocks.OBSIDIAN.getDefaultState());
-                Map<PlayerEntity, Double> damageMap = calculateCrystalDamage(pos.toBottomCenterPos(), overrides);
+                        Map.of(pos, Blocks.AIR.defaultBlockState(), pos.below(), Blocks.OBSIDIAN.defaultBlockState());
+                Map<Player, Double> damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrides);
                 if (fillIgnoreDamage.get() || isSuitableAttackExplodePos(damageMap)) {
                     if (!isSuitableExplodePos(damageMap) && autoBlock.get()) {
                         var blocking = findGlassBlockingPlan(pos);
@@ -1229,7 +1236,7 @@ public class CrystalAura extends BaseModule {
             if (state.isAir()) {
                 if (autoFill.get()
                         && canFillPos(pos)
-                        && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos.down())) {
+                        && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos.below())) {
                     if (tryPlaceCrystalAtGlass(pos, Map.of())) {
                         removal = true;
                     }
@@ -1247,7 +1254,7 @@ public class CrystalAura extends BaseModule {
         if (entry == null) {
             return false;
         }
-        BlockHitResult hitResult = InteractionTasks.createHitResult(basePos, mc.player.getPos());
+        BlockHitResult hitResult = InteractionTasks.createHitResult(basePos, mc.player.position());
         if (!InteractionTasks.canHandleInteract(mode.get(), hitResult)) {
             return false;
         }
@@ -1256,7 +1263,10 @@ public class CrystalAura extends BaseModule {
             return false;
         }
         boolean completed = InteractionTasks.handlePlaceMode(
-                mode.get(), hitResult, offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                mode.get(),
+                hitResult,
+                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                swingHand.get());
         if (!completed) {
             InteractionTasks.finishInteractGhostHand(mode.get(), callback);
             return false;
@@ -1284,7 +1294,7 @@ public class CrystalAura extends BaseModule {
         boolean completed = InteractionTasks.handlePlaceMode(
                 mode.get(),
                 autoBase.basePlaceResult(),
-                offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND,
+                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
                 swingHand.get());
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         if (completed
@@ -1311,15 +1321,16 @@ public class CrystalAura extends BaseModule {
         BlockPos blockingPos = plan.blockingPos().orElse(null);
         if (blockingPos == null
                 || !(stack.getItem() instanceof BlockItem)
-                || InteractionTasks.checkInHead(blockingPos, mc.player.getPos())
+                || InteractionTasks.checkInHead(blockingPos, mc.player.position())
                 || !InteractUtils.canInteractAndPlace(mc.player, new FlagEntry<>(false, hitResult))) {
             return false;
         }
-        BlockState currentState = mc.world.getBlockState(blockingPos);
-        if (!(currentState.isAir() || currentState.isLiquid() || currentState.isReplaceable())) {
+        BlockState currentState = mc.level.getBlockState(blockingPos);
+        if (!(currentState.isAir() || currentState.liquid() || currentState.canBeReplaced())) {
             return false;
         }
-        BlockState placementState = InteractUtils.getBlockPlacement(mc.player, Hand.MAIN_HAND, stack, hitResult);
+        BlockState placementState =
+                InteractUtils.getBlockPlacement(mc.player, InteractionHand.MAIN_HAND, stack, hitResult);
         return placementState != null && CombatManager.INSTANCE.canBlockPlace(mc.player, blockingPos, placementState);
     }
 
@@ -1334,11 +1345,11 @@ public class CrystalAura extends BaseModule {
         BlockPos basePos = plan.option().basePos();
         BlockPos targetPos = plan.blockingPos().orElseThrow();
         boolean scaffold = !InteractUtils.canInteractAndPlace(mc.player, getBlockingPlaceResult(plan));
-        BlockPos scaffoldPos = targetPos.down();
+        BlockPos scaffoldPos = targetPos.below();
         if (scaffold
                 && (!scaffoldBlock.get()
                         || scaffoldPos.getY() != basePos.getY()
-                        || basePos.getSquaredDistance(scaffoldPos) != 1
+                        || basePos.distSqr(scaffoldPos) != 1
                         || !CombatManager.INSTANCE.canCubePlace(mc.player, scaffoldPos)
                         || !InteractionTasks.canHandleInteract(mode.get(), getScaffoldPlaceResult(plan)))) {
             return false;
@@ -1400,7 +1411,12 @@ public class CrystalAura extends BaseModule {
         boolean zeroTick = zeroTickBlock.get()
                 && DisablerManager.INSTANCE.isMultiRotPlaceCheckDisabled(placeMode.canMultiRotPlace());
         InteractionQueue queue = new InteractionQueue(
-                zeroTick ? 64 : 1, Hand.MAIN_HAND, ghostHand.get(), airplaceBase.get(), placeMode, swingHand.get());
+                zeroTick ? 64 : 1,
+                InteractionHand.MAIN_HAND,
+                ghostHand.get(),
+                airplaceBase.get(),
+                placeMode,
+                swingHand.get());
         queue.enqueueAll(requests);
         blockingQueue = queue;
         blockingPlan = plan;
@@ -1439,7 +1455,7 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean canContinuePlaceBlockingBlock(CrystalPlan plan) {
-        BlockState stateBase = mc.world.getBlockState(plan.option().basePos());
+        BlockState stateBase = mc.level.getBlockState(plan.option().basePos());
         if (!isCrystalBase(stateBase)) {
             return false;
         }
@@ -1447,8 +1463,8 @@ public class CrystalAura extends BaseModule {
         if (!CombatManager.INSTANCE.canCubePlace(mc.player, plan.blockingPos().get())) {
             return false;
         }
-        BlockState targetState = mc.world.getBlockState(plan.blockingPos().get());
-        if (!targetState.isAir() && !targetState.isLiquid() && !targetState.isReplaceable()) {
+        BlockState targetState = mc.level.getBlockState(plan.blockingPos().get());
+        if (!targetState.isAir() && !targetState.liquid() && !targetState.canBeReplaced()) {
             return false;
         }
         return true;
@@ -1459,9 +1475,9 @@ public class CrystalAura extends BaseModule {
         if (blockingPos == null) {
             return null;
         }
-        BlockPos crystalPos = plan.option().basePos().up();
+        BlockPos crystalPos = plan.option().basePos().above();
         for (Direction direction : Direction.values()) {
-            if (crystalPos.offset(direction).equals(blockingPos)) {
+            if (crystalPos.relative(direction).equals(blockingPos)) {
                 return direction;
             }
         }
@@ -1475,10 +1491,10 @@ public class CrystalAura extends BaseModule {
         }
         BlockPos basePos = plan.option().basePos();
         BlockPos blockingPos = plan.blockingPos().orElse(null);
-        if (blockingPos == null || !blockingPos.down().equals(basePos.offset(direction))) {
+        if (blockingPos == null || !blockingPos.below().equals(basePos.relative(direction))) {
             return null;
         }
-        return new BlockHitResult(basePos.toCenterPos().offset(direction, 0.5D), direction, basePos, false);
+        return new BlockHitResult(basePos.getCenter().relative(direction, 0.5D), direction, basePos, false);
     }
 
     private boolean placeFill(BlockPos pos, BlockHitResult hitResult) {
@@ -1493,9 +1509,12 @@ public class CrystalAura extends BaseModule {
         if (callback == null) {
             return false;
         }
-        mc.world.setBlockState(pos, Blocks.AIR.getDefaultState());
+        mc.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         boolean completed = InteractionTasks.handlePlaceMode(
-                mode.get(), hitResult, offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND, swingHand.get());
+                mode.get(),
+                hitResult,
+                offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                swingHand.get());
         InteractionTasks.finishInteractGhostHand(mode.get(), callback);
         if (completed) {
             trackedGlasses.put(pos, Tasks.getTick());
@@ -1504,21 +1523,21 @@ public class CrystalAura extends BaseModule {
     }
 
     private boolean canFillPos(BlockPos crystalPos) {
-        BlockState baseState = mc.world.getBlockState(crystalPos.down());
-        boolean availableBase = baseState.isOf(Blocks.OBSIDIAN) || baseState.isOf(Blocks.BEDROCK);
+        BlockState baseState = mc.level.getBlockState(crystalPos.below());
+        boolean availableBase = baseState.is(Blocks.OBSIDIAN) || baseState.is(Blocks.BEDROCK);
         if (!availableBase && autoBase.get()) {
             if (baseState.isAir()) {
                 var re = InteractionTasks.getPlaceSupportingResult(
-                        crystalPos.down(), airplaceBase.get(), !mode.get().isLegal());
+                        crystalPos.below(), airplaceBase.get(), !mode.get().isLegal());
                 if (InteractUtils.canInteractAndPlace(mc.player, re)
                         && CombatManager.INSTANCE.canBlockPlace(
-                                mc.player, crystalPos.down(), Blocks.OBSIDIAN.getDefaultState())) {
+                                mc.player, crystalPos.below(), Blocks.OBSIDIAN.defaultBlockState())) {
                     availableBase = true;
                 }
             }
         }
         return availableBase
-                && !mc.world.getBlockState(crystalPos).isLiquid()
+                && !mc.level.getBlockState(crystalPos).liquid()
                 && CombatManager.INSTANCE.canCubePlace(mc.player, crystalPos);
     }
 
@@ -1543,11 +1562,11 @@ public class CrystalAura extends BaseModule {
             eventPreMine.cancel();
             return;
         }
-        BlockPos basePos = pos.down();
+        BlockPos basePos = pos.below();
         boolean olderThanTwoTick = Tasks.getTick() - placeTick >= fillMinWaitTime.get();
-        Map<BlockPos, BlockState> overrides = Map.of(pos, Blocks.AIR.getDefaultState());
-        Map<PlayerEntity, Double> damageMap;
-        if (!olderThanTwoTick || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), basePos)) {
+        Map<BlockPos, BlockState> overrides = Map.of(pos, Blocks.AIR.defaultBlockState());
+        Map<Player, Double> damageMap;
+        if (!olderThanTwoTick || !InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), basePos)) {
             eventPreMine.cancel();
             return;
         }
@@ -1576,7 +1595,7 @@ public class CrystalAura extends BaseModule {
             eventPreMine.cancel();
             return;
         }
-        if (!isSuitableExplodePos(damageMap = calculateCrystalDamage(pos.toBottomCenterPos(), overrides))) {
+        if (!isSuitableExplodePos(damageMap = calculateCrystalDamage(pos.getBottomCenter(), overrides))) {
             if (isSuitableAttackExplodePos(damageMap) && autoBlock.get()) {
                 // try figure out the blocking now
                 var blocking = findGlassBlockingPlan(pos);
@@ -1593,9 +1612,9 @@ public class CrystalAura extends BaseModule {
 
     private boolean checkFillPlace(BlockPos pos) {
         for (var dir : MathUtils.HORIZONTALS) {
-            BlockPos nearBox = pos.offset(dir);
-            Box nearBb = new Box(nearBox);
-            if (mc.world.getBlockState(nearBox).getBlock().getBlastResistance() < 600
+            BlockPos nearBox = pos.relative(dir);
+            AABB nearBb = new AABB(nearBox);
+            if (mc.level.getBlockState(nearBox).getBlock().getExplosionResistance() < 600
                     && currentTarget.stream().anyMatch(s -> s.getBoundingBox().intersects(nearBb))) {
                 return true;
             }
@@ -1626,15 +1645,15 @@ public class CrystalAura extends BaseModule {
             return;
         }
         // within range check, do not check crystal range, because human can move
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos.down())) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos.below())) {
             return;
         }
-        pos = pos.toImmutable();
+        pos = pos.immutable();
         // do not write shit into prediction
         Map<BlockPos, BlockState> overrides = new HashMap<>();
-        overrides.put(pos, Blocks.AIR.getDefaultState());
+        overrides.put(pos, Blocks.AIR.defaultBlockState());
         // help fix PacketMine fakeAirMine
-        SequencedActionManager.INSTANCE.appendBlockBreakPrediction(pos, Blocks.AIR.getDefaultState());
+        SequencedActionManager.INSTANCE.appendBlockBreakPrediction(pos, Blocks.AIR.defaultBlockState());
 
         if (trackedGlasses.containsKey(pos)) {
             if (tryPlaceCrystalAtGlass(pos, overrides)) {
@@ -1648,7 +1667,7 @@ public class CrystalAura extends BaseModule {
     private boolean tryPlaceCrystalAtGlass(BlockPos pos, Map<BlockPos, BlockState> overrides) {
         if (canPlaceCrystalAtPos(pos, overrides)) {
             if (supplyCrystalItem() != null) {
-                BlockPos checkBaseAndEntity = pos.down();
+                BlockPos checkBaseAndEntity = pos.below();
                 tryPlaceCrystal(checkBaseAndEntity);
                 return true;
             }
@@ -1656,7 +1675,7 @@ public class CrystalAura extends BaseModule {
         return false;
     }
 
-    private int compareCrystalEntries(Map<PlayerEntity, Double> first, Map<PlayerEntity, Double> second) {
+    private int compareCrystalEntries(Map<Player, Double> first, Map<Player, Double> second) {
         double firstEnemy = getBestEnemyDamage(first);
         double secondEnemy = getBestEnemyDamage(second);
         int enemyCompare = Double.compare(secondEnemy, firstEnemy);

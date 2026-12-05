@@ -18,9 +18,9 @@ import me.matl114.gui.basic.RenderHandler;
 import me.matl114.gui.basic.TextProvider;
 import me.matl114.gui.basic.TooltipHandler;
 import me.matl114.gui.elements.IconElement;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public interface ElementSupplier {
     ElementSupplier DEFAULT = DefaultElementSupplier.INSTANCE;
@@ -76,12 +76,12 @@ public interface ElementSupplier {
 
         public abstract ElementHandler build(ElementSupplier factory);
 
-        public B tooltips(List<Text> tooltips) {
+        public B tooltips(List<Component> tooltips) {
             this.tooltipHandler = tooltips == null ? null : TooltipHandler.of(tooltips);
             return self();
         }
 
-        public B tooltips(Supplier<List<Text>> tooltips) {
+        public B tooltips(Supplier<List<Component>> tooltips) {
             this.tooltipHandler = tooltips == null ? null : TooltipHandler.of(tooltips);
             return self();
         }
@@ -136,8 +136,8 @@ public interface ElementSupplier {
     @Accessors(chain = true, fluent = true)
     abstract class AbstractIconBuilder<B extends AbstractIconBuilder<B>> extends AbstractElementBuilder<B> {
         public ButtonAction action = ButtonAction.empty();
-        public Identifier inactiveId;
-        public Identifier activeId;
+        public ResourceLocation inactiveId;
+        public ResourceLocation activeId;
         public boolean guiTexture;
         public boolean active = true;
         public Predicate<IconElement> activePredicate;
@@ -149,7 +149,7 @@ public interface ElementSupplier {
             return self();
         }
 
-        public B state(Identifier activeId, Identifier inactiveId) {
+        public B state(ResourceLocation activeId, ResourceLocation inactiveId) {
             this.activeId = activeId;
             this.inactiveId = inactiveId;
             return self();
@@ -177,7 +177,7 @@ public interface ElementSupplier {
     @Setter
     @Accessors(chain = true, fluent = true)
     final class ButtonBuilder extends AbstractIconBuilder<ButtonBuilder> {
-        public TextProvider textProvider = TextProvider.of(Text.empty());
+        public TextProvider textProvider = TextProvider.of(Component.empty());
 
         public static ButtonBuilder builder() {
             return new ButtonBuilder();
@@ -189,7 +189,7 @@ public interface ElementSupplier {
             this.activeId = Constants.BUTTON_SPRITE;
         }
 
-        public ButtonBuilder text(Text text) {
+        public ButtonBuilder text(Component text) {
             this.textProvider = text == null ? null : TextProvider.of(text);
             return this;
         }
@@ -203,7 +203,7 @@ public interface ElementSupplier {
     @Setter
     @Accessors(chain = true, fluent = true)
     final class RawTextBuilder extends AbstractElementBuilder<RawTextBuilder> {
-        public TextProvider textProvider = TextProvider.of(Text.empty());
+        public TextProvider textProvider = TextProvider.of(Component.empty());
         public ColorSampler color = ColorSampler.WHITE;
         public int alignment;
 
@@ -211,7 +211,7 @@ public interface ElementSupplier {
             return new RawTextBuilder();
         }
 
-        public RawTextBuilder text(Text text) {
+        public RawTextBuilder text(Component text) {
             this.textProvider = text == null ? null : TextProvider.of(text);
             return this;
         }
@@ -230,8 +230,8 @@ public interface ElementSupplier {
     @Setter
     @Accessors(chain = true, fluent = true)
     final class TextFieldBuilder extends AbstractElementBuilder<TextFieldBuilder> {
-        public TextFieldWidget textFieldWidget;
-        public Text message = Text.empty();
+        public EditBox textFieldWidget;
+        public Component message = Component.empty();
         public String text = "";
         public int maxLength = 32768;
         public Consumer<String> changedListener;
@@ -240,7 +240,7 @@ public interface ElementSupplier {
         public Boolean drawsBackground;
         public Boolean focusUnlocked;
         public Boolean editable;
-        public Text placeholder;
+        public Component placeholder;
         public String suggestion;
         public Predicate<String> textPredicate;
         public Integer editableColor;

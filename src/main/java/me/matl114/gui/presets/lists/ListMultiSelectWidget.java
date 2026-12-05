@@ -15,8 +15,8 @@ import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 
 @Getter
 @Setter
@@ -45,7 +45,7 @@ public class ListMultiSelectWidget<W> extends ScrollableListWidget {
         return new ListMultiSelectWidget<String>(
                 list,
                 currentSelection,
-                (str, bl) -> RenderHandler.ofAutoScaleText(Text.translatable(str), Colors.WHITE),
+                (str, bl) -> RenderHandler.ofAutoScaleText(Component.translatable(str), CommonColors.WHITE),
                 ValueAccessor.holder(""),
                 FilterService.STRING_FILTER,
                 x,
@@ -159,7 +159,8 @@ public class ListMultiSelectWidget<W> extends ScrollableListWidget {
         renderHandler =
                 renderHandler.combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
                     if (attrKeyValue.get() == Boolean.TRUE) {
-                        RenderHandler.drawHighLightBox(context, -contentX, 0, this.dx, this.entryHeight, Colors.WHITE);
+                        RenderHandler.drawHighLightBox(
+                                context, -contentX, 0, this.dx, this.entryHeight, CommonColors.WHITE);
                     }
                 });
         Runnable toggleSelection = () -> {
@@ -172,8 +173,8 @@ public class ListMultiSelectWidget<W> extends ScrollableListWidget {
         DrawableWidget selectionButton = ExecutableWidget.instance(
                         1, (this.entryHeight - buttonSize) / 2, buttonSize, buttonSize)
                 .setElementHandler(elementFactory.createToggleButton(
-                        () -> Text.empty(),
-                        () -> List.of(Text.literal(
+                        () -> Component.empty(),
+                        () -> List.of(Component.literal(
                                 attrKeyValue.get() == Boolean.TRUE ? "Remove selection" : "Add selection")),
                         selectionValue))
                 .setPriority(1);
@@ -220,7 +221,7 @@ public class ListMultiSelectWidget<W> extends ScrollableListWidget {
                     ExecutableWidget.instance(1, -textHeight + 1, dx - 1 - 4 * textHeight, textHeight - 2)
                             .setElementHandler(elementFactory.createInput(filterValue)));
             this.scrollableBorder.addDrawableChild(elementFactory.createExecuteButton(
-                    () -> Text.literal("×"),
+                    () -> Component.literal("×"),
                     () -> ChatUtils.parseTooltipsTranslation("widget.gui.filter-service.reset-filter.tooltips", ""),
                     ButtonAction.run(() -> filterValue.setInput("")),
                     dx - 4 * textHeight,
@@ -234,7 +235,7 @@ public class ListMultiSelectWidget<W> extends ScrollableListWidget {
             this.scrollableBorder.addDrawableChild(
                     ExecutableWidget.instance(dx - 3 * textHeight, -textHeight + 1, textHeight - 2, textHeight - 2)
                             .setElementHandler(elementFactory.createToggleButton(
-                                    () -> Text.literal("(.*)"),
+                                    () -> Component.literal("(.*)"),
                                     () -> ChatUtils.parseTooltipsTranslation(
                                             "widget.gui.filter-service.use-regex.tooltips", ""),
                                     regexAccessor)));

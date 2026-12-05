@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Objects;
 import me.matl114.utils.worldgen.MinecraftWorldgenRandom;
 import me.matl114.utils.worldgen.loot.LootVersion;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,7 +27,7 @@ public final class DungeonFeatureSimulator {
     private static final int SPAWNER_ENTITY_COUNT = 4;
     private static final int CHEST_COUNT = 2;
     private static final int CHEST_ATTEMPTS = 3;
-    private static final BlockState CAVE_AIR = Blocks.CAVE_AIR.getDefaultState();
+    private static final BlockState CAVE_AIR = Blocks.CAVE_AIR.defaultBlockState();
 
     private DungeonFeatureSimulator() {}
 
@@ -148,7 +148,7 @@ public final class DungeonFeatureSimulator {
         }
 
         private void set(BlockPos pos, BlockState state) {
-            written.put(pos.toImmutable(), state);
+            written.put(pos.immutable(), state);
         }
 
         /** {@code Feature.setBlockStateIf} with the {@code FEATURES_CANNOT_REPLACE} predicate. */
@@ -184,9 +184,9 @@ public final class DungeonFeatureSimulator {
             // The check below needs a solid floor and ceiling everywhere, including under and over
             // the origin; test those two first with the cheap noise-only bound. No draws happen in
             // the check, so its order does not matter.
-            if (!world.base.mayHaveTerrainAt(origin.down())
-                    || !world.mayBeSolid(origin.down())
-                    || !world.mayBeSolid(origin.up(4))) {
+            if (!world.base.mayHaveTerrainAt(origin.below())
+                    || !world.mayBeSolid(origin.below())
+                    || !world.mayBeSolid(origin.above(4))) {
                 return null;
             }
             // The rest reads the whole room, walls included, plus the block under its floor.
@@ -198,11 +198,11 @@ public final class DungeonFeatureSimulator {
                     origin.getY() + 4,
                     origin.getZ() + q);
             int openings = 0;
-            BlockPos.Mutable pos = new BlockPos.Mutable();
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int s = k; s <= l; s++) {
                 for (int t = -1; t <= 4; t++) {
                     for (int u = p; u <= q; u++) {
-                        pos.set(origin, s, t, u);
+                        pos.setWithOffset(origin, s, t, u);
                         boolean solid = world.get(pos).isSolid();
                         if ((t == -1 || t == 4) && !solid) {
                             return null;
@@ -210,7 +210,7 @@ public final class DungeonFeatureSimulator {
                         if ((s == k || s == l || u == p || u == q)
                                 && t == 0
                                 && world.get(pos).isAir()
-                                && world.get(pos.up()).isAir()) {
+                                && world.get(pos.above()).isAir()) {
                             openings++;
                         }
                     }
@@ -223,20 +223,20 @@ public final class DungeonFeatureSimulator {
             for (int s = k; s <= l; s++) {
                 for (int t = 3; t >= -1; t--) {
                     for (int u = p; u <= q; u++) {
-                        BlockPos block = origin.add(s, t, u);
+                        BlockPos block = origin.offset(s, t, u);
                         BlockState state = world.get(block);
                         if (s != k && t != -1 && u != p && s != l && u != q) {
-                            if (!state.isOf(Blocks.CHEST) && !state.isOf(Blocks.SPAWNER)) {
+                            if (!state.is(Blocks.CHEST) && !state.is(Blocks.SPAWNER)) {
                                 world.setIfReplaceable(block, CAVE_AIR);
                             }
                         } else if (block.getY() >= DungeonFeatureConfig.OVERWORLD_BOTTOM_Y
-                                && !world.get(block.down()).isSolid()) {
+                                && !world.get(block.below()).isSolid()) {
                             world.set(block, CAVE_AIR);
-                        } else if (state.isSolid() && !state.isOf(Blocks.CHEST)) {
+                        } else if (state.isSolid() && !state.is(Blocks.CHEST)) {
                             if (t == -1 && random.nextInt(4) != 0) {
-                                world.setIfReplaceable(block, Blocks.MOSSY_COBBLESTONE.getDefaultState());
+                                world.setIfReplaceable(block, Blocks.MOSSY_COBBLESTONE.defaultBlockState());
                             } else {
-                                world.setIfReplaceable(block, Blocks.COBBLESTONE.getDefaultState());
+                                world.setIfReplaceable(block, Blocks.COBBLESTONE.defaultBlockState());
                             }
                         }
                     }
@@ -260,9 +260,9 @@ public final class DungeonFeatureSimulator {
                         }
                     }
                     if (walls == 1) {
-                        world.setIfReplaceable(chestPos, Blocks.CHEST.getDefaultState());
+                        world.setIfReplaceable(chestPos, Blocks.CHEST.defaultBlockState());
                         // LootableInventory.setLootTable draws only when a chest block entity exists.
-                        if (world.get(chestPos).isOf(Blocks.CHEST)) {
+                        if (world.get(chestPos).is(Blocks.CHEST)) {
                             chests.add(new DungeonChest(chestPos, random.nextLootSeed(), lootVersion));
                         }
                         break;
@@ -270,8 +270,8 @@ public final class DungeonFeatureSimulator {
                 }
             }
 
-            world.setIfReplaceable(origin, Blocks.SPAWNER.getDefaultState());
-            if (world.get(origin).isOf(Blocks.SPAWNER)) {
+            world.setIfReplaceable(origin, Blocks.SPAWNER.defaultBlockState());
+            if (world.get(origin).is(Blocks.SPAWNER)) {
                 random.nextInt(SPAWNER_ENTITY_COUNT);
             }
             return new DungeonPrediction(
@@ -302,7 +302,7 @@ public final class DungeonFeatureSimulator {
             // draw, so the draw order is x outer, z inner over the floor.
             for (int dx = -wallX; dx <= wallX; dx++) {
                 for (int dz = -wallZ; dz <= wallZ; dz++) {
-                    DungeonTerrain.FloorState floor = terrain.floor(origin.add(dx, -1, dz));
+                    DungeonTerrain.FloorState floor = terrain.floor(origin.offset(dx, -1, dz));
                     if (!floor.consumesDraw()) {
                         continue;
                     }

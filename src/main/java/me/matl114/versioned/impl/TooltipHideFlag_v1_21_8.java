@@ -1,14 +1,23 @@
 package me.matl114.versioned.impl;
 
-import static net.minecraft.component.DataComponentTypes.*;
+import static net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS;
+import static net.minecraft.core.component.DataComponents.CAN_BREAK;
+import static net.minecraft.core.component.DataComponents.CAN_PLACE_ON;
+import static net.minecraft.core.component.DataComponents.DYED_COLOR;
+import static net.minecraft.core.component.DataComponents.ENCHANTMENTS;
+import static net.minecraft.core.component.DataComponents.LORE;
+import static net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS;
+import static net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY;
+import static net.minecraft.core.component.DataComponents.TRIM;
+import static net.minecraft.core.component.DataComponents.UNBREAKABLE;
 
 import java.util.Objects;
 import javax.annotation.Nullable;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.versioned.api.VHideFlag;
-import net.minecraft.component.ComponentType;
-import net.minecraft.component.type.TooltipDisplayComponent;
-import net.minecraft.item.ItemStack;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 public enum TooltipHideFlag_v1_21_8 implements VHideFlag {
     HIDE_ALL("全部", null),
@@ -24,9 +33,9 @@ public enum TooltipHideFlag_v1_21_8 implements VHideFlag {
     String name;
 
     @Nullable
-    ComponentType type;
+    DataComponentType type;
 
-    TooltipHideFlag_v1_21_8(String displayName, ComponentType<?> type) {
+    TooltipHideFlag_v1_21_8(String displayName, DataComponentType<?> type) {
         this.name = displayName;
         this.type = type;
     }
@@ -45,13 +54,13 @@ public enum TooltipHideFlag_v1_21_8 implements VHideFlag {
     @Override
     public void setHideFlag(ItemStack stack, boolean hide) {
         var component = ItemStackUtils.getInPatch(stack, TOOLTIP_DISPLAY);
-        if (component == null) component = TooltipDisplayComponent.DEFAULT;
+        if (component == null) component = TooltipDisplay.DEFAULT;
         if (this.type == null) {
-            component = new TooltipDisplayComponent(hide, component.hiddenComponents());
+            component = new TooltipDisplay(hide, component.hiddenComponents());
         } else {
-            component = component.with(this.type, hide);
+            component = component.withHidden(this.type, hide);
         }
-        if (Objects.equals(component, TooltipDisplayComponent.DEFAULT)) {
+        if (Objects.equals(component, TooltipDisplay.DEFAULT)) {
             ItemStackUtils.setOrRemoveChange(stack, TOOLTIP_DISPLAY, null);
         } else {
             ItemStackUtils.setOrRemoveChange(stack, TOOLTIP_DISPLAY, component);

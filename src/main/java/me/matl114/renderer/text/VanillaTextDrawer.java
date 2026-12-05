@@ -1,85 +1,91 @@
 package me.matl114.renderer.text;
 
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextHandler;
-import net.minecraft.client.font.TextRenderer.GlyphDrawable;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.StringSplitter;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.gui.Font.PreparedText;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 
 public class VanillaTextDrawer implements TextDrawer {
-    protected final net.minecraft.client.font.TextRenderer delegate;
+    protected final net.minecraft.client.gui.Font delegate;
 
     public VanillaTextDrawer() {
-        this(MinecraftClient.getInstance().textRenderer);
+        this(Minecraft.getInstance().font);
     }
 
-    public VanillaTextDrawer(net.minecraft.client.font.TextRenderer delegate) {
+    public VanillaTextDrawer(net.minecraft.client.gui.Font delegate) {
         this.delegate = delegate;
     }
 
     @Override
-    public net.minecraft.client.font.TextRenderer unwrap() {
+    public net.minecraft.client.gui.Font unwrap() {
         return delegate;
     }
 
     @Override
     public int fontHeight() {
-        return delegate.fontHeight;
+        return delegate.lineHeight;
     }
 
     @Override
     public String mirror(String text) {
-        return delegate.mirror(text);
+        return delegate.bidirectionalShaping(text);
     }
 
     @Override
     public boolean isRightToLeft() {
-        return delegate.isRightToLeft();
+        return delegate.isBidirectional();
     }
 
     @Override
     public int getWidth(String text) {
-        return text == null ? 0 : delegate.getWidth(text);
+        return text == null ? 0 : delegate.width(text);
     }
 
     @Override
-    public int getWidth(StringVisitable text) {
-        return delegate.getWidth(text);
+    public int getWidth(FormattedText text) {
+        return delegate.width(text);
     }
 
     @Override
-    public int getWidth(OrderedText text) {
-        return delegate.getWidth(text);
+    public int getWidth(FormattedCharSequence text) {
+        return delegate.width(text);
     }
 
     @Override
     public String trimToWidth(String text, int maxWidth, boolean backwards) {
-        return delegate.trimToWidth(text, maxWidth, backwards);
+        return delegate.plainSubstrByWidth(text, maxWidth, backwards);
     }
 
     @Override
     public String trimToWidth(String text, int maxWidth) {
-        return delegate.trimToWidth(text, maxWidth);
+        return delegate.plainSubstrByWidth(text, maxWidth);
     }
 
     @Override
-    public StringVisitable trimToWidth(StringVisitable text, int width) {
-        return delegate.trimToWidth(text, width);
+    public FormattedText trimToWidth(FormattedText text, int width) {
+        return delegate.substrByWidth(text, width);
     }
 
     @Override
-    public GlyphDrawable prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor) {
-        return delegate.prepare(text, x, y, color, shadow, backgroundColor);
+    public PreparedText prepare(String text, float x, float y, int color, boolean shadow, int backgroundColor) {
+        return delegate.prepareText(text, x, y, color, shadow, backgroundColor);
     }
 
     @Override
-    public GlyphDrawable prepare(
-            OrderedText text, float x, float y, int color, boolean shadow, boolean trackEmpty, int backgroundColor) {
-        return delegate.prepare(text, x, y, color, shadow, backgroundColor);
+    public PreparedText prepare(
+            FormattedCharSequence text,
+            float x,
+            float y,
+            int color,
+            boolean shadow,
+            boolean trackEmpty,
+            int backgroundColor) {
+        return delegate.prepareText(text, x, y, color, shadow, backgroundColor);
     }
 
     @Override
@@ -90,68 +96,68 @@ public class VanillaTextDrawer implements TextDrawer {
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
     }
 
     @Override
     public void draw(
-            net.minecraft.text.Text text,
+            net.minecraft.network.chat.Component text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
     }
 
     @Override
     public void draw(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             boolean shadow,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
-            TextLayerType layerType,
+            MultiBufferSource vertexConsumers,
+            DisplayMode layerType,
             int backgroundColor,
             int light) {
-        delegate.draw(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+        delegate.drawInBatch(text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
     }
 
     @Override
     public void drawWithOutline(
-            OrderedText text,
+            FormattedCharSequence text,
             float x,
             float y,
             int color,
             int outlineColor,
             Matrix4f matrix,
-            VertexConsumerProvider vertexConsumers,
+            MultiBufferSource vertexConsumers,
             int light) {
-        delegate.drawWithOutline(text, x, y, color, outlineColor, matrix, vertexConsumers, light);
+        delegate.drawInBatch8xOutline(text, x, y, color, outlineColor, matrix, vertexConsumers, light);
     }
 
     @Override
-    public float getWrappedLinesHeight(StringVisitable text, int maxWidth) {
-        return delegate.getWrappedLinesHeight(text, maxWidth);
+    public float getWrappedLinesHeight(FormattedText text, int maxWidth) {
+        return delegate.wordWrapHeight(text, maxWidth);
     }
 
     @Override
-    public List<OrderedText> wrapLines(StringVisitable text, int width) {
-        return delegate.wrapLines(text, width);
+    public List<FormattedCharSequence> wrapLines(FormattedText text, int width) {
+        return delegate.split(text, width);
     }
 
     @Override
-    public TextHandler getTextHandler() {
-        return delegate.getTextHandler();
+    public StringSplitter getTextHandler() {
+        return delegate.getSplitter();
     }
 }

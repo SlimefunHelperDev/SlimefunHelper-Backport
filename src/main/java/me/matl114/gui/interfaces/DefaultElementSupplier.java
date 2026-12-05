@@ -14,8 +14,8 @@ import me.matl114.gui.elements.IconElement;
 import me.matl114.gui.elements.RawTextElement;
 import me.matl114.gui.elements.TextFieldElement;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public final class DefaultElementSupplier implements ElementSupplier {
     public static final DefaultElementSupplier INSTANCE = new DefaultElementSupplier();
@@ -60,7 +60,7 @@ public final class DefaultElementSupplier implements ElementSupplier {
 
     @Override
     public ElementHandler create(ElementSupplier.TextFieldBuilder builder) {
-        String initialText = builder.textFieldWidget == null ? builder.text : builder.textFieldWidget.getText();
+        String initialText = builder.textFieldWidget == null ? builder.text : builder.textFieldWidget.getValue();
         TextFieldElement element = new TextFieldElement(ValueAccessor.holder(initialText == null ? "" : initialText));
         element.setMessage(builder.message);
         element.setMaxLength(builder.maxLength);
@@ -81,8 +81,8 @@ public final class DefaultElementSupplier implements ElementSupplier {
     }
 
     private ElementHandler buildIcon(ElementSupplier.AbstractIconBuilder<?> builder) {
-        Identifier activeId = builder.activeId != null ? builder.activeId : builder.inactiveId;
-        Identifier inactiveId = builder.inactiveId != null ? builder.inactiveId : builder.activeId;
+        ResourceLocation activeId = builder.activeId != null ? builder.activeId : builder.inactiveId;
+        ResourceLocation inactiveId = builder.inactiveId != null ? builder.inactiveId : builder.activeId;
         IconElement.SimpleIconElement element =
                 new IconElement.SimpleIconElement(inactiveId, activeId, builder.guiTexture, safeAction(builder.action));
         element.setActive(builder.active);
@@ -154,6 +154,6 @@ public final class DefaultElementSupplier implements ElementSupplier {
     }
 
     private TextProvider safeTextProvider(TextProvider provider) {
-        return provider == null ? TextProvider.of(Text.empty()) : provider;
+        return provider == null ? TextProvider.of(Component.empty()) : provider;
     }
 }

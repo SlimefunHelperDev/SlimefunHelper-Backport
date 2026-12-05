@@ -14,19 +14,19 @@ import me.matl114.managers.config.IntRef;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.shapes.Shapes;
 
 public class Xray extends BaseModule {
     public static Xray INSTANCE;
@@ -67,7 +67,7 @@ public class Xray extends BaseModule {
 
     public final NBTRef<EntrySet<Block>> whitelist = builder(xrayPath, EntrySet.<Block>parameter())
             .path(xrayPath.add("whitelist").toPath())
-            .defaultValue(new EntrySet<>(Registries.BLOCK, ORES))
+            .defaultValue(new EntrySet<>(BuiltInRegistries.BLOCK, ORES))
             .updateListener(ignored -> refreshIfActive())
             .build();
 
@@ -102,8 +102,8 @@ public class Xray extends BaseModule {
         if (!affectBlockEntities.get() || event.isCancelled()) return;
 
         BlockEntity blockEntity = event.context();
-        Block block = blockEntity.getCachedState().getBlock();
-        if (isActive() && opacity.get() == 0 && isBlocked(block, blockEntity.getPos())) {
+        Block block = blockEntity.getBlockState().getBlock();
+        if (isActive() && opacity.get() == 0 && isBlocked(block, blockEntity.getBlockPos())) {
             event.cancel();
         }
     }
@@ -123,23 +123,23 @@ public class Xray extends BaseModule {
     }
 
     private void refreshWorldRenderer() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) return;
 
-        int sectionX = ChunkSectionPos.getSectionCoord(client.player.getBlockX());
-        int sectionZ = ChunkSectionPos.getSectionCoord(client.player.getBlockZ());
-        int viewDistance = client.options.getClampedViewDistance();
-        int minSectionY = client.world.getBottomSectionCoord();
-        int maxSectionY = minSectionY + client.world.countVerticalSections() - 1;
+        int sectionX = SectionPos.blockToSectionCoord(client.player.getBlockX());
+        int sectionZ = SectionPos.blockToSectionCoord(client.player.getBlockZ());
+        int viewDistance = client.options.getEffectiveRenderDistance();
+        int minSectionY = client.level.getMinSectionY();
+        int maxSectionY = minSectionY + client.level.getSectionsCount() - 1;
 
-        client.worldRenderer.scheduleChunkRenders(
+        client.levelRenderer.setSectionRangeDirty(
                 sectionX - viewDistance,
                 minSectionY,
                 sectionZ - viewDistance,
                 sectionX + viewDistance,
                 maxSectionY,
                 sectionZ + viewDistance);
-        client.worldRenderer.scheduleTerrainUpdate();
+        client.levelRenderer.needsUpdate();
     }
 
     public boolean isBlocked(Block block, BlockPos pos) {
@@ -147,25 +147,25 @@ public class Xray extends BaseModule {
     }
 
     private boolean isExposed(BlockPos pos) {
-        if (mc.world == null) return false;
+        if (mc.level == null) return false;
 
         for (Direction direction : Direction.values()) {
-            BlockPos adjacentPos = pos.offset(direction);
-            BlockState adjacentState = mc.world.getBlockState(adjacentPos);
-            if (!adjacentState.isSolidBlock(mc.world, adjacentPos)) return true;
+            BlockPos adjacentPos = pos.relative(direction);
+            BlockState adjacentState = mc.level.getBlockState(adjacentPos);
+            if (!adjacentState.isRedstoneConductor(mc.level, adjacentPos)) return true;
         }
 
         return false;
     }
 
     public boolean modifyDrawSide(
-            BlockState state, BlockRenderView world, BlockPos pos, Direction facing, boolean original) {
+            BlockState state, BlockAndTintGetter world, BlockPos pos, Direction facing, boolean original) {
         if (!original && !isBlocked(state.getBlock(), pos)) {
-            BlockPos adjacentPos = pos.offset(facing);
+            BlockPos adjacentPos = pos.relative(facing);
             BlockState adjacentState = world.getBlockState(adjacentPos);
-            return adjacentState.getCullingFace(facing.getOpposite()) != VoxelShapes.fullCube()
+            return adjacentState.getFaceOcclusionShape(facing.getOpposite()) != Shapes.block()
                     || adjacentState.getBlock() != state.getBlock()
-                    || !adjacentState.isSolidBlock(world, adjacentPos)
+                    || !adjacentState.isRedstoneConductor(world, adjacentPos)
                     || isBlocked(adjacentState.getBlock(), adjacentPos);
         }
 
@@ -190,7 +190,7 @@ public class Xray extends BaseModule {
         if (xray != null
                 && xray.isActive()
                 && xray.shouldApplyFluidOpacity(state)
-                && xray.isBlocked(state.getBlockState().getBlock(), pos)) {
+                && xray.isBlocked(state.createLegacyBlock().getBlock(), pos)) {
             return xray.opacity.get();
         }
 
@@ -200,9 +200,9 @@ public class Xray extends BaseModule {
     private boolean shouldApplyFluidOpacity(FluidState state) {
         return switch (fluidOpacity.get()) {
             case None -> false;
-            case Water -> state.isIn(FluidTags.WATER);
-            case Lava -> state.isIn(FluidTags.LAVA);
-            case Both -> state.isIn(FluidTags.WATER) || state.isIn(FluidTags.LAVA);
+            case Water -> state.is(FluidTags.WATER);
+            case Lava -> state.is(FluidTags.LAVA);
+            case Both -> state.is(FluidTags.WATER) || state.is(FluidTags.LAVA);
         };
     }
 

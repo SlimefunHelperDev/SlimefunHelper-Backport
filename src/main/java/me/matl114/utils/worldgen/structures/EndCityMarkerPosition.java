@@ -1,6 +1,6 @@
 package me.matl114.utils.worldgen.structures;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record EndCityMarkerPosition(
         EndCityMarker.Type type, String template, BlockPos position, boolean generated, String lootTable) {

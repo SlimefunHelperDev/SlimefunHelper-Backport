@@ -23,11 +23,11 @@ import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.MathUtils;
 import me.matl114.utils.collections.FPoint;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 
 public class Freecam extends BaseModule implements LegalMovementManager.MovementModifier {
     public final ModulePath freecam = makePath(Configs.RENDER_CONFIG, "freecam");
@@ -66,8 +66,7 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
         registerListener(Listener.getTeleportationConfirm(), this::onPosResync);
         registerListener(Listener.getPostTick(), this::onTick);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class),
-                this::onStopInteractWithSelf);
+                Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onStopInteractWithSelf);
         registerListener(Listener.getPlayerChangeLook(), this::onPlayerChangeLook);
         registerListener(Listener.getMouseScroll(), this::onScrollSpeedAdjust);
     }
@@ -102,11 +101,11 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
     public void initializeCamera() {
         removeCamera();
         if (mc.player == null) return;
-        camera = new CameraEntity(mc.world, mc.player, GameMode.SPECTATOR, true);
+        camera = new CameraEntity(mc.level, mc.player, GameType.SPECTATOR, true);
         currentSpeed = speed.get();
-        displayEntity = new CameraEntity(mc.world, mc.player, GameMode.CREATIVE, false);
-        mc.world.addEntity(camera);
-        mc.world.addEntity(displayEntity);
+        displayEntity = new CameraEntity(mc.level, mc.player, GameType.CREATIVE, false);
+        mc.level.addEntity(camera);
+        mc.level.addEntity(displayEntity);
         mc.setCameraEntity(camera);
     }
 
@@ -135,14 +134,14 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
     public void onPosResync(Event<Teleportation> resync) {
         if (camera == null) return;
         Teleportation info = resync.context();
-        Vec3d vec3d = info.vec3d();
+        Vec3 vec3d = info.vec3d();
         // may be a tp
-        if (camera.getPos().squaredDistanceTo(vec3d) > MathUtils.s2(100)) {
-            camera.setPosition(vec3d);
+        if (camera.position().distanceToSqr(vec3d) > MathUtils.s2(100)) {
+            camera.setPos(vec3d);
         }
     }
 
-    public void onStopInteractWithSelf(Event<PlayerInteractEntityC2SPacket> packet) {
+    public void onStopInteractWithSelf(Event<ServerboundInteractPacket> packet) {
         if (camera != null) {
             var p = packet.context();
             if (displayEntity != null && p.entityId == displayEntity.getId()) {
@@ -158,12 +157,12 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
 
     public void onPlayerChangeLook(Event<FPoint> event) {
         if (camera == null) return;
-        camera.changeLookDirection(event.context.x, event.context.y);
+        camera.turn(event.context.x, event.context.y);
         event.cancel();
     }
 
     public void onScrollSpeedAdjust(Event<MouseScrollAction> event) {
-        if (mc.currentScreen != null) {
+        if (mc.screen != null) {
             return;
         }
         if (enable.get() && camera != null && speedAdjust.get().isPresent()) {
@@ -178,16 +177,16 @@ public class Freecam extends BaseModule implements LegalMovementManager.Movement
     @Override
     public void applyPreTickModify(Event<LegalMovementManager> movementManagerEvent) {
         if (camera == null) return;
-        ClientPlayerEntity player = movementManagerEvent.context.playerStatus.entity;
+        LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
         PlayerInputUtils.Input i0 = PlayerInputUtils.of(mc.options);
         cachedInput = i0;
-        Vec3d movement = new Vec3d(i0.sidewaysSpeed(), i0.upwardSpeed(), i0.forwardSpeed());
-        Vec3d vec3d = EntityUtils.movementInputToVelocity(movement, (float) currentSpeed, camera.getYaw());
-        camera.setVelocity(vec3d);
+        Vec3 movement = new Vec3(i0.sidewaysSpeed(), i0.upwardSpeed(), i0.forwardSpeed());
+        Vec3 vec3d = EntityUtils.movementInputToVelocity(movement, (float) currentSpeed, camera.getYRot());
+        camera.setDeltaMovement(vec3d);
         // reset player input, keep sneak for interacting
         // apply sneak
         PlayerInputUtils.EMPTY.applyInput(mc.options);
-        player.setSneaking(i0.sneak());
+        player.setShiftKeyDown(i0.sneak());
     }
 
     @Override

@@ -13,41 +13,48 @@ import me.matl114.managers.config.NBTType;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 @Getter
 @Accessors(fluent = true)
 public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> {
-    public static final Identifier DEFAULT_KEY = new Identifier("minecraft", "default");
+    public static final ResourceLocation DEFAULT_KEY = new ResourceLocation("minecraft", "default");
 
     public static <T, W> Class<WeakEntryPrimitiveMap<T, W>> parameter() {
         return (Class<WeakEntryPrimitiveMap<T, W>>) (Class) WeakEntryPrimitiveMap.class;
     }
 
-    public WeakEntryPrimitiveMap(RegistryKey<? extends Registry<T>> registry, NBTType<W> type, Map<Identifier, W> map) {
-        this(registry.getValue(), type, map, Optional.empty());
+    public WeakEntryPrimitiveMap(
+            ResourceKey<? extends Registry<T>> registry, NBTType<W> type, Map<ResourceLocation, W> map) {
+        this(registry.location(), type, map, Optional.empty());
     }
 
     public WeakEntryPrimitiveMap(
-            RegistryKey<? extends Registry<T>> registry, NBTType<W> type, Map<Identifier, W> map, W defaultValue) {
-        this(registry.getValue(), type, map, Optional.ofNullable(defaultValue));
+            ResourceKey<? extends Registry<T>> registry,
+            NBTType<W> type,
+            Map<ResourceLocation, W> map,
+            W defaultValue) {
+        this(registry.location(), type, map, Optional.ofNullable(defaultValue));
     }
 
     public WeakEntryPrimitiveMap(
-            Identifier registry, NBTType<W> type, Map<Identifier, W> map, Optional<W> defaultPrimitive) {
+            ResourceLocation registry, NBTType<W> type, Map<ResourceLocation, W> map, Optional<W> defaultPrimitive) {
         this(registry, type, Optional.empty(), valueMapToWeakHolderMap(registry, map, defaultPrimitive));
     }
 
     public WeakEntryPrimitiveMap(
-            Identifier registry, NBTType<W> type, Optional<Primitive<W>> defaultPrimitive, Map<WeakHolder<T>, W> map) {
+            ResourceLocation registry,
+            NBTType<W> type,
+            Optional<Primitive<W>> defaultPrimitive,
+            Map<WeakHolder<T>, W> map) {
         super(WeakHolder.TYPE.<WeakHolder<T>>cast(), type, map, createDefaultKeyPrimitive(registry), defaultPrimitive);
     }
 
-    public WeakEntryPrimitiveMap(Map<WeakHolder<T>, Primitive<W>> map, Identifier registry, NBTType<W> type) {
+    public WeakEntryPrimitiveMap(Map<WeakHolder<T>, Primitive<W>> map, ResourceLocation registry, NBTType<W> type) {
         this(
                 registry,
                 type,
@@ -57,13 +64,13 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
     }
 
-    private static <T> Optional<Primitive<WeakHolder<T>>> createDefaultKeyPrimitive(Identifier registry) {
+    private static <T> Optional<Primitive<WeakHolder<T>>> createDefaultKeyPrimitive(ResourceLocation registry) {
         return Optional.of(
                 Primitive.of(WeakHolder.TYPE.<WeakHolder<T>>cast(), new WeakHolder<>(registry, DEFAULT_KEY)));
     }
 
     private static <T, W> Map<WeakHolder<T>, W> valueMapToWeakHolderMap(
-            Identifier registry, Map<Identifier, W> map, Optional<W> defaultMap) {
+            ResourceLocation registry, Map<ResourceLocation, W> map, Optional<W> defaultMap) {
         Map<WeakHolder<T>, W> result = new LinkedHashMap<>(map.size());
         for (var entry : map.entrySet()) {
             result.put(new WeakHolder<>(registry, entry.getKey()), entry.getValue());
@@ -72,9 +79,9 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
         return result;
     }
 
-    private static <T, W> Map<Identifier, W> weakMapToValueMap(
-            Map<WeakHolder<T>, Primitive<W>> map, Identifier registry, NBTType<W> type) {
-        Map<Identifier, W> result = new LinkedHashMap<>();
+    private static <T, W> Map<ResourceLocation, W> weakMapToValueMap(
+            Map<WeakHolder<T>, Primitive<W>> map, ResourceLocation registry, NBTType<W> type) {
+        Map<ResourceLocation, W> result = new LinkedHashMap<>();
         for (var entry : map.entrySet()) {
             WeakHolder<T> key = entry.getKey();
             Primitive<W> value = entry.getValue();
@@ -89,7 +96,7 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
 
     private static <T, W> Optional<Primitive<W>> resolveDefaultPrimitive(
             Map<WeakHolder<T>, Primitive<W>> map,
-            Identifier registry,
+            ResourceLocation registry,
             NBTType<W> type,
             Optional<Primitive<W>> defaultPrimitive) {
         Primitive<W> legacyDefaultPrimitive = null;
@@ -111,7 +118,7 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
                 .or(() -> Optional.ofNullable(finalLegacyDefaultPrimitive));
     }
 
-    private static <T, W> Identifier resolveRegistry(PrimitiveMap<WeakHolder<T>, W> map) {
+    private static <T, W> ResourceLocation resolveRegistry(PrimitiveMap<WeakHolder<T>, W> map) {
         return map.defaultKeyPrimitive()
                 .map(Primitive::value)
                 .map(WeakHolder::registry)
@@ -128,7 +135,8 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
     }
 
     private static <T, W> WeakEntryPrimitiveMap<T, W> fromPrimitiveMap(PrimitiveMap<WeakHolder<T>, W> map) {
-        Identifier registryId = map.defaultKeyPrimitive().orElseThrow().value().registry();
+        ResourceLocation registryId =
+                map.defaultKeyPrimitive().orElseThrow().value().registry();
         return new WeakEntryPrimitiveMap<>(registryId, map.valueType(), map.defaultValuePrimitive(), map.map());
     }
 
@@ -136,49 +144,49 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
         return WrapperFactory.of(WeakEntryPrimitiveMap::fromPrimitiveMap, map -> map);
     }
 
-    public Identifier registry() {
+    public ResourceLocation registry() {
         return defaultKeyPrimitive
                 .map(Primitive::value)
                 .map(WeakHolder::registry)
                 .orElse(null);
     }
 
-    public Map<RegistryKey<T>, W> keyMap() {
-        RegistryKey<? extends Registry<T>> keyTypeKey = RegistryKey.ofRegistry(registry());
+    public Map<ResourceKey<T>, W> keyMap() {
+        ResourceKey<? extends Registry<T>> keyTypeKey = ResourceKey.createRegistryKey(registry());
         return map().entrySet().stream()
                 .collect(Collectors.toMap(
-                        entry -> RegistryKey.of(keyTypeKey, entry.getKey().location()), Map.Entry::getValue));
+                        entry -> ResourceKey.create(keyTypeKey, entry.getKey().location()), Map.Entry::getValue));
     }
 
-    public Map<Identifier, W> idMap() {
+    public Map<ResourceLocation, W> idMap() {
         return map().entrySet().stream()
                 .collect(Collectors.toMap(entry -> entry.getKey().location(), entry -> entry.getValue()));
     }
 
     @Nullable
-    public W getOrDefault(Identifier value) {
+    public W getOrDefault(ResourceLocation value) {
         var map = map();
         var re = map.get(new WeakHolder<T>(registry(), value));
         return re != null ? re : map.get(new WeakHolder<T>(registry(), WeakHolder.DEFAULT_KEY));
     }
 
     @Nullable
-    public W getOrDefault(RegistryKey<T> value) {
-        return getOrDefault(value.getValue());
+    public W getOrDefault(ResourceKey<T> value) {
+        return getOrDefault(value.location());
     }
 
     @Nullable
-    public W getOrDefault(RegistryEntry<T> value) {
-        return value.getKey().map(this::getOrDefault).orElse(null);
+    public W getOrDefault(Holder<T> value) {
+        return value.unwrapKey().map(this::getOrDefault).orElse(null);
     }
 
-    public W getOrWithDefault(Identifier value, W fallback) {
+    public W getOrWithDefault(ResourceLocation value, W fallback) {
         W result = getOrDefault(value);
         return result == null ? fallback : result;
     }
 
-    public W getOrWithDefault(RegistryKey<T> value, W fallback) {
-        return getOrWithDefault(value.getValue(), fallback);
+    public W getOrWithDefault(ResourceKey<T> value, W fallback) {
+        return getOrWithDefault(value.location(), fallback);
     }
 
     public static <T, W> NBTType<WeakEntryPrimitiveMap<T, W>> createEntry() {
@@ -194,7 +202,7 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
                 factory.wrapCodecXmap(parentType.typeCodec()),
                 widgetFactory,
                 (WeakEntryPrimitiveMap<T, W>)
-                        new WeakEntryPrimitiveMap<>(Map.of(), RegistryKeys.BLOCK.getValue(), NBTTypes.STRING_TYPE));
+                        new WeakEntryPrimitiveMap<>(Map.of(), Registries.BLOCK.location(), NBTTypes.STRING_TYPE));
     }
 
     public static final NBTType<WeakEntryPrimitiveMap<Object, Object>> TYPE = createEntry();
@@ -209,7 +217,7 @@ public class WeakEntryPrimitiveMap<T, W> extends PrimitiveMap<WeakHolder<T>, W> 
             Map<WeakHolder<T>, W> map,
             Optional<Primitive<WeakHolder<T>>> defaultKeyPrimitive,
             Optional<Primitive<W>> defaultValuePrimitive) {
-        Identifier registry = this.registry();
+        ResourceLocation registry = this.registry();
         return new WeakEntryPrimitiveMap<>(registry, valueType(), defaultValuePrimitive, map);
     }
 

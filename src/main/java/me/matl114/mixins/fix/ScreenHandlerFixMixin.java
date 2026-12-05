@@ -5,31 +5,31 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.matl114.hacks.InvTasks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(ScreenHandler.class)
+@Mixin(AbstractContainerMenu.class)
 public abstract class ScreenHandlerFixMixin {
 
     @WrapOperation(
-            method = "onSlotClick",
+            method = "clicked",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/screen/ScreenHandler;internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V"))
+                                    "Lnet/minecraft/world/inventory/AbstractContainerMenu;doClick(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V"))
     private void suppressDropItemSpawn(
-            ScreenHandler instance,
+            AbstractContainerMenu instance,
             int slotIndex,
             int button,
-            SlotActionType actionType,
-            PlayerEntity player,
+            ClickType actionType,
+            Player player,
             Operation<Void> original) {
-        boolean clientWorld = player.getEntityWorld().isClient();
+        boolean clientWorld = player.level().isClientSide();
         if (!clientWorld) {
             original.call(instance, slotIndex, button, actionType, player);
             return;

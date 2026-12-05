@@ -11,9 +11,9 @@ import me.matl114.hacks.utils.render.ItemStackDisplayUtils;
 import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 public class EquipmentHud extends IRender2DModule {
     public final ModulePath invHud = createRoot();
@@ -76,7 +76,7 @@ public class EquipmentHud extends IRender2DModule {
     @Override
     public void render2D(VDrawContext vdraw, float partialTicks) {
         for (var re : map.entrySet()) {
-            ItemStack stack = mc.player.getEquippedStack(re.getKey());
+            ItemStack stack = mc.player.getItemBySlot(re.getKey());
             {
                 var pp = re.getValue().get();
                 int startX = pp.getWindowX(mc.getWindow());
@@ -97,7 +97,7 @@ public class EquipmentHud extends IRender2DModule {
         if (display == ItemStackDisplayUtils.DamageDisplay.NONE) return;
         var damage = stack.getMaxDamage();
         if (damage > 0) {
-            Text text = ItemStackDisplayUtils.getDamageShowText(stack, display);
+            Component text = ItemStackDisplayUtils.getDamageShowText(stack, display);
             if (text != null) {
                 float len = vdraw.getTextDrawer().getWidth(text);
                 int startXX, startYY;
@@ -123,7 +123,7 @@ public class EquipmentHud extends IRender2DModule {
 
                 vdraw.drawText(
                         vdraw.getTextDrawer(),
-                        text.asOrderedText(),
+                        text.getVisualOrderText(),
                         startXX,
                         (int) (startYY + (9 - vdraw.getTextDrawer().getTextHeight()) / 2.0F),
                         ItemStackDisplayUtils.getDamageDisplayColor(stack),

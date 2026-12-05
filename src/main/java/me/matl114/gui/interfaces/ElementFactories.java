@@ -5,11 +5,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import me.matl114.hacks.utils.widgets.CustomGuiConfig;
 import me.matl114.hacks.utils.widgets.GuiStyle;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** Registry of GUI element styles. */
 public final class ElementFactories {
-    private static final Map<Identifier, ElementStyle> STYLES = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, ElementStyle> STYLES = new LinkedHashMap<>();
 
     static {
         register(new ElementStyle(
@@ -32,11 +32,11 @@ public final class ElementFactories {
         return STYLES.remove(style.id(), style);
     }
 
-    public static ElementStyle get(Identifier id) {
+    public static ElementStyle get(ResourceLocation id) {
         return STYLES.get(id);
     }
 
-    public static ElementStyle getOrCustom(Identifier id) {
+    public static ElementStyle getOrCustom(ResourceLocation id) {
         ElementStyle style = get(id);
         return style == null ? STYLES.get(GuiStyle.CUSTOM) : style;
     }
@@ -45,7 +45,7 @@ public final class ElementFactories {
         return STYLES.values();
     }
 
-    public static java.util.List<Identifier> ids() {
+    public static java.util.List<ResourceLocation> ids() {
         return java.util.List.copyOf(STYLES.keySet());
     }
 }

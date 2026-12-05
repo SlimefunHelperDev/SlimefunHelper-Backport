@@ -15,9 +15,9 @@ import me.matl114.managers.TaskManagers;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.ListRef;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.network.chat.Component;
 
 public class QuickButton extends BaseModule {
     public final ModulePath quickButtons = makePath(Configs.INV_CONFIG, "quick-buttons");
@@ -82,16 +82,17 @@ public class QuickButton extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPostInitializeScreen().getChannel(HandledScreen.class), this::onHandledScreenInitialized);
+                Listener.getPostInitializeScreen().getChannel(AbstractContainerScreen.class),
+                this::onHandledScreenInitialized);
     }
 
-    public void onHandledScreenInitialized(Event<HandledScreen<?>> event) {
+    public void onHandledScreenInitialized(Event<AbstractContainerScreen<?>> event) {
         if (enable.get()) {
             initButton(event.context);
         }
     }
 
-    public void initButton(HandledScreen<?> handledScreen) {
+    public void initButton(AbstractContainerScreen<?> handledScreen) {
         HandledScreenAccess access = HandledScreenAccess.of(handledScreen);
         Map<String, Runnable> buttonTasks = new LinkedHashMap<>();
         for (var re : taskList.get()) {
@@ -114,7 +115,7 @@ public class QuickButton extends BaseModule {
         int x0 = 0;
         DynamicSubScreenWidget widgetSet = new DynamicSubScreenWidget(
                 ValueAccessor.ofIgnore(access::getScreenX),
-                ValueAccessor.of(() -> handledScreen instanceof CreativeInventoryScreen
+                ValueAccessor.of(() -> handledScreen instanceof CreativeModeInventoryScreen
                         ? resizeCreativeYv(access.getScreenY())
                         : access.getScreenY()));
         widgetSet.addTo(handledScreen);
@@ -126,7 +127,7 @@ public class QuickButton extends BaseModule {
                     flagRef != null ? HotKeyUtils.wrapFlagAsToggle(fullKey, flagRef) : Runnables.doNothing();
             ELEMENT_FACTORY
                     .createToggleButton(
-                            () -> Text.literal(key),
+                            () -> Component.literal(key),
                             List::of,
                             ValueAccessor.of(() -> flagRef == null || flagRef.get(), (bl) -> {
                                 boolean current = flagRef == null || flagRef.get();
@@ -152,7 +153,7 @@ public class QuickButton extends BaseModule {
             final Runnable task = entry.getValue();
             ELEMENT_FACTORY
                     .createExecuteButton(
-                            () -> Text.literal(entry.getKey()),
+                            () -> Component.literal(entry.getKey()),
                             List::of,
                             ButtonAction.run(task),
                             x0 * (buttonWidth + 1),

@@ -1,16 +1,16 @@
 package me.matl114.mixins.hack;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import me.matl114.hacks.modules.render.Xray;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.block.BlockModelRenderer;
-import net.minecraft.client.render.model.BlockModelPart;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,18 +18,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(BlockModelRenderer.class)
+@Mixin(ModelBlockRenderer.class)
 public abstract class BlockModelRendererXrayMixin {
     @Unique
     private static final ThreadLocal<Integer> slimefunhelper$xrayAlpha = ThreadLocal.withInitial(() -> -1);
 
+    // TODO(Ravel): target method render is ambiguous
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void slimefunhelper$applyXray(
-            BlockRenderView world,
+            BlockAndTintGetter world,
             List<BlockModelPart> parts,
             BlockState state,
             BlockPos pos,
-            MatrixStack matrices,
+            PoseStack matrices,
             VertexConsumer vertexConsumer,
             boolean cull,
             int overlay,
@@ -42,28 +43,29 @@ public abstract class BlockModelRendererXrayMixin {
         }
     }
 
+    // TODO(Ravel): target method render is ambiguous
     @Inject(method = "render", at = @At("RETURN"))
     private void slimefunhelper$clearXrayAlpha(CallbackInfo ci) {
         slimefunhelper$xrayAlpha.remove();
     }
 
     @ModifyArg(
-            method = "renderQuad",
+            method = "putQuadData",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/VertexConsumer;quad(Lnet/minecraft/client/util/math/MatrixStack$Entry;Lnet/minecraft/client/render/model/BakedQuad;[FFFFF[IIZ)V"),
+                                    "Lcom/mojang/blaze3d/vertex/VertexConsumer;putBulkData(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;[FFFFF[IIZ)V"),
             index = 6)
     private float slimefunhelper$modifyAlpha(float original) {
         int alpha = slimefunhelper$xrayAlpha.get();
         return alpha == -1 ? original : alpha / 255.0F;
     }
 
-    @ModifyReturnValue(method = "shouldDrawFace", at = @At("RETURN"))
+    @ModifyReturnValue(method = "shouldRenderFace", at = @At("RETURN"))
     private static boolean slimefunhelper$modifyDrawSide(
             boolean original,
-            BlockRenderView world,
+            BlockAndTintGetter world,
             BlockState state,
             boolean cull,
             Direction facing,
@@ -71,6 +73,6 @@ public abstract class BlockModelRendererXrayMixin {
         Xray xray = Xray.INSTANCE;
         if (xray == null || !xray.isActive()) return original;
 
-        return xray.modifyDrawSide(state, world, neighborPos.offset(facing.getOpposite()), facing, original);
+        return xray.modifyDrawSide(state, world, neighborPos.relative(facing.getOpposite()), facing, original);
     }
 }

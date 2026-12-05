@@ -23,18 +23,76 @@ import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.managers.Configs;
 import me.matl114.managers.config.EnumRef;
 import me.matl114.managers.config.FlagRef;
-import net.minecraft.block.*;
-import net.minecraft.block.enums.BlockFace;
-import net.minecraft.block.enums.Orientation;
-import net.minecraft.block.enums.RailShape;
-import net.minecraft.item.*;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.*;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.FrontAndTop;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.BaseCoralWallFanBlock;
+import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.BigDripleafBlock;
+import net.minecraft.world.level.block.BigDripleafStemBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CalibratedSculkSensorBlock;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ChiseledBookShelfBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CommandBlock;
+import net.minecraft.world.level.block.CrafterBlock;
+import net.minecraft.world.level.block.DecoratedPotBlock;
+import net.minecraft.world.level.block.DiodeBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DriedGhastBlock;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.GlazedTerracottaBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.JigsawBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.LoomBlock;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.ObserverBlock;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.RedstoneWallTorchBlock;
+import net.minecraft.world.level.block.SmallDripleafBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StonecutterBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.TripWireHookBlock;
+import net.minecraft.world.level.block.VaultBlock;
+import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.world.level.block.WallBannerBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.WallSkullBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class BlockRotate extends BaseModule {
     public final ModulePath blockRotate = makePath(Configs.INTERACT_CONFIG, "block-rotate");
@@ -75,7 +133,7 @@ public class BlockRotate extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractBlockC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundUseItemOnPacket.class),
                 this::onPreSendInteractBlockRotate);
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onPresetLoad);
     }
@@ -103,7 +161,7 @@ public class BlockRotate extends BaseModule {
     public boolean handleYawDeceivePlace(
             LegalInteractMode mode,
             BlockHitResult result,
-            Hand hand,
+            InteractionHand hand,
             @Nonnull BlockState targetState,
             boolean swingHand) {
         PitchYawDeceive deceive = getPlaceYawDeceive(result, targetState);
@@ -114,7 +172,11 @@ public class BlockRotate extends BaseModule {
     }
 
     private boolean handleYawDeceiveMode(
-            LegalInteractMode mode, BlockHitResult result, Hand hand, boolean swingHand, PitchYawDeceive deceive) {
+            LegalInteractMode mode,
+            BlockHitResult result,
+            InteractionHand hand,
+            boolean swingHand,
+            PitchYawDeceive deceive) {
         if (deceive == null || !deceive.hasDeceive()) {
             return InteractionTasks.handlePlaceMode(mode, result, hand, swingHand);
         }
@@ -163,9 +225,9 @@ public class BlockRotate extends BaseModule {
         if (checkNull()) return null;
 
         BlockPos interactPos = result.getBlockPos();
-        BlockState interactState = mc.world.getBlockState(interactPos);
-        if (!mc.player.shouldCancelInteraction()
-                && InteractUtils.isInteractOnBlockAcceptable(mc.world, mc.player, interactPos, interactState)) {
+        BlockState interactState = mc.level.getBlockState(interactPos);
+        if (!mc.player.isSecondaryUseActive()
+                && InteractUtils.isInteractOnBlockAcceptable(mc.level, mc.player, interactPos, interactState)) {
             return handleYawInteractDeceive(
                     targetState,
                     PlayerStateManager.INSTANCE.lastServerSidePitch,
@@ -179,7 +241,8 @@ public class BlockRotate extends BaseModule {
                 PlayerStateManager.INSTANCE.lastServerSideYaw);
     }
 
-    private void sendYawDeceiveRotation(boolean legacy, BlockHitResult result, Hand hand, PitchYawDeceive deceive) {
+    private void sendYawDeceiveRotation(
+            boolean legacy, BlockHitResult result, InteractionHand hand, PitchYawDeceive deceive) {
         float pitch = deceive.getPitch(PlayerStateManager.INSTANCE.lastServerSidePitch);
         float yaw = deceive.getYaw(PlayerStateManager.INSTANCE.lastServerSideYaw);
         if (legacy) {
@@ -187,26 +250,27 @@ public class BlockRotate extends BaseModule {
             return;
         }
         // may place
-        Hand oppoHand = hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND;
-        boolean isInteractable = mc.player.getStackInHand(oppoHand).getItem() instanceof BlockItem;
+        InteractionHand oppoHand =
+                hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        boolean isInteractable = mc.player.getItemInHand(oppoHand).getItem() instanceof BlockItem;
         if (isInteractable) {
             int sequence = NetworkUtils.generateNextSequence();
             if (yawPacketOrderFix.get()) {
-                Listener.sendPacketNoEvents(new PlayerInteractBlockC2SPacket(oppoHand, result, sequence - 1));
+                Listener.sendPacketNoEvents(new ServerboundUseItemOnPacket(oppoHand, result, sequence - 1));
             }
-            mc.getNetworkHandler().sendPacket(new PlayerInteractItemC2SPacket(hand, sequence, yaw, pitch));
+            mc.getConnection().send(new ServerboundUseItemPacket(hand, sequence, yaw, pitch));
         } else {
             if (yawPacketOrderFix.get()) {
                 Listener.sendPacketNoEvents(
-                        new PlayerInteractBlockC2SPacket(oppoHand, result, NetworkUtils.generateNextSequence()));
+                        new ServerboundUseItemOnPacket(oppoHand, result, NetworkUtils.generateNextSequence()));
             }
-            mc.getNetworkHandler()
-                    .sendPacket(new PlayerInteractItemC2SPacket(hand, NetworkUtils.generateNextSequence(), yaw, pitch));
+            mc.getConnection()
+                    .send(new ServerboundUseItemPacket(hand, NetworkUtils.generateNextSequence(), yaw, pitch));
         }
     }
 
     // can not bypass
-    public void onPreSendInteractBlockRotate(Event<PlayerInteractBlockC2SPacket> e) {
+    public void onPreSendInteractBlockRotate(Event<ServerboundUseItemOnPacket> e) {
         if (e.isCancelled()) return;
         if (e.context instanceof PlayerInteractBlockC2SPacketAccess paccess) {
             PitchYawDeceive deceivePy = null;
@@ -219,9 +283,9 @@ public class BlockRotate extends BaseModule {
                         && paccess.getUseContext().placePos().isPresent()) {
                     handlePlaceCorrectLitematica(paccess.getUseContext(), e.context, yawDeceive, playerLookAt);
                 } else if (paccess.getUseContext().isAccepted()) {
-                    BlockPos interactState = e.context.getBlockHitResult().getBlockPos();
-                    BlockState newState = mc.world.getBlockState(interactState);
-                    BlockState oldState = PendingUpdateManagerAccess.of(mc.world.getPendingUpdateManager())
+                    BlockPos interactState = e.context.getHitResult().getBlockPos();
+                    BlockState newState = mc.level.getBlockState(interactState);
+                    BlockState oldState = PendingUpdateManagerAccess.of(mc.level.getBlockStatePredictionHandler())
                             .getPendingBlockState(e.context.getSequence(), interactState)
                             .orElse(newState);
                     if (oldState != newState) {
@@ -230,12 +294,12 @@ public class BlockRotate extends BaseModule {
                     }
                 }
 
-                handleSimpleInteractCorrect(e.context.getBlockHitResult().getBlockPos(), playerLookAt);
+                handleSimpleInteractCorrect(e.context.getHitResult().getBlockPos(), playerLookAt);
                 if (yawDeceive.context != null && yawDeceive.context.hasDeceive()) {
                     deceivePy = yawDeceive.context;
                 }
                 if (playerLookAt.context != null) {
-                    lookRot = e.context.getBlockHitResult().getBlockPos();
+                    lookRot = e.context.getHitResult().getBlockPos();
                     rotateMode = playerLookAt.context;
                 }
             }
@@ -244,7 +308,7 @@ public class BlockRotate extends BaseModule {
                 NetworkUtils.restoreSequence(e.context.getSequence());
                 boolean legacy =
                         ViaFabricPlusHooks.isSupportDupRot() || (rotateMode == null || rotateMode.canMultiRotPlace());
-                sendYawDeceiveRotation(legacy, e.context.getBlockHitResult(), e.context.getHand(), deceivePy);
+                sendYawDeceiveRotation(legacy, e.context.getHitResult(), e.context.getHand(), deceivePy);
                 paccess.setSequence(NetworkUtils.generateNextSequence());
             }
             if (lookRot != null) {
@@ -268,7 +332,7 @@ public class BlockRotate extends BaseModule {
 
     public void handlePlaceCorrectLitematica(
             PlayerInteractBlockC2SPacketAccess.UseContext useContext,
-            PlayerInteractBlockC2SPacket packet,
+            ServerboundUseItemOnPacket packet,
             Event<PitchYawDeceive> yawDeceive,
             Event<LegalInteractMode> look) {
         if (!enableLitematicaFix.get() || !LitematicaHooks.getInstance().isEnabled()) {
@@ -278,7 +342,7 @@ public class BlockRotate extends BaseModule {
         if (!LitematicaHooks.getInstance().isPositionWithinRange(modifyingBlockPos)) return;
 
         Item item = useContext.stack().getItem();
-        BlockState placedState = mc.world.getBlockState(modifyingBlockPos);
+        BlockState placedState = mc.level.getBlockState(modifyingBlockPos);
         BlockState litematicaState =
                 LitematicaHooks.getInstance().getSchematicWorld().getBlockState(modifyingBlockPos);
         if (litematicaState.getBlock() != placedState.getBlock()
@@ -287,7 +351,7 @@ public class BlockRotate extends BaseModule {
 
         WorldUtils.predictActionAtSequence(packet.getSequence(), () -> {
             var specificHit = InteractionTasks.createSpecificStateHitResult(
-                    packet.getBlockHitResult().getSide().getOpposite(),
+                    packet.getHitResult().getDirection().getOpposite(),
                     modifyingBlockPos,
                     litematicaState,
                     enableAirPlace.get(),
@@ -296,7 +360,7 @@ public class BlockRotate extends BaseModule {
                 PlayerInteractBlockC2SPacketAccess.of(packet).setBlockHitResult(specificHit.val());
             }
             yawDeceive.context = handleYawDeceive(
-                    packet.getBlockHitResult(),
+                    packet.getHitResult(),
                     litematicaState,
                     PlayerStateManager.INSTANCE.lastServerSidePitch,
                     PlayerStateManager.INSTANCE.lastServerSideYaw);
@@ -305,7 +369,7 @@ public class BlockRotate extends BaseModule {
                                     mc.player,
                                     PlayerStateManager.INSTANCE.lastPitch,
                                     PlayerStateManager.INSTANCE.lastYaw,
-                                    packet.getBlockHitResult().getBlockPos(),
+                                    packet.getHitResult().getBlockPos(),
                                     InteractExtra.INSTANCE.getBlockReachDistance()))
                     || (yawDeceive.context != null
                             && yawDeceive.context.hasDeceive()
@@ -318,7 +382,7 @@ public class BlockRotate extends BaseModule {
     public void handleInteractCorrectLitematica(
             BlockPos pos, BlockState newState, Event<PitchYawDeceive> yawDeceive, Event<LegalInteractMode> look) {
         if (enableLitematicaFix.get() && LitematicaHooks.getInstance().isEnabled()) {
-            World litematicaWorld = LitematicaHooks.getInstance().getSchematicWorld();
+            Level litematicaWorld = LitematicaHooks.getInstance().getSchematicWorld();
             if (!LitematicaHooks.getInstance().isPositionWithinRange(pos)) return;
             BlockState litematicaState = litematicaWorld.getBlockState(pos);
 
@@ -346,14 +410,17 @@ public class BlockRotate extends BaseModule {
 
     private static boolean matchesExceptToleratedProperties(BlockState targetState, BlockState clientState) {
         if (targetState.getBlock() != clientState.getBlock()) return false;
-        if (targetState.contains(Properties.WATERLOGGED)) {
-            clientState = clientState.with(Properties.WATERLOGGED, targetState.get(Properties.WATERLOGGED));
+        if (targetState.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            clientState = clientState.setValue(
+                    BlockStateProperties.WATERLOGGED, targetState.getValue(BlockStateProperties.WATERLOGGED));
         }
-        if (targetState.contains(Properties.POWERED)) {
-            clientState = clientState.with(Properties.POWERED, targetState.get(Properties.POWERED));
+        if (targetState.hasProperty(BlockStateProperties.POWERED)) {
+            clientState = clientState.setValue(
+                    BlockStateProperties.POWERED, targetState.getValue(BlockStateProperties.POWERED));
         }
-        if (targetState.contains(Properties.POWER)) {
-            clientState = clientState.with(Properties.POWER, targetState.get(Properties.POWER));
+        if (targetState.hasProperty(BlockStateProperties.POWER)) {
+            clientState =
+                    clientState.setValue(BlockStateProperties.POWER, targetState.getValue(BlockStateProperties.POWER));
         }
         return targetState == clientState;
     }
@@ -379,12 +446,12 @@ public class BlockRotate extends BaseModule {
             float currentServerYaw) {
         Block block = targetState.getBlock();
         PitchYawDeceive deceive = new PitchYawDeceive();
-        boolean replacing = new ItemPlacementContext(
-                        mc.player, Hand.MAIN_HAND, new ItemStack(block.asItem()), hitResult)
-                .canReplaceExisting();
+        boolean replacing = new BlockPlaceContext(
+                        mc.player, InteractionHand.MAIN_HAND, new ItemStack(block.asItem()), hitResult)
+                .replacingClickedOnBlock();
 
         Direction placementDirection = block instanceof WallHangingSignBlock
-                ? targetState.get(WallHangingSignBlock.FACING).getOpposite()
+                ? targetState.getValue(WallHangingSignBlock.FACING).getOpposite()
                 : (replacing ? getReplacingSupportDirection(hitResult, targetState) : null);
         if (placementDirection != null) {
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(placementDirection));
@@ -394,15 +461,17 @@ public class BlockRotate extends BaseModule {
             return deceive;
         }
 
-        if (block instanceof WallMountedBlock) {
-            if (targetState.get(WallMountedBlock.FACE) == BlockFace.FLOOR
-                    || targetState.get(WallMountedBlock.FACE) == BlockFace.CEILING) {
-                Direction direction = targetState.get(WallMountedBlock.FACING);
+        if (block instanceof FaceAttachedHorizontalDirectionalBlock) {
+            if (targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) == AttachFace.FLOOR
+                    || targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) == AttachFace.CEILING) {
+                Direction direction = targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACING);
                 deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(direction));
-                deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
                 if (replacing) {
                     Direction support =
-                            targetState.get(WallMountedBlock.FACE) == BlockFace.FLOOR ? Direction.DOWN : Direction.UP;
+                            targetState.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) == AttachFace.FLOOR
+                                    ? Direction.DOWN
+                                    : Direction.UP;
                     deceive.rotation =
                             deceive.rotation.withPitch(Rotation.from(EntityUtils.directionToPitchYaw(support))
                                     .pitch());
@@ -413,8 +482,8 @@ public class BlockRotate extends BaseModule {
             }
         }
 
-        if (block instanceof AbstractRailBlock rail) {
-            RailShape shape = targetState.get(rail.getShapeProperty());
+        if (block instanceof BaseRailBlock rail) {
+            RailShape shape = targetState.getValue(rail.getShapeProperty());
             Direction direction =
                     switch (shape) {
                         case NORTH_SOUTH, ASCENDING_NORTH, ASCENDING_SOUTH -> Direction.NORTH;
@@ -425,19 +494,20 @@ public class BlockRotate extends BaseModule {
         }
 
         if (block instanceof BigDripleafBlock) {
-            BlockPos placePos = new ItemPlacementContext(
-                            mc.player, Hand.MAIN_HAND, new ItemStack(block.asItem()), hitResult)
-                    .getBlockPos();
-            BlockState below = mc.world.getBlockState(placePos.down());
+            BlockPos placePos = new BlockPlaceContext(
+                            mc.player, InteractionHand.MAIN_HAND, new ItemStack(block.asItem()), hitResult)
+                    .getClickedPos();
+            BlockState below = mc.level.getBlockState(placePos.below());
             if (below.getBlock() instanceof BigDripleafBlock || below.getBlock() instanceof BigDripleafStemBlock) {
                 return null;
             }
-            return horizontalDeceive(targetState.get(BigDripleafBlock.FACING).getOpposite(), currentServerYaw);
+            return horizontalDeceive(
+                    targetState.getValue(BigDripleafBlock.FACING).getOpposite(), currentServerYaw);
         }
 
         if (block instanceof BellBlock) {
-            if (hitResult.getSide().getAxis() == Direction.Axis.Y) {
-                return horizontalDeceive(targetState.get(BellBlock.FACING), currentServerYaw);
+            if (hitResult.getDirection().getAxis() == Direction.Axis.Y) {
+                return horizontalDeceive(targetState.getValue(BellBlock.FACING), currentServerYaw);
             }
             return null;
         }
@@ -446,16 +516,16 @@ public class BlockRotate extends BaseModule {
                 || block instanceof EndPortalFrameBlock
                 || block instanceof SmallDripleafBlock) {
             return horizontalDeceive(
-                    targetState.get(Properties.HORIZONTAL_FACING).getOpposite(), currentServerYaw);
+                    targetState.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite(), currentServerYaw);
         }
 
-        if (block instanceof JigsawBlock && hitResult.getSide().getAxis() == Direction.Axis.Y) {
+        if (block instanceof JigsawBlock && hitResult.getDirection().getAxis() == Direction.Axis.Y) {
             return horizontalDeceive(
-                    targetState.get(JigsawBlock.ORIENTATION).getRotation().getOpposite(), currentServerYaw);
+                    targetState.getValue(JigsawBlock.ORIENTATION).top().getOpposite(), currentServerYaw);
         }
 
         if (block instanceof CommandBlock) {
-            Direction look = targetState.get(CommandBlock.FACING).getOpposite();
+            Direction look = targetState.getValue(CommandBlock.FACING).getOpposite();
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(look));
             deceive.pitchForce = EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) != look;
             deceive.yawForce = deceive.pitchForce;
@@ -463,7 +533,7 @@ public class BlockRotate extends BaseModule {
         }
 
         if (block instanceof ObserverBlock) {
-            Direction facing = targetState.get(ObserverBlock.FACING);
+            Direction facing = targetState.getValue(ObserverBlock.FACING);
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(facing));
 
             if (EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) == facing) {
@@ -473,8 +543,8 @@ public class BlockRotate extends BaseModule {
             return deceive;
         }
 
-        if (block instanceof PistonBlock) {
-            Direction facing = targetState.get(PistonBlock.FACING).getOpposite();
+        if (block instanceof PistonBaseBlock) {
+            Direction facing = targetState.getValue(PistonBaseBlock.FACING).getOpposite();
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(facing));
 
             if (EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) == facing) {
@@ -485,7 +555,7 @@ public class BlockRotate extends BaseModule {
         }
 
         if (block instanceof DispenserBlock) {
-            Direction facing = targetState.get(DispenserBlock.FACING).getOpposite();
+            Direction facing = targetState.getValue(DispenserBlock.FACING).getOpposite();
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(facing));
 
             if (EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) == facing) {
@@ -496,7 +566,7 @@ public class BlockRotate extends BaseModule {
         }
 
         if (block instanceof BarrelBlock) {
-            Direction facing = targetState.get(BarrelBlock.FACING).getOpposite();
+            Direction facing = targetState.getValue(BarrelBlock.FACING).getOpposite();
             deceive.rotation = Rotation.from(EntityUtils.directionToPitchYaw(facing));
 
             if (EntityUtils.pitchYawToDirection(currentServerPitch, currentServerYaw) == facing) {
@@ -507,20 +577,23 @@ public class BlockRotate extends BaseModule {
         }
 
         if (block instanceof CrafterBlock) {
-            Orientation orientation = targetState.get(Properties.ORIENTATION);
-            Direction facing = orientation.getFacing();
-            Direction rotation = orientation.getRotation();
+            FrontAndTop orientation = targetState.getValue(BlockStateProperties.ORIENTATION);
+            Direction facing = orientation.front();
+            Direction rotation = orientation.top();
             Rotation pitchYaw;
 
             switch (facing) {
                 case DOWN -> pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
-                        Vec3d.of(rotation.getOpposite().getVector())
+                        Vec3.atLowerCornerOf(rotation.getOpposite().getUnitVec3i())
                                 .add(0, 4, 0)
                                 .normalize()));
-                case UP -> pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
-                        Vec3d.of(rotation.getVector()).add(0, -4, 0).normalize()));
+                case UP -> pitchYaw =
+                        Rotation.from(EntityUtils.rotationToPitchYaw(Vec3.atLowerCornerOf(rotation.getUnitVec3i())
+                                .add(0, -4, 0)
+                                .normalize()));
                 default -> pitchYaw = Rotation.from(EntityUtils.rotationToPitchYaw(
-                        Vec3d.of(facing.getOpposite().getVector()).normalize()));
+                        Vec3.atLowerCornerOf(facing.getOpposite().getUnitVec3i())
+                                .normalize()));
             }
 
             deceive.rotation = pitchYaw;
@@ -546,148 +619,151 @@ public class BlockRotate extends BaseModule {
 
         if (block instanceof AbstractFurnaceBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(AbstractFurnaceBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(AbstractFurnaceBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
-        if (block instanceof ChiseledBookshelfBlock) {
+        if (block instanceof ChiseledBookShelfBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(HorizontalFacingBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(HorizontalDirectionalBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof VaultBlock) {
-            deceive.rotation = deceive.rotation.withYaw(
-                    EntityUtils.rotationToYaw(targetState.get(VaultBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
+                    targetState.getValue(VaultBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof LoomBlock) {
-            deceive.rotation = deceive.rotation.withYaw(
-                    EntityUtils.rotationToYaw(targetState.get(LoomBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
+                    targetState.getValue(LoomBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof GlazedTerracottaBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(GlazedTerracottaBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(GlazedTerracottaBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof BeehiveBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(BeehiveBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(BeehiveBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
-        if (block instanceof AbstractRedstoneGateBlock) {
+        if (block instanceof DiodeBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(AbstractRedstoneGateBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(DiodeBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof StonecutterBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(StonecutterBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(StonecutterBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof FenceGateBlock) {
             deceive.rotation =
-                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(FenceGateBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.getValue(FenceGateBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof DoorBlock) {
-            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(DoorBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation =
+                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.getValue(DoorBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof BedBlock) {
-            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(BedBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation =
+                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.getValue(BedBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof CampfireBlock) {
             deceive.rotation =
-                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(CampfireBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.getValue(CampfireBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof DecoratedPotBlock) {
-            deceive.rotation =
-                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(Properties.HORIZONTAL_FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation = deceive.rotation.withYaw(
+                    EntityUtils.rotationToYaw(targetState.getValue(BlockStateProperties.HORIZONTAL_FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
-        if (block instanceof StairsBlock) {
-            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.get(StairsBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+        if (block instanceof StairBlock) {
+            deceive.rotation =
+                    deceive.rotation.withYaw(EntityUtils.rotationToYaw(targetState.getValue(StairBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof CalibratedSculkSensorBlock) {
             deceive.rotation = deceive.rotation.withYaw(
-                    EntityUtils.rotationToYaw(targetState.get(CalibratedSculkSensorBlock.FACING)));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    EntityUtils.rotationToYaw(targetState.getValue(CalibratedSculkSensorBlock.FACING)));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof EnderChestBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(EnderChestBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(EnderChestBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof DriedGhastBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(DriedGhastBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(DriedGhastBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof LecternBlock) {
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(LecternBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(LecternBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
-        if (block instanceof TrapdoorBlock) {
-            if (hitResult.getSide().getAxis().isHorizontal() && !replacing) {
+        if (block instanceof TrapDoorBlock) {
+            if (hitResult.getDirection().getAxis().isHorizontal() && !replacing) {
                 return null;
             }
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
-                    targetState.get(TrapdoorBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+                    targetState.getValue(TrapDoorBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof ChestBlock) {
-            deceive.rotation = deceive.rotation.withYaw(
-                    EntityUtils.rotationToYaw(targetState.get(ChestBlock.FACING).getOpposite()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(
+                    targetState.getValue(ChestBlock.FACING).getOpposite()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
         if (block instanceof AnvilBlock) {
-            Direction facing = targetState.get(AnvilBlock.FACING);
-            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(facing.rotateYCounterclockwise()));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            Direction facing = targetState.getValue(AnvilBlock.FACING);
+            deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(facing.getCounterClockWise()));
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 
@@ -697,72 +773,73 @@ public class BlockRotate extends BaseModule {
     private static PitchYawDeceive horizontalDeceive(Direction direction, float currentServerYaw) {
         PitchYawDeceive deceive = new PitchYawDeceive();
         deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(direction));
-        deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+        deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
         return deceive;
     }
 
     private static Direction getReplacingSupportDirection(BlockHitResult hitResult, BlockState state) {
         Block block = state.getBlock();
         BlockPos placePos = hitResult.getBlockPos();
-        BlockState currentState = mc.world.getBlockState(placePos);
-        if (block instanceof WallMountedBlock) {
-            return state.get(WallMountedBlock.FACE) == BlockFace.WALL
-                    ? state.get(WallMountedBlock.FACING).getOpposite()
+        BlockState currentState = mc.level.getBlockState(placePos);
+        if (block instanceof FaceAttachedHorizontalDirectionalBlock) {
+            return state.getValue(FaceAttachedHorizontalDirectionalBlock.FACE) == AttachFace.WALL
+                    ? state.getValue(FaceAttachedHorizontalDirectionalBlock.FACING)
+                            .getOpposite()
                     : null;
         }
         if (block instanceof LanternBlock) {
-            return state.get(LanternBlock.HANGING) ? Direction.UP : Direction.DOWN;
+            return state.getValue(LanternBlock.HANGING) ? Direction.UP : Direction.DOWN;
         }
         if (block instanceof VineBlock) {
-            BlockState aboveState = mc.world.getBlockState(placePos.up());
+            BlockState aboveState = mc.level.getBlockState(placePos.above());
             for (Direction direction : Direction.values()) {
-                var property = VineBlock.FACING_PROPERTIES.get(direction);
+                var property = VineBlock.PROPERTY_BY_DIRECTION.get(direction);
                 if (property != null
-                        && state.get(property)
-                        && !(currentState.isOf(block) && currentState.get(property))
-                        && (VineBlock.shouldConnectTo(mc.world, placePos.offset(direction), direction)
+                        && state.getValue(property)
+                        && !(currentState.is(block) && currentState.getValue(property))
+                        && (VineBlock.isAcceptableNeighbour(mc.level, placePos.relative(direction), direction)
                                 || (direction.getAxis().isHorizontal()
-                                        && aboveState.isOf(block)
-                                        && aboveState.get(property)))) return direction;
+                                        && aboveState.is(block)
+                                        && aboveState.getValue(property)))) return direction;
             }
             return null;
         }
         if (block instanceof MultifaceBlock multiface) {
             for (Direction direction : Direction.values()) {
-                var property = ConnectingBlock.FACING_PROPERTIES.get(direction);
-                if (state.contains(property)
-                        && state.get(property)
-                        && multiface.withDirection(currentState, mc.world, placePos, direction) != null)
+                var property = PipeBlock.PROPERTY_BY_DIRECTION.get(direction);
+                if (state.hasProperty(property)
+                        && state.getValue(property)
+                        && multiface.getStateForPlacement(currentState, mc.level, placePos, direction) != null)
                     return direction;
             }
             return null;
         }
         if (block instanceof CocoaBlock) {
-            return state.get(CocoaBlock.FACING);
+            return state.getValue(CocoaBlock.FACING);
         }
-        if (block instanceof WallRedstoneTorchBlock) {
-            return state.get(WallRedstoneTorchBlock.FACING).getOpposite();
+        if (block instanceof RedstoneWallTorchBlock) {
+            return state.getValue(RedstoneWallTorchBlock.FACING).getOpposite();
         }
         if (block instanceof WallTorchBlock) {
-            return state.get(WallTorchBlock.FACING).getOpposite();
+            return state.getValue(WallTorchBlock.FACING).getOpposite();
         }
         if (block instanceof WallSkullBlock) {
-            return state.get(WallSkullBlock.FACING).getOpposite();
+            return state.getValue(WallSkullBlock.FACING).getOpposite();
         }
         if (block instanceof WallSignBlock) {
-            return state.get(WallSignBlock.FACING).getOpposite();
+            return state.getValue(WallSignBlock.FACING).getOpposite();
         }
         if (block instanceof WallBannerBlock) {
-            return state.get(WallBannerBlock.FACING).getOpposite();
+            return state.getValue(WallBannerBlock.FACING).getOpposite();
         }
-        if (block instanceof TripwireHookBlock) {
-            return state.get(TripwireHookBlock.FACING).getOpposite();
+        if (block instanceof TripWireHookBlock) {
+            return state.getValue(TripWireHookBlock.FACING).getOpposite();
         }
-        if (block instanceof DeadCoralWallFanBlock) {
-            return state.get(DeadCoralWallFanBlock.FACING).getOpposite();
+        if (block instanceof BaseCoralWallFanBlock) {
+            return state.getValue(BaseCoralWallFanBlock.FACING).getOpposite();
         }
         if (block instanceof LadderBlock) {
-            return state.get(LadderBlock.FACING).getOpposite();
+            return state.getValue(LadderBlock.FACING).getOpposite();
         }
         return null;
     }
@@ -773,9 +850,9 @@ public class BlockRotate extends BaseModule {
 
         if (block instanceof FenceGateBlock) {
             PitchYawDeceive deceive = new PitchYawDeceive();
-            Direction facing = targetState.get(FenceGateBlock.FACING);
+            Direction facing = targetState.getValue(FenceGateBlock.FACING);
             deceive.rotation = deceive.rotation.withYaw(EntityUtils.rotationToYaw(facing));
-            deceive.yawForce = Math.abs(MathHelper.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
+            deceive.yawForce = Math.abs(Mth.wrapDegrees(currentServerYaw - deceive.rotation.yaw())) >= 45.0F;
             return deceive;
         }
 

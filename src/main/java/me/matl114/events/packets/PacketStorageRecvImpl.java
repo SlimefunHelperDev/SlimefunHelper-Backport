@@ -1,15 +1,15 @@
 package me.matl114.events.packets;
 
 import me.matl114.accessors.events.ClientConnectionAccess;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.PacketType;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
 
-public record PacketStorageRecvImpl(Packet<?> packet, long timestampMS, ClientConnection connection)
+public record PacketStorageRecvImpl(Packet<?> packet, long timestampMS, Connection connection)
         implements PacketStorage.Recv {
     @Override
     public PacketType<?> packetType() {
-        return packet.getPacketId();
+        return packet.type();
     }
 
     @Override

@@ -50,15 +50,15 @@ import me.matl114.utils.worldgen.features.FeatureTerrain;
 import me.matl114.utils.worldgen.loot.LootVersion;
 import me.matl114.utils.worldgen.terrain.OverworldTerrainContext;
 import me.matl114.utils.worldgen.terrain.TerrainChunkCache;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -151,7 +151,7 @@ public class FeatureLabel extends BaseModule {
             })
             .build();
     public final IntRef dungeonColorId = intBuilder(dungeonRoot.add("color-id"))
-            .defaultValue(Formatting.GREEN.ordinal())
+            .defaultValue(ChatFormatting.GREEN.ordinal())
             .validator(Configs.intRange(0, 15))
             .updateListener(color -> this.waypointDirty = true)
             .build();
@@ -174,15 +174,15 @@ public class FeatureLabel extends BaseModule {
             .validator(Configs.intRange(16, 512))
             .build();
     public final NBTRef<WrapColor> renderColor = builder(root.add("render-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.RED))
+            .defaultValue(new WrapColor(ChatFormatting.RED))
             .build();
     public final NBTRef<WrapColor> openedAppleChestColor = builder(
                     root.add("opened-apple-chest-color"), WrapColor.class)
             .defaultValue(new WrapColor("#C0C0C0"))
             .build();
 
-    public final RenderCollector<Box> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
-    public final RenderCollector<Vec3d> tracerCollector = RenderCollectors.createTracerCollector();
+    public final RenderCollector<AABB> boxCollector = RenderCollectors.createBoxCollector(true, false, false);
+    public final RenderCollector<Vec3> tracerCollector = RenderCollectors.createTracerCollector();
 
     private final Map<ChunkPos, List<AppleChest>> seedOnlyApples = new ConcurrentHashMap<>();
     private final Set<ChunkPos> seedOnlyRequested = ConcurrentHashMap.newKeySet();
@@ -267,7 +267,7 @@ public class FeatureLabel extends BaseModule {
         if (!enable.get() || checkNull()) {
             return;
         }
-        if (!World.OVERWORLD.equals(mc.world.getRegistryKey())) {
+        if (!Level.OVERWORLD.equals(mc.level.dimension())) {
             if (context != null) {
                 resetState();
             }
@@ -283,13 +283,13 @@ public class FeatureLabel extends BaseModule {
         long seed = WorldTasks.getSeed();
         LootVersion version = lootVersion.get();
         Context current = context;
-        if (current == null || current.world() != mc.world || current.seed() != seed || current.version() != version) {
+        if (current == null || current.world() != mc.level || current.seed() != seed || current.version() != version) {
             resetState();
-            current = new Context(generation, seed, version, mc.world);
+            current = new Context(generation, seed, version, mc.level);
             context = current;
         }
 
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos playerPos = mc.player.blockPosition();
         ChunkPos playerChunk = new ChunkPos(playerPos);
         lastPlayerChunk = playerChunk;
         // Pruning, reordering and requests walk the whole search area, so they run only when the
@@ -435,7 +435,7 @@ public class FeatureLabel extends BaseModule {
                 continue;
             }
             anyCandidate = true;
-            if (terrain.mayHaveTerrainAt(hypothesis.origin().down())) {
+            if (terrain.mayHaveTerrainAt(hypothesis.origin().below())) {
                 limits.merge(hypothesis.feature(), hypothesis.attempt() + 1, Math::max);
             }
         }
@@ -546,7 +546,7 @@ public class FeatureLabel extends BaseModule {
 
         private void add(T item) {
             ChunkPos pos = position.apply(item);
-            long key = ChunkPos.toLong(
+            long key = ChunkPos.asLong(
                     Math.floorDiv(pos.x, SEED_ONLY_REGION_CHUNKS), Math.floorDiv(pos.z, SEED_ONLY_REGION_CHUNKS));
             synchronized (regions) {
                 Region<T> region = regions.get(key);
@@ -692,12 +692,8 @@ public class FeatureLabel extends BaseModule {
 
     /** Squared chunk distance from a region's centre to {@code center}. */
     private static long regionDistanceSquared(long regionKey, ChunkPos center) {
-        long dx = (long) ChunkPos.getPackedX(regionKey) * SEED_ONLY_REGION_CHUNKS
-                + SEED_ONLY_REGION_CHUNKS / 2
-                - center.x;
-        long dz = (long) ChunkPos.getPackedZ(regionKey) * SEED_ONLY_REGION_CHUNKS
-                + SEED_ONLY_REGION_CHUNKS / 2
-                - center.z;
+        long dx = (long) ChunkPos.getX(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.x;
+        long dz = (long) ChunkPos.getZ(regionKey) * SEED_ONLY_REGION_CHUNKS + SEED_ONLY_REGION_CHUNKS / 2 - center.z;
         return dx * dx + dz * dz;
     }
 
@@ -855,7 +851,7 @@ public class FeatureLabel extends BaseModule {
     private WaypointSpec createWaypointSpec(AppleChest chest) {
         BlockPos pos = chest.position();
         int color = hasChestHistory(pos) || isVisitedChunk(new ChunkPos(pos))
-                ? Formatting.GRAY.ordinal()
+                ? ChatFormatting.GRAY.ordinal()
                 : colorId(chest.type());
         FeatureType type = chest.type();
         return new WaypointSpec(
@@ -904,12 +900,12 @@ public class FeatureLabel extends BaseModule {
                 }
                 for (AppleChest chest : chests) {
                     BlockPos pos = chest.position();
-                    if (!isEnabled(chest.type()) || pos.getSquaredDistance(playerPos) > rangeSquared) {
+                    if (!isEnabled(chest.type()) || pos.distSqr(playerPos) > rangeSquared) {
                         continue;
                     }
                     int chestColor = hasChestHistory(pos) ? openedColor : color;
                     boxCollector.submit(chestBox(pos), chestColor);
-                    tracerCollector.submit(pos.toCenterPos(), chestColor);
+                    tracerCollector.submit(pos.getCenter(), chestColor);
                 }
             }
         }
@@ -934,24 +930,24 @@ public class FeatureLabel extends BaseModule {
         }
     }
 
-    private Box chestBox(BlockPos pos) {
-        if (!mc.world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
-            return new Box(pos);
+    private AABB chestBox(BlockPos pos) {
+        if (!mc.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return new AABB(pos);
         }
-        VoxelShape shape = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos);
-        return shape.isEmpty() ? new Box(pos) : shape.getBoundingBox().offset(pos);
+        VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        return shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
     }
 
     private boolean hasChestHistory(BlockPos pos) {
         ChestHistory history = ChestHistory.INSTANCE;
-        if (history == null || mc.world == null) {
+        if (history == null || mc.level == null) {
             return false;
         }
-        ContainerPosition single = ContainerPosition.ofSingle(mc.world, pos);
+        ContainerPosition single = ContainerPosition.ofSingle(mc.level, pos);
         if (history.getEntry(single) != null) {
             return true;
         }
-        ContainerPosition resolved = ContainerPosition.resolve(mc.world, pos);
+        ContainerPosition resolved = ContainerPosition.resolve(mc.level, pos);
         return !resolved.equals(single) && history.getEntry(resolved) != null;
     }
 
@@ -1026,7 +1022,7 @@ public class FeatureLabel extends BaseModule {
         waypointDirty = true;
     }
 
-    private record Context(long generation, long seed, LootVersion version, ClientWorld world) {}
+    private record Context(long generation, long seed, LootVersion version, ClientLevel world) {}
 
     /**
      * Kind of world feature a prediction came from. Only dungeons are predicted for now; the type is

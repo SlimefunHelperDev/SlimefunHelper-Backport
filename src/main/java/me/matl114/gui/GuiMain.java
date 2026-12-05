@@ -7,16 +7,16 @@ import java.util.Set;
 import me.matl114.events.Event;
 import me.matl114.events.RenderListener;
 import me.matl114.utils.ResourceUtils;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class GuiMain {
     public static void init() {}
 
-    private static final List<Identifier> CUSTOM_GUI_SPRITE = new ArrayList<>();
-    private static final List<Identifier> CUSTOM_TEXTURES = new ArrayList<>();
+    private static final List<ResourceLocation> CUSTOM_GUI_SPRITE = new ArrayList<>();
+    private static final List<ResourceLocation> CUSTOM_TEXTURES = new ArrayList<>();
 
-    public static void onAtlasLoadGuiElements(Event<Set<Identifier>> loadEvent) {
-        if (new Identifier("minecraft", "gui").equals(loadEvent.getArgs(1))) {
+    public static void onAtlasLoadGuiElements(Event<Set<ResourceLocation>> loadEvent) {
+        if (new ResourceLocation("minecraft", "gui").equals(loadEvent.getArgs(1))) {
             var customGuis = ResourceUtils.lookupOurTextureResources(loadEvent.getArgs(0), "gui");
             loadEvent.context().addAll(customGuis);
             CUSTOM_GUI_SPRITE.clear();
@@ -24,16 +24,16 @@ public class GuiMain {
             var customTextures = ResourceUtils.lookupOurTextureResources(loadEvent.getArgs(0), "custom");
             CUSTOM_TEXTURES.clear();
             customTextures.stream()
-                    .map(s -> new Identifier(s.getNamespace(), "textures/" + s.getPath() + ".png"))
+                    .map(s -> new ResourceLocation(s.getNamespace(), "textures/" + s.getPath() + ".png"))
                     .forEach(CUSTOM_TEXTURES::add);
         }
     }
 
-    public static List<Identifier> getCustomGuiSprites() {
+    public static List<ResourceLocation> getCustomGuiSprites() {
         return Collections.unmodifiableList(CUSTOM_GUI_SPRITE);
     }
 
-    public static List<Identifier> getCustomTextures() {
+    public static List<ResourceLocation> getCustomTextures() {
         return Collections.unmodifiableList(CUSTOM_TEXTURES);
     }
 

@@ -1,14 +1,14 @@
 package me.matl114.accessors.access;
 
 import java.util.function.Function;
-import net.minecraft.client.font.FontStorage;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.resources.ResourceLocation;
 
 public interface TextRendererAccess {
-    Function<Identifier, FontStorage> getFontStorageAccessor();
+    Function<ResourceLocation, FontSet> getFontStorageAccessor();
 
-    static TextRendererAccess of(TextRenderer renderer) {
+    static TextRendererAccess of(Font renderer) {
         return (TextRendererAccess) renderer;
     }
 }

@@ -10,16 +10,16 @@ import me.matl114.hacks.api.ModulePath;
 import me.matl114.managers.Configs;
 import me.matl114.managers.TaskManagers;
 import me.matl114.managers.config.FlagRef;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public class AutoStore extends BaseModule {
     // do it later
@@ -40,13 +40,13 @@ public class AutoStore extends BaseModule {
         registerListener(Listener.getPreGameTick(), this::onTick);
     }
     // todo: rewrite this
-    public void onTick(Event<ClientPlayerEntity> event) {
+    public void onTick(Event<LocalPlayer> event) {
         if (enable.get()) {
             var player = event.context();
             Screen screen = InvTasks.getCurrentServerScreen(player);
-            if (screen instanceof HandledScreen<?> handledScreen) {
-                var handler = handledScreen.getScreenHandler();
-                if (handledScreen instanceof CreativeInventoryScreen || handledScreen instanceof InventoryScreen) {
+            if (screen instanceof AbstractContainerScreen<?> handledScreen) {
+                var handler = handledScreen.getMenu();
+                if (handledScreen instanceof CreativeModeInventoryScreen || handledScreen instanceof InventoryScreen) {
                     return;
                 }
 
@@ -54,7 +54,7 @@ public class AutoStore extends BaseModule {
                 IntList outputSlot = new IntArrayList();
                 for (int i = 0; i < handler.slots.size(); ++i) {
                     Slot slot = handler.slots.get(i);
-                    if (slot.inventory instanceof PlayerInventory) {
+                    if (slot.container instanceof Inventory) {
                         inputSlot.add(i);
                     } else {
                         outputSlot.add(i);
@@ -62,30 +62,30 @@ public class AutoStore extends BaseModule {
                 }
 
                 for (int i : inputSlot) {
-                    ItemStack stack = handler.slots.get(i).getStack();
+                    ItemStack stack = handler.slots.get(i).getItem();
                     // left one is enough
                     // left two please
                     if (stack != null && !stack.isEmpty() && stack.getCount() >= 4) {
                         // when trying to remove full stack, ensure that cursor is empty
-                        if (!handler.getCursorStack().isEmpty()) {
-                            ItemStack stackt = handler.getCursorStack();
+                        if (!handler.getCarried().isEmpty()) {
+                            ItemStack stackt = handler.getCarried();
                             int slot = anyMatch(handler.slots, stackt, stackt.getCount(), outputSlot.toIntArray());
                             if (slot >= 0) {
                                 InvTasks.getClickExecutor().execute(() -> {
-                                    if (mc.interactionManager == null
+                                    if (mc.gameMode == null
                                             || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                         return false;
                                     }
-                                    InvTasks.clickSlotAsync(slot, 0, SlotActionType.PICKUP);
+                                    InvTasks.clickSlotAsync(slot, 0, ClickType.PICKUP);
                                     return true;
                                 });
                             } else {
                                 InvTasks.getClickExecutor().execute(() -> {
-                                    if (mc.interactionManager == null
+                                    if (mc.gameMode == null
                                             || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                         return false;
                                     }
-                                    InvTasks.clickSlotAsync(slot, 0, SlotActionType.THROW);
+                                    InvTasks.clickSlotAsync(slot, 0, ClickType.THROW);
                                     return true;
                                 });
                             }
@@ -97,12 +97,12 @@ public class AutoStore extends BaseModule {
                         if (slot >= 0) {
 
                             InvTasks.getClickExecutor().execute(() -> {
-                                if (mc.interactionManager == null
+                                if (mc.gameMode == null
                                         || InvTasks.getCurrentServerScreenHandler(mc.player) != handler) {
                                     return false;
                                 }
-                                InvTasks.clickSlotAsync(i, 1, SlotActionType.PICKUP);
-                                InvTasks.clickSlotAsync(slot, 0, SlotActionType.PICKUP);
+                                InvTasks.clickSlotAsync(i, 1, ClickType.PICKUP);
+                                InvTasks.clickSlotAsync(slot, 0, ClickType.PICKUP);
                                 return true;
                             });
                             return;
@@ -113,14 +113,14 @@ public class AutoStore extends BaseModule {
         }
     }
 
-    private static int anyMatch(DefaultedList<Slot> slots, ItemStack stack, int amount, int... index) {
+    private static int anyMatch(NonNullList<Slot> slots, ItemStack stack, int amount, int... index) {
         for (int i : index) {
-            ItemStack stack2 = slots.get(i).getStack();
+            ItemStack stack2 = slots.get(i).getItem();
             // can place stack with amount on it,
             if (stack2 != null
                     && (stack2.isEmpty()
-                            || stack2.getCount() + amount <= stack2.getMaxCount()
-                                    && ItemStack.areItemsAndComponentsEqual(stack, stack2))) {
+                            || stack2.getCount() + amount <= stack2.getMaxStackSize()
+                                    && ItemStack.isSameItemSameComponents(stack, stack2))) {
                 return i;
             }
         }

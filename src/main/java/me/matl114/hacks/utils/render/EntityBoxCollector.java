@@ -1,15 +1,15 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.hacks.utils.RenderUtils;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Box;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 
 public final class EntityBoxCollector extends RenderCollector.Impl<Entity> {
-    private final RenderCollector<Box> boxCollector;
+    private final RenderCollector<AABB> boxCollector;
 
     public EntityBoxCollector(boolean drawOutline, boolean drawSolid, boolean drawTraceLine) {
         boxCollector = RenderCollectors.createBoxCollector(drawOutline, drawSolid, drawTraceLine);
@@ -22,7 +22,7 @@ public final class EntityBoxCollector extends RenderCollector.Impl<Entity> {
     }
 
     @Override
-    public void render3D(MatrixStack matrices, float partialTick) {
+    public void render3D(PoseStack matrices, float partialTick) {
         try {
             submitLerpedBoxes(partialTick);
             boxCollector.render3D(matrices, partialTick);

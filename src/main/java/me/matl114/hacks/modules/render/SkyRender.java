@@ -8,7 +8,7 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.config.StringRef;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class SkyRender extends BaseModule {
     public static SkyRender INSTANCE;
@@ -39,9 +39,9 @@ public class SkyRender extends BaseModule {
         return isActive() && customColor.get();
     }
 
-    public Identifier getBackground() {
+    public ResourceLocation getBackground() {
         return isActive() && skyBackground.get() && !background.get().isEmpty()
-                ? Identifier.tryParse(background.get())
+                ? ResourceLocation.tryParse(background.get())
                 : null;
     }
 }

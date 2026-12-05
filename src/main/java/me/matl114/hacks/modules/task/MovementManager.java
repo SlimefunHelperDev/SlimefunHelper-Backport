@@ -7,7 +7,7 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.utils.entity.LegalMovementManager;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 
 public class MovementManager extends BaseModule {
     public static MovementManager INSTANCE;
@@ -48,7 +48,7 @@ public class MovementManager extends BaseModule {
         }
     }
 
-    public void configurePipelinesForPlayer(Event<ClientPlayerEntity> playerEvent) {
+    public void configurePipelinesForPlayer(Event<LocalPlayer> playerEvent) {
         var player = playerEvent.context();
         var legalMovement = ClientPlayerAccess.of(player).getLegalMovementManager();
         PLAYER_PIPELINE_0.resetForNewPlayer(player);

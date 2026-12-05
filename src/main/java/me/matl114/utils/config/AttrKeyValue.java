@@ -13,9 +13,9 @@ import me.matl114.utils.ReflectUtils;
 import me.matl114.utils.config.kv.EnumAttrKeyValue;
 import me.matl114.utils.config.kv.RegistryAttrKeyValue;
 import me.matl114.utils.config.kv.StringListAttrKeyValue;
-import net.minecraft.registry.Registry;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public interface AttrKeyValue<T> extends KeyValue<T> {
 
@@ -97,9 +97,9 @@ public interface AttrKeyValue<T> extends KeyValue<T> {
     }
 
     public static <T> BaseAttrKeyValue<T> openRegistry(String key, Registry<T> registry, String val) {
-        Identifier identifier = Identifier.tryParse(val);
+        ResourceLocation identifier = ResourceLocation.tryParse(val);
         T val0;
-        if (identifier != null && (val0 = registry.getOrEmpty(identifier).orElse(null)) != null) {
+        if (identifier != null && (val0 = registry.getOptional(identifier).orElse(null)) != null) {
             return new RegistryAttrKeyValue<>(key, val0, registry);
         } else {
             return new RegistryAttrKeyValue<>(key, val, registry, null);
@@ -123,7 +123,7 @@ public interface AttrKeyValue<T> extends KeyValue<T> {
         return new StringListAttrKeyValue(key, list);
     }
 
-    public static BaseAttrKeyValue<Identifier> identifier(String key, Identifier id) {
+    public static BaseAttrKeyValue<ResourceLocation> identifier(String key, ResourceLocation id) {
         return new BaseAttrKeyValue<>(key, id, IDENTIFIER_FACTORY);
     }
 
@@ -152,7 +152,7 @@ public interface AttrKeyValue<T> extends KeyValue<T> {
             return (w) -> cutSizeXRight(w, portion);
         }
 
-        public static <T> UnaryOperator<CustomWidgetGenerator<T>> withLabel(Text label) {
+        public static <T> UnaryOperator<CustomWidgetGenerator<T>> withLabel(Component label) {
             return (w) -> {
                 return (elementFactory, s111, x, y, dx, dy) -> {
                     SubScreenWidget subScreenWidget = new SubScreenWidget(x, y, dx, dy);

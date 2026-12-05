@@ -2,12 +2,12 @@ package me.matl114.hacks.utils.survival;
 
 import java.util.*;
 import me.matl114.utils.ItemStackUtils;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /** Plans only book/book and target/book operations; two tools are never merged. */
 public final class AutoEnchantPlanner {
@@ -36,7 +36,7 @@ public final class AutoEnchantPlanner {
             return Plan.empty();
         }
         List<ItemStack> relevant = books.stream()
-                .filter(stack -> stack != null && stack.isOf(Items.ENCHANTED_BOOK))
+                .filter(stack -> stack != null && stack.is(Items.ENCHANTED_BOOK))
                 .filter(stack -> stack.getCount() == 1)
                 .filter(stack -> planner.containsDesiredEnchantment(stack))
                 .map(stack -> stack.copy())
@@ -138,26 +138,26 @@ public final class AutoEnchantPlanner {
         if (first.isEmpty() || second.isEmpty() || first.getCount() != 1 || second.getCount() != 1) {
             return null;
         }
-        boolean firstBook = first.isOf(Items.ENCHANTED_BOOK);
-        boolean secondBook = second.isOf(Items.ENCHANTED_BOOK);
+        boolean firstBook = first.is(Items.ENCHANTED_BOOK);
+        boolean secondBook = second.is(Items.ENCHANTED_BOOK);
         if (!secondBook) {
             return null;
         }
 
-        ItemEnchantmentsComponent firstEnchantments =
+        ItemEnchantments firstEnchantments =
                 firstBook ? ItemStackUtils.getStoredEnchantment(first) : ItemStackUtils.getItemEnchant(first);
-        ItemEnchantmentsComponent secondEnchantments = ItemStackUtils.getStoredEnchantment(second);
-        ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(firstEnchantments);
+        ItemEnchantments secondEnchantments = ItemStackUtils.getStoredEnchantment(second);
+        ItemEnchantments.Mutable builder = new ItemEnchantments.Mutable(firstEnchantments);
         long cost = (long) repairCost(first) + repairCost(second);
         boolean applied = false;
 
-        for (var entry : secondEnchantments.getEnchantmentEntries()) {
-            RegistryEntry<Enchantment> enchantment = entry.getKey();
+        for (var entry : secondEnchantments.entrySet()) {
+            Holder<Enchantment> enchantment = entry.getKey();
             int incomingLevel = entry.getIntValue();
             int existingLevel = builder.getLevel(enchantment);
-            boolean compatible = creative || firstBook || enchantment.value().isAcceptableItem(first);
-            for (var existing : builder.getEnchantments()) {
-                if (!existing.equals(enchantment) && !Enchantment.canBeCombined(enchantment, existing)) {
+            boolean compatible = creative || firstBook || enchantment.value().canEnchant(first);
+            for (var existing : builder.keySet()) {
+                if (!existing.equals(enchantment) && !Enchantment.areCompatible(enchantment, existing)) {
                     compatible = false;
                     cost++;
                 }
@@ -179,11 +179,11 @@ public final class AutoEnchantPlanner {
         ItemStack output = first.copy();
         output.setCount(1);
         if (firstBook) {
-            ItemStackUtils.setStoredEnchantment(output, builder.build());
+            ItemStackUtils.setStoredEnchantment(output, builder.toImmutable());
         } else {
-            ItemStackUtils.applyItemEnchant(output, builder.build());
+            ItemStackUtils.applyItemEnchant(output, builder.toImmutable());
         }
-        output.set(DataComponentTypes.REPAIR_COST, nextRepairCost(first, second));
+        output.set(DataComponents.REPAIR_COST, nextRepairCost(first, second));
         return new Merge(first.copy(), second.copy(), output, (int) Math.min(Math.max(1, cost), Integer.MAX_VALUE));
     }
 
@@ -204,16 +204,16 @@ public final class AutoEnchantPlanner {
                 .anyMatch(desiredEnchantments::containsKey);
     }
 
-    private static Map<String, Integer> enchantments(ItemEnchantmentsComponent component) {
+    private static Map<String, Integer> enchantments(ItemEnchantments component) {
         Map<String, Integer> result = new HashMap<>();
-        for (var entry : component.getEnchantmentEntries()) {
+        for (var entry : component.entrySet()) {
             result.put(ItemStackUtils.solveDynamic(entry.getKey()).toString(), entry.getIntValue());
         }
         return result;
     }
 
     private static int repairCost(ItemStack stack) {
-        return stack.getOrDefault(DataComponentTypes.REPAIR_COST, 0);
+        return stack.getOrDefault(DataComponents.REPAIR_COST, 0);
     }
 
     private static int nextRepairCost(ItemStack first, ItemStack second) {
@@ -221,7 +221,7 @@ public final class AutoEnchantPlanner {
     }
 
     private static boolean sameStack(ItemStack first, ItemStack second) {
-        return ItemStack.areItemsAndComponentsEqual(first, second) && first.getCount() == second.getCount();
+        return ItemStack.isSameItemSameComponents(first, second) && first.getCount() == second.getCount();
     }
 
     private static List<ItemStack> remove(List<ItemStack> source, int... indexes) {

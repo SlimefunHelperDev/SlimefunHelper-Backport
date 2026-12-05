@@ -6,11 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.structure.StructureTemplate;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /** Lootable chest block-entity markers copied from the vanilla 1.21.11 Ancient City templates. */
 public final class AncientCityChestTemplateData {
@@ -35,11 +35,11 @@ public final class AncientCityChestTemplateData {
             template("ancient_city/structures/tall_ruin_2", "chests/ancient_city", pos(7, 1, 5), pos(13, 7, 9)),
             template("ancient_city/structures/tall_ruin_3", "chests/ancient_city", pos(10, 14, 7)),
             template("ancient_city/structures/tall_ruin_4", "chests/ancient_city", pos(8, 7, 13)));
-    private static final Map<Identifier, TemplateChests> BY_TEMPLATE = createLookup();
+    private static final Map<ResourceLocation, TemplateChests> BY_TEMPLATE = createLookup();
 
     private AncientCityChestTemplateData() {}
 
-    public static Optional<TemplateChests> get(Identifier template) {
+    public static Optional<TemplateChests> get(ResourceLocation template) {
         return Optional.ofNullable(BY_TEMPLATE.get(template));
     }
 
@@ -48,7 +48,7 @@ public final class AncientCityChestTemplateData {
     }
 
     /** Maps a piece's local chest markers using the same rotation transform as vanilla templates. */
-    public static List<WorldChest> worldChests(Identifier template, BlockPos pieceOrigin, BlockRotation rotation) {
+    public static List<WorldChest> worldChests(ResourceLocation template, BlockPos pieceOrigin, Rotation rotation) {
         return get(template).stream()
                 .flatMap(data -> data.chests().stream()
                         .sorted(Comparator.comparingInt(
@@ -56,17 +56,16 @@ public final class AncientCityChestTemplateData {
                                 .thenComparingInt(chest -> chest.position().getX())
                                 .thenComparingInt(chest -> chest.position().getZ()))
                         .map(chest -> new WorldChest(
-                                StructureTemplate.transformAround(
-                                                chest.position(), BlockMirror.NONE, rotation, BlockPos.ORIGIN)
-                                        .add(pieceOrigin),
+                                StructureTemplate.transform(chest.position(), Mirror.NONE, rotation, BlockPos.ZERO)
+                                        .offset(pieceOrigin),
                                 chest.lootTable(),
                                 chest.contents(),
                                 data.protectedBlocksProcessor())))
                 .toList();
     }
 
-    private static Map<Identifier, TemplateChests> createLookup() {
-        Map<Identifier, TemplateChests> lookup = new LinkedHashMap<>();
+    private static Map<ResourceLocation, TemplateChests> createLookup() {
+        Map<ResourceLocation, TemplateChests> lookup = new LinkedHashMap<>();
         VANILLA.forEach(data -> lookup.put(data.template(), data));
         return Map.copyOf(lookup);
     }
@@ -77,19 +76,21 @@ public final class AncientCityChestTemplateData {
 
     private static TemplateChests template(
             String template, String lootTable, boolean protectedBlocksProcessor, BlockPos... positions) {
-        Identifier templateId = Identifier.ofVanilla(template);
+        ResourceLocation templateId = ResourceLocation.withDefaultNamespace(template);
         return new TemplateChests(
                 templateId,
                 Arrays.stream(positions)
                         .map(position -> new Chest(
-                                position, Optional.ofNullable(lootTable).map(Identifier::ofVanilla), List.of()))
+                                position,
+                                Optional.ofNullable(lootTable).map(ResourceLocation::withDefaultNamespace),
+                                List.of()))
                         .toList(),
                 protectedBlocksProcessor);
     }
 
     private static TemplateChests fixedChestTemplate(String template, BlockPos position, StaticStack... contents) {
         return new TemplateChests(
-                Identifier.ofVanilla(template),
+                ResourceLocation.withDefaultNamespace(template),
                 List.of(new Chest(position, Optional.empty(), Arrays.asList(contents))),
                 true);
     }
@@ -98,13 +99,13 @@ public final class AncientCityChestTemplateData {
         return new BlockPos(x, y, z);
     }
 
-    public record TemplateChests(Identifier template, List<Chest> chests, boolean protectedBlocksProcessor) {
+    public record TemplateChests(ResourceLocation template, List<Chest> chests, boolean protectedBlocksProcessor) {
         public TemplateChests {
             chests = List.copyOf(chests);
         }
     }
 
-    public record Chest(BlockPos position, Optional<Identifier> lootTable, List<StaticStack> contents) {
+    public record Chest(BlockPos position, Optional<ResourceLocation> lootTable, List<StaticStack> contents) {
         public Chest {
             contents = List.copyOf(contents);
         }
@@ -112,7 +113,7 @@ public final class AncientCityChestTemplateData {
 
     public record WorldChest(
             BlockPos position,
-            Optional<Identifier> lootTable,
+            Optional<ResourceLocation> lootTable,
             List<StaticStack> contents,
             boolean protectedBlocksProcessor) {
         public WorldChest {
@@ -120,9 +121,9 @@ public final class AncientCityChestTemplateData {
         }
     }
 
-    public record StaticStack(Identifier item, int count) {
+    public record StaticStack(ResourceLocation item, int count) {
         public StaticStack(String item, int count) {
-            this(Identifier.ofVanilla(item), count);
+            this(ResourceLocation.withDefaultNamespace(item), count);
         }
     }
 }

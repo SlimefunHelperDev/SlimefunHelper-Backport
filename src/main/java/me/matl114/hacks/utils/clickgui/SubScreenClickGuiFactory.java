@@ -18,12 +18,12 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.algorithms.SerialExecutor;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 public final class SubScreenClickGuiFactory extends AbstractClassicClickGuiFactory<CustomElementFactory> {
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
 
     public SubScreenClickGuiFactory(java.util.function.Supplier<GuiSetting> setting) {
         super(new CustomElementFactory(() -> setting.get()));
@@ -203,7 +203,7 @@ public final class SubScreenClickGuiFactory extends AbstractClassicClickGuiFacto
                 .addToSub(subScreen);
         elementFactory
                 .createText(
-                        TextProvider.of(Text.literal(group)),
+                        TextProvider.of(Component.literal(group)),
                         TooltipHandler.of(List.of()),
                         0,
                         0,
@@ -290,7 +290,7 @@ public final class SubScreenClickGuiFactory extends AbstractClassicClickGuiFacto
                             }
                         })
                         .combineRender(elementFactory.createTitle(
-                                TextProvider.of(Text.translatableWithFallback(
+                                TextProvider.of(Component.translatableWithFallback(
                                         "widget.click-gui.module-group-name." + module, module)),
                                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                         "widget.click-gui.module-group.header.tooltips", ""))))

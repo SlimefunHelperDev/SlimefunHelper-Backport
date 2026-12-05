@@ -1,6 +1,6 @@
 package me.matl114.utils.worldgen.structures;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /** Cubiomes 1.21.x Ancient City biome viability sample position. */
 public final class CubiomesAncientCityBiome {

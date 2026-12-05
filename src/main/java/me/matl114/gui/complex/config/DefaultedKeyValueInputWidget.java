@@ -9,7 +9,7 @@ import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.managers.config.Ref;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.AttrKeyValue;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class DefaultedKeyValueInputWidget<W> extends KeyValueInputWidget<W> {
     Optional<W> reference;
@@ -78,7 +78,7 @@ public class DefaultedKeyValueInputWidget<W> extends KeyValueInputWidget<W> {
         ExecutableWidget.instance(this.dkey + this.dblank + this.dvalue, 0, dy, dy)
                 .setElementHandler((ElementHandler) elementFactory
                         .createButton(
-                                TextProvider.of(Text.empty()),
+                                TextProvider.of(Component.empty()),
                                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                         "widget.gui.reset-button-element.reset.tooltips", "")),
                                 ButtonAction.run(() -> {

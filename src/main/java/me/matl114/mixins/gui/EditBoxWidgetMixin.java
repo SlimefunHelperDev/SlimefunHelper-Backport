@@ -8,12 +8,12 @@ import me.matl114.gui.basic.ColorProvider;
 import me.matl114.utils.ScreenUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.EditBox;
-import net.minecraft.client.gui.widget.EditBoxWidget;
-import net.minecraft.client.gui.widget.ScrollableTextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractTextAreaWidget;
+import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.MultilineTextField;
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,8 +24,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
-@Mixin(EditBoxWidget.class)
-public abstract class EditBoxWidgetMixin extends ScrollableTextFieldWidget implements TextFieldAccess {
+@Mixin(MultiLineEditBox.class)
+public abstract class EditBoxWidgetMixin extends AbstractTextAreaWidget implements TextFieldAccess {
     @Unique
     private static final ColorProvider ORIGIN_PROVIDER = McWidgetHelpers.getDefaultTextBoxColorProvider();
 
@@ -35,25 +35,25 @@ public abstract class EditBoxWidgetMixin extends ScrollableTextFieldWidget imple
     }
 
     @Shadow
-    public abstract void setChangeListener(Consumer<String> changeListener);
+    public abstract void setValueListener(Consumer<String> changeListener);
 
     @Shadow
     @Final
-    private EditBox editBox;
+    private MultilineTextField textField;
 
     @Shadow
-    protected abstract void moveCursor(double mouseX, double mouseY);
+    protected abstract void seekCursorScreen(double mouseX, double mouseY);
 
     @Unique
     @Nonnull
     private ColorProvider boxColorProvider = ORIGIN_PROVIDER;
 
-    public EditBoxWidgetMixin(int i, int j, int k, int l, Text text) {
+    public EditBoxWidgetMixin(int i, int j, int k, int l, Component text) {
         super(i, j, k, l, text);
     }
     // override ALL EditBox behaviour
     @Override
-    protected void draw(DrawContext context, int x, int y, int width, int height) {
+    protected void renderBorder(GuiGraphics context, int x, int y, int width, int height) {
         McWidgetHelpers.drawTextWidgetBox(this, context, x, y, width, height, this.isFocused(), this.boxColorProvider);
     }
 
@@ -67,15 +67,14 @@ public abstract class EditBoxWidgetMixin extends ScrollableTextFieldWidget imple
     @Inject(method = "keyPressed", at = @At(value = "RETURN"), cancellable = true)
     public void fixInventoryKeyPressedWhenFocused(
             int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (this.isFocused()
-                && MinecraftClient.getInstance().options.inventoryKey.matchesKey(keyCode, scanCode)) {
+        if (this.isFocused() && Minecraft.getInstance().options.keyInventory.matches(keyCode, scanCode)) {
             cir.setReturnValue(true);
         }
     }
 
     @Unique
     public boolean canStartDrag(double mouseX, double mouseY) {
-        return this.isWithinBounds(mouseX, mouseY) || super.scrollbarDragged;
+        return this.isWithinBounds(mouseX, mouseY) || super.scrolling;
     }
 
     @Unique
@@ -92,10 +91,10 @@ public abstract class EditBoxWidgetMixin extends ScrollableTextFieldWidget imple
 
         //        }else {
         // if(deltaY < 0 || deltaY > this.getHeight() || deltaX < 0 || deltaX > this.getWidth()){
-        if (!super.scrollbarDragged) {
-            this.editBox.setSelecting(true);
-            this.moveCursor(this.getX() + deltaX, this.getY() + deltaY);
-            this.editBox.setSelecting(ScreenUtils.hasShiftDown());
+        if (!super.scrolling) {
+            this.textField.setSelecting(true);
+            this.seekCursorScreen(this.getX() + deltaX, this.getY() + deltaY);
+            this.textField.setSelecting(ScreenUtils.hasShiftDown());
         }
 
         //            if(deltaY < 0){
@@ -111,9 +110,9 @@ public abstract class EditBoxWidgetMixin extends ScrollableTextFieldWidget imple
 
     @Unique
     public void resetSelect() {
-        if (this.editBox.hasSelection()) {
-            this.editBox.setSelecting(false);
-            this.editBox.selectionEnd = this.editBox.getCursor();
+        if (this.textField.hasSelection()) {
+            this.textField.setSelecting(false);
+            this.textField.selectCursor = this.textField.cursor();
         }
     }
 }

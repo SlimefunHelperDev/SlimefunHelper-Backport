@@ -16,8 +16,8 @@ import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.BaseAttrKeyValue;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 public class RegistryAttrKeyValue<T> extends BaseAttrKeyValue<T> {
@@ -42,15 +42,15 @@ public class RegistryAttrKeyValue<T> extends BaseAttrKeyValue<T> {
     public static <T> WrapperFactory<String, T> stringifyFactory(Registry<T> registry) {
         return WrapperFactory.of(
                 s -> {
-                    Identifier id = Identifier.tryParse(s);
-                    var val = registry.getOrEmpty(id);
+                    ResourceLocation id = ResourceLocation.tryParse(s);
+                    var val = registry.getOptional(id);
                     if (val.isPresent()) {
                         return val.get();
                     } else {
                         throw WrapperFactory.PARSE_FAILURE;
                     }
                 },
-                v -> registry.getId(v).toString());
+                v -> registry.getKey(v).toString());
     }
 
     public static <T> DrawableWidget generateRegistryValueWidget(
@@ -88,8 +88,8 @@ public class RegistryAttrKeyValue<T> extends BaseAttrKeyValue<T> {
                             int startIndexY = startIndexX;
                             icon.render(startIndexX, startIndexY, context, null);
                         } else {
-                            Identifier identifier = Identifier.tryParse(attr.getInput());
-                            T value = registry.get(identifier);
+                            ResourceLocation identifier = ResourceLocation.tryParse(attr.getInput());
+                            T value = registry.getValue(identifier);
                             int startIndexX = (element.getTextureHeight() - 16) / 2;
                             int startIndexY = startIndexX;
                             icon.render(startIndexX, startIndexY, context, value);
@@ -122,7 +122,7 @@ public class RegistryAttrKeyValue<T> extends BaseAttrKeyValue<T> {
                         registry,
                         (var) -> {
                             if (var != null) {
-                                attr.setInput(registry.getId(var).toString());
+                                attr.setInput(registry.getKey(var).toString());
                             }
                         },
                         factory))

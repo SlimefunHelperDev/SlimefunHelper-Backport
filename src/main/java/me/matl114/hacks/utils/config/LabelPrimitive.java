@@ -10,7 +10,7 @@ import me.matl114.managers.config.NBTType;
 import me.matl114.managers.config.Ref;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.PairLikeFactory;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 @With
 public record LabelPrimitive<T>(String label, Primitive<T> primitive) implements NBTParsable<LabelPrimitive<T>> {
@@ -25,7 +25,7 @@ public record LabelPrimitive<T>(String label, Primitive<T> primitive) implements
                     LabelPrimitive::new, LabelPrimitive::label, LabelPrimitive::primitive),
             (elementFactory, string, x, y, dx, dy) -> {
                 return elementFactory.createTitle(
-                        () -> Text.translatableWithFallback(string, string),
+                        () -> Component.translatableWithFallback(string, string),
                         () -> ChatUtils.parseTooltipsTranslation(string + ".tooltips", ""),
                         x,
                         y,

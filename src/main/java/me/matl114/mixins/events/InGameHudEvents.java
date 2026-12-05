@@ -3,10 +3,10 @@ package me.matl114.mixins.events;
 import me.matl114.events.RenderListener;
 import me.matl114.events.impl.Render2D;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,20 +14,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(InGameHud.class)
+@Mixin(Gui.class)
 public abstract class InGameHudEvents {
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @Inject(method = "render", at = @At("RETURN"))
-    private void renderPlayerList(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+    private void renderPlayerList(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
         VDrawContext vdraw = VDrawContext.of(context);
-        context.createNewRootLayer();
+        context.nextStratum();
         vdraw.pushMatrix();
         try {
             RenderListener.getRender2DEvent()
-                    .broadcast(new Render2D(vdraw, tickCounter.getTickProgress(false), client.options.hudHidden));
+                    .broadcast(new Render2D(
+                            vdraw, tickCounter.getGameTimeDeltaPartialTick(false), minecraft.options.hideGui));
         } finally {
             vdraw.popMatrix();
         }

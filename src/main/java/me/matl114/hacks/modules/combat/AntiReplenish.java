@@ -32,16 +32,16 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.MathUtils;
 import me.matl114.utils.ScreenUtils;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 
 public class AntiReplenish extends BaseModule {
     private static final String KEY_NEWLY_PLACED_SHULKER_BOX = "slimefunhelper:anti_replenish/newly_placed_shulker_box";
@@ -134,10 +134,10 @@ public class AntiReplenish extends BaseModule {
 
     public void onPreHandleEvent() {
         if (enable.get()) {
-            cachedStolenPoses.removeIf(s -> !(mc.world.getBlockState(s).getBlock() instanceof ShulkerBoxBlock));
+            cachedStolenPoses.removeIf(s -> !(mc.level.getBlockState(s).getBlock() instanceof ShulkerBoxBlock));
             if (onlyWhenEnemyNearby.get()
                     && TargetSelector.INSTANCE.getAttackableEntities(enemyDistance.get()).stream()
-                            .noneMatch(PlayerEntity.class::isInstance)) {
+                            .noneMatch(Player.class::isInstance)) {
                 return;
             }
             if (eatingAbort.get() && mc.player.isUsingItem()) return;
@@ -145,33 +145,33 @@ public class AntiReplenish extends BaseModule {
                 return;
             }
 
-            BlockPos currentPlayerPos = mc.player.getBlockPos();
+            BlockPos currentPlayerPos = mc.player.blockPosition();
             for (var re : blockSeq) {
-                BlockPos testPos = currentPlayerPos.add(re);
+                BlockPos testPos = currentPlayerPos.offset(re);
                 if (!cachedStolenPoses.contains(testPos)
-                        && mc.world.getBlockState(testPos).getBlock() instanceof ShulkerBoxBlock
-                        && mc.world.getBlockEntity(testPos) instanceof ShulkerBoxBlockEntity be
+                        && mc.level.getBlockState(testPos).getBlock() instanceof ShulkerBoxBlock
+                        && mc.level.getBlockEntity(testPos) instanceof ShulkerBoxBlockEntity be
                         && (!onlyNewPlacedBoxes.get()
                                 || (be instanceof MetadataHolder holder
                                         && !holder.isMetaEmpty()
                                         && holder.getMetadata().get(this, KEY_NEWLY_PLACED_SHULKER_BOX) != null))
                         && (!ChestHistory.INSTANCE.isShulkerBoxPlacedBySelf(testPos) && !doesShulkerContainsAnyData(be))
-                        && !mc.player.shouldCancelInteraction()
-                        && InteractUtils.canShulkerOpen(mc.world, testPos, mc.world.getBlockState(testPos))
-                        && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), testPos)) {
+                        && !mc.player.isSecondaryUseActive()
+                        && InteractUtils.canShulkerOpen(mc.level, testPos, mc.level.getBlockState(testPos))
+                        && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), testPos)) {
                     if (timerExecutor.canRun(delay.get())) {
-                        Consumer<ScreenHandler> runnable = (ch) -> {
+                        Consumer<AbstractContainerMenu> runnable = (ch) -> {
                             timerExecutor.mark();
                             execute(ch);
                             cachedStolenPoses.add(testPos);
                             if (autoClose.get())
-                                mc.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(ch.syncId));
+                                mc.getConnection().send(new ServerboundContainerClosePacket(ch.containerId));
                         };
                         if (zeroTick.get()) {
                             Interact.INSTANCE.interactBlock(testPos);
                             InvTasks.executePredictInventoryAction(be, runnable);
                             ScreenUtils.getOpenScreenFuture().thenAccept((handled) -> {
-                                if (autoClose.get()) mc.player.closeHandledScreen();
+                                if (autoClose.get()) mc.player.closeContainer();
                             });
                         } else {
                             if (!SequencedActionManager.INSTANCE.isWaitingBlockResponse(testPos)) {
@@ -179,8 +179,8 @@ public class AntiReplenish extends BaseModule {
                                 pendingWaitingScreen = true;
                                 ScreenUtils.getOpenScreenFuture().thenAccept((handled) -> {
                                     pendingWaitingScreen = false;
-                                    runnable.accept(handled.getScreenHandler());
-                                    if (autoClose.get()) mc.player.closeScreen();
+                                    runnable.accept(handled.getMenu());
+                                    if (autoClose.get()) mc.player.clientSideCloseContainer();
                                 });
                             }
                         }
@@ -204,28 +204,32 @@ public class AntiReplenish extends BaseModule {
         cachedStolenPoses.clear();
     }
 
-    private void execute(ScreenHandler handler) {
-        if (handler == mc.player.playerScreenHandler) return;
+    private void execute(AbstractContainerMenu handler) {
+        if (handler == mc.player.inventoryMenu) return;
         MovExtra.INSTANCE.sendPacketsForInventoryAction();
         if (steal.get()) {
             for (var i = 0; i < 27; ++i) {
-                mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
             }
         } else if (stealPart.get()) {
             int total = (int) InventoryUtils.streamInventory(mc.player.getInventory())
                     .filter(ItemStack::isEmpty)
                     .count();
             for (var i = 0; i < total; ++i) {
-                mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
             }
         }
         if (drop.get()) {
             if (dropPitch.get().isPresent()) {
                 InteractionTasks.interactItem(
-                        Hand.MAIN_HAND, (float) (double) dropPitch.get().getValue(), mc.player.getYaw(), false, false);
+                        InteractionHand.MAIN_HAND,
+                        (float) (double) dropPitch.get().getValue(),
+                        mc.player.getYRot(),
+                        false,
+                        false);
             }
             for (var i = 0; i < 27; ++i) {
-                mc.interactionManager.clickSlot(handler.syncId, i, 1, SlotActionType.THROW, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ClickType.THROW, mc.player);
             }
         }
     }
@@ -236,8 +240,8 @@ public class AntiReplenish extends BaseModule {
                 && !(update.oldState().getBlock() instanceof ShulkerBoxBlock)
                 && update.newState().getBlock() instanceof ShulkerBoxBlock
                 && update.world()
-                        .getChunkManager()
-                        .isChunkLoaded(update.pos().getX() >> 4, update.pos().getZ() >> 4)
+                        .getChunkSource()
+                        .hasChunk(update.pos().getX() >> 4, update.pos().getZ() >> 4)
                 && update.world().getBlockEntity(update.pos()) instanceof ShulkerBoxBlockEntity blockEntity
                 && blockEntity instanceof MetadataHolder holder) {
             holder.getMetadata().put(this, KEY_NEWLY_PLACED_SHULKER_BOX, true);

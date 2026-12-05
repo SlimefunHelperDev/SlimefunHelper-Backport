@@ -3,7 +3,7 @@ package me.matl114.mixins.hack;
 import me.matl114.hacks.modules.render.Xray;
 import net.fabricmc.fabric.impl.client.indigo.renderer.mesh.MutableQuadViewImpl;
 import net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo;
-import net.minecraft.client.render.BlockRenderLayer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -28,7 +28,7 @@ public abstract class IndigoTerrainRenderContextXrayMixin {
         }
 
         if (alpha > 0 && alpha < 255) {
-            quad.renderLayer(BlockRenderLayer.TRANSLUCENT);
+            quad.renderLayer(ChunkSectionLayer.TRANSLUCENT);
         }
     }
 
@@ -38,7 +38,7 @@ public abstract class IndigoTerrainRenderContextXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/fabricmc/fabric/impl/client/indigo/renderer/render/AbstractTerrainRenderContext;bufferQuad(Lnet/fabricmc/fabric/impl/client/indigo/renderer/mesh/MutableQuadViewImpl;Lnet/minecraft/client/render/VertexConsumer;)V"))
+                                    "Lnet/fabricmc/fabric/impl/client/indigo/renderer/render/AbstractTerrainRenderContext;bufferQuad(Lnet/fabricmc/fabric/impl/client/indigo/renderer/mesh/MutableQuadViewImpl;Lcom/mojang/blaze3d/vertex/VertexConsumer;)V"))
     private void slimefunhelper$applyXrayAlpha(MutableQuadViewImpl quad, CallbackInfo ci) {
         int alpha = Xray.getAlpha(blockInfo.blockState, blockInfo.blockPos);
         if (alpha == -1) return;

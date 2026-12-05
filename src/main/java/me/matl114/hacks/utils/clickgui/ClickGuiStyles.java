@@ -5,14 +5,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import me.matl114.hacks.modules.task.ClickGui;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** Registry of ClickGui layout styles. */
 public final class ClickGuiStyles {
-    public static final Identifier SUB_SCREEN = Identifier.of("slimefunhelper", "sub_screen");
-    public static final Identifier SLIDER = Identifier.of("slimefunhelper", "slider");
+    public static final ResourceLocation SUB_SCREEN =
+            ResourceLocation.fromNamespaceAndPath("slimefunhelper", "sub_screen");
+    public static final ResourceLocation SLIDER = ResourceLocation.fromNamespaceAndPath("slimefunhelper", "slider");
 
-    private static final Map<Identifier, ClickGuiStyle> STYLES = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, ClickGuiStyle> STYLES = new LinkedHashMap<>();
 
     static {
         register(new ClickGuiStyle(SUB_SCREEN, ClickGui::openSubScreenStyle));
@@ -30,7 +31,7 @@ public final class ClickGuiStyles {
         return STYLES.remove(style.id(), style);
     }
 
-    public static ClickGuiStyle get(Identifier id) {
+    public static ClickGuiStyle get(ResourceLocation id) {
         return STYLES.get(id);
     }
 
@@ -43,7 +44,7 @@ public final class ClickGuiStyles {
         return style == null ? STYLES.get(SUB_SCREEN) : style;
     }
 
-    public static String configValue(Identifier id) {
+    public static String configValue(ResourceLocation id) {
         return id.toString();
     }
 

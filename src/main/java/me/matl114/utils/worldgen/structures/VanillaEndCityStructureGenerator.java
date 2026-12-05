@@ -4,54 +4,53 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.structure.EndCityGenerator;
-import net.minecraft.structure.StructureStart;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.HeightLimitView;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.source.TheEndBiomeSource;
-import net.minecraft.world.gen.chunk.ChunkGeneratorSettings;
-import net.minecraft.world.gen.chunk.NoiseChunkGenerator;
-import net.minecraft.world.gen.noise.NoiseConfig;
-import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.TheEndBiomeSource;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 
 /** Uses vanilla's default End generator and piece transformer for exact End City anchors. */
 final class VanillaEndCityStructureGenerator {
-    private static final Identifier END_CITY = Identifier.ofVanilla("end_city");
+    private static final ResourceLocation END_CITY = ResourceLocation.withDefaultNamespace("end_city");
     private static final String TEMPLATE_PREFIX = "end_city/";
 
     private VanillaEndCityStructureGenerator() {}
 
     static Optional<EndCityResult> generate(long seed, StructurePosition candidate, EndCityTemplateData templateData) {
-        DynamicRegistryManager.Immutable registries = DefaultWorldgenRegistryManager.registry();
-        Registry<Structure> structures = registries.getWrapperOrThrow(RegistryKeys.STRUCTURE);
-        Structure structure = structures.get(END_CITY);
+        RegistryAccess.Frozen registries = DefaultWorldgenRegistryManager.registry();
+        Registry<Structure> structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        Structure structure = structures.getValue(END_CITY);
         if (structure == null) {
             return Optional.empty();
         }
 
-        var biomeSource = TheEndBiomeSource.createVanilla(registries.getWrapperOrThrow(RegistryKeys.BIOME));
-        RegistryEntry<ChunkGeneratorSettings> settings = registries
-                .getWrapperOrThrow(RegistryKeys.CHUNK_GENERATOR_SETTINGS)
-                .getOrThrow(ChunkGeneratorSettings.END);
-        NoiseConfig noiseConfig =
-                NoiseConfig.create(settings.value(), registries.getWrapperOrThrow(RegistryKeys.NOISE_PARAMETERS), seed);
-        NoiseChunkGenerator generator = new NoiseChunkGenerator(biomeSource, settings);
-        HeightLimitView heightLimit = HeightLimitView.create(-64, 384);
+        var biomeSource = TheEndBiomeSource.create(registries.lookupOrThrow(Registries.BIOME));
+        Holder<NoiseGeneratorSettings> settings =
+                registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.END);
+        RandomState noiseConfig =
+                RandomState.create(settings.value(), registries.lookupOrThrow(Registries.NOISE), seed);
+        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomeSource, settings);
+        LevelHeightAccessor heightLimit = LevelHeightAccessor.create(-64, 384);
         ChunkPos chunk = new ChunkPos(Math.toIntExact(candidate.chunkX()), Math.toIntExact(candidate.chunkZ()));
-        StructureStart start = structure.createStructureStart(
+        StructureStart start = structure.generate(
                 registries
-                        .getWrapperOrThrow(RegistryKeys.STRUCTURE)
-                        .getOrThrow(RegistryKey.of(RegistryKeys.STRUCTURE, END_CITY)),
-                World.END,
+                        .lookupOrThrow(Registries.STRUCTURE)
+                        .getOrThrow(ResourceKey.create(Registries.STRUCTURE, END_CITY)),
+                Level.END,
                 registries,
                 generator,
                 biomeSource,
@@ -61,31 +60,32 @@ final class VanillaEndCityStructureGenerator {
                 chunk,
                 0,
                 heightLimit,
-                biome -> BiomeValidity.contains(structure.getValidBiomes(), biome));
-        if (start == null || !start.hasChildren()) {
+                biome -> BiomeValidity.contains(structure.biomes(), biome));
+        if (start == null || !start.isValid()) {
             return Optional.empty();
         }
 
-        List<EndCityGenerator.Piece> vanillaPieces = start.getChildren().stream()
-                .filter(EndCityGenerator.Piece.class::isInstance)
-                .map(EndCityGenerator.Piece.class::cast)
+        List<EndCityPieces.EndCityPiece> vanillaPieces = start.getPieces().stream()
+                .filter(EndCityPieces.EndCityPiece.class::isInstance)
+                .map(EndCityPieces.EndCityPiece.class::cast)
                 .toList();
         if (vanillaPieces.isEmpty()) {
             return Optional.empty();
         }
-        EndCityGenerator.Piece base = vanillaPieces.getFirst();
-        int terrainHeight = base.getPos().getY();
+        EndCityPieces.EndCityPiece base = vanillaPieces.getFirst();
+        int terrainHeight = base.templatePosition().getY();
         int rotation = base.getRotation().ordinal();
         List<EndCityPiece> pieces = new ArrayList<>(vanillaPieces.size());
         List<EndCityMarkerPosition> markers = new ArrayList<>();
         var structureContext = DefaultStructureTemplateResources.context(registries);
-        for (EndCityGenerator.Piece piece : vanillaPieces) {
-            NbtCompound pieceNbt = piece.toNbt(structureContext);
-            Identifier id = Identifier.ofVanilla("end_city/" + pieceNbt.getString("Template", ""));
+        for (EndCityPieces.EndCityPiece piece : vanillaPieces) {
+            CompoundTag pieceNbt = piece.createTag(structureContext);
+            ResourceLocation id =
+                    ResourceLocation.withDefaultNamespace("end_city/" + pieceNbt.getStringOr("Template", ""));
             String template = id.getPath().startsWith(TEMPLATE_PREFIX)
                     ? id.getPath().substring(TEMPLATE_PREFIX.length())
                     : id.getPath();
-            BlockPos origin = piece.getPos();
+            BlockPos origin = piece.templatePosition();
             var bounds = piece.getBoundingBox();
             EndCityPiece converted = new EndCityPiece(
                     template,
@@ -93,12 +93,12 @@ final class VanillaEndCityStructureGenerator {
                     origin.getX(),
                     origin.getY() - terrainHeight,
                     origin.getZ(),
-                    bounds.getMinX(),
-                    bounds.getMinY() - terrainHeight,
-                    bounds.getMinZ(),
-                    bounds.getMaxX(),
-                    bounds.getMaxY() - terrainHeight,
-                    bounds.getMaxZ());
+                    bounds.minX(),
+                    bounds.minY() - terrainHeight,
+                    bounds.minZ(),
+                    bounds.maxX(),
+                    bounds.maxY() - terrainHeight,
+                    bounds.maxZ());
             pieces.add(converted);
 
             for (EndCityMarker marker : templateData.markers(template)) {
@@ -117,7 +117,7 @@ final class VanillaEndCityStructureGenerator {
                         position,
                         generated,
                         marker.type() == EndCityMarker.Type.CHEST
-                                ? Identifier.ofVanilla("chests/end_city_treasure")
+                                ? ResourceLocation.withDefaultNamespace("chests/end_city_treasure")
                                         .toString()
                                 : null));
             }

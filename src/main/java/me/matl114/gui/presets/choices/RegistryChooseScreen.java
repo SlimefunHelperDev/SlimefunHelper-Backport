@@ -7,8 +7,8 @@ import me.matl114.gui.interfaces.DefaultElementFactory;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.gui.presets.lists.ListRegistrySelectWidget;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.registry.Registry;
-import net.minecraft.text.Text;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
 
 public class RegistryChooseScreen<T> extends ConfirmingBigScreen {
     Registry<T> registry;
@@ -31,10 +31,10 @@ public class RegistryChooseScreen<T> extends ConfirmingBigScreen {
 
     public RegistryChooseScreen(
             Registry<T> registry, Consumer<T> callback, String filterInput, ElementFactory elementFactory) {
-        super(Text.empty());
+        super(Component.empty());
         this.registry = registry;
         this.callback = callback;
-        setTitleLabel(Text.translatable("widget.gui.registry-choose-screen.title"));
+        setTitleLabel(Component.translatable("widget.gui.registry-choose-screen.title"));
         this.filterInput = ValueAccessor.holder(filterInput);
         this.elementFactory = elementFactory;
     }
@@ -53,7 +53,7 @@ public class RegistryChooseScreen<T> extends ConfirmingBigScreen {
             callback.accept(val);
         }
         // move to here
-        this.close();
+        this.onClose();
     }
 
     @Override

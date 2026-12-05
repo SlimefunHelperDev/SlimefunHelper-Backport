@@ -12,8 +12,8 @@ import me.matl114.hacks.modules.survival.BaritoneFix;
 import me.matl114.hooks.BaritoneHooks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,10 +37,10 @@ public abstract class ElytraBehaviourPathManagerMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lbaritone/process/elytra/ElytraBehavior;a(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;Z)Z",
+                                    "Lbaritone/process/elytra/ElytraBehavior;a(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Z)Z",
                             ordinal = 2),
             require = 0)
-    private boolean b(ElytraBehavior instance, Vec3d start, Vec3d to, boolean b, Operation<Boolean> original) {
+    private boolean b(ElytraBehavior instance, Vec3 start, Vec3 to, boolean b, Operation<Boolean> original) {
         if (!b && BaritoneFix.INSTANCE.baritoneExperimental1.get()) {
             if (to.y < BaritoneFix.INSTANCE.baritoneExperimentHeight.get()) {
                 return false;
@@ -49,6 +49,8 @@ public abstract class ElytraBehaviourPathManagerMixin {
         return original.call(instance, start, to, b);
     }
 
+    // TODO(Ravel): target method a with the signature not found
+    // TODO(Ravel): target method a with the signature not found
     @Inject(
             method =
                     "Lbaritone/process/elytra/ElytraBehavior$PathManager;a(Lbaritone/api/utils/BetterBlockPos;Lbaritone/api/utils/BetterBlockPos;Ljava/util/function/UnaryOperator;)Ljava/util/concurrent/CompletableFuture;",
@@ -72,7 +74,7 @@ public abstract class ElytraBehaviourPathManagerMixin {
                             this.a(segment2);
                             return null;
                         },
-                        MinecraftClient.getInstance()));
+                        Minecraft.getInstance()));
             }
         }
     }

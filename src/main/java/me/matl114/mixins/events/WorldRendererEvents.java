@@ -3,16 +3,16 @@ package me.matl114.mixins.events;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.events.Event;
 import me.matl114.events.RenderListener;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.util.ObjectAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,12 +20,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererEvents {
-    @Inject(at = @At("RETURN"), method = "render")
+    @Inject(at = @At("RETURN"), method = "renderLevel")
     public void renderMore(
-            ObjectAllocator allocator,
-            RenderTickCounter tickCounter,
+            GraphicsResourceAllocator allocator,
+            DeltaTracker tickCounter,
             boolean renderBlockOutline,
             Camera camera,
             Matrix4f positionMatrix,
@@ -37,18 +37,18 @@ public abstract class WorldRendererEvents {
         RenderListener.setWorldModelViewMatrix(new Matrix4f(positionMatrix));
         RenderListener.setWorldBasicProjectionMatrix(new Matrix4f(projectionMatrix));
         RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
-        MatrixStack matrixStack = new MatrixStack();
-        matrixStack.multiplyPositionMatrix(positionMatrix);
-        RenderListener.renderWorldTasks(matrixStack, tickCounter.getTickProgress(false));
+        PoseStack matrixStack = new PoseStack();
+        matrixStack.mulPose(positionMatrix);
+        RenderListener.renderWorldTasks(matrixStack, tickCounter.getGameTimeDeltaPartialTick(false));
     }
 
     @WrapOperation(
-            method = "getEntitiesToRender",
+            method = "collectVisibleEntities",
             at =
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z"))
+                                    "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"))
     public boolean onEntityRenderEvent(
             EntityRenderDispatcher instance,
             Entity entity,

@@ -9,14 +9,14 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.utils.ItemStackUtils;
 import me.matl114.utils.ResourceUtils;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class NewStyleModel extends BaseModule {
     public final ModulePath newStyleItem = makePath(Configs.MODEL_CONFIG, "new-style-item");
@@ -53,36 +53,37 @@ public class NewStyleModel extends BaseModule {
         registerListener(RenderListener.getAsyncItemModelSupply(), this::onModelSupply);
     }
 
-    private Map<Identifier, Optional<ItemModel>> cache = new HashMap<>();
+    private Map<ResourceLocation, Optional<ItemModel>> cache = new HashMap<>();
 
-    private Map<Item, Identifier> cacheItem = new HashMap<>();
+    private Map<Item, ResourceLocation> cacheItem = new HashMap<>();
 
-    public void onModelOverride(Event<Identifier> event) {
+    public void onModelOverride(Event<ResourceLocation> event) {
         if (event.context != null) return;
         ItemStack item = event.getArgs(0);
         if (enableEnchant.get()) {
-            ItemEnchantmentsComponent list = ItemStackUtils.getStoredEnchantment(item);
+            ItemEnchantments list = ItemStackUtils.getStoredEnchantment(item);
             if (list != null && !list.isEmpty()) {
-                var optional = list.getEnchantmentEntries().stream().findFirst();
+                var optional = list.entrySet().stream().findFirst();
                 if (optional.isPresent()) {
                     var entry = optional.get();
                     Enchantment enchantment = entry.getKey().value();
-                    Optional<RegistryKey<Enchantment>> identifier =
-                            entry.getKey().getKey();
+                    Optional<ResourceKey<Enchantment>> identifier =
+                            entry.getKey().unwrapKey();
                     if (enchantment != null && identifier.isPresent()) {
-                        Identifier identifier2 = identifier.get().getValue();
+                        ResourceLocation identifier2 = identifier.get().location();
                         int maxValue = enchantment.getMaxLevel();
                         int level = entry.getIntValue();
                         if (level == 0) return;
 
-                        Identifier id = (level == 1
-                                ? new Identifier(NAMESPACE, MODEL_PATH + identifier2.getPath())
+                        ResourceLocation id = (level == 1
+                                ? new ResourceLocation(NAMESPACE, MODEL_PATH + identifier2.getPath())
                                 : (level == maxValue
-                                        ? new Identifier(NAMESPACE, MODEL_PATH + identifier2.getPath() + MAX_VALUE)
+                                        ? new ResourceLocation(
+                                                NAMESPACE, MODEL_PATH + identifier2.getPath() + MAX_VALUE)
                                         : (level > maxValue
-                                                ? new Identifier(
+                                                ? new ResourceLocation(
                                                         NAMESPACE, MODEL_PATH + identifier2.getPath() + OVER_MAX_VALUE)
-                                                : new Identifier(
+                                                : new ResourceLocation(
                                                         NAMESPACE, MODEL_PATH + identifier2.getPath() + "_" + level))));
                         Optional<ItemModel> modelId = cache.computeIfAbsent(id, RenderListener::getModModel);
                         if (modelId.isPresent()) {
@@ -100,14 +101,14 @@ public class NewStyleModel extends BaseModule {
         }
     }
 
-    public void onAtlas(Event<Set<Identifier>> event) {
-        if (event.getArgs(1).equals(new Identifier("minecraft", "blocks"))) {
+    public void onAtlas(Event<Set<ResourceLocation>> event) {
+        if (event.getArgs(1).equals(new ResourceLocation("minecraft", "blocks"))) {
             event.context().addAll(ResourceUtils.lookupOurTextureResources(event.getArgs(0), "enchanted_book"));
             event.context().addAll(ResourceUtils.lookupOurTextureResources(event.getArgs(0), "new-version"));
         }
     }
 
-    public void onModelSupply(Event<Set<Identifier>> event) {
+    public void onModelSupply(Event<Set<ResourceLocation>> event) {
         event.context().addAll(ResourceUtils.lookupOurModelResources(event.getArgs(0), "enchanted_book"));
         event.context().addAll(ResourceUtils.lookupOurModelResources(event.getArgs(0), "new-version"));
     }
@@ -115,10 +116,11 @@ public class NewStyleModel extends BaseModule {
     public void onRefreshCache() {
         cache.clear();
         cacheItem.clear();
-        for (Item item : Registries.ITEM) {
-            Identifier id = new Identifier(
+        for (Item item : BuiltInRegistries.ITEM) {
+            ResourceLocation id = new ResourceLocation(
                     NAMESPACE,
-                    PATH_OF_NEW_VERSION + "/" + Registries.ITEM.getId(item).getPath());
+                    PATH_OF_NEW_VERSION + "/"
+                            + BuiltInRegistries.ITEM.getKey(item).getPath());
             Optional<ItemModel> modelId = RenderListener.getModModel(id);
 
             if (modelId.isPresent()) {

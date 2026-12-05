@@ -1,5 +1,6 @@
 package me.matl114.hacks.modules.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.*;
 import java.util.*;
 import me.matl114.events.Event;
@@ -20,12 +21,11 @@ import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 public class EntityESP extends BaseModule {
 
@@ -53,26 +53,28 @@ public class EntityESP extends BaseModule {
     public final NBTRef<EntrySet<EntityType<?>>> whiteList = builder(
                     Configs.RENDER_CONFIG, EntrySet.<EntityType<?>>parameter())
             .path(entityEsp.add("whitelist").toPath())
-            .defaultValue(new EntrySet<>(new Regex("player,wither"), Registries.ENTITY_TYPE))
+            .defaultValue(new EntrySet<>(new Regex("player,wither"), BuiltInRegistries.ENTITY_TYPE))
             .build();
 
     public final NBTRef<EntryPrimitiveMap<EntityType<?>, TextColor>> renderColor = builder(
                     entityEsp.add("color"),
                     NBTType.<EntryPrimitiveMap<EntityType<?>, TextColor>>parameter(EntryPrimitiveMap.class))
             .defaultValue(new EntryPrimitiveMap<>(
-                    Registries.ENTITY_TYPE,
+                    BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.COLOR_TYPE,
                     Map.of(
-                            EntityType.PLAYER, Objects.requireNonNull(TextColor.fromFormatting(Formatting.YELLOW)),
-                            EntityType.ARMOR_STAND, Objects.requireNonNull(TextColor.fromFormatting(Formatting.GREEN))),
-                    TextColor.fromFormatting(Formatting.RED)))
+                            EntityType.PLAYER,
+                                    Objects.requireNonNull(TextColor.fromLegacyFormat(ChatFormatting.YELLOW)),
+                            EntityType.ARMOR_STAND,
+                                    Objects.requireNonNull(TextColor.fromLegacyFormat(ChatFormatting.GREEN))),
+                    TextColor.fromLegacyFormat(ChatFormatting.RED)))
             .build();
 
     public final NBTRef<EntryPrimitiveMap<EntityType<?>, Boolean>> renderBoxSettings = builder(
                     entityEsp.add("boxing-option"),
                     NBTType.<EntryPrimitiveMap<EntityType<?>, Boolean>>parameter(EntryPrimitiveMap.class))
             .defaultValue(new EntryPrimitiveMap<>(
-                    Registries.ENTITY_TYPE,
+                    BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
                             EntityType.PLAYER, true,
@@ -85,7 +87,7 @@ public class EntityESP extends BaseModule {
                     entityEsp.add("trace-option"),
                     NBTType.<EntryPrimitiveMap<EntityType<?>, Boolean>>parameter(EntryPrimitiveMap.class))
             .defaultValue(new EntryPrimitiveMap<>(
-                    Registries.ENTITY_TYPE,
+                    BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
                             EntityType.PLAYER, true,
@@ -98,7 +100,7 @@ public class EntityESP extends BaseModule {
                     entityEsp.add("highlight-option"),
                     NBTType.<EntryPrimitiveMap<EntityType<?>, Boolean>>parameter(EntryPrimitiveMap.class))
             .defaultValue(new EntryPrimitiveMap<>(
-                    Registries.ENTITY_TYPE,
+                    BuiltInRegistries.ENTITY_TYPE,
                     NBTTypes.BOOLEAN_TYPE,
                     Map.of(
                             EntityType.PLAYER, true,
@@ -136,8 +138,8 @@ public class EntityESP extends BaseModule {
         boolean enable = this.enable.get();
         if (enable) {
             var whitelist = whiteList.get().set();
-            for (Entity entity : mc.world.getEntities()) {
-                if (entity == mc.gameRenderer.getCamera().getFocusedEntity()) continue;
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                if (entity == mc.gameRenderer.getMainCamera().getEntity()) continue;
                 if (EntityUtils.isEntityValid(entity) && whitelist.contains(entity.getType())) {
                     updateRenderCollectors(entity);
                 }
@@ -174,7 +176,7 @@ public class EntityESP extends BaseModule {
     }
 
     public void render(Object object, float tickDelta) {
-        if (object instanceof MatrixStack stack) {
+        if (object instanceof PoseStack stack) {
             renderOutline.render3D(stack, tickDelta);
             entityTracer.render3D(stack, tickDelta);
         } else if (object instanceof VDrawContext vdraw) {
@@ -202,7 +204,7 @@ public class EntityESP extends BaseModule {
     private Color getShaderColorByEntityType(Entity entity) {
         EntityType<?> type = entity.getType();
         TextColor color = renderColor.get().getEntryValue(type);
-        return color != null ? new Color(color.getRgb()) : null;
+        return color != null ? new Color(color.getValue()) : null;
         //        if (entity instanceof PlayerEntity entity1) {
         //            return Color.YELLOW;
         //        }

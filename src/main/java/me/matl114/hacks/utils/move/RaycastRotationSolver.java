@@ -2,9 +2,9 @@ package me.matl114.hacks.utils.move;
 
 import java.util.Arrays;
 import me.matl114.hacks.utils.EntityUtils;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,8 +19,8 @@ import org.jetbrains.annotations.Nullable;
  *       或圆与矩形边的交点处，只需检查这些候选点之间的区间。</li>
  * </ul>
  *
- * 求解前先做距离预判；可行区间会以中点为中心缩放到 0.8 倍宽度后再取最接近期望值的角度，并最终通过与 {@link Box#raycast(Vec3d, Vec3d)} 相同的判定进行验证，
- * 以抵消 {@link MathHelper#sin(double)} 查表精度与边界判定带来的误差。
+ * 求解前先做距离预判；可行区间会以中点为中心缩放到 0.8 倍宽度后再取最接近期望值的角度，并最终通过与 {@link AABB#clip(Vec3, Vec3)} 相同的判定进行验证，
+ * 以抵消 {@link Mth#sin(double)} 查表精度与边界判定带来的误差。
  */
 public final class RaycastRotationSolver {
     private static final double EPS = 1.0E-9D;
@@ -32,26 +32,26 @@ public final class RaycastRotationSolver {
     private RaycastRotationSolver() {}
 
     /**
-     * 纯射线判定，与 {@link Box#raycast(Vec3d, Vec3d)} 一致；不处理眼睛位于碰撞箱内部的情形，
+     * 纯射线判定，与 {@link AABB#clip(Vec3, Vec3)} 一致；不处理眼睛位于碰撞箱内部的情形，
      * 该情形应由调用方在进入求解器之前处理。
      */
-    public static boolean canRayCast(Box box, Vec3d eye, double range, float pitch, float yaw) {
-        Vec3d direction = EntityUtils.pitchYawToRotation(pitch, yaw).normalize();
-        return box.raycast(eye, eye.add(direction.multiply(range))).isPresent();
+    public static boolean canRayCast(AABB box, Vec3 eye, double range, float pitch, float yaw) {
+        Vec3 direction = EntityUtils.pitchYawToRotation(pitch, yaw).normalize();
+        return box.clip(eye, eye.add(direction.scale(range))).isPresent();
     }
 
     /**
      * 在 yaw 锁定时求解 pitch，返回最接近 desiredPitch 且通过射线验证的 pitch；无解时返回 null。
      */
-    public static @Nullable Float solvePitch(Box box, Vec3d eye, double range, float yaw, float desiredPitch) {
+    public static @Nullable Float solvePitch(AABB box, Vec3 eye, double range, float yaw, float desiredPitch) {
         // 眼睛位于碰撞箱内部：任意角度均可，直接返回当前角度且不进入几何计算。
         // 调用方应在进入求解器之前处理该情形，正常不会触发
         if (box.contains(eye)) return desiredPitch;
         if (range <= 0.0D) return null;
         // 距离预判：眼睛到碰撞箱的最近距离超过射线长度时必然无解
-        if (box.squaredMagnitude(eye) > range * range) return null;
+        if (box.distanceToSqr(eye) > range * range) return null;
         // 使用与实际射线相同的三角函数实现确定水平方向
-        Vec3d horizontal = EntityUtils.pitchYawToRotation(0.0F, yaw);
+        Vec3 horizontal = EntityUtils.pitchYawToRotation(0.0F, yaw);
         double length = Math.hypot(horizontal.x, horizontal.z);
         if (length < EPS) return null;
         double ux = horizontal.x / length;
@@ -103,15 +103,15 @@ public final class RaycastRotationSolver {
      * 在 pitch 锁定时求解 yaw，返回最接近 desiredYaw 且通过射线验证的 yaw（与 desiredYaw 保持在同一圈内）；
      * 无解时返回 null。
      */
-    public static @Nullable Float solveYaw(Box box, Vec3d eye, double range, float pitch, float desiredYaw) {
+    public static @Nullable Float solveYaw(AABB box, Vec3 eye, double range, float pitch, float desiredYaw) {
         // 眼睛位于碰撞箱内部：任意角度均可，直接返回当前角度且不进入几何计算。
         // 调用方应在进入求解器之前处理该情形，正常不会触发
         if (box.contains(eye)) return desiredYaw;
         if (range <= 0.0D) return null;
         // 距离预判：眼睛到碰撞箱的最近距离超过射线长度时必然无解
-        if (box.squaredMagnitude(eye) > range * range) return null;
+        if (box.distanceToSqr(eye) > range * range) return null;
         // 使用与实际射线相同的三角函数实现确定水平/竖直分量
-        Vec3d planar = EntityUtils.pitchYawToRotation(pitch, 0.0F).normalize();
+        Vec3 planar = EntityUtils.pitchYawToRotation(pitch, 0.0F).normalize();
         double cosPitch = planar.z;
         double sinPitch = -planar.y;
         // 竖直射线不受 yaw 影响，无法通过调整 yaw 命中
@@ -218,7 +218,7 @@ public final class RaycastRotationSolver {
     }
 
     /** 水平面上沿 yaw 方向的射线在水平距离 [sa, sb] 内是否穿过碰撞箱的水平投影。 */
-    private static boolean hitsHorizontally(Box box, Vec3d eye, double sa, double sb, double yaw) {
+    private static boolean hitsHorizontally(AABB box, Vec3 eye, double sa, double sb, double yaw) {
         double radians = Math.toRadians(yaw);
         double[] slab = {sa, sb};
         return clipSlab(slab, eye.x, -Math.sin(radians), box.minX, box.maxX)
@@ -248,7 +248,7 @@ public final class RaycastRotationSolver {
 
     /** 方向 (dx, dz) 对应的 yaw 相对 base 的偏移，范围 [-180, 180)。 */
     private static double yawOffset(double dx, double dz, double base) {
-        return MathHelper.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - base);
+        return Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - base);
     }
 
     /**
@@ -259,7 +259,7 @@ public final class RaycastRotationSolver {
     private static int addRun(double[] centers, double[] ranges, int runs, double low, double high) {
         double width = high - low;
         if (width < MIN_RUN_WIDTH) return runs;
-        centers[runs] = MathHelper.wrapDegrees((low + high) * 0.5D);
+        centers[runs] = Mth.wrapDegrees((low + high) * 0.5D);
         ranges[runs] = width * 0.5D;
         return runs + 1;
     }

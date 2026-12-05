@@ -31,31 +31,31 @@ import me.matl114.managers.Tasks;
 import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
-import net.minecraft.block.BedBlock;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.stream.Streams;
 
 public class FakePlayer extends BaseModule {
@@ -94,9 +94,9 @@ public class FakePlayer extends BaseModule {
     public final FlagRef overrideEffect =
             flagBuilder(root.add("override-effects")).build();
 
-    public final NBTRef<EntryPrimitiveMap<StatusEffect, Integer>> constantEffects = builder(
-                    root.add("constant-effects"), EntryPrimitiveMap.<StatusEffect, Integer>parameter())
-            .defaultValue(new EntryPrimitiveMap<>(Registries.STATUS_EFFECT, NBTTypes.INT_TYPE, Map.of()))
+    public final NBTRef<EntryPrimitiveMap<MobEffect, Integer>> constantEffects = builder(
+                    root.add("constant-effects"), EntryPrimitiveMap.<MobEffect, Integer>parameter())
+            .defaultValue(new EntryPrimitiveMap<>(BuiltInRegistries.MOB_EFFECT, NBTTypes.INT_TYPE, Map.of()))
             .build();
 
     public final FlagRef logHit = flagBuilder(root.add("log-hit")).build();
@@ -112,11 +112,9 @@ public class FakePlayer extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class),
-                this::onHit,
-                Integer.MIN_VALUE);
+                Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onHit, Integer.MIN_VALUE);
         registerListener(
-                Listener.getPacketPreHandlePoint().getChannel(ExplosionS2CPacket.class),
+                Listener.getPacketPreHandlePoint().getChannel(ClientboundExplodePacket.class),
                 this::onExplode,
                 Integer.MIN_VALUE);
         registerListener(Listener.getPreGameTick(), this::onTickKinetic);
@@ -129,8 +127,9 @@ public class FakePlayer extends BaseModule {
         if (checkNull()) {
             return;
         }
-        if (removeIfPresent.get() && Streams.of(mc.world.getEntities()).anyMatch(s -> s instanceof FakePlayerEntity)) {
-            Streams.of(mc.world.getEntities())
+        if (removeIfPresent.get()
+                && Streams.of(mc.level.entitiesForRendering()).anyMatch(s -> s instanceof FakePlayerEntity)) {
+            Streams.of(mc.level.entitiesForRendering())
                     .filter(s -> s instanceof FakePlayerEntity)
                     .map(FakePlayerEntity.class::cast)
                     .forEach(this::removeFakePlayer);
@@ -143,7 +142,7 @@ public class FakePlayer extends BaseModule {
     public void onDisableModule() {
         super.onDisableModule();
         if (removeIfPresent.get()) {
-            Streams.of(mc.world.getEntities())
+            Streams.of(mc.level.entitiesForRendering())
                     .filter(s -> s instanceof FakePlayerEntity)
                     .map(FakePlayerEntity.class::cast)
                     .forEach(this::removeFakePlayer);
@@ -159,13 +158,13 @@ public class FakePlayer extends BaseModule {
             int dblank,
             me.matl114.gui.interfaces.ElementFactory factory) {
         super.addCustomWidgets(acceptor, dx, dy, dblank, factory);
-        if (mc.world == null) {
+        if (mc.level == null) {
             acceptor.accept(factory.createTitle("widget.fake-player.fake-player-list.enter-world", 0, dblank, dx, dy));
             return;
         }
         acceptor.accept(factory.createTitle("widget.fake-player.fake-player-list.title", 0, dblank, dx, dy));
         DynamicListWidget list = new DynamicListWidget(0, dblank, dx);
-        for (var re : mc.world.getEntities()) {
+        for (var re : mc.level.entitiesForRendering()) {
             if (re instanceof FakePlayerEntity fakePlayer) {
                 createWidgetForFakePlayer(fakePlayer, list, dx, dy, dblank, factory);
             }
@@ -191,7 +190,7 @@ public class FakePlayer extends BaseModule {
         DynamicContentWidget<DrawableWidget> widget = new DynamicContentWidget<>(() -> null, 0, 0);
         SubScreenWidget subScreenWidget = new SubScreenWidget(0, 0, dx, dy + dblank);
         subScreenWidget.addDrawableChild(factory.createExecuteButton(
-                () -> Text.translatable(
+                () -> Component.translatable(
                         "widget.fake-player.fake-player-list.info",
                         fakePlayer.getDisplayName(),
                         "%.2f".formatted(fakePlayer.getX()),
@@ -220,38 +219,32 @@ public class FakePlayer extends BaseModule {
 
     private void removeFakePlayer(FakePlayerEntity fakePlayer) {
         fakePlayer.setHealth(0.0F);
-        mc.world.removeEntity(fakePlayer.getId(), Entity.RemovalReason.KILLED);
+        mc.level.removeEntity(fakePlayer.getId(), Entity.RemovalReason.KILLED);
         fakePlayer.setRemoved(Entity.RemovalReason.KILLED);
     }
 
     private FakePlayerEntity createNewFakePlayer() {
-        FakePlayerEntity fakePlayer = new FakePlayerEntity(mc.world, new GameProfile(UUID.randomUUID(), name.get()));
+        FakePlayerEntity fakePlayer = new FakePlayerEntity(mc.level, new GameProfile(UUID.randomUUID(), name.get()));
         fakePlayer.setFreeze(!hasPhysics.get());
-        fakePlayer
-                .getAttributes()
-                .getCustomInstance(EntityAttributes.MAX_HEALTH)
-                .setBaseValue(maxHealth.get());
+        fakePlayer.getAttributes().getInstance(Attributes.MAX_HEALTH).setBaseValue(maxHealth.get());
         fakePlayer.setTickTask(this::onFakePlayerTick);
         if (copyEquipment.get()) {
             fakePlayer.copyEquipmentFrom(mc.player);
         }
         fakePlayer.copyDataFrom(mc.player);
         // enable absorption
-        fakePlayer
-                .getAttributes()
-                .getCustomInstance(EntityAttributes.MAX_ABSORPTION)
-                .setBaseValue(1024);
-        mc.world.addEntity(fakePlayer);
+        fakePlayer.getAttributes().getInstance(Attributes.MAX_ABSORPTION).setBaseValue(1024);
+        mc.level.addEntity(fakePlayer);
         return fakePlayer;
     }
 
     private void onFakePlayerTick(FakePlayerEntity fakePlayer) {
-        if (fakePlayer.isDead()) {
+        if (fakePlayer.isDeadOrDying()) {
             Tasks.scheduleDelayed(() -> removeFakePlayer(fakePlayer), 0);
             return;
         }
-        if (fakePlayer.hasStatusEffect(StatusEffects.REGENERATION)) {
-            StatusEffectInstance instance = fakePlayer.getStatusEffect(StatusEffects.REGENERATION);
+        if (fakePlayer.hasEffect(MobEffects.REGENERATION)) {
+            MobEffectInstance instance = fakePlayer.getEffect(MobEffects.REGENERATION);
             if (instance != null) {
                 int duration = instance.getDuration();
                 int amplifier = instance.getAmplifier();
@@ -264,22 +257,22 @@ public class FakePlayer extends BaseModule {
             }
         }
         if (autoTotem.get()) {
-            fakePlayer.setStackInHand(Hand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            fakePlayer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
         }
         if (regeneration.get()) {
             fakePlayer.setHealth(fakePlayer.getMaxHealth());
         }
         if (overrideEffect.get()) {
             var effectMap = constantEffects.get();
-            Registries.STATUS_EFFECT.streamEntries().forEach(s -> {
+            BuiltInRegistries.MOB_EFFECT.listElements().forEach(s -> {
                 Integer val = effectMap.getEntryValue(s.value());
                 if (val != null && val > 0) {
-                    if (!fakePlayer.hasStatusEffect(s)) {
-                        fakePlayer.setStatusEffect(new StatusEffectInstance(s, 114514, val - 1), null);
+                    if (!fakePlayer.hasEffect(s)) {
+                        fakePlayer.forceAddEffect(new MobEffectInstance(s, 114514, val - 1), null);
                     }
                 } else {
-                    if (fakePlayer.hasStatusEffect(s)) {
-                        fakePlayer.removeStatusEffect(s);
+                    if (fakePlayer.hasEffect(s)) {
+                        fakePlayer.removeEffect(s);
                     }
                 }
             });
@@ -289,27 +282,22 @@ public class FakePlayer extends BaseModule {
     public void onDamage(FakePlayerEntity fakePlayer, DamageSource source, float rawDamage) {
         float realDamage = fakePlayer.damage(rawDamage, source);
         if (realDamage > 0) {
-            var packet = new EntityDamageS2CPacket(fakePlayer, source);
-            ClientConnectionAccess.of(mc.getNetworkHandler().getConnection())
-                    .applyPacket(packet, mc.getNetworkHandler());
+            var packet = new ClientboundDamageEventPacket(fakePlayer, source);
+            ClientConnectionAccess.of(mc.getConnection().getConnection()).applyPacket(packet, mc.getConnection());
             if (logHit.get()) {
                 log(hitLog.get()
                         .formatText(
                                 fakePlayer.getDisplayName(),
-                                source.getTypeRegistryEntry()
-                                        .getKey()
-                                        .get()
-                                        .getValue()
-                                        .getPath(),
+                                source.typeHolder().unwrapKey().get().location().getPath(),
                                 rawDamage,
                                 realDamage));
             }
         }
     }
 
-    private void onHit(Event<PlayerInteractEntityC2SPacket> interactEntity) {
+    private void onHit(Event<ServerboundInteractPacket> interactEntity) {
         if (checkNull()) return;
-        if (mc.world.getEntityById(interactEntity.context.entityId) instanceof FakePlayerEntity fake) {
+        if (mc.level.getEntity(interactEntity.context.entityId) instanceof FakePlayerEntity fake) {
             interactEntity.cancel();
             if (PlayerInteractEntityC2SPacketAccess.of(interactEntity.context).isAttack()) {
                 onAttack(fake);
@@ -319,7 +307,7 @@ public class FakePlayer extends BaseModule {
     }
 
     private void onAttack(FakePlayerEntity fake) {
-        ItemStack weapon = mc.player.getStackInHand(Hand.MAIN_HAND);
+        ItemStack weapon = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
         // todo: add other types
         float damage = DamageUtils.getRealAttackDamage(
                 mc.player,
@@ -331,10 +319,10 @@ public class FakePlayer extends BaseModule {
         onDamage(fake, DamageUtils.createDirectDamageSource(DamageTypes.PLAYER_ATTACK, mc.player), damage);
     }
 
-    private void onExplode(Event<ExplosionS2CPacket> event) {
+    private void onExplode(Event<ClientboundExplodePacket> event) {
         if (checkNull()) return;
         List<FakePlayerEntity> fakes = new ArrayList<>();
-        for (var re : mc.world.getEntities()) {
+        for (var re : mc.level.entitiesForRendering()) {
             if (re instanceof FakePlayerEntity) {
                 fakes.add((FakePlayerEntity) re);
             }
@@ -342,10 +330,10 @@ public class FakePlayer extends BaseModule {
         if (fakes.isEmpty()) {
             return;
         }
-        BlockPos explodeCenter = BlockPos.ofFloored(event.context.center());
+        BlockPos explodeCenter = BlockPos.containing(event.context.center());
         float radius = -1.0F;
-        BlockState explosionState = mc.world.getBlockState(explodeCenter);
-        boolean centeredExplosion = Objects.equals(event.context.center(), explodeCenter.toCenterPos());
+        BlockState explosionState = mc.level.getBlockState(explodeCenter);
+        boolean centeredExplosion = Objects.equals(event.context.center(), explodeCenter.getCenter());
         boolean respawnAnchor = centeredExplosion && explosionState.getBlock() instanceof RespawnAnchorBlock;
         boolean bed = centeredExplosion && explosionState.getBlock() instanceof BedBlock;
         if (respawnAnchor || bed) {
@@ -358,7 +346,7 @@ public class FakePlayer extends BaseModule {
             }
         }
         ExplosionUtils.BlockStateAccess blockAccess =
-                ExplosionUtils.fromWorldWithAutomaticOverrides(mc.world, event.context.center());
+                ExplosionUtils.fromWorldWithAutomaticOverrides(mc.level, event.context.center());
         for (var re : fakes) {
             float damage = ExplosionUtils.calculateExplosionRawDamage(
                     radius, event.context.center(), re.getBoundingBox(), blockAccess, ExplosionUtils.ALL_TERRAIN);
@@ -379,39 +367,36 @@ public class FakePlayer extends BaseModule {
     private void onTickKinetic() {
         if (checkNull()) return;
         if (SpearEnhance.isUsingSpear(mc.player) && SpearEnhance.canSpearKineticAttack(mc.player)) {
-            Vec3d startEye = new Vec3d(
+            Vec3 startEye = new Vec3(
                             PlayerStateManager.INSTANCE.lastX,
                             PlayerStateManager.INSTANCE.lastY,
                             PlayerStateManager.INSTANCE.lastZ)
                     .add(0, mc.player.getEyeHeight(mc.player.getPose()), 0);
-            Vec3d direction = PlayerStateManager.INSTANCE.getLastRotationVector();
+            Vec3 direction = PlayerStateManager.INSTANCE.getLastRotationVector();
             double minRange = 2.0;
             double maxRange = 4.5;
-            Vec3d movement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
-            double speedBonus = Math.max(0, movement.dotProduct(direction));
+            Vec3 movement = PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed;
+            double speedBonus = Math.max(0, movement.dot(direction));
             double finalMaxRange = maxRange + speedBonus;
-            Vec3d startPoint = startEye.add(direction.multiply(minRange));
-            Vec3d endPoint = startEye.add(direction.multiply(finalMaxRange));
+            Vec3 startPoint = startEye.add(direction.scale(minRange));
+            Vec3 endPoint = startEye.add(direction.scale(finalMaxRange));
             float hitboxMargin = 0.125F;
-            Box box = Box.of(startPoint, (double) hitboxMargin, (double) hitboxMargin, (double) hitboxMargin)
-                    .stretch(endPoint.subtract(startPoint))
-                    .expand(1.0);
+            AABB box = AABB.ofSize(startPoint, (double) hitboxMargin, (double) hitboxMargin, (double) hitboxMargin)
+                    .expandTowards(endPoint.subtract(startPoint))
+                    .inflate(1.0);
             float max = Math.max(0, hitboxMargin);
-            for (var e : mc.world.getOtherEntities(mc.player, box)) {
+            for (var e : mc.level.getEntities(mc.player, box)) {
                 if (e instanceof FakePlayerEntity livingEntity) {
-                    if (livingEntity
-                            .getBoundingBox()
-                            .raycast(startPoint, endPoint)
-                            .isPresent()) {
+                    if (livingEntity.getBoundingBox().clip(startPoint, endPoint).isPresent()) {
                         onSpearKinetic(livingEntity, direction);
                     } else if (max > 0) {
-                        var box2 = livingEntity.getBoundingBox().expand(hitboxMargin);
-                        var re = box2.raycast(startPoint, endPoint);
+                        var box2 = livingEntity.getBoundingBox().inflate(hitboxMargin);
+                        var re = box2.clip(startPoint, endPoint);
                         if (re.isPresent()) {
-                            Vec3d vec3d = re.get();
-                            Vec3d vec3d2 = box2.getCenter();
-                            Optional<Vec3d> optional3 =
-                                    livingEntity.getBoundingBox().raycast(vec3d, vec3d2);
+                            Vec3 vec3d = re.get();
+                            Vec3 vec3d2 = box2.getCenter();
+                            Optional<Vec3> optional3 =
+                                    livingEntity.getBoundingBox().clip(vec3d, vec3d2);
                             if (optional3.isPresent()) {
                                 onSpearKinetic(livingEntity, direction);
                             }
@@ -428,37 +413,38 @@ public class FakePlayer extends BaseModule {
         if (this.piercingCooldowns.isEmpty()) {
             return false;
         } else if (this.piercingCooldowns.containsKey(target)) {
-            return mc.world.getTime() - this.piercingCooldowns.getLong(target) < (long) cooldownTicks;
+            return mc.level.getGameTime() - this.piercingCooldowns.getLong(target) < (long) cooldownTicks;
         } else {
             return false;
         }
     }
 
     public void startPiercingCooldown(Entity target) {
-        this.piercingCooldowns.put(target, mc.world.getTime());
+        this.piercingCooldowns.put(target, mc.level.getGameTime());
     }
 
-    private void onSpearKinetic(FakePlayerEntity fakePlayer, Vec3d rotation) {
+    private void onSpearKinetic(FakePlayerEntity fakePlayer, Vec3 rotation) {
         if (isInPiercingCooldown(fakePlayer, 10)) {
             return;
         }
         startPiercingCooldown(fakePlayer);
-        double d = rotation.dotProduct(PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.multiply(20.0));
-        Vec3d predictorMovement =
+        double d = rotation.dot(PlayerStateManager.INSTANCE.lastKnownRealMovementSpeed.scale(20.0));
+        Vec3 predictorMovement =
                 EntityInternalAccess.of(fakePlayer).getPositionPredictor().getKnownDeltaMovement();
-        double g = rotation.dotProduct(predictorMovement.multiply(20.0D));
+        double g = rotation.dot(predictorMovement.scale(20.0D));
         double h = Math.max(0.0, d - g);
         boolean canDamage = h > 4.6;
         if (!canDamage) {
             return;
         }
-        double e = mc.player.getAttributeBaseValue(EntityAttributes.ATTACK_DAMAGE);
+        double e = mc.player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
         // use netherite spear data
-        float damage = (float) (e + MathHelper.floor(h * 1.2F));
+        float damage = (float) (e + Mth.floor(h * 1.2F));
         onDamage(
                 fakePlayer,
                 DamageUtils.createDirectDamageSource(
-                        RegistryKey.of(RegistryKeys.DAMAGE_TYPE, Identifier.ofVanilla("spear")), mc.player),
+                        ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.withDefaultNamespace("spear")),
+                        mc.player),
                 damage);
     }
 }

@@ -49,25 +49,25 @@ import me.matl114.utils.commands.params.api.CommandExecution;
 import me.matl114.utils.commands.params.api.TabResult;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VRecord;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityStatuses;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 public class PearlBot extends BaseModule {
     private static final String USERNAME_PATTERN = "[A-Za-z0-9_]{3,16}";
@@ -115,7 +115,7 @@ public class PearlBot extends BaseModule {
     private final PathingSchedular pathingSchedular = new PathingSchedular();
     private final RenderCollector<Entity> pearlRenderCollector =
             RenderCollectors.createEntityBoxCollector(true, false, false);
-    private final RenderCollector<List<Vec3d>> pearlLineCollector = RenderCollectors.createLinesCollector();
+    private final RenderCollector<List<Vec3>> pearlLineCollector = RenderCollectors.createLinesCollector();
     private PullTask pullTask;
 
     public PearlBot() {
@@ -134,7 +134,8 @@ public class PearlBot extends BaseModule {
         registerListener(Listener.getPostTick(), this::onAutoSendTick);
         registerListener(Listener.getPostTick(), this::updateRender);
         registerListener(RenderListener.getRender3DEvent(), this::onRender3D);
-        registerListener(Listener.getPacketPoint().getChannel(EntityStatusS2CPacket.class), this::onTotemTrigger);
+        registerListener(
+                Listener.getPacketPoint().getChannel(ClientboundEntityEventPacket.class), this::onTotemTrigger);
         registerListener(Listener.getOtherPlayerJoinPoint(), this::onEmergencyPlayerEntryAdd);
         registerListener(Listener.getOtherPlayerEntryUpdate(), this::onEmergencyPlayerEntryUpdate);
         registerCommandBootstrap(this::registerPearlBotCommand);
@@ -208,7 +209,7 @@ public class PearlBot extends BaseModule {
         clearPullTask();
         PearlSearchResult result = findPearlsForCommand(sender, requestedName, "pull", reader, false);
         if (result != null) {
-            pullTask = new PullTask(mc.world, result.ownerName, result.ownerUuid, false);
+            pullTask = new PullTask(mc.level, result.ownerName, result.ownerUuid, false);
         }
         return true;
     }
@@ -257,10 +258,10 @@ public class PearlBot extends BaseModule {
                 }
             } else {
                 requestedName = VRecord.getName(mc.player.getGameProfile());
-                ownerUuid = mc.player.getUuid();
+                ownerUuid = mc.player.getUUID();
             }
-        } else if (mc.getNetworkHandler() != null) {
-            PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(requestedName);
+        } else if (mc.getConnection() != null) {
+            PlayerInfo entry = mc.getConnection().getPlayerInfo(requestedName);
             if (entry != null) {
                 ownerUuid = VRecord.getId(entry.getProfile());
             }
@@ -270,7 +271,7 @@ public class PearlBot extends BaseModule {
             return null;
         }
 
-        List<EnderPearlEntity> pearls = searchPearls ? findPearlsByOwner(requestedName, ownerUuid) : List.of();
+        List<ThrownEnderpearl> pearls = searchPearls ? findPearlsByOwner(requestedName, ownerUuid) : List.of();
         return new PearlSearchResult(requestedName, ownerUuid, pearls);
     }
 
@@ -294,7 +295,7 @@ public class PearlBot extends BaseModule {
             return;
         }
 
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (autoSendHealthEnable.get() && player.getHealth() <= autoSendHealthThreshold.get()) {
             logI18N("message.pearl-bot.auto-send.health-triggered");
             sendPearlTpRequest();
@@ -345,17 +346,17 @@ public class PearlBot extends BaseModule {
         pearlLineCollector.clear();
     }
 
-    private void onTotemTrigger(Event<EntityStatusS2CPacket> event) {
-        EntityStatusS2CPacket packet = event.context();
+    private void onTotemTrigger(Event<ClientboundEntityEventPacket> event) {
+        ClientboundEntityEventPacket packet = event.context();
         if (!enable.get()
                 || !autoSendTotemTriggerEnable.get()
-                || packet.getStatus() != EntityStatuses.USE_TOTEM_OF_UNDYING
-                || mc.world == null
+                || packet.getEventId() != EntityEvent.PROTECTED_FROM_DEATH
+                || mc.level == null
                 || mc.player == null) {
             return;
         }
 
-        Entity entity = packet.getEntity(mc.world);
+        Entity entity = packet.getEntity(mc.level);
         if (entity == null || entity.getId() != mc.player.getId()) {
             return;
         }
@@ -369,18 +370,18 @@ public class PearlBot extends BaseModule {
         }
     }
 
-    private void onEmergencyPlayerEntryAdd(Event<PlayerListEntry> event) {
+    private void onEmergencyPlayerEntryAdd(Event<PlayerInfo> event) {
         triggerEmergencyPull(event.context);
     }
 
-    private void onEmergencyPlayerEntryUpdate(Event<PlayerListEntry> event) {
-        if (event.getArgs(0) == PlayerListS2CPacket.Action.UPDATE_GAME_MODE) {
+    private void onEmergencyPlayerEntryUpdate(Event<PlayerInfo> event) {
+        if (event.getArgs(0) == ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE) {
             triggerEmergencyPull(event.context);
         }
     }
 
-    private void triggerEmergencyPull(PlayerListEntry changedEntry) {
-        if (!enable.get() || !emergencyPullEnable.get() || checkNull() || mc.getNetworkHandler() == null) {
+    private void triggerEmergencyPull(PlayerInfo changedEntry) {
+        if (!enable.get() || !emergencyPullEnable.get() || checkNull() || mc.getConnection() == null) {
             return;
         }
         String playerName = emergencyPullPlayer.get().trim();
@@ -388,8 +389,8 @@ public class PearlBot extends BaseModule {
         if (!playerName.matches(USERNAME_PATTERN) || !playerName.equalsIgnoreCase(changedName)) {
             return;
         }
-        PlayerListEntry currentEntry = mc.getNetworkHandler().getPlayerListEntry(playerName);
-        if (currentEntry == null || currentEntry.getGameMode() != GameMode.SURVIVAL) {
+        PlayerInfo currentEntry = mc.getConnection().getPlayerInfo(playerName);
+        if (currentEntry == null || currentEntry.getGameMode() != GameType.SURVIVAL) {
             return;
         }
         if (pullTask != null && pullTask.isEmergencyFor(playerName)) {
@@ -397,22 +398,22 @@ public class PearlBot extends BaseModule {
         }
 
         clearPullTask();
-        pullTask = new PullTask(mc.world, playerName, VRecord.getId(currentEntry.getProfile()), true);
+        pullTask = new PullTask(mc.level, playerName, VRecord.getId(currentEntry.getProfile()), true);
     }
 
-    private List<EnderPearlEntity> findPearlsByOwner(String ownerName, UUID ownerUuid) {
-        List<EnderPearlEntity> pearls = new ArrayList<>();
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity instanceof EnderPearlEntity pearl && isOwnedBy(pearl, ownerName, ownerUuid)) {
+    private List<ThrownEnderpearl> findPearlsByOwner(String ownerName, UUID ownerUuid) {
+        List<ThrownEnderpearl> pearls = new ArrayList<>();
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof ThrownEnderpearl pearl && isOwnedBy(pearl, ownerName, ownerUuid)) {
                 pearls.add(pearl);
             }
         }
         return pearls;
     }
 
-    private boolean isOwnedBy(EnderPearlEntity pearl, String ownerName, UUID ownerUuid) {
-        if (pearl.getOwner() instanceof PlayerEntity owner) {
-            return matchesOwner(VRecord.getName(owner.getGameProfile()), owner.getUuid(), ownerName, ownerUuid);
+    private boolean isOwnedBy(ThrownEnderpearl pearl, String ownerName, UUID ownerUuid) {
+        if (pearl.getOwner() instanceof Player owner) {
+            return matchesOwner(VRecord.getName(owner.getGameProfile()), owner.getUUID(), ownerName, ownerUuid);
         }
 
         WorldManager worldManager = WorldManager.INSTANCE;
@@ -430,13 +431,13 @@ public class PearlBot extends BaseModule {
                 || (actualName != null && actualName.equalsIgnoreCase(ownerName));
     }
 
-    private String findPearlOwnerFromNearbySign(EnderPearlEntity pearl) {
+    private String findPearlOwnerFromNearbySign(ThrownEnderpearl pearl) {
         Set<String> signOwners = new LinkedHashSet<>();
-        BlockPos pearlPos = pearl.getBlockPos();
+        BlockPos pearlPos = pearl.blockPosition();
         for (int x = -1; x <= 1; x++) {
             for (int y = -1; y <= 1; y++) {
                 for (int z = -1; z <= 1; z++) {
-                    BlockEntity blockEntity = mc.world.getBlockEntity(pearlPos.add(x, y, z));
+                    BlockEntity blockEntity = mc.level.getBlockEntity(pearlPos.offset(x, y, z));
                     if (blockEntity instanceof SignBlockEntity sign) {
                         String signOwner = readSingleSignOwner(sign);
                         if (signOwner != null) {
@@ -466,13 +467,13 @@ public class PearlBot extends BaseModule {
         return name;
     }
 
-    private boolean bindPullTask(PullTask task, List<EnderPearlEntity> pearls) {
+    private boolean bindPullTask(PullTask task, List<ThrownEnderpearl> pearls) {
         if (task.pearl != null) {
             return true;
         }
         PullTarget target = null;
-        for (EnderPearlEntity pearl : pearls.stream()
-                .sorted(Comparator.comparingDouble(candidate -> candidate.squaredDistanceTo(mc.player)))
+        for (ThrownEnderpearl pearl : pearls.stream()
+                .sorted(Comparator.comparingDouble(candidate -> candidate.distanceToSqr(mc.player)))
                 .toList()) {
             target = findPullTarget(pearl);
             if (target != null) {
@@ -488,7 +489,7 @@ public class PearlBot extends BaseModule {
         }
         BlockPos upperBlockPos = target.upperBlockPos;
         BlockPos standPos = null;
-        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), upperBlockPos)) {
+        if (!InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), upperBlockPos)) {
             standPos = findPullStandPos(upperBlockPos);
             if (standPos == null) {
                 return false;
@@ -507,34 +508,34 @@ public class PearlBot extends BaseModule {
             return null;
         }
         return PathingSchedular.findNearbyStandableStop(upperBlockPos, candidate -> {
-            BlockPos support = candidate.down();
-            var feet = mc.world.getBlockState(candidate);
-            var head = mc.world.getBlockState(candidate.up());
-            return !candidate.equals(mc.player.getBlockPos())
-                    && mc.world.getBlockState(support).isFullCube(mc.world, support)
-                    && !feet.isLiquid()
-                    && !head.isLiquid()
-                    && InteractExtra.INSTANCE.isWithinInteractRange(candidate.toBottomCenterPos(), upperBlockPos);
+            BlockPos support = candidate.below();
+            var feet = mc.level.getBlockState(candidate);
+            var head = mc.level.getBlockState(candidate.above());
+            return !candidate.equals(mc.player.blockPosition())
+                    && mc.level.getBlockState(support).isCollisionShapeFullBlock(mc.level, support)
+                    && !feet.liquid()
+                    && !head.liquid()
+                    && InteractExtra.INSTANCE.isWithinInteractRange(candidate.getBottomCenter(), upperBlockPos);
         });
     }
 
-    private PullTarget findPullTarget(EnderPearlEntity pearl) {
-        BlockPos pearlPos = pearl.getBlockPos();
+    private PullTarget findPullTarget(ThrownEnderpearl pearl) {
+        BlockPos pearlPos = pearl.blockPosition();
         for (int y = pearlPos.getY(); y >= pearlPos.getY() - 1; y--) {
             BlockPos waterPos = new BlockPos(pearlPos.getX(), y, pearlPos.getZ());
-            if (!mc.world.getBlockState(waterPos).getFluidState().isIn(FluidTags.WATER)) {
+            if (!mc.level.getBlockState(waterPos).getFluidState().is(FluidTags.WATER)) {
                 continue;
             }
 
-            BlockPos upperBlockPos = waterPos.up().toImmutable();
-            var targetState = mc.world.getBlockState(upperBlockPos);
+            BlockPos upperBlockPos = waterPos.above().immutable();
+            var targetState = mc.level.getBlockState(upperBlockPos);
             if (targetState.isAir()) {
                 if (findPlaceableItem() != null) {
                     return new PullTarget(pearl, upperBlockPos, true);
                 }
                 continue;
             }
-            if (!targetState.isLiquid()) {
+            if (!targetState.liquid()) {
                 return new PullTarget(pearl, upperBlockPos, false);
             }
         }
@@ -546,7 +547,7 @@ public class PearlBot extends BaseModule {
     }
 
     private void sendStatus(CommandExecution sender, String translationKey, String... args) {
-        sender.sendMessage(Text.translatable(translationKey, (Object[]) args));
+        sender.sendMessage(Component.translatable(translationKey, (Object[]) args));
     }
 
     private void onPreInputEvent() {
@@ -565,21 +566,21 @@ public class PearlBot extends BaseModule {
         if (task == null) {
             return;
         }
-        if (mc.world != task.world) {
+        if (mc.level != task.world) {
             clearPullTask();
             return;
         }
 
-        PlayerListEntry ownerEntry =
-                mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(task.ownerName);
+        PlayerInfo ownerEntry =
+                mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(task.ownerName);
         if (ownerEntry != null) {
             task.ownerUuid = VRecord.getId(ownerEntry.getProfile());
         }
         boolean ownerCanBePulled =
-                ownerEntry != null && (!task.emergency || ownerEntry.getGameMode() == GameMode.SURVIVAL);
+                ownerEntry != null && (!task.emergency || ownerEntry.getGameMode() == GameType.SURVIVAL);
 
         if (task.pearl == null) {
-            List<EnderPearlEntity> pearls = findPearlsByOwner(task.ownerName, task.ownerUuid);
+            List<ThrownEnderpearl> pearls = findPearlsByOwner(task.ownerName, task.ownerUuid);
             if (pearls.isEmpty() || !bindPullTask(task, pearls)) {
                 return;
             }
@@ -588,8 +589,8 @@ public class PearlBot extends BaseModule {
             return;
         }
 
-        Entity loadedPearl = task.world.getEntityLookup().get(task.pearlUuid);
-        if (loadedPearl instanceof EnderPearlEntity currentPearl) {
+        Entity loadedPearl = task.world.getEntities().get(task.pearlUuid);
+        if (loadedPearl instanceof ThrownEnderpearl currentPearl) {
             task.setPearl(currentPearl);
         }
         if (isPearlDead(task.pearl)) {
@@ -608,7 +609,7 @@ public class PearlBot extends BaseModule {
                 return;
             }
         }
-        if (!(loadedPearl instanceof EnderPearlEntity)) {
+        if (!(loadedPearl instanceof ThrownEnderpearl)) {
             if (isAtPullPosition(task)) {
                 stopPathing();
             } else if (!(pathingSchedular.engine() instanceof PathingSchedular.NonePathingEngine)) {
@@ -616,19 +617,19 @@ public class PearlBot extends BaseModule {
             }
             return;
         }
-        var targetState = mc.world.getBlockState(task.upperBlockPos);
+        var targetState = mc.level.getBlockState(task.upperBlockPos);
         if (task.placeBlock) {
             if (!targetState.isAir() || findPlaceableItem() == null) {
                 return;
             }
-        } else if (targetState.isAir() || targetState.isLiquid()) {
+        } else if (targetState.isAir() || targetState.liquid()) {
             return;
         }
         if (Interact.INSTANCE == null || InteractExtra.INSTANCE == null) {
             return;
         }
-        boolean atPullPosition = (task.standPos == null || task.standPos.equals(mc.player.getBlockPos()))
-                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), task.upperBlockPos);
+        boolean atPullPosition = (task.standPos == null || task.standPos.equals(mc.player.blockPosition()))
+                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), task.upperBlockPos);
         if (atPullPosition) {
             stopPathing();
             if (!ownerCanBePulled) {
@@ -655,7 +656,7 @@ public class PearlBot extends BaseModule {
     private boolean ensurePullStandPos(PullTask task) {
         if (task.standPos != null
                 || InteractExtra.INSTANCE == null
-                || InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), task.upperBlockPos)) {
+                || InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), task.upperBlockPos)) {
             return true;
         }
         BlockPos standPos = findPullStandPos(task.upperBlockPos);
@@ -667,9 +668,9 @@ public class PearlBot extends BaseModule {
     }
 
     private boolean isAtPullPosition(PullTask task) {
-        return (task.standPos == null || task.standPos.equals(mc.player.getBlockPos()))
+        return (task.standPos == null || task.standPos.equals(mc.player.blockPosition()))
                 && (InteractExtra.INSTANCE == null
-                        || InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), task.upperBlockPos));
+                        || InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), task.upperBlockPos));
     }
 
     private void updateEmergencyPullTask() {
@@ -694,9 +695,9 @@ public class PearlBot extends BaseModule {
             clearPullTask();
         }
 
-        PlayerListEntry entry =
-                mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(playerName);
-        pullTask = new PullTask(mc.world, playerName, entry == null ? null : VRecord.getId(entry.getProfile()), true);
+        PlayerInfo entry =
+                mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(playerName);
+        pullTask = new PullTask(mc.level, playerName, entry == null ? null : VRecord.getId(entry.getProfile()), true);
     }
 
     private boolean placeBlockAtTarget(PullTask task) {
@@ -721,7 +722,7 @@ public class PearlBot extends BaseModule {
         stopPathing();
     }
 
-    private boolean isPearlDead(EnderPearlEntity pearl) {
+    private boolean isPearlDead(ThrownEnderpearl pearl) {
         Entity.RemovalReason removalReason = pearl.getRemovalReason();
         return removalReason != null && removalReason.shouldDestroy();
     }
@@ -743,36 +744,36 @@ public class PearlBot extends BaseModule {
     }
 
     private static final class PullTask {
-        private final ClientWorld world;
+        private final ClientLevel world;
         private final String ownerName;
         private final boolean emergency;
         private UUID ownerUuid;
         private UUID pearlUuid;
-        private EnderPearlEntity pearl;
-        private Vec3d pearlPos;
+        private ThrownEnderpearl pearl;
+        private Vec3 pearlPos;
         private BlockPos upperBlockPos;
         private BlockPos standPos;
         private boolean placeBlock;
         private int interactionTick = -1;
 
-        private PullTask(ClientWorld world, String ownerName, UUID ownerUuid, boolean emergency) {
+        private PullTask(ClientLevel world, String ownerName, UUID ownerUuid, boolean emergency) {
             this.world = world;
             this.ownerName = ownerName;
             this.ownerUuid = ownerUuid;
             this.emergency = emergency;
         }
 
-        private void bindPearl(EnderPearlEntity pearl, BlockPos upperBlockPos, BlockPos standPos, boolean placeBlock) {
+        private void bindPearl(ThrownEnderpearl pearl, BlockPos upperBlockPos, BlockPos standPos, boolean placeBlock) {
             setPearl(pearl);
             this.upperBlockPos = upperBlockPos;
             this.standPos = standPos;
             this.placeBlock = placeBlock;
         }
 
-        private void setPearl(EnderPearlEntity pearl) {
+        private void setPearl(ThrownEnderpearl pearl) {
             this.pearl = pearl;
-            this.pearlUuid = pearl.getUuid();
-            this.pearlPos = pearl.getPos();
+            this.pearlUuid = pearl.getUUID();
+            this.pearlPos = pearl.position();
         }
 
         private void clearPearl() {
@@ -789,7 +790,7 @@ public class PearlBot extends BaseModule {
         }
     }
 
-    private record PearlSearchResult(String ownerName, UUID ownerUuid, List<EnderPearlEntity> pearls) {}
+    private record PearlSearchResult(String ownerName, UUID ownerUuid, List<ThrownEnderpearl> pearls) {}
 
-    private record PullTarget(EnderPearlEntity pearl, BlockPos upperBlockPos, boolean placeBlock) {}
+    private record PullTarget(ThrownEnderpearl pearl, BlockPos upperBlockPos, boolean placeBlock) {}
 }

@@ -4,11 +4,11 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import me.matl114.utils.worldgen.DefaultWorldgenRegistryManager;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.gen.GenerationStep;
-import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.structure.Structure;
 
 /**
  * Resolves the per-generation-step structure index used by vanilla's
@@ -17,19 +17,19 @@ import net.minecraft.world.gen.structure.Structure;
 public final class StructureDecorationIndex {
     private StructureDecorationIndex() {}
 
-    public static Map<Identifier, Index> collectDefault() {
+    public static Map<ResourceLocation, Index> collectDefault() {
         return collect(DefaultWorldgenRegistryManager.registry());
     }
 
-    public static Map<Identifier, Index> collect(RegistryWrapper.WrapperLookup registries) {
-        RegistryWrapper<Structure> structures = registries.getWrapperOrThrow(RegistryKeys.STRUCTURE);
-        Map<GenerationStep.Feature, Integer> nextIndex = new EnumMap<>(GenerationStep.Feature.class);
-        Map<Identifier, Index> result = new LinkedHashMap<>();
-        structures.streamEntries().forEachOrdered(entry -> {
+    public static Map<ResourceLocation, Index> collect(HolderLookup.Provider registries) {
+        HolderLookup<Structure> structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        Map<GenerationStep.Decoration, Integer> nextIndex = new EnumMap<>(GenerationStep.Decoration.class);
+        Map<ResourceLocation, Index> result = new LinkedHashMap<>();
+        structures.listElements().forEachOrdered(entry -> {
             Structure structure = entry.value();
-            GenerationStep.Feature step = structure.getFeatureGenerationStep();
+            GenerationStep.Decoration step = structure.step();
             int index = nextIndex.getOrDefault(step, 0);
-            Identifier id = entry.registryKey().getValue();
+            ResourceLocation id = entry.key().location();
             result.put(id, new Index(step.ordinal(), index));
             nextIndex.put(step, index + 1);
         });

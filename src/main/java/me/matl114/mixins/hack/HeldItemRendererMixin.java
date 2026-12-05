@@ -1,57 +1,57 @@
 package me.matl114.mixins.hack;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.hacks.modules.render.HandView;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.item.HeldItemRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
-@Mixin(HeldItemRenderer.class)
+@Mixin(ItemInHandRenderer.class)
 public abstract class HeldItemRendererMixin {
-    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
+    @Inject(method = "renderArmWithItem", at = @At("HEAD"))
     private void applyHandTransform(
-            AbstractClientPlayerEntity player,
+            AbstractClientPlayer player,
             float tickProgress,
             float pitch,
-            Hand hand,
+            InteractionHand hand,
             float swingProgress,
             ItemStack item,
             float equipProgress,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             CallbackInfo ci) {
         if (HandView.INSTANCE == null || !HandView.INSTANCE.isActive()) {
             return;
         }
-        matrices.push();
+        matrices.pushPose();
         HandView.INSTANCE.applyHandTransform(matrices, hand, item.isEmpty());
     }
 
-    @Inject(method = "renderFirstPersonItem", at = @At("RETURN"))
+    @Inject(method = "renderArmWithItem", at = @At("RETURN"))
     private void restoreHandTransform(
-            AbstractClientPlayerEntity player,
+            AbstractClientPlayer player,
             float tickProgress,
             float pitch,
-            Hand hand,
+            InteractionHand hand,
             float swingProgress,
             ItemStack item,
             float equipProgress,
-            MatrixStack matrices,
-            VertexConsumerProvider vertexConsumers,
+            PoseStack matrices,
+            MultiBufferSource vertexConsumers,
             int light,
             CallbackInfo ci) {
         if (HandView.INSTANCE != null && HandView.INSTANCE.isActive()) {
-            matrices.pop();
+            matrices.popPose();
         }
     }
 }

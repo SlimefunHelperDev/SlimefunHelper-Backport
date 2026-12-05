@@ -13,7 +13,7 @@ import me.matl114.managers.config.Ref;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.config.WrapperFactory;
 import me.matl114.utils.config.kv.TypeConvertAttrKeyValue;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 @With
 public record LabelVec3(String xLabel, String yLabel, String zLabel, Vec3 data) implements NBTParsable<LabelVec3> {
@@ -44,7 +44,7 @@ public record LabelVec3(String xLabel, String yLabel, String zLabel, Vec3 data) 
 
                 return subScreenWidget
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback(original.xLabel(), original.xLabel()),
+                                () -> Component.translatableWithFallback(original.xLabel(), original.xLabel()),
                                 () -> ChatUtils.parseTooltipsTranslation(original.xLabel() + ".tooltips", ""),
                                 0,
                                 0,
@@ -53,7 +53,7 @@ public record LabelVec3(String xLabel, String yLabel, String zLabel, Vec3 data) 
                         .addDrawableChild(new TypeConvertAttrKeyValue<>(s, firstWrapper, NBTTypes.DOUBLE_TYPE)
                                 .generateValueWidget(factory, label, 0, half - label, dy))
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback(original.yLabel(), original.yLabel()),
+                                () -> Component.translatableWithFallback(original.yLabel(), original.yLabel()),
                                 () -> ChatUtils.parseTooltipsTranslation(original.yLabel() + ".tooltips", ""),
                                 half,
                                 0,
@@ -62,7 +62,7 @@ public record LabelVec3(String xLabel, String yLabel, String zLabel, Vec3 data) 
                         .addDrawableChild(new TypeConvertAttrKeyValue<>(s, secondWrapper, NBTTypes.DOUBLE_TYPE)
                                 .generateValueWidget(factory, half + label, 0, half - label, dy))
                         .addDrawableChild(factory.createLabel(
-                                () -> Text.translatableWithFallback(original.zLabel(), original.zLabel()),
+                                () -> Component.translatableWithFallback(original.zLabel(), original.zLabel()),
                                 () -> ChatUtils.parseTooltipsTranslation(original.zLabel() + ".tooltips", ""),
                                 2 * half,
                                 0,

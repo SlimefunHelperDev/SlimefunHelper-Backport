@@ -5,13 +5,13 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import me.matl114.hacks.utils.config.GuiSetting;
 import me.matl114.hacks.utils.widgets.CustomGuiConfig;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** A registered element style and its configuration policy. */
 public record ElementStyle(
         Function<Supplier<GuiSetting>, ElementFactory> factory,
         boolean useConfig,
-        Identifier id,
+        ResourceLocation id,
         CustomGuiConfig defaultedConfig) {
     public ElementStyle {
         Objects.requireNonNull(id);

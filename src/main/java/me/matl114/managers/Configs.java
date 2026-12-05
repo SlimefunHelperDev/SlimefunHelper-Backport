@@ -10,7 +10,7 @@ import me.matl114.managers.config.Config;
 import me.matl114.managers.config.ConfigLoader;
 import me.matl114.plugins.SlimefunHelperPlugin;
 import me.matl114.utils.config.NumberClamp;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class Configs {
 
@@ -49,7 +49,7 @@ public class Configs {
 
     public static final Predicate<String> IDENTIFIER_VALIDATOR = x -> {
         try {
-            Objects.requireNonNull(Identifier.tryParse(x));
+            Objects.requireNonNull(ResourceLocation.tryParse(x));
             return true;
         } catch (Throwable e) {
             return false;

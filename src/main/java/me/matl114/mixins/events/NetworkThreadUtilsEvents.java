@@ -5,14 +5,14 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.matl114.events.Listener;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.NetworkThreadUtils;
-import net.minecraft.network.listener.PacketListener;
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(NetworkThreadUtils.class)
+@Mixin(PacketUtils.class)
 public abstract class NetworkThreadUtilsEvents {
     @WrapOperation(
             method = "method_11072",
@@ -20,7 +20,7 @@ public abstract class NetworkThreadUtilsEvents {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/network/packet/Packet;apply(Lnet/minecraft/network/listener/PacketListener;)V"))
+                                    "Lnet/minecraft/network/protocol/Packet;handle(Lnet/minecraft/network/PacketListener;)V"))
     private static void wrapPacketHandle(Packet instance, PacketListener t, Operation<Void> original) {
         Listener.callPacketHandleEvent(instance, t, original::call);
     }

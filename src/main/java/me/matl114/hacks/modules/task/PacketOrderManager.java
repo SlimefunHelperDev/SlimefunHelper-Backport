@@ -6,7 +6,11 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hooks.ViaFabricPlusHooks;
-import net.minecraft.network.packet.c2s.play.*;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
 public class PacketOrderManager extends BaseModule {
     public boolean swapping;
@@ -30,28 +34,30 @@ public class PacketOrderManager extends BaseModule {
     public void registerAll() {
         super.registerAll();
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class),
                 this::onInteract,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractBlockC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundUseItemOnPacket.class),
                 this::onInteractBlock,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerActionC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundPlayerActionPacket.class),
                 this::onPlayerAction,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(ClientCommandC2SPacket.class),
+                Listener.getPacketPoint().getChannel(ServerboundPlayerCommandPacket.class),
                 this::onEntityAction,
                 Integer.MAX_VALUE);
         registerListener(
-                Listener.getPacketPoint().getChannel(PlayerMoveC2SPacket.class), this::onPacketTick, Integer.MAX_VALUE);
+                Listener.getPacketPoint().getChannel(ServerboundMovePlayerPacket.class),
+                this::onPacketTick,
+                Integer.MAX_VALUE);
         registerListener(Listener.getPostGameTick(), this::onTickEnd, Integer.MAX_VALUE);
     }
 
-    public void onInteract(Event<PlayerInteractEntityC2SPacket> event) {
-        String name = ((Enum) event.context.type.getType()).name();
+    public void onInteract(Event<ServerboundInteractPacket> event) {
+        String name = ((Enum) event.context.action.getType()).name();
         if (Objects.equals(name, "ATTACK")) {
             attacking = true;
         } else {
@@ -63,7 +69,7 @@ public class PacketOrderManager extends BaseModule {
         placing = true;
     }
 
-    public void onPlayerAction(Event<PlayerActionC2SPacket> event) {
+    public void onPlayerAction(Event<ServerboundPlayerActionPacket> event) {
         switch (event.context.getAction()) {
             case SWAP_ITEM_WITH_OFFHAND -> swapping = true;
             case DROP_ITEM, DROP_ALL_ITEMS -> dropping = true;
@@ -72,10 +78,10 @@ public class PacketOrderManager extends BaseModule {
         }
     }
 
-    public void onEntityAction(Event<ClientCommandC2SPacket> event) {
-        switch (event.context.getMode()) {
+    public void onEntityAction(Event<ServerboundPlayerCommandPacket> event) {
+        switch (event.context.getAction()) {
             case START_SPRINTING, STOP_SPRINTING -> {
-                if (!mc.player.hasVehicle()) {
+                if (!mc.player.isPassenger()) {
                     sprinting = true;
                 }
             }
@@ -98,7 +104,7 @@ public class PacketOrderManager extends BaseModule {
         startingToGlide = false;
     }
 
-    public void onPacketTick(Event<PlayerMoveC2SPacket> event) {
+    public void onPacketTick(Event<ServerboundMovePlayerPacket> event) {
         lastTickMove = true;
         PlayerMoveC2SPacketAccess.Cause cause =
                 PlayerMoveC2SPacketAccess.of(event.context).getCause();

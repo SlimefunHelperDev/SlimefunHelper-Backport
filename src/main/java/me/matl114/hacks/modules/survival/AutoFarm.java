@@ -23,18 +23,18 @@ import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.IndexEntry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Fertilizable;
-import net.minecraft.block.PitcherCropBlock;
-import net.minecraft.block.enums.DoubleBlockHalf;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.PitcherCropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoFarm extends BaseModule {
     private static final int SEARCH_VERTICAL_RADIUS = 4;
@@ -164,11 +164,11 @@ public class AutoFarm extends BaseModule {
         return replantRecords.entrySet().stream()
                 .map(entry -> {
                     BlockPos pos = entry.getKey();
-                    if (!mc.world.getBlockState(pos).isAir()) {
+                    if (!mc.level.getBlockState(pos).isAir()) {
                         return null;
                     }
                     FarmingUtils.PlantType type = entry.getValue();
-                    BlockHitResult hit = FarmingUtils.tryPlantAt(mc.world, pos, type);
+                    BlockHitResult hit = FarmingUtils.tryPlantAt(mc.level, pos, type);
                     if (hit == null || findSeed(type) == null) {
                         return null;
                     }
@@ -176,25 +176,25 @@ public class AutoFarm extends BaseModule {
                 })
                 .filter(Objects::nonNull)
                 .min(Comparator.comparingDouble(
-                        candidate -> candidate.pos().toCenterPos().squaredDistanceTo(mc.player.getPos())))
+                        candidate -> candidate.pos().getCenter().distanceToSqr(mc.player.position())))
                 .orElse(null);
     }
 
     private FarmTarget findHarvestTarget() {
-        return findCropTarget((type, pos, state) -> type.canHarvest(mc.world, pos), Action.HARVEST);
+        return findCropTarget((type, pos, state) -> type.canHarvest(mc.level, pos), Action.HARVEST);
     }
 
     private FarmTarget findBoneMealTarget() {
         return findCropTarget(
                 (type, pos, state) -> !SequencedActionManager.INSTANCE.isWaitingBlockResponse(pos)
-                        && state.getBlock() instanceof Fertilizable fertilizable
-                        && fertilizable.isFertilizable(mc.world, pos, state),
+                        && state.getBlock() instanceof BonemealableBlock fertilizable
+                        && fertilizable.isValidBonemealTarget(mc.level, pos, state),
                 Action.BONE_MEAL);
     }
 
     private FarmTarget findCropTarget(CropPredicate predicate, Action action) {
         FarmTarget best = null;
-        BlockPos playerPos = mc.player.getBlockPos();
+        BlockPos playerPos = mc.player.blockPosition();
         int radius = plantingRadius.get();
         for (int x = playerPos.getX() - radius; x <= playerPos.getX() + radius; x++) {
             for (int z = playerPos.getZ() - radius; z <= playerPos.getZ() + radius; z++) {
@@ -203,21 +203,21 @@ public class AutoFarm extends BaseModule {
                         y++) {
                     BlockPos scannedPos = new BlockPos(x, y, z);
                     FarmingUtils.PlantType scannedType = FarmingUtils.getPlantType(
-                            mc.world.getBlockState(scannedPos).getBlock());
+                            mc.level.getBlockState(scannedPos).getBlock());
                     if (scannedType == null) {
                         continue;
                     }
 
                     BlockPos plantPos = normalizePlantPos(scannedPos);
-                    BlockState state = mc.world.getBlockState(plantPos);
+                    BlockState state = mc.level.getBlockState(plantPos);
                     FarmingUtils.PlantType type = FarmingUtils.getPlantType(state.getBlock());
                     if (type == null || !predicate.test(type, plantPos, state)) {
                         continue;
                     }
                     FarmTarget candidate = new FarmTarget(plantPos, type, action);
                     if (best == null
-                            || candidate.pos().toCenterPos().squaredDistanceTo(mc.player.getPos())
-                                    < best.pos().toCenterPos().squaredDistanceTo(mc.player.getPos())) {
+                            || candidate.pos().getCenter().distanceToSqr(mc.player.position())
+                                    < best.pos().getCenter().distanceToSqr(mc.player.position())) {
                         best = candidate;
                     }
                 }
@@ -283,7 +283,7 @@ public class AutoFarm extends BaseModule {
         boolean attempted = false;
         try {
             for (int i = 0; i < mul.get(); i++) {
-                BlockHitResult hit = FarmingUtils.tryPlantAt(mc.world, target.pos(), target.type());
+                BlockHitResult hit = FarmingUtils.tryPlantAt(mc.level, target.pos(), target.type());
                 if (hit == null) {
                     break;
                 }
@@ -308,7 +308,7 @@ public class AutoFarm extends BaseModule {
             return false;
         }
         IndexEntry<ItemStack> boneMeal =
-                InventoryUtils.findPlayerItem(stack -> stack.isOf(Items.BONE_MEAL), false, false);
+                InventoryUtils.findPlayerItem(stack -> stack.is(Items.BONE_MEAL), false, false);
         if (boneMeal == null) {
             return false;
         }
@@ -323,9 +323,9 @@ public class AutoFarm extends BaseModule {
                 return false;
             }
             for (int i = 0; i < mul.get(); i++) {
-                BlockState state = mc.world.getBlockState(target.pos());
-                if (!(state.getBlock() instanceof Fertilizable fertilizable)
-                        || !fertilizable.isFertilizable(mc.world, target.pos(), state)) {
+                BlockState state = mc.level.getBlockState(target.pos());
+                if (!(state.getBlock() instanceof BonemealableBlock fertilizable)
+                        || !fertilizable.isValidBonemealTarget(mc.level, target.pos(), state)) {
                     break;
                 }
                 attempted = true;
@@ -340,51 +340,50 @@ public class AutoFarm extends BaseModule {
     }
 
     private IndexEntry<ItemStack> findSeed(FarmingUtils.PlantType type) {
-        return InventoryUtils.findPlayerItem(stack -> stack.isOf(type.getSeedItem()), false, false);
+        return InventoryUtils.findPlayerItem(stack -> stack.is(type.getSeedItem()), false, false);
     }
 
     private boolean hasBoneMeal() {
-        return InventoryUtils.findPlayerItem(stack -> stack.isOf(Items.BONE_MEAL), false, false) != null;
+        return InventoryUtils.findPlayerItem(stack -> stack.is(Items.BONE_MEAL), false, false) != null;
     }
 
     private boolean isReplanted(BlockPos pos, FarmingUtils.PlantType type) {
-        BlockState state = mc.world.getBlockState(pos);
-        return type.getRelatedBlocks().contains(state.getBlock()) && !type.canHarvest(mc.world, pos);
+        BlockState state = mc.level.getBlockState(pos);
+        return type.getRelatedBlocks().contains(state.getBlock()) && !type.canHarvest(mc.level, pos);
     }
 
     private BlockPos normalizePlantPos(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
-        if (state.isOf(net.minecraft.block.Blocks.PITCHER_CROP)
-                && state.get(PitcherCropBlock.HALF) == DoubleBlockHalf.UPPER) {
-            return pos.down();
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.is(net.minecraft.world.level.block.Blocks.PITCHER_CROP)
+                && state.getValue(PitcherCropBlock.HALF) == DoubleBlockHalf.UPPER) {
+            return pos.below();
         }
         return pos;
     }
 
     private boolean isWithinActionRange(BlockPos pos) {
         return InteractExtra.INSTANCE != null
-                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.getPos(), pos, ACTION_RANGE);
+                && InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), pos, ACTION_RANGE);
     }
 
-    private Vec3d adjustmentGoal() {
+    private Vec3 adjustmentGoal() {
         if (!adjustmentControl.get()
                 || !lastReplantAttemptFailed
                 || lastReplantAttemptPos == null
                 || !replantRecords.containsKey(lastReplantAttemptPos)) {
             return null;
         }
-        Box searchBox = new Box(lastReplantAttemptPos).expand(DROP_SEARCH_RANGE, 1.0D, DROP_SEARCH_RANGE);
+        AABB searchBox = new AABB(lastReplantAttemptPos).inflate(DROP_SEARCH_RANGE, 1.0D, DROP_SEARCH_RANGE);
         ItemEntity item = mc
-                .world
-                .getEntitiesByType(
+                .level
+                .getEntities(
                         EntityType.ITEM,
                         searchBox,
-                        entity -> !entity.isRemoved() && !entity.getStack().isEmpty())
+                        entity -> !entity.isRemoved() && !entity.getItem().isEmpty())
                 .stream()
-                .min(Comparator.comparingDouble(
-                        entity -> entity.squaredDistanceTo(lastReplantAttemptPos.toCenterPos())))
+                .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(lastReplantAttemptPos.getCenter())))
                 .orElse(null);
-        return item == null ? null : item.getPos();
+        return item == null ? null : item.position();
     }
 
     {

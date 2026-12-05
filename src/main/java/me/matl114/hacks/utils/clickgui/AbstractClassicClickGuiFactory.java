@@ -9,7 +9,7 @@ import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.hacks.modules.task.ClickGui;
 import me.matl114.hacks.modules.task.ClickGui.ClickGuiMetaData;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 /** Shared screen-opening behavior for the classic ClickGui layouts. */
 public abstract class AbstractClassicClickGuiFactory<F extends ElementFactory> implements ClickGuiFactory {

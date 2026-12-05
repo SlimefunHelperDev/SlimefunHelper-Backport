@@ -23,9 +23,9 @@ import me.matl114.renderer.text.ResourceFontTextDrawer;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.renderer.text.VanillaTextDrawer;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public class TextFont extends BaseModule {
     private static final String DEFAULT_FONT_NAME = "华文细黑 Regular";
@@ -97,7 +97,7 @@ public class TextFont extends BaseModule {
                     .map(TextDrawer.class::cast)
                     .orElseGet(VanillaTextDrawer::new);
             case FONT -> {
-                Identifier fontId = Identifier.tryParse(resourceFontType.get());
+                ResourceLocation fontId = ResourceLocation.tryParse(resourceFontType.get());
                 yield fontId == null ? new VanillaTextDrawer() : new ResourceFontTextDrawer(fontId);
             }
         };
@@ -107,17 +107,17 @@ public class TextFont extends BaseModule {
         return LocalFontTextDrawer.scanFonts();
     }
 
-    public List<Identifier> getAvailableResourceFonts() {
-        return MinecraftClient.getInstance()
+    public List<ResourceLocation> getAvailableResourceFonts() {
+        return Minecraft.getInstance()
                 .getResourceManager()
-                .findResources(
+                .listResources(
                         "font",
                         id -> id.getPath().startsWith("font/") && id.getPath().endsWith(".json"))
                 .keySet()
                 .stream()
                 .map(id -> id.withPath(
                         id.getPath().substring("font/".length(), id.getPath().length() - ".json".length())))
-                .sorted(Comparator.comparing(Identifier::toString, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing(ResourceLocation::toString, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
@@ -130,7 +130,12 @@ public class TextFont extends BaseModule {
         addDynamicWidget(
                 acceptor,
                 factory.createTitle(
-                        () -> Text.translatable("widget.text-font.system-fonts.title"), List::of, 0, dblank, dx, dy),
+                        () -> Component.translatable("widget.text-font.system-fonts.title"),
+                        List::of,
+                        0,
+                        dblank,
+                        dx,
+                        dy),
                 TextStyle.SYSTEM);
         addDynamicWidget(
                 acceptor, FilterService.createFilter(systemFilter, () -> {}, 0, dblank, dx, dy), TextStyle.SYSTEM);
@@ -138,7 +143,7 @@ public class TextFont extends BaseModule {
             addDynamicWidget(
                     acceptor,
                     factory.createLabel(
-                            () -> Text.translatable("widget.text-font.system-fonts.empty"),
+                            () -> Component.translatable("widget.text-font.system-fonts.empty"),
                             List::of,
                             0,
                             dblank,
@@ -152,9 +157,9 @@ public class TextFont extends BaseModule {
             String fontPath = font.path().toAbsolutePath().normalize().toString();
             DrawableWidget fontButton = factory.createExecuteButton(
                     () -> fontPath.equals(textFontType.get())
-                            ? Text.translatable("widget.text-font.font-entry.selected", fontName)
-                            : Text.translatable("widget.text-font.font-entry.name", fontName),
-                    () -> List.of(Text.translatable(
+                            ? Component.translatable("widget.text-font.font-entry.selected", fontName)
+                            : Component.translatable("widget.text-font.font-entry.name", fontName),
+                    () -> List.of(Component.translatable(
                             "widget.text-font.font-entry.system-path",
                             font.path().toString())),
                     ButtonAction.run(() -> textFontType.set(fontPath)),
@@ -169,12 +174,17 @@ public class TextFont extends BaseModule {
                     TextStyle.SYSTEM);
         }
 
-        List<Identifier> resourceFonts = getAvailableResourceFonts();
+        List<ResourceLocation> resourceFonts = getAvailableResourceFonts();
         ValueAccessor<String> resourceFilter = ValueAccessor.holder("");
         addDynamicWidget(
                 acceptor,
                 factory.createTitle(
-                        () -> Text.translatable("widget.text-font.resource-fonts.title"), List::of, 0, dblank, dx, dy),
+                        () -> Component.translatable("widget.text-font.resource-fonts.title"),
+                        List::of,
+                        0,
+                        dblank,
+                        dx,
+                        dy),
                 TextStyle.FONT);
         addDynamicWidget(
                 acceptor, FilterService.createFilter(resourceFilter, () -> {}, 0, dblank, dx, dy), TextStyle.FONT);
@@ -182,7 +192,7 @@ public class TextFont extends BaseModule {
             addDynamicWidget(
                     acceptor,
                     factory.createLabel(
-                            () -> Text.translatable("widget.text-font.resource-fonts.empty"),
+                            () -> Component.translatable("widget.text-font.resource-fonts.empty"),
                             List::of,
                             0,
                             dblank,
@@ -190,13 +200,13 @@ public class TextFont extends BaseModule {
                             dy),
                     TextStyle.FONT);
         }
-        for (Identifier fontId : resourceFonts) {
+        for (ResourceLocation fontId : resourceFonts) {
             String fontName = fontId.toString();
             DrawableWidget fontButton = factory.createExecuteButton(
                     () -> fontName.equals(resourceFontType.get())
-                            ? Text.translatable("widget.text-font.font-entry.selected", fontName)
-                            : Text.translatable("widget.text-font.font-entry.name", fontName),
-                    () -> List.of(Text.translatable(
+                            ? Component.translatable("widget.text-font.font-entry.selected", fontName)
+                            : Component.translatable("widget.text-font.font-entry.name", fontName),
+                    () -> List.of(Component.translatable(
                             "widget.text-font.font-entry.resource-path", fontId.getNamespace(), fontId.getPath())),
                     ButtonAction.run(() -> resourceFontType.set(fontName)),
                     0,

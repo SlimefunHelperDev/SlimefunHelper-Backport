@@ -6,7 +6,7 @@ import java.util.Map;
 import me.matl114.gui.basic.ButtonAction;
 import me.matl114.managers.config.NBTType;
 import me.matl114.utils.CodecUtils;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.apache.commons.lang3.function.TriFunction;
 
 public class BoundedPrimitiveFlagMap<E extends Enum<E>> extends BoundedPrimitiveMap<E, Boolean> {
@@ -22,7 +22,7 @@ public class BoundedPrimitiveFlagMap<E extends Enum<E>> extends BoundedPrimitive
                     int estimateWidth = 180;
                     int startX = (width - estimateWidth) / 2;
                     return factory.createExecuteButton(
-                            () -> Text.literal(v.name()),
+                            () -> Component.literal(v.name()),
                             List::of,
                             ButtonAction.empty(),
                             x + startX,

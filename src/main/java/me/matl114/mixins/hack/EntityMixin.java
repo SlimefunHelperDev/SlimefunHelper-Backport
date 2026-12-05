@@ -10,7 +10,7 @@ import me.matl114.hacks.utils.entity.SimpleEntityPredictor;
 import me.matl114.managers.Tasks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -47,8 +47,8 @@ public abstract class EntityMixin<T extends Entity> implements EntityAccess<T>, 
     //    }
 
     @WrapWithCondition(
-            method = "pushAwayFrom",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;addVelocity(DDD)V"))
+            method = "push",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;push(DDD)V"))
     public boolean onEntityNoPush(Entity instance, double deltaX, double deltaY, double deltaZ) {
         if (Velocity.INSTANCE.noEntityPush.get()) {
             return false;

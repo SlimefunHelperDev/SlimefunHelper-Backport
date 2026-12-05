@@ -7,9 +7,9 @@ import javax.annotation.Nullable;
 import me.matl114.utils.ChatUtils;
 import me.matl114.utils.commands.CommandPermissionCalculator;
 import me.matl114.utils.commands.params.api.CommandExecution;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.world.World;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector2f;
 import org.joml.Vector3d;
@@ -26,14 +26,14 @@ public final class RemoteCommandExecution implements CommandExecution {
 
     private final String senderName;
     private final List<String> permissions;
-    private final Consumer<Text> feedbackHandler;
+    private final Consumer<Component> feedbackHandler;
 
     public RemoteCommandExecution(
-            PlayerEntity executor,
+            Player executor,
             @Nullable GameProfile senderProfile,
             String senderName,
             List<String> permissions,
-            Consumer<Text> feedbackHandler) {
+            Consumer<Component> feedbackHandler) {
         this.delegate = CommandExecution.sender(executor);
         this.senderProfile = senderProfile;
         this.senderName = senderName;
@@ -51,7 +51,7 @@ public final class RemoteCommandExecution implements CommandExecution {
     }
 
     @Override
-    public PlayerEntity getExecutor() {
+    public Player getExecutor() {
         return delegate.getExecutor();
     }
 
@@ -66,7 +66,7 @@ public final class RemoteCommandExecution implements CommandExecution {
     }
 
     @Override
-    public void sendMessage(Text message) {
+    public void sendMessage(Component message) {
         feedbackHandler.accept(message);
     }
 
@@ -81,7 +81,7 @@ public final class RemoteCommandExecution implements CommandExecution {
     }
 
     @Override
-    public World getExecuteWorld() {
+    public Level getExecuteWorld() {
         return delegate.getExecuteWorld();
     }
 }

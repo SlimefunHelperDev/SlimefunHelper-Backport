@@ -1,8 +1,8 @@
 package me.matl114.mixins.fix;
 
 import me.matl114.hacks.RenderTasks;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.world.ClientWorld;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,26 +20,26 @@ public abstract class ParticleTickFix {
     private boolean collisionOverrideActive;
 
     @Shadow
-    protected boolean collidesWithWorld;
+    protected boolean hasPhysics;
 
     @Shadow
     @Final
-    protected ClientWorld world;
+    protected ClientLevel level;
 
     @Inject(method = "move(DDD)V", at = @At("HEAD"))
     private void onMove(CallbackInfo ci) {
-        if (world.isClient()
+        if (level.isClientSide()
                 && RenderTasks.getRenderOptimize().enableParticleTickOpt.get()) {
-            previousCollidesWithWorld = collidesWithWorld;
+            previousCollidesWithWorld = hasPhysics;
             collisionOverrideActive = true;
-            collidesWithWorld = false;
+            hasPhysics = false;
         }
     }
 
     @Inject(method = "move(DDD)V", at = @At("RETURN"))
     private void restoreCollisionState(CallbackInfo ci) {
         if (collisionOverrideActive) {
-            collidesWithWorld = previousCollidesWithWorld;
+            hasPhysics = previousCollidesWithWorld;
             collisionOverrideActive = false;
         }
     }

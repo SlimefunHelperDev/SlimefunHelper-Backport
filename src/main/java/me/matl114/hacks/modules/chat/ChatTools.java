@@ -26,12 +26,12 @@ import me.matl114.utils.ChatUtils;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import org.jetbrains.annotations.Nullable;
 
 public class ChatTools extends BaseModule {
@@ -102,10 +102,10 @@ public class ChatTools extends BaseModule {
     }
 
     public void onRemoveCommandPrefix() {
-        if (mc.currentScreen instanceof ChatScreen chatScreen) {
-            if (chatScreen.getFocused() instanceof TextFieldWidget widget
-                    && widget.getText().startsWith("/")) {
-                widget.setText(widget.getText().substring(1));
+        if (mc.screen instanceof ChatScreen chatScreen) {
+            if (chatScreen.getFocused() instanceof EditBox widget
+                    && widget.getValue().startsWith("/")) {
+                widget.setValue(widget.getValue().substring(1));
             }
         }
     }
@@ -114,7 +114,7 @@ public class ChatTools extends BaseModule {
 
     public void onTick() {
         if (checkNull()) return;
-        if (mc.getNetworkHandler() != null && autoSend.get()) {
+        if (mc.getConnection() != null && autoSend.get()) {
             counter += 1;
             if (counter >= period.getValue()) {
                 counter = 0;
@@ -134,50 +134,50 @@ public class ChatTools extends BaseModule {
 
     private String int2CharFieldContent = "";
 
-    private void tranlateInt2char(TextFieldWidget int2CharInputField) {
-        String value = int2CharInputField.getText();
+    private void tranlateInt2char(EditBox int2CharInputField) {
+        String value = int2CharInputField.getValue();
         if (value.isEmpty()) return;
         try {
             int val = Integer.parseInt(value);
             try {
                 char ch = (char) val;
-                int2CharInputField.setText(String.valueOf(ch));
+                int2CharInputField.setValue(String.valueOf(ch));
             } catch (Throwable e) {
-                int2CharInputField.setText("Error");
+                int2CharInputField.setValue("Error");
             }
         } catch (Throwable e) {
             char ch = value.charAt(0);
-            int2CharInputField.setText(String.valueOf(((int) ch)));
+            int2CharInputField.setValue(String.valueOf(((int) ch)));
         }
     }
 
     SubScreenWidget basicSubScreenWidget;
     ContentDelegateWidget<SubScreenWidget> delegateToolScreen;
     ContentDelegateWidget<SubScreenWidget> delegateSpecialCharWidget;
-    TextFieldWidget cacheWidget;
-    TextFieldWidget int2CharInputField;
+    EditBox cacheWidget;
+    EditBox int2CharInputField;
 
     @Nullable
-    private TextFieldWidget findCurrentFocusing() {
-        if (mc.currentScreen instanceof ChatScreen chat && chat.getFocused() instanceof TextFieldWidget textField) {
+    private EditBox findCurrentFocusing() {
+        if (mc.screen instanceof ChatScreen chat && chat.getFocused() instanceof EditBox textField) {
             return textField;
         } else if (basicSubScreenWidget != null
                 && basicSubScreenWidget.isSelected()
                 && basicSubScreenWidget.getSelected() instanceof ContentDelegateWidget<?> contentDelegateWidget
-                && contentDelegateWidget.getDelegate() instanceof TextFieldWidget text) {
+                && contentDelegateWidget.getDelegate() instanceof EditBox text) {
             return text;
         } else return null;
     }
 
-    private static final Text ENABLE_STATE = Text.literal("-").setStyle(Style.EMPTY.withBold(true));
-    private static final Text DISABLE_STATE = Text.literal("+").setStyle(Style.EMPTY.withBold(true));
+    private static final Component ENABLE_STATE = Component.literal("-").setStyle(Style.EMPTY.withBold(true));
+    private static final Component DISABLE_STATE = Component.literal("+").setStyle(Style.EMPTY.withBold(true));
 
     private void initToolWidget() {
         int totalWith = 250; // -250 ~ 0
         int totalHeight = 68; //  -104 ~ -36
         SubScreenWidget basicSubScreenWidget = new SubScreenWidget(0, 0, 250, 68);
         // -56 -> -56 - (-104)
-        ContentDelegateWidget<TextFieldWidget> helperWidgetWrapper = McWidgetHelpers.createTextFieldEditBox(
+        ContentDelegateWidget<EditBox> helperWidgetWrapper = McWidgetHelpers.createTextFieldEditBox(
                 0 + 2, 48 + 2, 120 - 2, 20 - 2, ChatLocalSettings::setChatCache, ChatLocalSettings.getChatCache());
         cacheWidget = helperWidgetWrapper.getDelegate();
 
@@ -231,9 +231,9 @@ public class ChatTools extends BaseModule {
                 .createExecuteButton(
                         "widget.chat-tools.to-unicode",
                         ButtonAction.run(() -> {
-                            TextFieldWidget widget = findCurrentFocusing();
+                            EditBox widget = findCurrentFocusing();
                             if (widget != null) {
-                                widget.setText(ChatUtils.toUnicodedString(widget.getText()));
+                                widget.setValue(ChatUtils.toUnicodedString(widget.getValue()));
                             }
                         }),
                         120 + 1,
@@ -265,7 +265,7 @@ public class ChatTools extends BaseModule {
 
         ELEMENT_FACTORY
                 .createExecuteButton(
-                        () -> Text.literal("F").formatted(Formatting.BOLD),
+                        () -> Component.literal("F").withStyle(ChatFormatting.BOLD),
                         () -> ChatUtils.parseTooltipsTranslation("widget.chat-tools.toggle-chat-format.tooltips", ""),
                         ButtonAction.isLeft((i) -> {
                             if (i) {
@@ -281,7 +281,7 @@ public class ChatTools extends BaseModule {
                         20 - 2)
                 .addToSub(basicSubScreenWidget);
 
-        ContentDelegateWidget<TextFieldWidget> helperWidget = McWidgetHelpers.createTextFieldEditBox(
+        ContentDelegateWidget<EditBox> helperWidget = McWidgetHelpers.createTextFieldEditBox(
                 40 + 1, 24 + 1, 40 - 2, 20 - 2, s -> int2CharFieldContent = s, int2CharFieldContent);
         int2CharInputField = helperWidget.getDelegate();
         ELEMENT_FACTORY
@@ -338,12 +338,12 @@ public class ChatTools extends BaseModule {
                     final String valueOfChar = value;
                     ELEMENT_FACTORY
                             .createExecuteButton(
-                                    () -> Text.literal(valueOfChar),
+                                    () -> Component.literal(valueOfChar),
                                     List::of,
                                     ButtonAction.run(() -> {
-                                        TextFieldWidget focused = findCurrentFocusing();
+                                        EditBox focused = findCurrentFocusing();
                                         if (focused != null) {
-                                            focused.write(valueOfChar);
+                                            focused.insertText(valueOfChar);
                                         }
                                     }),
                                     100 - 25 * x,
@@ -377,7 +377,7 @@ public class ChatTools extends BaseModule {
             } else {
                 delegateToolScreen.setContentDelegate(null);
             }
-            if (mc.currentScreen instanceof ChatScreen chat) {
+            if (mc.screen instanceof ChatScreen chat) {
                 ScreenAccess access = ScreenAccess.of(chat);
                 // do not make concurrent modification
                 Tasks.scheduleDelayed(
@@ -426,12 +426,12 @@ public class ChatTools extends BaseModule {
         // do not consider subClasses
         if (keepChatInv.get()
                 && mc.player != null
-                && mc.world != null
+                && mc.level != null
                 && event.context == null
-                && mc.currentScreen != null
-                && mc.currentScreen.getClass() == ChatScreen.class
+                && mc.screen != null
+                && mc.screen.getClass() == ChatScreen.class
                 && ScreenUtils.hasEnterDown()) {
-            ChatScreenAccess access = ChatScreenAccess.of((ChatScreen) mc.currentScreen);
+            ChatScreenAccess access = ChatScreenAccess.of((ChatScreen) mc.screen);
             access.resetMessageHistoryIndex();
             event.cancel();
         }

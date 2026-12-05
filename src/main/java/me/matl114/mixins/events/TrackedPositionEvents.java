@@ -7,19 +7,19 @@ import me.matl114.events.Listener;
 import me.matl114.events.impl.PosUpdate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.TrackedPosition;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.VecDeltaCodec;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin(TrackedPosition.class)
+@Mixin(VecDeltaCodec.class)
 public abstract class TrackedPositionEvents implements TrackedPositionAccess {
     @Shadow
-    private Vec3d pos;
+    private Vec3 base;
 
     @Unique
     public Entity owner;
@@ -29,17 +29,18 @@ public abstract class TrackedPositionEvents implements TrackedPositionAccess {
     }
 
     @WrapOperation(
-            method = "setPos",
+            method = "setBase",
             at =
                     @At(
                             value = "FIELD",
-                            target = "Lnet/minecraft/entity/TrackedPosition;pos:Lnet/minecraft/util/math/Vec3d;"))
-    private void onSetPos(TrackedPosition instance, Vec3d value, Operation<Void> original) {
-        Vec3d oldValue = this.pos;
+                            target =
+                                    "Lnet/minecraft/network/protocol/game/VecDeltaCodec;base:Lnet/minecraft/world/phys/Vec3;"))
+    private void onSetPos(VecDeltaCodec instance, Vec3 value, Operation<Void> original) {
+        Vec3 oldValue = this.base;
         original.call(instance, value);
         // do not listen local serverSide
-        if (this.owner != null && this.owner.getEntityWorld().isClient()) {
-            Listener.getEntityTrackedPositionUpdate().broadcast(new PosUpdate(oldValue, this.pos, this.owner));
+        if (this.owner != null && this.owner.level().isClientSide()) {
+            Listener.getEntityTrackedPositionUpdate().broadcast(new PosUpdate(oldValue, this.base, this.owner));
         }
     }
 }

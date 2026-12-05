@@ -1,6 +1,6 @@
 package me.matl114.utils.worldgen.features;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * The block observations {@code DungeonFeature.generate} depends on. The simulator never reads the

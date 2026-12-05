@@ -12,8 +12,8 @@ import me.matl114.gui.basic.*;
 import me.matl114.gui.interfaces.DefaultElementFactory;
 import me.matl114.gui.interfaces.ElementFactory;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
 
 @Getter
 @Setter
@@ -95,7 +95,7 @@ public class ListSelectWidget<W> extends ScrollableListWidget {
         renderHandler =
                 renderHandler.combineRender((element, context, mouseX, mouseY, delta, alpha, shouldHighlight) -> {
                     if (triplet == selected) {
-                        RenderHandler.drawHighLightBox(context, 0, 0, this.dx, this.entryHeight, Colors.WHITE);
+                        RenderHandler.drawHighLightBox(context, 0, 0, this.dx, this.entryHeight, CommonColors.WHITE);
                     }
                 });
         InputHandler mouseHandler = InputHandler.run(() -> {
@@ -120,7 +120,7 @@ public class ListSelectWidget<W> extends ScrollableListWidget {
                 ExecutableWidget.instance(1, -textHeight + 1, dx - 2 - textHeight, textHeight - 2)
                         .setElementHandler(elementFactory.createInput(filterValue)));
         this.scrollableBorder.addDrawableChild(elementFactory.createExecuteButton(
-                () -> Text.literal("×"),
+                () -> Component.literal("×"),
                 () -> me.matl114.utils.ChatUtils.parseTooltipsTranslation(
                         "widget.gui.filter-service.reset-filter.tooltips", ""),
                 ButtonAction.run(() -> filterValue.setInput("")),

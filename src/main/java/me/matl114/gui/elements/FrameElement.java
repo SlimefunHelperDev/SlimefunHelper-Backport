@@ -5,14 +5,14 @@ import me.matl114.gui.basic.ColorProvider;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.gui.basic.RenderHandler;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.util.Colors;
+import net.minecraft.util.CommonColors;
 
 /** Renders a one-pixel frame around the element when its color provider returns a color. */
 public class FrameElement extends AbstractElement {
     private final ColorProvider colorProvider;
 
     public FrameElement() {
-        this((element, shouldHighlight) -> shouldHighlight ? Colors.WHITE : null);
+        this((element, shouldHighlight) -> shouldHighlight ? CommonColors.WHITE : null);
     }
 
     public FrameElement(ColorProvider colorProvider) {

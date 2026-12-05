@@ -13,10 +13,10 @@ import me.matl114.hacks.api.ModulePath;
 import me.matl114.managers.Configs;
 import me.matl114.managers.config.FlagRef;
 import me.matl114.utils.ChatUtils;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
+import net.minecraft.client.GuiMessage;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public class ChatCombine extends BaseModule {
     public final ModulePath chatCombine = makePath(Configs.CHAT_CONFIG, "chat-combine");
@@ -40,24 +40,24 @@ public class ChatCombine extends BaseModule {
         registerListener(Listener.getMessageAddToHud(), this::onMessageAdd);
     }
 
-    public void onMessageAdd(Event<Text> textEvent) {
+    public void onMessageAdd(Event<Component> textEvent) {
         if (!enable.get() || textEvent.isCancelled()) return;
 
-        Text text = textEvent.context();
-        String rawString = ChatUtils.getOrderedTextString(text.asOrderedText());
+        Component text = textEvent.context();
+        String rawString = ChatUtils.getOrderedTextString(text.getVisualOrderText());
         String rawId = RAW_ID_PREFIX + rawString;
 
-        ChatHud hud = mc.inGameHud.getChatHud();
+        ChatComponent hud = mc.gui.getChat();
         ChatHudAccess hudAccess = hud == null ? null : ChatHudAccess.of(hud);
         int maxStack = 1;
         boolean matched = false;
         if (hud != null) {
             var visibleHistory = hudAccess.getVisibleLines();
             boolean removeEverywhere = removeAll.get();
-            ListIterator<ChatHudLine.Visible> lineIterator = visibleHistory.listIterator();
+            ListIterator<GuiMessage.Line> lineIterator = visibleHistory.listIterator();
             Set<String> visitedLineIds = new HashSet<>();
             while (lineIterator.hasNext()) {
-                ChatHudLine.Visible visible = lineIterator.next();
+                GuiMessage.Line visible = lineIterator.next();
                 Set<String> messageIds = ChatHudLineAccess.of(visible).getUniqueMessageIds();
                 if (!messageIds.contains(rawId)) {
                     if (!removeEverywhere) break;
@@ -84,7 +84,7 @@ public class ChatCombine extends BaseModule {
         }
         if (matched) {
             String newLineLegacy = formatCombinedMessage.formatted(stack);
-            MutableText newLine = ChatUtils.copyText(text);
+            MutableComponent newLine = ChatUtils.copyText(text);
             newLine.append(ChatUtils.stringToText(newLineLegacy));
             textEvent.context(newLine);
         }

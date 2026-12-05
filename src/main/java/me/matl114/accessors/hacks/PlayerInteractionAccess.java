@@ -3,16 +3,16 @@ package me.matl114.accessors.hacks;
 import javax.annotation.Nullable;
 import me.matl114.hacks.modules.task.ServerFeature;
 import me.matl114.hacks.utils.WorldUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public interface PlayerInteractionAccess {
     /**
@@ -40,10 +40,9 @@ public interface PlayerInteractionAccess {
     }
 
     default void sendBreakPacket(BlockPos currentPos, boolean silent) {
-        Vec3d shouldFacing = currentPos
-                .toCenterPos()
-                .subtract(MinecraftClient.getInstance().player.getEyePos());
-        Direction dir = Direction.getFacing(shouldFacing).getOpposite();
+        Vec3 shouldFacing =
+                currentPos.getCenter().subtract(Minecraft.getInstance().player.getEyePosition());
+        Direction dir = Direction.getApproximateNearest(shouldFacing).getOpposite();
         sendBreakPacket(currentPos, dir, silent);
     }
 
@@ -116,14 +115,14 @@ public interface PlayerInteractionAccess {
 
     default float predictCurrentMiningProgressWithTool(ItemStack tool, int extraTicks, boolean attributeSwap) {
         BlockPos currentBreakingPos = getCurrentMiningPos();
-        var client = MinecraftClient.getInstance();
+        var client = Minecraft.getInstance();
         ;
-        BlockState block = client.world.getBlockState(currentBreakingPos);
+        BlockState block = client.level.getBlockState(currentBreakingPos);
         if (block.isAir()) {
             return -1.0F;
         }
         float speed = WorldUtils.calcBlockBreakingDelta(
-                block, client.world, currentBreakingPos, client.player, tool, attributeSwap);
+                block, client.level, currentBreakingPos, client.player, tool, attributeSwap);
         int ticksSinceLastStart = getCurrentMiningTicks() + extraTicks;
         return speed * ticksSinceLastStart;
     }
@@ -144,8 +143,7 @@ public interface PlayerInteractionAccess {
         if (currentFailBreakPos == null) {
             return -1.0F;
         }
-        return predictFailMiningProgressWithTool(
-                MinecraftClient.getInstance().player.getMainHandStack(), nextTick);
+        return predictFailMiningProgressWithTool(Minecraft.getInstance().player.getMainHandItem(), nextTick);
     }
 
     /**
@@ -155,14 +153,14 @@ public interface PlayerInteractionAccess {
      */
     default float predictFailMiningProgressWithTool(ItemStack tool, boolean nextTick) {
         BlockPos currentBreakingPos = getCurrentFailBreakPos();
-        BlockState block = MinecraftClient.getInstance().world.getBlockState(currentBreakingPos);
+        BlockState block = Minecraft.getInstance().level.getBlockState(currentBreakingPos);
         if (block.isAir()) {
             return -1.0F;
         }
         float miningSpeed = WorldUtils.getPlayerBlockBreakingSpeedWithCanMineMultiply(
-                MinecraftClient.getInstance().player, block, tool, !nextTick);
+                Minecraft.getInstance().player, block, tool, !nextTick);
         float speed = WorldUtils.calcBlockBreakingDelta(
-                block, MinecraftClient.getInstance().world, currentBreakingPos, miningSpeed);
+                block, Minecraft.getInstance().level, currentBreakingPos, miningSpeed);
         int ticksSinceLastStart = getFailBreakMiningTicks() + (nextTick ? 1 : 0);
         return speed * ticksSinceLastStart;
     }
@@ -182,9 +180,9 @@ public interface PlayerInteractionAccess {
     }
 
     default void sendStartBreakPacket(BlockPos pos) {
-        Vec3d shouldFacing =
-                pos.toCenterPos().subtract(MinecraftClient.getInstance().player.getEyePos());
-        Direction direction = Direction.getFacing(shouldFacing).getOpposite();
+        Vec3 shouldFacing =
+                pos.getCenter().subtract(Minecraft.getInstance().player.getEyePosition());
+        Direction direction = Direction.getApproximateNearest(shouldFacing).getOpposite();
         sendStartBreakPacket(pos, direction);
     }
 
@@ -198,14 +196,14 @@ public interface PlayerInteractionAccess {
 
     public void setMiningCooldown(int vla);
 
-    public ActionResult simulateInteractBlock(Hand hand, BlockHitResult hitResult);
+    public InteractionResult simulateInteractBlock(InteractionHand hand, BlockHitResult hitResult);
 
-    public ActionResult simulateInteractItem(Hand hand);
+    public InteractionResult simulateInteractItem(InteractionHand hand);
 
     /**
-     * 把原版 {@link ClientPlayerInteractionManager} 视为本接口语义边界。
+     * 把原版 {@link MultiPlayerGameMode} 视为本接口语义边界。
      */
-    static PlayerInteractionAccess of(ClientPlayerInteractionManager manager) {
+    static PlayerInteractionAccess of(MultiPlayerGameMode manager) {
         return (PlayerInteractionAccess) manager;
     }
 }

@@ -23,11 +23,11 @@ import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.config.AttrKeyValue;
 import me.matl114.utils.config.Value;
 import me.matl114.utils.config.ValueAccessor;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<CustomElementFactory> {
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
 
     public SliderClickGuiFactory(java.util.function.Supplier<GuiSetting> setting) {
         super(new CustomElementFactory(() -> setting.get()));
@@ -86,7 +86,7 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
         int width = sliderWidth();
         int height = sliderHeight();
         ElementHandler moduleElement = elementFactory.createButton(
-                TextProvider.of(Text.empty()),
+                TextProvider.of(Component.empty()),
                 TooltipHandler.of(clickGui.getModuleButtonTooltips(baseModule)),
                 ButtonAction.isLeft(left -> {
                     if (ScreenUtils.hasShiftDown()) {
@@ -114,7 +114,7 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
                 width - height,
                 height));
         moduleRow.addDrawableChild(createSliderText(
-                TextProvider.of(() -> Text.literal(expanded.getValue() ? "-" : "+"), TextAlign.RIGHT),
+                TextProvider.of(() -> Component.literal(expanded.getValue() ? "-" : "+"), TextAlign.RIGHT),
                 TooltipHandler.of(List.of()),
                 TextAlign.RIGHT,
                 width - height,
@@ -145,7 +145,7 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
             addSliderConfigRows(list, editableConfigs);
         }
         list.addDrawableChild(elementFactory.createExecuteButton(
-                () -> Text.translatable("widget.click-gui.open-full-config"),
+                () -> Component.translatable("widget.click-gui.open-full-config"),
                 () -> ChatUtils.parseTooltipsTranslation("widget.click-gui.open-full-config.tooltips", ""),
                 ButtonAction.run(() -> clickGui.openConfigurateScreen(baseModule, metaData)),
                 0,
@@ -211,7 +211,8 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
         Ref<?> ref = configWidget.ref();
         DynamicListWidget row = new DynamicListWidget(0, 0, width);
         TextProvider key = TextProvider.of(
-                () -> Text.translatableWithFallback(configWidget.keyName(), configWidget.keyName()), TextAlign.LEFT);
+                () -> Component.translatableWithFallback(configWidget.keyName(), configWidget.keyName()),
+                TextAlign.LEFT);
         if (ref instanceof FlagRef) {
             var keyValue = configWidget.createKeyValue();
             SubScreenWidget line = createSliderConfigLine(
@@ -313,16 +314,16 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
         return line;
     }
 
-    private Text createSliderSpecialDisplay(Ref<?> ref) {
+    private Component createSliderSpecialDisplay(Ref<?> ref) {
         if (ref instanceof IntRef intRef) {
-            return Text.literal(String.valueOf(intRef.get()));
+            return Component.literal(String.valueOf(intRef.get()));
         }
         if (ref instanceof DoubleRef doubleRef) {
-            return Text.literal(String.valueOf(doubleRef.get()));
+            return Component.literal(String.valueOf(doubleRef.get()));
         }
         if (ref instanceof EnumRef<?> enumRef) {
             if (!enumRef.resolved) {
-                return Text.literal(enumRef.enumType + ":" + enumRef.enumValue);
+                return Component.literal(enumRef.enumType + ":" + enumRef.enumValue);
             }
             ConfigEnum value = enumRef.get();
             return value.getDisplay();
@@ -332,16 +333,16 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
             List<String> keyCodes =
                     keyBind == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(keyBind.getKeys()));
             String context = keyCodes.isEmpty() ? "None" : String.join(",", keyCodes);
-            return Text.literal(context);
+            return Component.literal(context);
         }
         if (ref instanceof ListRef listRef) {
-            return Text.literal(String.join(", ", listRef.get()));
+            return Component.literal(String.join(", ", listRef.get()));
         }
         if (ref instanceof MapRef mapRef) {
-            return Text.literal(String.valueOf(mapRef.getValue()));
+            return Component.literal(String.valueOf(mapRef.getValue()));
         }
         if (ref instanceof ObjectRef<?> objectRef) {
-            return Text.literal(String.valueOf(objectRef.get()));
+            return Component.literal(String.valueOf(objectRef.get()));
         }
         throw new IllegalArgumentException(
                 "Unsupported Slider config type: " + ref.getClass().getName());
@@ -405,7 +406,7 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
                             }
                         })
                         .combineRender(elementFactory.createTitle(
-                                TextProvider.of(Text.translatableWithFallback(
+                                TextProvider.of(Component.translatableWithFallback(
                                         "widget.click-gui.module-group-name." + module, module)),
                                 TooltipHandler.of(ChatUtils.parseTooltipsTranslation(
                                         "widget.click-gui.module-group.header.tooltips", ""))))
@@ -427,7 +428,7 @@ public final class SliderClickGuiFactory extends AbstractClassicClickGuiFactory<
                         })));
     }
 
-    private DrawableWidget createSliderHeader(Text title, BooleanSupplier expanded, Runnable toggle) {
+    private DrawableWidget createSliderHeader(Component title, BooleanSupplier expanded, Runnable toggle) {
         int width = sliderWidth();
         int height = sliderHeight();
         int textWidth = Math.max(1, width - height);

@@ -1,13 +1,13 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public final class EntityOutlineRenderer extends EntityModelCollector {
     public EntityOutlineRenderer() {
-        super(() -> MinecraftClient.getInstance().getBufferBuilders().getOutlineVertexConsumers());
+        super(() -> Minecraft.getInstance().renderBuffers().outlineBufferSource());
     }
 
     @Override
@@ -17,7 +17,7 @@ public final class EntityOutlineRenderer extends EntityModelCollector {
     protected void collectQuad(CapturedQuad quad, int color) {}
 
     @Override
-    protected void renderCollected(MatrixStack matrices) {}
+    protected void renderCollected(PoseStack matrices) {}
 
     @Override
     protected void clearCollected() {}

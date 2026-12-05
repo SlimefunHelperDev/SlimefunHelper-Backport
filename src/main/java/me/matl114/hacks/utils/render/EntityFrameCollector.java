@@ -1,11 +1,11 @@
 package me.matl114.hacks.utils.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.versioned.api.VRender;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public final class EntityFrameCollector extends EntityModelCollector {
     private final List<IndexEntry<RenderElements.Line>> lines = new ArrayList<>();
@@ -16,14 +16,14 @@ public final class EntityFrameCollector extends EntityModelCollector {
 
     @Override
     protected void collectQuad(CapturedQuad capturedQuad, int color) {
-        Vec3d[] vertices = capturedQuad.vertices();
+        Vec3[] vertices = capturedQuad.vertices();
         for (int index = 0; index < 4; index++) {
             lines.add(new IndexEntry<>(color, new RenderElements.Line(vertices[index], vertices[(index + 1) & 3])));
         }
     }
 
     @Override
-    protected void renderCollected(MatrixStack matrices) {
+    protected void renderCollected(PoseStack matrices) {
         if (lines.isEmpty()) return;
         VRender.getInstance().createLinesLayer((operation, vertexConsumer) -> {
             for (IndexEntry<RenderElements.Line> entry : lines) {
@@ -31,8 +31,8 @@ public final class EntityFrameCollector extends EntityModelCollector {
                 operation.drawLine(
                         matrices,
                         vertexConsumer,
-                        new Vec3d(line.x0(), line.y0(), line.z0()),
-                        new Vec3d(line.x1(), line.y1(), line.z1()),
+                        new Vec3(line.x0(), line.y0(), line.z0()),
+                        new Vec3(line.x1(), line.y1(), line.z1()),
                         entry.index());
             }
         });

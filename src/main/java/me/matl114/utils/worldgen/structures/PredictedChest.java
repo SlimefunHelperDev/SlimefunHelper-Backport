@@ -5,13 +5,13 @@ import java.util.Objects;
 import java.util.Optional;
 import me.matl114.utils.worldgen.loot.LootVersion;
 import me.matl114.utils.worldgen.loot.VanillaGoldenAppleLootPredictor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 
 /** A generated chest position and its seeded loot-table invocation. */
-public record PredictedChest(BlockPos position, Identifier lootTable, long lootSeed, LootVersion lootVersion) {
+public record PredictedChest(BlockPos position, ResourceLocation lootTable, long lootSeed, LootVersion lootVersion) {
     public PredictedChest {
         Objects.requireNonNull(lootVersion);
     }
@@ -20,7 +20,7 @@ public record PredictedChest(BlockPos position, Identifier lootTable, long lootS
         return VanillaGoldenAppleLootPredictor.generateContents(lootTable, lootSeed, lootVersion);
     }
 
-    public Optional<List<ItemStack>> generateContents(Random randomSequence) {
+    public Optional<List<ItemStack>> generateContents(RandomSource randomSequence) {
         return VanillaGoldenAppleLootPredictor.generateContents(lootTable, randomSequence, lootVersion);
     }
 
@@ -28,7 +28,7 @@ public record PredictedChest(BlockPos position, Identifier lootTable, long lootS
         return VanillaGoldenAppleLootPredictor.generateInventoryContents(lootTable, lootSeed, lootVersion);
     }
 
-    public Optional<List<ItemStack>> generateInventoryContents(Random randomSequence) {
+    public Optional<List<ItemStack>> generateInventoryContents(RandomSource randomSequence) {
         return VanillaGoldenAppleLootPredictor.generateInventoryContents(lootTable, randomSequence, lootVersion);
     }
 

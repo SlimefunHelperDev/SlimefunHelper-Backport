@@ -10,9 +10,9 @@ import lombok.Getter;
 import me.matl114.managers.ScheduleService;
 import me.matl114.plugins.MainPlugin;
 import me.matl114.plugins.SlimefunHelperPlugin;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.SimpleRegistry;
-import net.minecraft.registry.entry.RegistryEntryInfo;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.RegistrationInfo;
+import net.minecraft.resources.ResourceKey;
 
 public interface Config extends RefMap {
     static final Logger logger = Logger.getLogger(MainPlugin.ID);
@@ -25,12 +25,12 @@ public interface Config extends RefMap {
     default void registerGlobal(SlimefunHelperPlugin plugin) {
         var reKey = this.getRegistryKey();
         if (reKey != null) {
-            REGISTRY.add(reKey, this, RegistryEntryInfo.DEFAULT);
+            REGISTRY.register(reKey, this, RegistrationInfo.BUILT_IN);
         }
     }
     // names and keys
     @Nullable
-    public RegistryKey<Config> getRegistryKey();
+    public ResourceKey<Config> getRegistryKey();
 
     public String getTranslationKey();
 
@@ -123,8 +123,8 @@ public interface Config extends RefMap {
         }
     }
 
-    public static final SimpleRegistry<Config> REGISTRY =
-            new SimpleRegistry<>(RegistryKey.ofRegistry(MainPlugin.identifier("configs")), Lifecycle.stable());
+    public static final MappedRegistry<Config> REGISTRY =
+            new MappedRegistry<>(ResourceKey.createRegistryKey(MainPlugin.identifier("configs")), Lifecycle.stable());
 
     public static void launchSaveTasks() {
         ScheduleService.launchAsyncDelayedTask(Config.Holder::configSaveTasks, 1000);

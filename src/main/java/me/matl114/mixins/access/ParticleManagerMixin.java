@@ -2,15 +2,15 @@ package me.matl114.mixins.access;
 
 import java.util.Map;
 import me.matl114.accessors.access.ParticleManagerAccess;
-import net.minecraft.client.particle.ParticleManager;
-import net.minecraft.client.particle.SpriteProvider;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(ParticleManager.class)
+@Mixin(ParticleEngine.class)
 public interface ParticleManagerMixin extends ParticleManagerAccess {
     @Override
-    @Accessor("spriteAwareFactories")
-    Map<Identifier, SpriteProvider> getSpriteAwareFactories();
+    @Accessor("spriteSets")
+    Map<ResourceLocation, SpriteSet> getSpriteAwareFactories();
 }

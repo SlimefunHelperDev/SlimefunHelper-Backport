@@ -4,8 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.data.DataTracker;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Entity;
 
 @Getter
 @Setter
@@ -13,5 +13,5 @@ import net.minecraft.entity.data.DataTracker;
 @AllArgsConstructor
 public class MetadataUpdate {
     final Entity entity;
-    DataTracker.SerializedEntry<?> metadata;
+    SynchedEntityData.DataValue<?> metadata;
 }

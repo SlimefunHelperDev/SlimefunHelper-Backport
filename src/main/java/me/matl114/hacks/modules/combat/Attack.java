@@ -44,23 +44,30 @@ import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.render.RenderCollector;
 import me.matl114.versioned.api.VItem;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.*;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class Attack extends BaseModule {
@@ -152,7 +159,7 @@ public class Attack extends BaseModule {
     public final FlagRef renderAttackTarget = flagBuilder(base.add("render")).build();
 
     public final NBTRef<WrapColor> renderAttackColor = builder(base.add("render-color"), WrapColor.class)
-            .defaultValue(new WrapColor(Formatting.GREEN))
+            .defaultValue(new WrapColor(ChatFormatting.GREEN))
             .build();
 
     public boolean canUseTp() {
@@ -171,8 +178,7 @@ public class Attack extends BaseModule {
         registerListener(Listener.getPostTick(), this::updateRenderCollector);
         registerListener(RenderListener.getRender3DEvent(), this::onRenderTarget);
         registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
-        registerListener(
-                Listener.getPacketPoint().getChannel(PlayerInteractEntityC2SPacket.class), this::handleMaceAttack);
+        registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::handleMaceAttack);
         // After AutoEat (0) and AutoUse (pre input)
         registerListener(Listener.getPostHandleInputEvents(), this::onPostHandleInputEvents, 1);
     }
@@ -182,14 +188,14 @@ public class Attack extends BaseModule {
     public void onAttack(Event<HitResult> hitResult) {
         if (hitResult.isCancelled()) return;
         if (enable.get()) {
-            PlayerEntity player = mc.player;
-            if (player != null && mc.world != null) {
+            Player player = mc.player;
+            if (player != null && mc.level != null) {
                 if (tryAttack(false)) {
-                    mc.attackCooldown = 1;
+                    mc.missTime = 1;
                     hitResult.cancel();
                 } else if (hitResult.context().getType() == HitResult.Type.ENTITY) {
                     // if target at an Entity but we didn't attack it, then it should be cancelled
-                    mc.attackCooldown = 0;
+                    mc.missTime = 0;
                     hitResult.cancel();
                 }
             }
@@ -217,12 +223,12 @@ public class Attack extends BaseModule {
         if (target == null) {
             if (!enable.get()) return;
             if (mc.player.isUsingItem()) {
-                if (mc.player.getActiveHand() == Hand.MAIN_HAND) return;
-                if (mc.player.getActiveItem().getItem() instanceof RangedWeaponItem) return;
+                if (mc.player.getUsedItemHand() == InteractionHand.MAIN_HAND) return;
+                if (mc.player.getUseItem().getItem() instanceof ProjectileWeaponItem) return;
             }
-            if (mc.crosshairTarget != null
-                    && mc.crosshairTarget.getType() != HitResult.Type.MISS
-                    && CombatTasks.notSuitableForAttack(mc.player.getMainHandStack())) return;
+            if (mc.hitResult != null
+                    && mc.hitResult.getType() != HitResult.Type.MISS
+                    && CombatTasks.notSuitableForAttack(mc.player.getMainHandItem())) return;
 
             target = CombatTasks.getTargetSelector().searchAttackEntity(getTpSelectRange(), true);
         }
@@ -275,7 +281,7 @@ public class Attack extends BaseModule {
         if (mc.player == null) return false;
         Entity entity;
         if (onlyFocus.get()) {
-            if (!(mc.crosshairTarget instanceof EntityHitResult hit)) return false;
+            if (!(mc.hitResult instanceof EntityHitResult hit)) return false;
             entity = hit.getEntity();
             if (!CombatTasks.getTargetSelector().canAttack(entity)) return false;
         } else {
@@ -291,7 +297,7 @@ public class Attack extends BaseModule {
                 + (canUseTp() ? Math.max(0.0d, tpRange.get().getValue()) : 0.0D);
     }
 
-    private static boolean canEntityUseShieldBlockMe(LivingEntity target, PlayerEntity player) {
+    private static boolean canEntityUseShieldBlockMe(LivingEntity target, Player player) {
         return true; // player.getEyePos().subtract(target.getEyePos()).dotProduct(target.getRotationVector()) > 0;
     }
 
@@ -351,7 +357,7 @@ public class Attack extends BaseModule {
     private static boolean shouldUseAntiShield(Entity target, AttackSettings settings) {
         return target instanceof LivingEntity lv
                 && lv.isUsingItem()
-                && lv.getActiveItem().getItem() instanceof ShieldItem sh
+                && lv.getUseItem().getItem() instanceof ShieldItem sh
                 && canEntityUseShieldBlockMe(lv, mc.player)
                 && findAntiShieldWeapon(settings) != null;
     }
@@ -362,9 +368,9 @@ public class Attack extends BaseModule {
     }
 
     private static boolean willBreak(ItemStack stack) {
-        return !stack.contains(DataComponentTypes.UNBREAKABLE)
+        return !stack.has(DataComponents.UNBREAKABLE)
                 && stack.getMaxDamage() > 0
-                && (stack.getDamage() >= stack.getMaxDamage() - 1);
+                && (stack.getDamageValue() >= stack.getMaxDamage() - 1);
     }
 
     @Nonnull
@@ -379,7 +385,7 @@ public class Attack extends BaseModule {
         if (attackSettings.fastBreakShieldSwap().isPresent()
                 && target instanceof LivingEntity livingTarget
                 && livingTarget.isUsingItem()
-                && livingTarget.getActiveItem().getItem() instanceof ShieldItem
+                && livingTarget.getUseItem().getItem() instanceof ShieldItem
                 && isWithinShieldBlockingAngle(livingTarget, mc.player)) {
             invResult = InventoryUtils.findBestPlayerItem(
                     (stack) -> {
@@ -470,13 +476,13 @@ public class Attack extends BaseModule {
                         != null) {
             return invResult;
         } else if (attackSettings.selectWeapon()
-                && !mc.player.getStackInHand(Hand.MAIN_HAND).isEmpty()
+                && !mc.player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()
                 && target instanceof LivingEntity lv
                 && (invResult = InventoryUtils.findBestPlayerItem(
                                 (ex) -> {
                                     if (VItem.getInstance().isSpear(ex)) return null;
-                                    if (ex.isOf(mc.player
-                                            .getStackInHand(Hand.MAIN_HAND)
+                                    if (ex.is(mc.player
+                                            .getItemInHand(InteractionHand.MAIN_HAND)
                                             .getItem())) {
                                         if (willBreak(ex)) {
                                             return null;
@@ -503,9 +509,9 @@ public class Attack extends BaseModule {
         return InventoryUtils.getSelectedItem();
     }
 
-    public static void attackWithSettings(PlayerEntity player, Entity target, AttackSettings attackSettings) {
+    public static void attackWithSettings(Player player, Entity target, AttackSettings attackSettings) {
         PlayerInputUtils.Input input = null;
-        if (player.hasVehicle()) {
+        if (player.isPassenger()) {
             input = PlayerInputUtils.of(mc.player);
             if (input.hasWASDMovement()) {
                 var re =
@@ -526,7 +532,7 @@ public class Attack extends BaseModule {
                 && !VItem.getInstance().isAxe(invResult.val())
                 && target instanceof LivingEntity livingTarget
                 && livingTarget.isUsingItem()
-                && livingTarget.getActiveItem().getItem() instanceof ShieldItem
+                && livingTarget.getUseItem().getItem() instanceof ShieldItem
                 && isWithinShieldBlockingAngle(livingTarget, player)) {
             for (int i = 0; i < fastDestroyShield.get(); i++) {
                 attackWithCritic(player, target, attackSettings.swingHand());
@@ -543,24 +549,24 @@ public class Attack extends BaseModule {
     private static boolean isWithinShieldBlockingAngle(LivingEntity target, Entity attacker) {
         // Vanilla shield blocking uses horizontal source direction and head yaw.
         // The shield's default blocking angle is 90 degrees.
-        Vec3d directionToAttacker = attacker.getPos()
-                .subtract(target.getPos())
+        Vec3 directionToAttacker = attacker.position()
+                .subtract(target.position())
                 .multiply(1.0D, 0.0D, 1.0D)
                 .normalize();
-        Vec3d horizontalView = Vec3d.fromPolar(0.0F, target.getHeadYaw());
-        return horizontalView.dotProduct(directionToAttacker) >= 0.0D;
+        Vec3 horizontalView = Vec3.directionFromRotation(0.0F, target.getYHeadRot());
+        return horizontalView.dot(directionToAttacker) >= 0.0D;
     }
 
     @ApiMethod
-    public static void attackWithCritic(PlayerEntity player, Entity target, boolean swing) {
+    public static void attackWithCritic(Player player, Entity target, boolean swing) {
         //        if (criticSprint) {
         //            mc.getNetworkHandler()
         //                    .sendPacket(new ClientCommandC2SPacket(player,
         // ClientCommandC2SPacket.Mode.STOP_SPRINTING));
         //        }
-        mc.interactionManager.attackEntity(mc.player, target);
+        mc.gameMode.attack(mc.player, target);
         if (swing) {
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
         }
         // we use event to handle shield predict
 
@@ -594,7 +600,7 @@ public class Attack extends BaseModule {
     }
 
     public boolean willUseMaceAttack(boolean autoMace) {
-        return mc.player.getMainHandStack().getItem() instanceof MaceItem mace
+        return mc.player.getMainHandItem().getItem() instanceof MaceItem mace
                 || (autoMace
                         && InventoryUtils.findPlayerItem(
                                         (ex) -> ex.getItem() == Items.MACE,
@@ -627,7 +633,7 @@ public class Attack extends BaseModule {
 
     private boolean maySwitchSprintCriticalItem(ItemStack stack) {
         return (!ServerFeature.INSTANCE.attackStrengthUpdateWithHand.get()
-                        || ItemStack.areItemsEqual(stack, mc.player.getMainHandStack()))
+                        || ItemStack.isSameItem(stack, mc.player.getMainHandItem()))
                 && Criticals.canCritWithPlayerMovement(stack);
     }
 
@@ -638,7 +644,7 @@ public class Attack extends BaseModule {
         // settings may be stale on delayed retries
         settings = validateGlideState(settings);
         IndexEntry<ItemStack> bestWeapon = selectBestWeapon(settings, target);
-        if (settings.elytraDelaySwitch() && !bestWeapon.val().isOf(Items.MACE)) {
+        if (settings.elytraDelaySwitch() && !bestWeapon.val().is(Items.MACE)) {
             settings = settings.withElytraDelaySwitch(false);
             settings = settings.withMaceSwap(false);
         }
@@ -706,7 +712,7 @@ public class Attack extends BaseModule {
         }
 
         if (attackBeforeMovement
-                && !TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), target, attackRange)) return true;
+                && !TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), target, attackRange)) return true;
 
         DelayMovementAttackTask task = new DelayMovementAttackTask(
                 target, settings, attackBeforeMovement, maySwitchSprint && !attackBeforeMovement);
@@ -738,12 +744,12 @@ public class Attack extends BaseModule {
     private void onPostHandleInputEvents() {
         if (!pendingReleaseUsing) return;
         pendingReleaseUsing = false;
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (player == null || !player.isUsingItem()) return;
-        player.stopUsingItem();
-        mc.getNetworkHandler()
-                .sendPacket(new PlayerActionC2SPacket(
-                        PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
+        player.releaseUsingItem();
+        mc.getConnection()
+                .send(new ServerboundPlayerActionPacket(
+                        ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
     }
 
     private final class DelayMovementAttackTask {
@@ -764,7 +770,7 @@ public class Attack extends BaseModule {
         private boolean submit() {
             return RotationManager.INSTANCE.request(RotationManager.ofEntity(() -> target, attackBeforeMovement ? 0 : 1)
                     .raycastPosition(player -> attackBeforeMovement
-                            ? player.getPos()
+                            ? player.position()
                             : new EntityMovementStatus<>(player).clone().move0(PlayerInputUtils.of(mc.options)).pos)
                     .applyMoveFix(true)
                     .preTickTask(this::preTick)
@@ -772,7 +778,7 @@ public class Attack extends BaseModule {
         }
 
         private void preTick() {
-            ClientPlayerEntity player = mc.player;
+            LocalPlayer player = mc.player;
             if (!player.isFallFlying() && noSprint) {
                 PlayerInputManager.INSTANCE.addSprintModifier(Integer.MAX_VALUE, false, 0);
             }
@@ -803,13 +809,13 @@ public class Attack extends BaseModule {
     }
 
     private void attackAfterMovement(Entity target, AttackSettings settings) {
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (player == null || target.isRemoved()) return;
         double range = CombatExtra.INSTANCE.getAttackAtTargetRange(target);
-        Box box = target.getBoundingBox();
-        if (!TargetSelector.INSTANCE.isWithinAttackRange(player.getPos(), box, range)) return;
+        AABB box = target.getBoundingBox();
+        if (!TargetSelector.INSTANCE.isWithinAttackRange(player.position(), box, range)) return;
         boolean aligned = TargetSelector.INSTANCE.canRayCast(
-                player.getPos(), target, PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
+                player.position(), target, PlayerStateManager.INSTANCE.lastPitch, PlayerStateManager.INSTANCE.lastYaw);
         if (!aligned) {
             if (settings.isPostTickAttack()) {
                 Tasks.scheduleDelayedPre(() -> attackAfterMovement(target, settings.withPostFix(true)), 0);
@@ -825,7 +831,7 @@ public class Attack extends BaseModule {
 
     private boolean processLegacySnapAttack(Entity target, AttackSettings settings) {
         IndexEntry<ItemStack> bestWeapon = selectBestWeapon(settings, target);
-        if (settings.elytraDelaySwitch() && !bestWeapon.val().isOf(Items.MACE)) {
+        if (settings.elytraDelaySwitch() && !bestWeapon.val().is(Items.MACE)) {
             settings = settings.withElytraDelaySwitch(false);
         }
         boolean delay = false;
@@ -853,7 +859,7 @@ public class Attack extends BaseModule {
                                 delayAttacking = false;
                                 return true;
                             }
-                            if (mc.player == null || mc.world == null || target.isRemoved()) {
+                            if (mc.player == null || mc.level == null || target.isRemoved()) {
                                 delayAttacking = false;
                                 return true;
                             }
@@ -889,7 +895,7 @@ public class Attack extends BaseModule {
     }
 
     private boolean canLegacySnapAttack(Entity target, double attackRange) {
-        return TargetSelector.INSTANCE.isWithinAttackRange(mc.player.getPos(), target, attackRange);
+        return TargetSelector.INSTANCE.isWithinAttackRange(mc.player.position(), target, attackRange);
     }
 
     private boolean processLegacySnapAttackNow(Entity target, AttackSettings settings) {
@@ -909,18 +915,18 @@ public class Attack extends BaseModule {
             attackWithSettings(mc.player, target, settings);
             return false;
         }
-        Vec3d vec3d = mc.player.getPos();
+        Vec3 vec3d = mc.player.position();
         boolean distancePassAttack = TargetSelector.INSTANCE.isWithinAttackRange(vec3d, target, attackRange);
         // after move player, do target
         if (distancePassAttack) {
             if (settings.useAttack()) {
-                mc.player.stopUsingItem();
-                mc.getNetworkHandler()
-                        .sendPacket(new PlayerActionC2SPacket(
-                                PlayerActionC2SPacket.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
+                mc.player.releaseUsingItem();
+                mc.getConnection()
+                        .send(new ServerboundPlayerActionPacket(
+                                ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
             }
 
-            Vec3d cacheDirection = TargetSelector.INSTANCE.getEntityRayCast(mc.player.getPos(), target);
+            Vec3 cacheDirection = TargetSelector.INSTANCE.getEntityRayCast(mc.player.position(), target);
             LegacySnapRotManager.INSTANCE.snapAt(cacheDirection, false);
             attackWithSettings(mc.player, target, settings);
         }
@@ -936,12 +942,12 @@ public class Attack extends BaseModule {
         // rewrite tp system
         Deque<MovTasks.MovInfo> movementStack = new ArrayDeque<>();
         Deque<MovTasks.MovInfo> shouldMoveBackStack = new ArrayDeque<>();
-        Vec3d currentStartPos = mc.player.getPos();
-        movementStack.addLast(MovTasks.MovInfo.createNoUpdate(mc.player.getPos()));
-        shouldMoveBackStack.addFirst(MovTasks.MovInfo.createNoUpdate(mc.player.getPos()));
+        Vec3 currentStartPos = mc.player.position();
+        movementStack.addLast(MovTasks.MovInfo.createNoUpdate(mc.player.position()));
+        shouldMoveBackStack.addFirst(MovTasks.MovInfo.createNoUpdate(mc.player.position()));
         boolean alreadyInRange = alreadyAtTarget
                 || TargetSelector.INSTANCE.isWithinAttackRange(
-                        player.getPos(),
+                        player.position(),
                         target,
                         attackRange); // target.getBoundingBox().squaredMagnitude(player.getEyePos()) <
         // MathUtils.s2(attackRange);
@@ -981,7 +987,7 @@ public class Attack extends BaseModule {
                 maceAttack = true;
                 int maceThreshold = (useExactAttack ? 100 : 140);
                 if (maceHeight.get().getValue() > maceThreshold) {
-                    Debug.chat(Text.literal("[Attack Bot] 当前参数中,不建议将MaceHack范围设置在%d以上!".formatted(maceThreshold)));
+                    Debug.chat(Component.literal("[Attack Bot] 当前参数中,不建议将MaceHack范围设置在%d以上!".formatted(maceThreshold)));
                 }
             }
         }
@@ -995,7 +1001,7 @@ public class Attack extends BaseModule {
             // start execute
             var iter = movementStack.iterator();
             Preconditions.checkArgument(iter.hasNext());
-            Vec3d vec3d1 = iter.next().vec3d();
+            Vec3 vec3d1 = iter.next().vec3d();
             MovTasks.MovingContext movingContext = MovTasks.MovingContext.create(vec3d1);
             List<MovTasks.MovInfo> moveInfos = new ArrayList<>();
             iter.forEachRemaining(moveInfos::add);
@@ -1037,7 +1043,7 @@ public class Attack extends BaseModule {
             // force resync position to origin
             if ((settings.useTp() || settings.maceVClip())
                     && (!shouldMoveBackStack.isEmpty() || !movementStack.isEmpty())) {
-                mc.player.setPosition(currentStartPos);
+                mc.player.setPos(currentStartPos);
                 // feature
                 MovTasks.setupAutoResync();
             }
@@ -1056,8 +1062,8 @@ public class Attack extends BaseModule {
                     minY = Math.min(minY, movementList.get(i).vec3d().y);
                 }
                 // calculate max deltaY
-                if (Math.abs(maxY - minY) > player.getAttributeValue(EntityAttributes.SAFE_FALL_DISTANCE) - 1) {
-                    ClientPlayerAccess.of((ClientPlayerEntity) player).setForceNoFall(true);
+                if (Math.abs(maxY - minY) > player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) - 1) {
+                    ClientPlayerAccess.of((LocalPlayer) player).setForceNoFall(true);
                     // in case that resync packet cause OnGround falldamage
                     player.setOnGround(false);
                 }
@@ -1084,7 +1090,7 @@ public class Attack extends BaseModule {
     private static int shieldExceptionspam = 0;
 
     private boolean processMaceAttack(
-            PlayerEntity player,
+            Player player,
             Entity target,
             Deque<MovTasks.MovInfo> movementStack,
             Deque<MovTasks.MovInfo> shouldMoveBackStack,
@@ -1117,10 +1123,10 @@ public class Attack extends BaseModule {
         if (attackSettings.maceVClip() && willUseMaceAttack(attackSettings.maceSwap())) {
             double maxMace = maceHeight.get().getValue();
             player.setOnGround(false);
-            Vec3d playerPos = movementStack.peekLast().vec3d();
+            Vec3 playerPos = movementStack.peekLast().vec3d();
             // do not mace attack into water, water will reset fall distance
-            if (mc.world.getBlockState(BlockPos.ofFloored(playerPos)).getBlock() == Blocks.WATER) {
-                Debug.chat(Text.literal("[Attack Bot] 目标攻击位置位于水中,无法执行MaceAttack!"));
+            if (mc.level.getBlockState(BlockPos.containing(playerPos)).getBlock() == Blocks.WATER) {
+                Debug.chat(Component.literal("[Attack Bot] 目标攻击位置位于水中,无法执行MaceAttack!"));
                 return false;
             }
             double deltaY = target.getY() - playerPos.y;
@@ -1140,9 +1146,9 @@ public class Attack extends BaseModule {
             // maybe we should delete height redirect
             //
             if (maceHeightMultiplier - minAvailableHeight > 2.0) {
-                Debug.chat(Text.literal("[Attack Bot] Mace Attack Simulation: simulate height %.2f"
+                Debug.chat(Component.literal("[Attack Bot] Mace Attack Simulation: simulate height %.2f"
                                 .formatted(maceHeightMultiplier))
-                        .formatted(Formatting.GREEN));
+                        .withStyle(ChatFormatting.GREEN));
                 movementStack.addLast(MovTasks.MovInfo.createNoUpdate(playerPos.add(0, maceHeightMultiplier, 0)));
                 // Debug.info("add", playerPos.add(0, maceHeightMultiplier,0));
                 movementStack.addLast(MovTasks.MovInfo.createNoUpdate(playerPos.add(0, minAvailableHeight, 0)));
@@ -1158,22 +1164,22 @@ public class Attack extends BaseModule {
     }
 
     private static boolean processVanillaAttack(
-            PlayerEntity player,
+            Player player,
             Entity target,
             Deque<MovTasks.MovInfo> movementStack,
             Deque<MovTasks.MovInfo> shouldMoveBackStack,
             boolean alreadAtTarget) {
-        Vec3d top = movementStack.peekLast().vec3d();
+        Vec3 top = movementStack.peekLast().vec3d();
         if (alreadAtTarget) {
             return true;
-        } else if (target.getBoundingBox().squaredMagnitude(top.add(0, mc.player.getStandingEyeHeight(), 0))
+        } else if (target.getBoundingBox().distanceToSqr(top.add(0, mc.player.getEyeHeight(), 0))
                 <= MathUtils.s2(CombatTasks.getCombatExtra().getAttackRange())) {
             return true;
         } else return false;
     }
 
     private boolean processExactAttack(
-            PlayerEntity player,
+            Player player,
             Entity target,
             Deque<MovTasks.MovInfo> movementStack,
             Deque<MovTasks.MovInfo> shouldMoveBackStack,
@@ -1192,19 +1198,19 @@ public class Attack extends BaseModule {
             return false;
         }
         double range = getTpSelectRange();
-        Vec3d current = player.getPos();
+        Vec3 current = player.position();
         // feat : teleporting position should met the need of antishield
-        Vec3d targetPos = positionPredict.getExactAttackPosition(target);
+        Vec3 targetPos = positionPredict.getExactAttackPosition(target);
         // todo: add Environment check and fallback plans like positions around
         if (targetPos != null) {
             // common atttack?
-            List<Vec3d> tpSequence = MovTasks.generateTpSequence(current, targetPos, false, 1.5 * range, true);
-            List<Vec3d> tpSequenceBack = MovTasks.generateTpSequence(targetPos, current, false, 1.5 * range, true);
+            List<Vec3> tpSequence = MovTasks.generateTpSequence(current, targetPos, false, 1.5 * range, true);
+            List<Vec3> tpSequenceBack = MovTasks.generateTpSequence(targetPos, current, false, 1.5 * range, true);
             if ((tpSequence.size() == 2 || tpSequence.size() == 4)
                     && (tpSequenceBack.size() == 2 || tpSequenceBack.size() == 4)) {
                 // correct tp sequence
                 // try compact mace hack
-                Vec3d lastly;
+                Vec3 lastly;
                 if (tpSequence.size() == 2) {
                     // can directly tp
                     movementStack.addLast(MovTasks.MovInfo.createNotOnGround(tpSequence.get(1)));
@@ -1236,13 +1242,13 @@ public class Attack extends BaseModule {
     }
 
     private boolean processCommonTpAttack(
-            PlayerEntity player,
+            Player player,
             Entity target,
             Deque<MovTasks.MovInfo> movementStack,
             Deque<MovTasks.MovInfo> shouldMoveBackStack,
             boolean alreadyAtTarget,
             AttackSettings settings) {
-        final Vec3d vec3d = movementStack.peekLast().vec3d();
+        final Vec3 vec3d = movementStack.peekLast().vec3d();
         double commonAttackRange = CombatTasks.getCombatExtra().getAttackRange();
         if (alreadyAtTarget) {
             // pass
@@ -1251,10 +1257,10 @@ public class Attack extends BaseModule {
         // todo: get this better
 
         else if (settings.useTp()
-                && target.getBoundingBox().squaredMagnitude(vec3d.add(0, mc.player.getStandingEyeHeight(), 0))
+                && target.getBoundingBox().distanceToSqr(vec3d.add(0, mc.player.getEyeHeight(), 0))
                         > MathUtils.s2(commonAttackRange)) {
 
-            List<Vec3d> sequence =
+            List<Vec3> sequence =
                     MovTasks.tpAttackSearch(vec3d, target.getBoundingBox(), commonAttackRange - 0.25, 135, 1);
             //            if(!sequence.isEmpty() && RenderTasks.DEBUG_RENDER_COLLISION){
             //                Vec3d vec3d1 = sequence.get(sequence.size() -1);
@@ -1263,7 +1269,7 @@ public class Attack extends BaseModule {
             //            }
 
             if (!sequence.isEmpty()
-                    && target.getBoundingBox().squaredMagnitude(sequence.get(sequence.size() - 1))
+                    && target.getBoundingBox().distanceToSqr(sequence.get(sequence.size() - 1))
                             < MathUtils.s2(commonAttackRange)) {
                 for (var vec : sequence) {
                     movementStack.addLast(MovTasks.MovInfo.createNotOnGround(vec));
@@ -1289,25 +1295,30 @@ public class Attack extends BaseModule {
         return maceFixMode.get().isPresent() && getMaceMode() == MaceMode.LEGIT;
     }
 
-    public void handleMaceAttack(Event<PlayerInteractEntityC2SPacket> interactPacket) {
+    public void handleMaceAttack(Event<ServerboundInteractPacket> interactPacket) {
         if (interactPacket.isCancelled()) return;
-        PlayerInteractEntityC2SPacket packet = interactPacket.context();
+        ServerboundInteractPacket packet = interactPacket.context();
         if (maceFixMode.get().isPresent()
                 && PlayerInteractEntityC2SPacketAccess.of(packet).isAttack()
-                && mc.player.getMainHandStack().getItem() instanceof MaceItem
+                && mc.player.getMainHandItem().getItem() instanceof MaceItem
                 && mc.player.isFallFlying()
                 && !ElytraExtra.INSTANCE.hasPendingFallFlyingReset()
                 && !ElytraExtra.INSTANCE.isThisTickGlideMovementServerSideGlide()
                 && shouldUseMaceFix()
                 && !shouldUseDelayMovementAttackMaceFix()) {
             MaceMode mode = maceFixMode.get().getValue().get();
-            mc.getNetworkHandler()
-                    .sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+            mc.getConnection()
+                    .send(new ServerboundPlayerCommandPacket(
+                            mc.player,
+                            net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action
+                                    .START_FALL_FLYING));
             PacketManager.schedulePostScheduleCallback(interactPacket.context, () -> {
                 if (mode.isIn(MaceMode.PACKET)) {
-                    mc.getNetworkHandler()
-                            .sendPacket(new ClientCommandC2SPacket(
-                                    mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                    mc.getConnection()
+                            .send(new ServerboundPlayerCommandPacket(
+                                    mc.player,
+                                    net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action
+                                            .START_FALL_FLYING));
                 } else {
                     ElytraExtra.INSTANCE.requestManualResetFallFlying(20);
                 }

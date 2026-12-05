@@ -5,16 +5,16 @@ import java.util.Objects;
 import java.util.Optional;
 import me.matl114.utils.worldgen.loot.LootVersion;
 import me.matl114.utils.worldgen.loot.VanillaGoldenAppleLootPredictor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 /** A dungeon chest and the loot seed {@code LootableInventory.setLootTable} drew for it. */
 public record DungeonChest(BlockPos position, long lootSeed, LootVersion lootVersion) {
-    public static final Identifier LOOT_TABLE = Identifier.ofVanilla("chests/simple_dungeon");
+    public static final ResourceLocation LOOT_TABLE = ResourceLocation.withDefaultNamespace("chests/simple_dungeon");
 
     public DungeonChest {
-        position = Objects.requireNonNull(position).toImmutable();
+        position = Objects.requireNonNull(position).immutable();
         Objects.requireNonNull(lootVersion);
     }
 

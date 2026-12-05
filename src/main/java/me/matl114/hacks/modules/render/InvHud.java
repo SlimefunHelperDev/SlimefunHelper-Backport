@@ -16,9 +16,9 @@ import me.matl114.managers.config.*;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.inventory.ItemStackSample;
 import me.matl114.versioned.api.VDrawContext;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public class InvHud extends BaseModule {
     public InvHud() {
@@ -44,7 +44,7 @@ public class InvHud extends BaseModule {
 
     public NBTRef<RegistryRegex<Item>> whiteList = builder(
                     invHud.add("show-items"), NBTType.<RegistryRegex<Item>>parameter(RegistryRegex.class))
-            .defaultValue(new RegistryRegex<>(new Regex("^(.*)$"), Registries.ITEM))
+            .defaultValue(new RegistryRegex<>(new Regex("^(.*)$"), BuiltInRegistries.ITEM))
             .build();
 
     public IntRef line = intBuilder(invHud.add("count-per-line"))
@@ -91,8 +91,8 @@ public class InvHud extends BaseModule {
     }
 
     public void handleRenderPosition(VDrawContext vdraw) {
-        int sizeX = mc.getWindow().getScaledWidth();
-        int sizeY = mc.getWindow().getScaledHeight();
+        int sizeX = mc.getWindow().getGuiScaledWidth();
+        int sizeY = mc.getWindow().getGuiScaledHeight();
         //        vdraw.pushMatrix();
         //        vdraw.drawTexturedQuad(Identifier.tryParse("slimefunhelper:textures/custom/genshin_impact.png"), sizeX
         // - 30,sizeX, sizeY - 20, sizeY, 0, 0,1,0 , 1);

@@ -13,35 +13,41 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import me.matl114.utils.worldgen.MinecraftWorldgenRandom;
 import me.matl114.utils.worldgen.loot.LootVersion;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
 
 public final class Populator {
     private static final int ANCIENT_CITY_START_SEARCH_HALO_CHUNKS = 9;
     private static final int END_CITY_START_SEARCH_HALO_CHUNKS = 8;
-    private static final Identifier END_CITY = Identifier.ofVanilla("end_city");
-    private static final Identifier MINESHAFTS = Identifier.ofVanilla("mineshafts");
-    private static final Identifier END_CITY_LOOT = Identifier.ofVanilla("chests/end_city_treasure");
-    private static final Identifier DESERT_PYRAMID = Identifier.ofVanilla("desert_pyramid");
-    private static final Identifier DESERT_PYRAMID_LOOT = Identifier.ofVanilla("chests/desert_pyramid");
-    private static final Identifier RUINED_PORTAL_LOOT = Identifier.ofVanilla("chests/ruined_portal");
-    private static final Identifier RUINED_PORTAL_NETHER = Identifier.ofVanilla("ruined_portal_nether");
-    private static final List<Identifier> RUINED_PORTAL_STRUCTURE_ORDER = List.of(
-            Identifier.ofVanilla("ruined_portal"),
-            Identifier.ofVanilla("ruined_portal_desert"),
-            Identifier.ofVanilla("ruined_portal_jungle"),
-            Identifier.ofVanilla("ruined_portal_swamp"),
-            Identifier.ofVanilla("ruined_portal_mountain"),
-            Identifier.ofVanilla("ruined_portal_ocean"),
+    private static final ResourceLocation END_CITY = ResourceLocation.withDefaultNamespace("end_city");
+    private static final ResourceLocation MINESHAFTS = ResourceLocation.withDefaultNamespace("mineshafts");
+    private static final ResourceLocation END_CITY_LOOT =
+            ResourceLocation.withDefaultNamespace("chests/end_city_treasure");
+    private static final ResourceLocation DESERT_PYRAMID = ResourceLocation.withDefaultNamespace("desert_pyramid");
+    private static final ResourceLocation DESERT_PYRAMID_LOOT =
+            ResourceLocation.withDefaultNamespace("chests/desert_pyramid");
+    private static final ResourceLocation RUINED_PORTAL_LOOT =
+            ResourceLocation.withDefaultNamespace("chests/ruined_portal");
+    private static final ResourceLocation RUINED_PORTAL_NETHER =
+            ResourceLocation.withDefaultNamespace("ruined_portal_nether");
+    private static final List<ResourceLocation> RUINED_PORTAL_STRUCTURE_ORDER = List.of(
+            ResourceLocation.withDefaultNamespace("ruined_portal"),
+            ResourceLocation.withDefaultNamespace("ruined_portal_desert"),
+            ResourceLocation.withDefaultNamespace("ruined_portal_jungle"),
+            ResourceLocation.withDefaultNamespace("ruined_portal_swamp"),
+            ResourceLocation.withDefaultNamespace("ruined_portal_mountain"),
+            ResourceLocation.withDefaultNamespace("ruined_portal_ocean"),
             RUINED_PORTAL_NETHER);
 
     private final long seed;
-    private final Map<Identifier, StructureDecorationIndex.Index> structureIndices;
+    private final Map<ResourceLocation, StructureDecorationIndex.Index> structureIndices;
     private final LootVersion lootVersion;
 
     public Populator(
-            long seed, Map<Identifier, StructureDecorationIndex.Index> structureIndices, LootVersion lootVersion) {
+            long seed,
+            Map<ResourceLocation, StructureDecorationIndex.Index> structureIndices,
+            LootVersion lootVersion) {
         this.seed = seed;
         this.structureIndices = Map.copyOf(structureIndices);
         this.lootVersion = Objects.requireNonNull(lootVersion);
@@ -52,7 +58,7 @@ public final class Populator {
     }
 
     public Optional<MinecraftWorldgenRandom> decorationRandom(
-            long decorationChunkX, long decorationChunkZ, Identifier structureId) {
+            long decorationChunkX, long decorationChunkZ, ResourceLocation structureId) {
         Objects.requireNonNull(structureId);
         StructureDecorationIndex.Index index = structureIndices.get(structureId);
         if (index == null) {
@@ -68,7 +74,7 @@ public final class Populator {
 
     public Optional<AncientCityVariant> generateAncientCity(StructurePosition structure) {
         Objects.requireNonNull(structure);
-        if (!structure.config().containsStructure(Identifier.ofVanilla("ancient_city"))) {
+        if (!structure.config().containsStructure(ResourceLocation.withDefaultNamespace("ancient_city"))) {
             return Optional.empty();
         }
         return Optional.of(AncientCityVariant.generate(seed, structure));
@@ -88,7 +94,7 @@ public final class Populator {
         Objects.requireNonNull(config);
         Objects.requireNonNull(chestChunkRange);
         Objects.requireNonNull(sampler);
-        if (!config.containsStructure(Identifier.ofVanilla("ancient_city"))) {
+        if (!config.containsStructure(ResourceLocation.withDefaultNamespace("ancient_city"))) {
             return List.of();
         }
         ChunkRange candidateRange = new ChunkRange(
@@ -151,7 +157,7 @@ public final class Populator {
         List<PredictedChest> predicted = new ArrayList<>();
         for (ChunkPos chunk : targetChunks) {
             Optional<MinecraftWorldgenRandom> random =
-                    decorationRandom(chunk.x, chunk.z, Identifier.ofVanilla("ancient_city"));
+                    decorationRandom(chunk.x, chunk.z, ResourceLocation.withDefaultNamespace("ancient_city"));
             if (random.isEmpty()) {
                 continue;
             }
@@ -190,7 +196,7 @@ public final class Populator {
 
     public Optional<DesertPyramidVariant> generateDesertPyramid(StructurePosition structure) {
         Objects.requireNonNull(structure);
-        if (!structure.config().containsStructure(Identifier.ofVanilla("desert_pyramid"))) {
+        if (!structure.config().containsStructure(ResourceLocation.withDefaultNamespace("desert_pyramid"))) {
             return Optional.empty();
         }
         return Optional.of(DesertPyramidVariant.generate(seed, structure));
@@ -299,7 +305,7 @@ public final class Populator {
         return Optional.of(List.copyOf(predictions));
     }
 
-    public Optional<RuinedPortalVariant> generateRuinedPortal(StructurePosition structure, Identifier biomeId) {
+    public Optional<RuinedPortalVariant> generateRuinedPortal(StructurePosition structure, ResourceLocation biomeId) {
         Objects.requireNonNull(structure);
         Objects.requireNonNull(biomeId);
         if (structure.config().structureIds().stream()
@@ -324,7 +330,7 @@ public final class Populator {
     }
 
     public Optional<BlockPos> generateRuinedPortalChestPosition(
-            StructurePosition structure, Identifier biomeId, CubiomesOverworldBiomeSampler terrain) {
+            StructurePosition structure, ResourceLocation biomeId, CubiomesOverworldBiomeSampler terrain) {
         Objects.requireNonNull(terrain);
         return generateRuinedPortal(structure, biomeId).map(variant -> variant.chestPosition(seed, structure, terrain));
     }
@@ -411,14 +417,14 @@ public final class Populator {
             StructurePosition structure,
             boolean nether,
             ToIntFunction<RuinedPortalVariant> originHeight,
-            BiPredicate<Identifier, BlockPos> biomeCheck,
+            BiPredicate<ResourceLocation, BlockPos> biomeCheck,
             Predicate<BlockPos> chestPlacementCheck) {
-        List<Identifier> remaining = new ArrayList<>(RUINED_PORTAL_STRUCTURE_ORDER.stream()
+        List<ResourceLocation> remaining = new ArrayList<>(RUINED_PORTAL_STRUCTURE_ORDER.stream()
                 .filter(structure.config().structureIds()::contains)
                 .toList());
         JavaLegacyRandom selectionRandom = StructureStartRandom.forCandidate(seed, structure);
         while (!remaining.isEmpty()) {
-            Identifier structureId = remaining.remove(selectionRandom.nextInt(remaining.size()));
+            ResourceLocation structureId = remaining.remove(selectionRandom.nextInt(remaining.size()));
             // In the opposite dimension this structure's biome tag can never match.
             if (structureId.equals(RUINED_PORTAL_NETHER) != nether) {
                 continue;
@@ -543,7 +549,8 @@ public final class Populator {
     /** Generates complete nearby End City starts and predicts all chest loot seeds in the target chunks. */
     public Optional<List<PredictedChest>> generateEndCityChests(ChunkRange targetChunkRange) {
         Objects.requireNonNull(targetChunkRange);
-        StructureConfig config = StructureConfig.vanillaConfigs().get(Identifier.ofVanilla("end_cities"));
+        StructureConfig config =
+                StructureConfig.vanillaConfigs().get(ResourceLocation.withDefaultNamespace("end_cities"));
         if (config == null) {
             return Optional.empty();
         }
