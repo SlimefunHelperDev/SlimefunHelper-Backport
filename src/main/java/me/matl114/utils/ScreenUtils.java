@@ -10,6 +10,7 @@ import me.matl114.accessors.access.HandledScreenAccess;
 import me.matl114.accessors.events.PlayerEntityAccess;
 import me.matl114.events.Listener;
 import me.matl114.events.catchers.PacketCatcherImpl;
+import me.matl114.managers.input.KeyCode;
 import me.matl114.utils.collections.IndexEntry;
 import me.matl114.utils.collections.Point;
 import net.minecraft.CrashReport;
@@ -405,8 +406,7 @@ public class ScreenUtils {
         if (screen != null) {
             mc.setLastInputType(InputType.MOUSE);
         }
-        MouseButtonInfo mouseInput =
-                new MouseButtonInfo(me.matl114.gui.basic.DrawableWidget.nativeMouseButton(button), mods);
+        MouseButtonInfo mouseInput = new MouseButtonInfo(KeyCode.getNativeMouseButton(button), mods);
         boolean bl = action == 1;
         final MouseHandler mouse = mc.mouseHandler;
         MouseButtonInfo i = mouseInput;

@@ -5,6 +5,7 @@ import me.matl114.accessors.gui.ScreenAccess;
 import me.matl114.gui.basic.Draggable;
 import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.hooks.IMBlockerHooks;
+import me.matl114.managers.input.KeyCode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -98,13 +99,14 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
 
     @Override
     public final boolean mouseReleased(MouseButtonEvent click) {
-        // 26.3 MouseButtonEvent uses native button ids (left = 1, right = 3); compare in legacy ids
-        int button = DrawableWidget.legacyMouseButton(click.button());
+        // 26.3 MouseButtonEvent uses native button ids (left = 1, right = 3); compare in legacy ids (left = 0, right =
+        // 1)
+        int button = KeyCode.getLegacyMouseButton(click.button());
         if (button == this.draggingButton) {
             releaseDrag(this, click.x(), click.y());
             this.draggingButton = -1;
         }
-        if (button == 1) {
+        if (button == 0) {
             this.setDragging(false);
         }
         GuiEventListener focused = this.getFocused();
@@ -116,12 +118,12 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
     @Override
     public final boolean mouseClicked(MouseButtonEvent click, boolean input) {
         // remove the fucking super method
-        int button = DrawableWidget.legacyMouseButton(click.button());
+        int button = KeyCode.getLegacyMouseButton(click.button());
         boolean val = false;
         for (GuiEventListener element : this.children()) {
             if (element.mouseClicked(click, input)) {
                 this.setFocused(element);
-                if (button == 1) {
+                if (button == 0) {
                     this.setDragging(true);
                 }
 
@@ -129,7 +131,7 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
                 break;
             }
         }
-        if (button == 1 || button == 3) {
+        if (button == 0 || button == 1) {
             if (startDrag(this, click.x(), click.y())) {
                 this.draggingButton = button;
             }
@@ -158,7 +160,7 @@ public class GenericScreen extends Screen implements NarratableEntry, Draggable 
     @Override
     public final boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
         return this.draggingElement != null
-                && DrawableWidget.legacyMouseButton(click.button()) == this.draggingButton
+                && KeyCode.getLegacyMouseButton(click.button()) == this.draggingButton
                 && this.draggingElement.mouseDragged(click, deltaX, deltaY);
     }
 

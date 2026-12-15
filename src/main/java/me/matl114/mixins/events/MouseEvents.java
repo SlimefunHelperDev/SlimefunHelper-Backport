@@ -6,7 +6,7 @@ import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.MouseDragAction;
 import me.matl114.events.impl.MouseMoveAction;
-import me.matl114.gui.basic.DrawableWidget;
+import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.SimpleInputManager;
 import me.matl114.utils.ScreenUtils;
 import me.matl114.utils.collections.FPoint;
@@ -85,11 +85,7 @@ public abstract class MouseEvents {
         Point coord = ScreenUtils.getMouseCoord(this.minecraft, (MouseHandler) (Object) this);
         if (SimpleInputManager.getInstance()
                 .onMouseClick(
-                        coord.x,
-                        coord.y,
-                        DrawableWidget.legacyMouseButton(input.button()),
-                        action,
-                        input.modifiers())) {
+                        coord.x, coord.y, KeyCode.getLegacyMouseButton(input.button()), action, input.modifiers())) {
             ci.cancel();
         }
     }

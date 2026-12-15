@@ -388,17 +388,18 @@ public abstract class DrawableWidget
     public final boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
         THREAD_SAFE_DOUBLE_CLICK = doubled;
-        return this.onMouseClicked(click.x(), click.y(), legacyMouseButton(click.button()));
+        return this.onMouseClicked(click.x(), click.y(), KeyCode.getLegacyMouseButton(click.button()));
     }
 
     public final boolean mouseReleased(MouseButtonEvent click) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseReleased(click.x(), click.y(), legacyMouseButton(click.button()));
+        return this.onMouseReleased(click.x(), click.y(), KeyCode.getLegacyMouseButton(click.button()));
     }
 
     public final boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseDragged(click.x(), click.y(), legacyMouseButton(click.button()), offsetX, offsetY);
+        return this.onMouseDragged(
+                click.x(), click.y(), KeyCode.getLegacyMouseButton(click.button()), offsetX, offsetY);
     }
 
     public final boolean keyPressed(KeyEvent input) {
@@ -409,24 +410,6 @@ public abstract class DrawableWidget
     public final boolean keyReleased(KeyEvent input) {
         THREAD_SAFE_MODIFIER_CACHE = input.modifiers();
         return this.onKeyReleased(KeyCode.fromInputScanCode(input.key()), input.key(), input.modifiers());
-    }
-
-    public static int nativeMouseButton(int button) {
-        return switch (button) {
-            case 0 -> 1;
-            case 1 -> 3;
-            case 2 -> 2;
-            default -> button;
-        };
-    }
-
-    public static int legacyMouseButton(int button) {
-        return switch (button) {
-            case 1 -> 0;
-            case 3 -> 1;
-            case 2 -> 2;
-            default -> button;
-        };
     }
 
     public final boolean charTyped(CharacterEvent input) {

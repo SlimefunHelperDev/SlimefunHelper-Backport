@@ -98,7 +98,7 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                                         translatedMouseX,
                                         translatedMouseY,
                                         new MouseButtonInfo(
-                                                DrawableWidget.nativeMouseButton(button),
+                                                KeyCode.getNativeMouseButton(button),
                                                 DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
                                 DrawableWidget.THREAD_SAFE_DOUBLE_CLICK)) {
                     return true;
@@ -130,7 +130,7 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                                 translatedMouseX,
                                 translatedMouseY,
                                 new MouseButtonInfo(
-                                        DrawableWidget.nativeMouseButton(button),
+                                        KeyCode.getNativeMouseButton(button),
                                         DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)))) {
                     return true;
                 }
@@ -182,7 +182,7 @@ public class ContentDelegateWidget<W extends GuiEventListener & Renderable & Nar
                                         translatedMouseX,
                                         translatedMouseY,
                                         new MouseButtonInfo(
-                                                DrawableWidget.nativeMouseButton(button),
+                                                KeyCode.getNativeMouseButton(button),
                                                 DrawableWidget.THREAD_SAFE_MODIFIER_CACHE)),
                                 deltaX * textureScale,
                                 deltaY * textureScale)) {

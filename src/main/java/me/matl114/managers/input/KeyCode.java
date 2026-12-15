@@ -157,6 +157,36 @@ public class KeyCode {
         return MAP_NAME_TO_KEY.getInt(name);
     }
 
+    /**
+     * 26.3 (SDL) native mouse button id -> legacy GLFW button id used by the mod.
+     * native: left = 1, middle = 2, right = 3, side buttons from 4;
+     * legacy: left = 0, right = 1, middle = 2, side buttons from 3.
+     */
+    public static int getLegacyMouseButton(int nativeButton) {
+        return switch (nativeButton) {
+            case InputConstants.MOUSE_BUTTON_LEFT -> LegacyGLFW.GLFW_MOUSE_BUTTON_1;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> LegacyGLFW.GLFW_MOUSE_BUTTON_2;
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> LegacyGLFW.GLFW_MOUSE_BUTTON_3;
+            default ->
+                nativeButton >= InputConstants.MOUSE_BUTTON_4
+                        ? nativeButton - InputConstants.MOUSE_BUTTON_4 + LegacyGLFW.GLFW_MOUSE_BUTTON_4
+                        : nativeButton;
+        };
+    }
+
+    /** Legacy GLFW button id used by the mod -> 26.3 (SDL) native mouse button id. */
+    public static int getNativeMouseButton(int legacyButton) {
+        return switch (legacyButton) {
+            case LegacyGLFW.GLFW_MOUSE_BUTTON_1 -> InputConstants.MOUSE_BUTTON_LEFT;
+            case LegacyGLFW.GLFW_MOUSE_BUTTON_2 -> InputConstants.MOUSE_BUTTON_RIGHT;
+            case LegacyGLFW.GLFW_MOUSE_BUTTON_3 -> InputConstants.MOUSE_BUTTON_MIDDLE;
+            default ->
+                legacyButton >= LegacyGLFW.GLFW_MOUSE_BUTTON_4
+                        ? legacyButton - LegacyGLFW.GLFW_MOUSE_BUTTON_4 + InputConstants.MOUSE_BUTTON_4
+                        : legacyButton;
+        };
+    }
+
     public static int getKeyCodeFromMouseAction(int button) {
         return button >= 0 && button < 8 ? button - 100 : KEY_NONE;
     }
@@ -236,7 +266,7 @@ public class KeyCode {
     public static int getKeyCodeFromBinding(KeyMapping keyBind) {
         InputConstants.Key key = KeyBindAccess.of(keyBind).getBoundKey();
         return switch (key.getType()) {
-            case MOUSE -> getKeyCodeFromMouseAction(key.getValue());
+            case MOUSE -> getKeyCodeFromMouseAction(getLegacyMouseButton(key.getValue()));
             case KEYBOARD -> fromInputScanCode(key.getValue());
             default -> KEY_NONE;
         };
