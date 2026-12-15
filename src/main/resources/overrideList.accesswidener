@@ -26,6 +26,7 @@ accessible	method	net/minecraft/world/entity/Entity	collide	(Lnet/minecraft/worl
 accessible	method	net/minecraft/world/entity/Entity	maybeBackOffFromEdge	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/MoverType;)Lnet/minecraft/world/phys/Vec3;
 accessible	method	net/minecraft/world/entity/player/Player	maybeBackOffFromEdge	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/MoverType;)Lnet/minecraft/world/phys/Vec3;
 accessible	method	net/minecraft/world/entity/Entity	collideWithShapes	(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;
+accessible	method	net/minecraft/world/entity/Entity	collectCollidersIgnoringWorldBorder	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Ljava/util/List;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;
 accessible	method	net/minecraft/world/level/block/state/BlockBehaviour	getCollisionShape	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;
 accessible	field	net/minecraft/world/phys/shapes/OffsetDoubleList	offset	D
 accessible	field	net/minecraft/world/phys/shapes/OffsetDoubleList	delegate	Lit/unimi/dsi/fastutil/doubles/DoubleList;
@@ -96,3 +97,13 @@ accessible	field	net/minecraft/client/multiplayer/prediction/BlockStatePredictio
 accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textures	Ljava/util/Map;
 accessible	method	net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding	location	()Lnet/minecraft/resources/Identifier;
 accessible	method	net/minecraft/network/Connection	doSendPacket	(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V
+accessible	method	net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState	<init>	(ILnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V
+accessible	method	net/minecraft/client/gui/GuiGraphicsExtractor	innerBlit	(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	guiRenderState	Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	deferredTooltip	Ljava/lang/Runnable;
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	guiSprites	Lnet/minecraft/client/renderer/texture/TextureAtlas;
+accessible	class	net/minecraft/client/renderer/state/gui/GuiRenderState$Node
+accessible	field	net/minecraft/client/renderer/state/gui/GuiRenderState	current	Lnet/minecraft/client/renderer/state/gui/GuiRenderState$Node;
+accessible	field	net/minecraft/client/renderer/state/gui/GuiRenderState	lastElementBounds	Lnet/minecraft/client/gui/navigation/ScreenRectangle;
+accessible	field	net/minecraft/world/level/block/AbstractCauldronBlock	interactions	Lnet/minecraft/core/cauldron/CauldronInteraction$Dispatcher;
+accessible	field	net/minecraft/world/item/component/ItemContainerContents	items	Ljava/util/List;

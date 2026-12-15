@@ -13,6 +13,10 @@ public abstract class KeyBindingMixin implements KeyBindAccess {
     @Shadow
     private InputConstants.Key key;
 
+    public InputConstants.Key getBoundKey() {
+        return key;
+    }
+
     @Unique
     private static final Minecraft mc = Minecraft.getInstance();
 

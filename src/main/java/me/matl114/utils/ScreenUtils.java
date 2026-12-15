@@ -39,7 +39,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-@ApiMethod
 public class ScreenUtils {
     public static Point getMouseCoord(Minecraft client) {
         return getMouseCoord(client, client.mouseHandler);
@@ -406,7 +405,8 @@ public class ScreenUtils {
         if (screen != null) {
             mc.setLastInputType(InputType.MOUSE);
         }
-        MouseButtonInfo mouseInput = new MouseButtonInfo(button, mods);
+        MouseButtonInfo mouseInput =
+                new MouseButtonInfo(me.matl114.gui.basic.DrawableWidget.nativeMouseButton(button), mods);
         boolean bl = action == 1;
         final MouseHandler mouse = mc.mouseHandler;
         MouseButtonInfo i = mouseInput;

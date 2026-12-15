@@ -7,8 +7,10 @@ import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.Map;
 import javax.annotation.Nullable;
+import me.matl114.accessors.access.KeyBindAccess;
 import me.matl114.utils.Debug;
 import me.matl114.utils.LegacyGLFW;
+import net.minecraft.client.KeyMapping;
 
 public class KeyCode {
     private static final Int2ObjectOpenHashMap<String> MAP_KEY_TO_NAME = new Int2ObjectOpenHashMap<>();
@@ -229,6 +231,15 @@ public class KeyCode {
             default -> keyName.startsWith("KEYPAD_") ? "KP_" + keyName.substring(7) : keyName;
         };
         return MAP_NAME_TO_KEY.getInt(keyName);
+    }
+
+    public static int getKeyCodeFromBinding(KeyMapping keyBind) {
+        InputConstants.Key key = KeyBindAccess.of(keyBind).getBoundKey();
+        return switch (key.getType()) {
+            case MOUSE -> getKeyCodeFromMouseAction(key.getValue());
+            case KEYBOARD -> fromInputScanCode(key.getValue());
+            default -> KEY_NONE;
+        };
     }
 
     public static void init() {}

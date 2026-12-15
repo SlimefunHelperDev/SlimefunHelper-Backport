@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "net.fabricmc.fabric.impl.client.indigo.renderer.render.AbstractTerrainRenderContext", remap = false)
 public abstract class IndigoTerrainRenderContextXrayMixin {
-    @Inject(method = "bufferQuad", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "bufferQuad", at = @At("HEAD"), cancellable = true, remap = false)
     private void slimefunhelper$prepareXrayQuad(MutableQuadViewImpl quad, CallbackInfo ci) {
         Object blockInfo = getBlockInfo();
         BlockState state = (BlockState) readField(blockInfo, "blockState");

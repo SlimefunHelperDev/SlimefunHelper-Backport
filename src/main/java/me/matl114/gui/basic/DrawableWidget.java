@@ -388,17 +388,17 @@ public abstract class DrawableWidget
     public final boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
         THREAD_SAFE_DOUBLE_CLICK = doubled;
-        return this.onMouseClicked(click.x(), click.y(), click.button());
+        return this.onMouseClicked(click.x(), click.y(), legacyMouseButton(click.button()));
     }
 
     public final boolean mouseReleased(MouseButtonEvent click) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseReleased(click.x(), click.y(), click.button());
+        return this.onMouseReleased(click.x(), click.y(), legacyMouseButton(click.button()));
     }
 
     public final boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
         THREAD_SAFE_MODIFIER_CACHE = click.modifiers();
-        return this.onMouseDragged(click.x(), click.y(), click.button(), offsetX, offsetY);
+        return this.onMouseDragged(click.x(), click.y(), legacyMouseButton(click.button()), offsetX, offsetY);
     }
 
     public final boolean keyPressed(KeyEvent input) {

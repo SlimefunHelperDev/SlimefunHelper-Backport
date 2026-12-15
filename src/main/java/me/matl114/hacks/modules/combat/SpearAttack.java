@@ -48,7 +48,6 @@ public class SpearAttack extends BaseModule implements LegalMovementManager.Move
 
     public SpearAttack() {
         super("SpearAttack");
-        MovementManager.registerMovementPipeline(this);
         bindFlag(enable);
     }
 
@@ -87,6 +86,7 @@ public class SpearAttack extends BaseModule implements LegalMovementManager.Move
     @Override
     public void registerAll() {
         super.registerAll();
+        MovementManager.registerMovementPipeline(this);
         registerListener(Listener.getPostTick(), this::updateRenderCollector);
         registerListener(RenderListener.getRender3DEvent(), this::renderPlayerSpearTarget);
         registerListener(

@@ -6,10 +6,8 @@ import com.mojang.brigadier.tree.CommandNode;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import me.matl114.accessors.access.GuiAccess;
-import me.matl114.utils.ApiMethod;
 import net.minecraft.client.Minecraft;
 
-@ApiMethod
 public class ClientUtils {
     private static final Minecraft mc = Minecraft.getInstance();
 

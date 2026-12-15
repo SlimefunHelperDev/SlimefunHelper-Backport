@@ -202,14 +202,16 @@ public class AnchorAura extends BaseModule {
                     if (!hasAnchor && !hasGlowStone) {
                         logI18N(
                                 "message.module.anchor-arua.no-item.double",
-                                new ItemStack(Items.RESPAWN_ANCHOR).getHoverName(),
-                                new ItemStack(Items.GLOWSTONE).getHoverName());
+                                ChatUtils.getDisplayedItem(new ItemStack(Items.RESPAWN_ANCHOR)),
+                                ChatUtils.getDisplayedItem(new ItemStack(Items.GLOWSTONE)));
                     } else if (!hasAnchor) {
                         logI18N(
                                 "message.module.anchor-arua.no-item",
-                                new ItemStack(Items.RESPAWN_ANCHOR).getHoverName());
+                                ChatUtils.getDisplayedItem(new ItemStack(Items.RESPAWN_ANCHOR)));
                     } else {
-                        logI18N("message.module.anchor-arua.no-item", new ItemStack(Items.GLOWSTONE).getHoverName());
+                        logI18N(
+                                "message.module.anchor-arua.no-item",
+                                ChatUtils.getDisplayedItem(new ItemStack(Items.GLOWSTONE)));
                     }
                 });
             }

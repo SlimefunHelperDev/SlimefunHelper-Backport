@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import javax.annotation.Nullable;
 import me.matl114.accessors.events.ClientPlayerEntityAccess;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
 import me.matl114.events.Event;
@@ -301,7 +302,7 @@ public class MineBot extends BaseModule {
             me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
         }
 
-        boolean miningComplete = mc.level.getBlockState(bp).isAir() || !mc.gameMode.isDestroying();
+        boolean miningComplete = mc.level.getBlockState(bp).isAir();
         boolean cooldownReset = !settings.considerCooldown() || access.getMiningCooldown() == 0;
         if (!miningComplete) {
             if (settings.doubleBreak()
@@ -370,7 +371,10 @@ public class MineBot extends BaseModule {
         }
     }
 
-    private boolean checkDistanceAndCondition(BlockPos newPos) {
+    private boolean checkDistanceAndCondition(@Nullable BlockPos newPos) {
+        if (newPos == null) {
+            return false;
+        }
         var access = PlayerInteractionAccess.of(mc.gameMode);
         // do not mine on double break
         if (Objects.equals(access.getCurrentFailBreakPos(), newPos)) {

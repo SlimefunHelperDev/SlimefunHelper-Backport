@@ -240,7 +240,6 @@ public class SlimefunTasks {
         return results;
     }
 
-    @ApiMethod
     public static InvTasks.SlotMatchingResult getItemStackMatchingSlot(
             AbstractContainerMenu screen, ItemStack stack, boolean weakMatch, int... slots) {
         if (stack.isEmpty()) {
@@ -276,7 +275,6 @@ public class SlimefunTasks {
         return result;
     }
 
-    @ApiMethod
     public static void moveSlimefunRecipePatternToContainer(
             RecipeEntry entry, AbstractContainerMenu screen, int amount, boolean removeOrigin, int... acceptSlots) {
         Preconditions.checkArgument(acceptSlots.length == 9);
@@ -391,7 +389,7 @@ public class SlimefunTasks {
                     RecipeEntry entry = records.get(i);
                     Component name = null;
                     if (entry != null) {
-                        name = entry.output().getHoverName();
+                        name = ChatUtils.getDisplayedItem(entry.output());
                     }
                     if (name != null) {
                         Debug.chat(i, " (", name, ")");

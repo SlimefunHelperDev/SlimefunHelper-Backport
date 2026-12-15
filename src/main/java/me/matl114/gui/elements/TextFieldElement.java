@@ -24,7 +24,6 @@ import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -242,6 +241,8 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (this.focusUnlocked || nextFocused) {
             if (this.focused != nextFocused) {
                 this.focused = nextFocused;
+                // 26.3 (SDL) only delivers character events while text input is enabled, as vanilla EditBox does
+                Minecraft.getInstance().onTextInputFocusChange(element, nextFocused);
                 if (nextFocused) {
                     this.lastSwitchFocusTime = Util.getMillis();
                 } else {
@@ -435,7 +436,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (!this.focused) {
             return false;
         }
-        if (mc.options.keyInventory.matches(new KeyEvent(KeyCode.toInputScanCode(keyCode), scanCode, modifiers))) {
+        if (keyCode == KeyCode.getKeyCodeFromBinding(mc.options.keyInventory)) {
             return true;
         }
         boolean ctrlOrCmd = hasCtrlOrCmd(modifiers);

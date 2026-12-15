@@ -10,7 +10,6 @@ import me.matl114.managers.Configs;
 import me.matl114.managers.config.KeyBindRef;
 import me.matl114.managers.input.KeyCode;
 import me.matl114.managers.input.MultiKeyBind;
-import me.matl114.utils.ApiMethod;
 import me.matl114.utils.Debug;
 import me.matl114.utils.ScreenUtils;
 import net.minecraft.ChatFormatting;
@@ -25,8 +24,7 @@ public class ItemEditor extends BaseModule {
         super("ItemEditor");
     }
 
-    public final KeyBindRef keyBind = hotkey(
-                    Configs.INV_CONFIG, itemEditor.add("open-editor").toPath())
+    public final KeyBindRef keyBind = hotkey(itemEditor.add("open-editor"))
             .defaultValue(new MultiKeyBind(KeyCode.KEY_LEFT_CONTROL, KeyCode.KEY_I))
             .registerHotkey(HotKeyUtils.asHandler(this::openEditor))
             .build();
@@ -48,7 +46,6 @@ public class ItemEditor extends BaseModule {
         }
     }
 
-    @ApiMethod
     public void openEditScreen(ItemStack item, Consumer<ItemStack> callback) {
         if (item.isEmpty()) {
             Debug.chat(Component.translatable("message.module.item-editor.cannot-edit-empty-item"));

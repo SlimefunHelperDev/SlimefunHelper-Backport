@@ -542,14 +542,14 @@ public class AutoLibrarian extends BaseModule {
                         if (log.get()) {
                             logI18N(
                                     "message.module.auto-librarian.auto-lock.no-item",
-                                    new ItemStack(Items.EMERALD).getHoverName());
+                                    ChatUtils.getDisplayedItem(new ItemStack(Items.EMERALD)));
                         }
                     }
                 } else {
                     if (log.get()) {
                         logI18N(
                                 "message.module.auto-librarian.auto-lock.no-item",
-                                new ItemStack(Items.BOOK).getHoverName());
+                                ChatUtils.getDisplayedItem(new ItemStack(Items.BOOK)));
                     }
                 }
             }

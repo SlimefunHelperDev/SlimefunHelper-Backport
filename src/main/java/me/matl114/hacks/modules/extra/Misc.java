@@ -38,6 +38,8 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.GamePacketTypes;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPaddleBoatPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -117,6 +119,15 @@ public class Misc extends BaseModule {
             .registerHotkey(HotKeyUtils.wrapAsHandler(this::onGodModeRelease))
             .build();
 
+    public final ModulePath paddlePaddle = root.add("illegal-paddle");
+
+    public final FlagRef enablePaddle = flagBuilder(paddlePaddle.add("paddle")).build();
+
+    public final FlagRef enableJump = flagBuilder(paddlePaddle.add("jump")).build();
+
+    public final IntRef duplicate =
+            intBuilder(paddlePaddle.add("count")).defaultValue(6).build();
+
     public final ModulePath tests = root.add("tests");
     public final KeyBindRef test1 = hotkey(tests.add("test-1"), new MultiKeyBind())
             .registerHotkey(HotKeyUtils.wrapAsHandler(this::runTest1))
@@ -170,6 +181,7 @@ public class Misc extends BaseModule {
             stopFriendsWineMusic();
             friendsWineMusicAttempted = false;
         });
+        registerListener(Listener.getPreTick(), this::onPaddleTick);
     }
 
     public void onPostTick(Event<LocalPlayer> event) {
@@ -1268,6 +1280,23 @@ public class Misc extends BaseModule {
     public void onTeleportConfirm(Event<ServerboundAcceptTeleportationPacket> event) {
         if (cachedGodTp != null) {
             event.cancel();
+        }
+    }
+
+    public void onPaddleTick(Event<Void> event) {
+        if (checkNull()) return;
+        if (enablePaddle.get()) {
+            for (var i = 0; i < duplicate.get(); ++i) {
+                mc.getConnection().send(new ServerboundPaddleBoatPacket(false, false));
+            }
+        }
+
+        if (enableJump.get()) {
+            for (var i = 0; i < duplicate.get(); ++i) {
+                mc.getConnection()
+                        .send(new ServerboundPlayerCommandPacket(
+                                mc.player, ServerboundPlayerCommandPacket.Action.START_RIDING_JUMP, 0));
+            }
         }
     }
 

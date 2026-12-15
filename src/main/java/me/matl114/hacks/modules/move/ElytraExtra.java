@@ -3,10 +3,12 @@ package me.matl114.hacks.modules.move;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import lombok.Getter;
 import me.matl114.accessors.access.PlayerInteractItemC2SPacketAccess;
 import me.matl114.accessors.events.ClientPlayerEntityAccess;
+import me.matl114.accessors.events.EntityAccess;
 import me.matl114.accessors.hacks.EntityInternalAccess;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
 import me.matl114.events.Event;
@@ -37,7 +39,13 @@ import me.matl114.hacks.utils.entity.LegalMovementManager;
 import me.matl114.hacks.utils.enums.GhostHandMode;
 import me.matl114.hacks.utils.move.ElytraMotion;
 import me.matl114.hacks.utils.move.ElytraOptimizeUtils;
-import me.matl114.hacks.utils.tasks.CounterExecutor;
+import me.matl114.hacks.utils.move.elytra.ArmorGlideHandler;
+import me.matl114.hacks.utils.move.elytra.AutoSwitchElytraHandler;
+import me.matl114.hacks.utils.move.elytra.ElytraGlideBlinkPostHandler;
+import me.matl114.hacks.utils.move.elytra.ElytraGlideBlinkPreHandler;
+import me.matl114.hacks.utils.move.elytra.ElytraHandler;
+import me.matl114.hacks.utils.move.elytra.QueueResetHandler;
+import me.matl114.hacks.utils.move.elytra.UnbreakableElytraHandler;
 import me.matl114.hacks.utils.tasks.StateExecutor;
 import me.matl114.hacks.utils.tasks.TimerExecutor;
 import me.matl114.hooks.ViaFabricPlusHooks;
@@ -82,7 +90,6 @@ import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 public class ElytraExtra extends BaseModule implements LegalMovementManager.MovementModifier {
@@ -98,11 +105,40 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public final ModulePath unbreakableElytra = elytra.add("unbreakable-elytra");
     public final ModulePath armorFlyPath = elytra.add("armor-fly");
     public final ModulePath elytraBlink = elytra.add("elytra-blink");
-    public final ModulePath customFireworksPath = elytra.add("custom-fireworks");
+    public final ModulePath fallFlyingResetDelay = elytra.add("fall-flying-reset-delay");
+
+    private final List<Function<ElytraExtra, ElytraHandler>> HANDLER_FACTORIES = new ArrayList<>();
+
+    /** Adds a handler factory; every handler is recreated from the factories on each player init and world switch. */
+    public void registerHandlerFactory(Function<ElytraExtra, ElytraHandler> factory) {
+        HANDLER_FACTORIES.add(factory);
+        handlers.add(factory.apply(this));
+        handlers.sort(Comparator.comparingInt(ElytraHandler::priority));
+    }
+
+    // set by each handler when it is created
+    public QueueResetHandler queueResetHandler;
+    public UnbreakableElytraHandler unbreakableElytraHandler;
+    public ArmorGlideHandler armorGlideHandler;
+    // lowest priority first: every handler event is handled in this order
+    private ArrayList<ElytraHandler> handlers = new ArrayList<>();
+
+    /** Recreates every handler from the factories, dropping all their state. */
+    public void rebuildHandlers() {
+        ArrayList<ElytraHandler> created = new ArrayList<>();
+        for (Function<ElytraExtra, ElytraHandler> factory : HANDLER_FACTORIES) {
+            created.add(factory.apply(this));
+        }
+        created.sort(Comparator.comparingInt(ElytraHandler::priority));
+        handlers = created;
+    }
+
+    public List<ElytraHandler> getHandlers() {
+        return handlers;
+    }
 
     public ElytraExtra() {
         super("ElytraExtra");
-        MovementManager.registerMovementPipeline(this);
         INSTANCE = this;
     }
 
@@ -219,10 +255,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             .defaultValue(true)
             .build();
 
-    public final NBTRef<OptionalPrimitive<Integer>> armorGlideMaxDelayTicks = builder(
-                    armorFlyPath.add("max-delay-ticks"), OptionalPrimitive.INT_TYPE)
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.INT_TYPE, 5))
-            .validator(value -> value.getValue() >= 0)
+    public final FlagRef fallFlyingResetDelayEnable =
+            flagBuilder(fallFlyingResetDelay.addEnable()).build();
+
+    public final KeyBindRef fallflyingResetHotkey = toggleHotkey(
+                    fallFlyingResetDelay.addHotkey(), new MultiKeyBind(), fallFlyingResetDelay.addEnable())
+            .build();
+    public final IntRef fallFlyingResetMaxDelayTicks = intBuilder(fallFlyingResetDelay.add("max-delay-ticks"))
+            .defaultValue(5)
+            .validator(Configs.intHigher(0))
             .build();
 
     public final IntRef armorGlideStopFlyingDelayTicks = intBuilder(armorFlyPath.add("delay-ticks"))
@@ -235,117 +276,6 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             .defaultValue(1)
             .validator(Configs.intRange(0, 1000))
             .show(() -> this.armorMode.get() == ArmorFlyMode.TICK_3C3U)
-            .build();
-
-    public final DoubleRef fireworkMaxTicks = doubleBuilder(
-                    customFireworksPath.add("firework-max-delay-multiply-vanilla"))
-            .defaultValue(20.0D)
-            .validator(Configs.doubleRange(0.0D, 100.0D))
-            .build();
-
-    public final FlagRef offHand = builder(customFireworksPath.add("firework-offhand"), Boolean.class)
-            .defaultValue(true)
-            .build();
-
-    public final FireworkTimer timerVanilla = new FireworkTimer(fireworkMaxTicks);
-
-    public final FlagRef autoRescale =
-            flagBuilder(customFireworksPath.add("auto-rescale-firework-box")).build();
-
-    public final DoubleRef autoRescaleAmount = doubleBuilder(customFireworksPath.add("auto-rescale-firework-amount"))
-            .defaultValue(1.65D)
-            .validator(Configs.doubleRange(0.0D, Double.MAX_VALUE))
-            .show(this.autoRescale::get)
-            .build();
-
-    public final FlagRef fireworkSpeedLimitWeb = flagBuilder(customFireworksPath.add("firwork-speed-limit-web"), true)
-            .build();
-
-    public final NBTRef<OptionalPrimitive<Double>> fireworkSpeedLimitUp = builder(
-                    customFireworksPath.add("firework-speed-limit-up"), OptionalPrimitive.DOUBLE_TYPE)
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.DOUBLE_TYPE, 5.0D))
-            .show(this.autoRescale::get)
-            .build();
-
-    public final NBTRef<OptionalPrimitive<Double>> fireworkSpeedLimitDown = builder(
-                    customFireworksPath.add("firework-speed-limit-down"), OptionalPrimitive.DOUBLE_TYPE)
-            .defaultValue(new OptionalPrimitive<>(false, NBTTypes.DOUBLE_TYPE, 5.0D))
-            .show(this.autoRescale::get)
-            .build();
-
-    public final EnumRef<Al> autoRescaleAl = builder(customFireworksPath.add("auto-rescale-firework-al"), Al.class)
-            .defaultValue(Al.V1)
-            .show(this.autoRescale::get)
-            .build();
-
-    public final DoubleRef autoRescaleThreshold = doubleBuilder(
-                    customFireworksPath.add("auto-rescale-firework-anti-lag-threshold"))
-            .defaultValue(0.002)
-            .build();
-
-    @ApiStatus.Experimental
-    public final KeyBindRef switchAlKey = hotkey(
-                    customFireworksPath.add("switch-auto-rescale-firework-al-key"), new MultiKeyBind())
-            .registerHotkey(HotKeyUtils.wrapAsHandler(() -> {
-                do {
-                    this.autoRescaleAl.next();
-                } while (autoRescaleAl.get().ordinal() < Al.V3.ordinal()
-                        || autoRescaleAl.get().isPullupOnly());
-                logI18NSub(
-                        "Firework",
-                        "message.module.elytra-extra.al-switch",
-                        this.autoRescaleAl.get().getDisplay());
-            }))
-            .experimental()
-            .build();
-
-    public final FlagRef rocketBoost =
-            flagBuilder(customFireworksPath.add("firework-boost-enable")).build();
-
-    public final KeyBindRef rocketBoostHotkey = toggleHotkey(
-                    customFireworksPath.add("firework-boost-hotkey"),
-                    new MultiKeyBind(),
-                    customFireworksPath.add("firework-boost-enable"))
-            .build();
-
-    public final DoubleRef rocketBoostSpeed = doubleBuilder(customFireworksPath.add("firework-boost-speed"))
-            .defaultValue(1.7D)
-            .validator(Configs.doubleRange(0.0d, 10000.0D))
-            .build();
-
-    public final FlagRef rocketBoostUseRescale = flagBuilder(customFireworksPath.add("firework-boost-use-rescale"))
-            .show(this.autoRescale::get)
-            .build();
-
-    public final FlagRef flyRocketOnFirstOff =
-            flagBuilder(customFireworksPath.add("fly-rocket-on-first-off")).build();
-
-    public final KeyBindRef flyRocketOnFirstOffHotkey = toggleHotkey(
-                    customFireworksPath.add("fly-rocket-on-first-off-hotkey"),
-                    new MultiKeyBind(),
-                    customFireworksPath.add("fly-rocket-on-first-off"))
-            .build();
-
-    public final KeyBindRef clickRocket = hotkey(customFireworksPath.add("click-firework-use"))
-            .defaultValue(new MultiKeyBind())
-            .registerHotkey(HotKeyUtils.wrapAsHandler(this::clickRocket))
-            .build();
-
-    public final FlagRef noEnoughFireworksNotify =
-            flagBuilder(customFireworksPath.add("log-no-fireworks")).build();
-
-    public final FlagRef fireworksLagDelay =
-            flagBuilder(customFireworksPath.add("fireworks-lag-delay")).build();
-
-    public final KeyBindRef fireworkLagHotkey = toggleHotkey(
-                    customFireworksPath.add("firework-lag-delay-hotkey"),
-                    new MultiKeyBind(),
-                    customFireworksPath.add("fireworks-lag-delay"))
-            .build();
-
-    public final IntRef fireworksDelayMS = builder(customFireworksPath.add("fireworks-delay-ms"), Integer.class)
-            .defaultValue(500)
-            .validator(Configs.intRange(0, 3600))
             .build();
 
     public final FlagRef elytraBlinkEnable =
@@ -375,21 +305,30 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     @Override
     public void registerAll() {
         super.registerAll();
-        registerListener(Listener.getPlayerFallFlyingTick(), this::runElytraUnbreakable);
+        MovementManager.registerMovementPipeline(this);
+        registerHandlerFactory(QueueResetHandler::new);
+        registerHandlerFactory(UnbreakableElytraHandler::new);
+        registerHandlerFactory(ArmorGlideHandler::new);
+        // the blink wraps every other handler on a takeoff and a reset: pre runs first, post last
+        registerHandlerFactory(ElytraGlideBlinkPreHandler::new);
+        registerHandlerFactory(AutoSwitchElytraHandler::new);
+        registerHandlerFactory(ElytraGlideBlinkPostHandler::new);
+        registerListener(Listener.getPlayerInitConfiguration(), this::onPlayerInit);
+        registerListener(Listener.getPreTick(), this::onPreTick);
         registerListener(
                 Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.PLAYER),
                 this::handleEntityDataUpdate);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onLimitStartFallFlyingSpeed, Integer.MIN_VALUE);
         registerListener(Listener.getPlayerSwitchFallFlying(), this::onStartFallFlying);
+        // after the elytra handlers (onStartFallFlying), before the monitors that read the result
+        registerListener(
+                Listener.getPlayerSwitchFallFlying(), this::onCheckStartAutoSwitch, CHECK_START_AUTO_SWITCH_PRIORITY);
         registerListener(
                 Listener.getPacketPostHandlePoint().getChannel(ClientboundPlayerPositionPacket.class), this::onSetBack);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundUseItemPacket.class), this::onUseFireworks);
         registerListener(
                 Listener.getEntityTrackDataUpdate().getChannel(net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET),
                 this::onFireworkOwner);
-        registerListener(
-                Listener.getPacketPoint().getChannel(ClientboundRemoveEntitiesPacket.class),
-                this::onFireworkRemovePacketPeek);
         registerListener(
                 Listener.getEntityRemoveListener().getChannel(net.minecraft.world.entity.EntityTypes.FIREWORK_ROCKET),
                 this::onFireworkRemove);
@@ -408,10 +347,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         registerListener(
                 Listener.getPacketPoint().getChannel(ServerboundAcceptTeleportationPacket.class),
                 this::onAcceptTeleportation);
-        registerListener(Listener.getPostTick(), this::onArmorStateTick);
         registerListener(Listener.getPostTick(), this::onFallFlyingSyncTimeout);
         registerListener(PacketManager.getPacketQueueInEvent(), this::onFireworkRemoval);
-        registerListener(PacketManager.getPacketQueueInEvent(), this::onArmorGlideDelay);
+        registerListener(PacketManager.getPacketQueueInEvent(), this::onFallFlyingResetDelay);
         registerListener(PacketManager.getQueueShutdownEvent(), this::onPacketQueueFlush);
         registerListener(
                 Listener.getPacketPreHandlePoint().getChannel(ClientboundPingPacket.class),
@@ -455,21 +393,98 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             }
             if (isCurrentArmorGlidingEnable()) {
                 if (switchArmor) {
-                    this.armorGlideTransactionSlot = -1;
+                    armorGlideHandler.armorGlideTransactionSlot = -1;
                     startArmorFlyTransaction(slotForUse);
                 } else {
                     switchSlotToArmor(slotForUse);
-                    armorGlideTransactionAbort = true;
+                    armorGlideHandler.armorGlideTransactionAbort = true;
                 }
             } else {
                 switchSlotToArmor(slotForUse);
                 if (!switchArmor) {
-                    broadcastSwapBackSlot(slotForUse);
+                    armorGlideHandler.broadcastSwapBackSlot(slotForUse);
                 }
             }
             return true;
         }
         return false;
+    }
+
+    /** {@link #checkStartFallFlying(boolean)} keeping the auto switch transaction. */
+    public boolean checkStartFallFlying() {
+        return checkStartFallFlying(true);
+    }
+
+    /**
+     * Takes off like the vanilla jump: {@link LocalPlayer#tryToStartFallFlying()} first, which starts the gliding
+     * client side and fires {@link Listener#getPlayerSwitchFallFlying()} (auto switch, armor fly, the takeoff
+     * cooldown), then the {@code START_FALL_FLYING} packet.
+     *
+     * <p>For a takeoff only, from not gliding: it does nothing while the client glides (also through a kept reset).
+     * Continuing a glide through a server reset (armor glide, unbreakable elytra, queued resets, the glide blink)
+     * calls {@link #tryStartFallFlying(boolean, int, Runnable)} directly instead.
+     *
+     * <p>Returns at once when the player cannot take off whatever the chest holds (already gliding, on the ground, in
+     * water, flying ability, vehicle, levitation), so {@code checkGliding} is not called for nothing: a takeoff never
+     * starts on the ground or in water, only a continued glide may go on there.
+     *
+     * <p>{@code checkGliding} is called once, with {@link #CHECK_START_AUTO_SWITCH} true while it runs: when no elytra
+     * handler made the takeoff possible and it fails only for want of an elytra on the chest, {@link
+     * #onCheckStartAutoSwitch} swaps one in from the inventory, whatever the auto switch setting.
+     *
+     * @param keepSwitchTransaction true: a successful takeoff keeps {@link #autoSwitchTransaction}, so the chest item
+     *     goes back once the player stops gliding. False: a successful takeoff clears it, whoever swapped the elytra in
+     *     (this method or the auto switch setting), so the elytra stays on the chest
+     * @return true when the packet was sent
+     */
+    public boolean checkStartFallFlying(boolean keepSwitchTransaction) {
+        if (checkNull()) return false;
+        LocalPlayer player = mc.player;
+        // early stop: these rule the takeoff out whatever the chest holds
+        if (player.isFallFlying() || !canContinueGliding()) return false;
+        boolean previous = CHECK_START_AUTO_SWITCH.get();
+        CHECK_START_AUTO_SWITCH.set(true);
+        boolean gliding;
+        try {
+            gliding = player.tryToStartFallFlying();
+        } finally {
+            CHECK_START_AUTO_SWITCH.set(previous);
+        }
+        if (!gliding) return false;
+        boolean sent = tryStartFallFlying();
+        if (!keepSwitchTransaction) {
+            autoSwitchTransaction = false;
+        }
+        return sent;
+    }
+
+    // between onStartFallFlying (0, the elytra handlers) and the monitors (Integer.MAX_VALUE - 1)
+    private static final int CHECK_START_AUTO_SWITCH_PRIORITY = 1;
+
+    /**
+     * True while {@link #checkStartFallFlying(boolean)} calls {@code checkGliding}, so {@link
+     * #onCheckStartAutoSwitch} swaps an elytra in; false otherwise.
+     */
+    private static final ThreadLocal<Boolean> CHECK_START_AUTO_SWITCH = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * The auto switch of {@link #checkStartFallFlying(boolean)}, like {@link AutoSwitchElytraHandler} but whatever the
+     * auto switch setting: runs after the elytra handlers, and when none made the takeoff possible (and it was not
+     * cancelled, as by the takeoff cooldown) swaps an elytra onto the chest, marking {@link #autoSwitchTransaction}.
+     */
+    private void onCheckStartAutoSwitch(Event<Boolean> event) {
+        if (!CHECK_START_AUTO_SWITCH.get()) return;
+        if ((Boolean) event.getArgs(0) || event.isCancelled() || event.context()) return;
+        if (checkNull() || !canContinueGliding()) return;
+        // an elytra on the chest means the takeoff failed for another reason
+        if (isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) return;
+        int slot = findElytra();
+        if (slot == -1) return;
+        switchSlotToArmor(slot);
+        // the swap does nothing while another screen is open
+        if (!isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) return;
+        autoSwitchTransaction = true;
+        event.context(Boolean.TRUE);
     }
 
     public boolean tryStartFallFlying() {
@@ -484,7 +499,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return tryStartFallFlying(false, swapSlot, null);
     }
 
-    private boolean tryStartFallFlying(boolean autoSwapElytra, int swapSlot, Runnable afterStart) {
+    public boolean tryStartFallFlying(boolean autoSwapElytra, int swapSlot, Runnable afterStart) {
         if (checkNull()) return false;
         if (autoSwapElytra && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
             swapSlot = findElytra();
@@ -538,161 +553,51 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return false;
     }
 
-    public Vec3 clampFireworkSpeedInWeb(Vec3 oldVelocity) {
-        if (fireworkSpeedLimitWeb.get()
-                && canFireworkControlMotion()
-                && (PlayerStateManager.INSTANCE.lastInWeb || PlayerStateManager.INSTANCE.lastSlowByBlock)) {
-            Vec3 simulationVelocity = oldVelocity;
-            Vec3 stuckSpeedMultiplier = mc.player.stuckSpeedMultiplier;
-            if (stuckSpeedMultiplier != null && stuckSpeedMultiplier.horizontalDistanceSqr() > 1E-7) {
-                simulationVelocity = simulationVelocity.multiply(stuckSpeedMultiplier);
-            }
-            Vec3 slowMovement = new Vec3(0.25, 0.05F, 0.25);
-            if (mc.player.hasEffect(MobEffects.WEAVING)) {
-                slowMovement = new Vec3(0.5, 0.25, 0.5);
-            }
-            double multiplier = slowMovement.horizontalDistance() / (new Vec3(1, 0, 1).horizontalDistance());
-            double delta = 1 - multiplier;
-            double threshold = 0.245;
-            double maxLength = threshold / delta;
-            double scaling = maxLength / simulationVelocity.horizontalDistance();
-            if (scaling < 1.0D) {
-                return oldVelocity.scale(scaling);
-            }
-        }
-        return oldVelocity;
-    }
-
     // elytra unbreakable?
-
-    private boolean pendingWaitResyncElytraUnbreakableTransaction = false;
 
     private boolean pendingStartFallFlyingTransaction = false;
 
+    public boolean isPendingStartFallFlyingTransaction() {
+        return pendingStartFallFlyingTransaction;
+    }
+
+    public void setPendingStartFallFlyingTransaction(boolean pendingStartFallFlyingTransaction) {
+        this.pendingStartFallFlyingTransaction = pendingStartFallFlyingTransaction;
+    }
+
     public boolean isCurrentArmorGlidingEnable() {
-        return armorFly.get() && armorGlideTransactionSlot != -1;
+        return armorGlideHandler.isCurrentArmorGlidingEnable();
     }
 
     public boolean isCurrentArmorGliding() {
-        return armorFly.get() && armorGlideTransactionSlot != -1 && !armorGlideTransactionAbort;
+        return armorGlideHandler.isCurrentArmorGliding();
     }
 
     public boolean isCurrentArmorGlidingAbortState() {
-        return armorFly.get() && armorGlideTransactionSlot != -1 && armorGlideTransactionAbort;
+        return armorGlideHandler.isCurrentArmorGlidingAbortState();
     }
 
     public boolean shouldElytraUnbreakable() {
-        return enableUnbreakableElytra.get()
-                && mc.player != null
-                && mc.player.getItemBySlot(EquipmentSlot.CHEST).get(DataComponents.UNBREAKABLE) == null;
+        return unbreakableElytraHandler.shouldElytraUnbreakable();
     }
 
-    private boolean hasPendingUnbreakableStartFallFlying() {
-        return shouldElytraUnbreakable() && pendingWaitResyncElytraUnbreakableTransaction;
-    }
-
-    private boolean hasPendingBlinkStartFallFlying() {
+    public boolean hasPendingBlinkStartFallFlying() {
         return elytraBlinkEnable.get() && duringElytraGlideBlinkTransaction;
     }
 
-    private boolean hasPendingArmorStartFallFlying() {
-        return armorFly.get() && armorGlideTransactionSlot != -1;
-    }
-
     public int findElytraUnbreakableSwitchSlot() {
-        if (this.armorGlideTransactionSlot != -1
-                && this.armorGlideTransactionSlot < mc.player.inventoryMenu.slots.size()) {
-            ItemStack stackArmorFly = mc.player
-                    .inventoryMenu
-                    .slots
-                    .get(this.armorGlideTransactionSlot)
-                    .getItem();
-            if (canStopFallFlying(stackArmorFly)) {
-                return this.armorGlideTransactionSlot;
-            }
-        }
-        int idx = findEmptySlotForElytra();
-        if (idx != -1) {
-            broadcastSwapBackSlot(idx);
-        }
-        return idx;
+        return unbreakableElytraHandler.findElytraUnbreakableSwitchSlot();
     }
 
-    private final CounterExecutor elytraUnbreakableDurabilityCounter = new CounterExecutor();
-    private final CounterExecutor armorGlideAbortCounter = new CounterExecutor();
+    private void onPlayerInit(Event<LocalPlayer> playerEvent) {
+        rebuildHandlers();
+    }
 
-    public void onArmorStateTick() {
+    private void onPreTick(Event<Void> playerEvent) {
         if (checkNull()) return;
-        if (armorFly.get() && mc.player.isFallFlying() && armorGlideTransactionSlot != -1) {
-            if (armorMode.get() == ArmorFlyMode.TICK_LEGACY) {
-                armorGlideAbortCounter.reset();
-                armorGlideTransactionAbort = false;
-                return;
-            }
-            ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
-            if (isValidElytra(stack)) {
-                armorGlideAbortCounter.count();
-                if (!armorGlideTransactionAbort && armorGlideAbortCounter.executeIf(5)) {
-                    if (handControl.get()) {
-                        armorGlideTransactionAbort = true;
-                    } else {
-                        // force armor
-                        int oldSlot = armorGlideTransactionSlot;
-                        armorGlideTransactionSlot = -1;
-                        startArmorFlyTransaction(oldSlot);
-                        armorGlideAbortCounter.reset();
-                    }
-                }
-            } else {
-                armorGlideAbortCounter.reset();
-                armorGlideTransactionAbort = false;
-            }
-        } else {
-            armorGlideAbortCounter.reset();
-            armorGlideTransactionAbort = false;
-        }
-    }
-
-    public void runElytraUnbreakable(Event<Integer> tickEvent) {
-        if (mc.player.isFallFlying()) {
-            if (isCurrentArmorGliding()) {
-                elytraUnbreakableDurabilityCounter.reset();
-            } else {
-                elytraUnbreakableDurabilityCounter.count();
-            }
-        } else {
-            elytraUnbreakableDurabilityCounter.reset();
-        }
-
-        if (shouldElytraUnbreakable() && canContinueGliding() && mc.player != null && mc.player.isFallFlying()) {
-            if (elytraUnbreakableDurabilityCounter.executeIf(period.get())) {
-                // fix bug: do not override current waiting unbreakable transaction if lagggggg
-                if (pendingWaitResyncElytraUnbreakableTransaction
-                        && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
-                    // what is wrong with the wifi
-                    elytraUnbreakableDurabilityCounter.reset();
-                } else {
-                    int slot = findElytraUnbreakableSwitchSlot();
-                    if (slot == -1) {
-                        tryStartFallFlying();
-                        //                Debug.info("send stop glide");
-                        pendingWaitResyncElytraUnbreakableTransaction = true;
-                        elytraUnbreakableDurabilityCounter.reset();
-                        if (resetVanilla.get()) {
-                            tickEvent.context(0);
-                        }
-                    } else {
-                        switchSlotToArmor(slot);
-                        pendingWaitResyncElytraUnbreakableTransaction = true;
-                        elytraUnbreakableDurabilityCounter.reset();
-                        if (resetVanilla.get()) {
-                            tickEvent.context(0);
-                        }
-                    }
-                }
-            }
-        } else {
-            pendingWaitResyncElytraUnbreakableTransaction = false;
+        // lowest priority first
+        for (ElytraHandler handler : handlers) {
+            handler.onPreTick(playerEvent);
         }
     }
 
@@ -713,9 +618,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             if (event.isCancelled() || !player.isFallFlying()) {
                 return;
             }
-            if ((data & (1 << VDataFlag.FALL_FLYING_FLAG_INDEX)) == 0) {
-                elytraUnbreakableDurabilityCounter.reset();
-                pendingStartFallFlyingTransaction = hasPendingFallFlyingReset();
+            boolean fallFlying = (data & (1 << VDataFlag.FALL_FLYING_FLAG_INDEX)) != 0;
+            // the raw flag; every handler is polled whatever its value, a handler cancels it to keep the client
+            // gliding through the server reset, which only applies when the flag is false
+            Event<Boolean> fallFlyingFlag = new Event<>(fallFlying, true, false);
+            for (ElytraHandler handler : handlers) {
+                handler.onDataUpdate(event, fallFlyingFlag);
+            }
+            if (!fallFlying) {
+                pendingStartFallFlyingTransaction = fallFlyingFlag.isCancelled() || hasPendingBlinkStartFallFlying();
                 if (pendingStartFallFlyingTransaction) {
                     data = (byte) (data | (1 << VDataFlag.FALL_FLYING_FLAG_INDEX));
                     serializedEntryUpdateEvent.metadata(
@@ -727,8 +638,6 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             }
         }
     }
-
-    private final Deque<Integer> nextPacketResetFallFlying = new ArrayDeque<>();
 
     /**
      * Requests one manual chest-slot swap and keeps the next server-side fall-flying reset
@@ -747,45 +656,26 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public boolean requestManualResetFallFlying(int effectiveTicks) {
-        nextPacketResetFallFlying.add(Tasks.getTick() + effectiveTicks);
-        return true;
+        return queueResetHandler.requestManualResetFallFlying(effectiveTicks);
     }
 
     public boolean hasPendingFallFlyingReset() {
-        return isCurrentArmorGliding()
-                || hasResetFallFlyingQueue()
-                || hasPendingUnbreakableStartFallFlying()
-                || hasPendingBlinkStartFallFlying();
+        for (ElytraHandler handler : handlers) {
+            if (handler.hasPendingFallFlyingReset()) {
+                return true;
+            }
+        }
+        return hasPendingBlinkStartFallFlying();
     }
 
     public boolean hasResetFallFlyingQueue() {
-        while (!nextPacketResetFallFlying.isEmpty() && nextPacketResetFallFlying.peekFirst() <= Tasks.getTick()) {
-            nextPacketResetFallFlying.pollFirst();
-        }
-        return !nextPacketResetFallFlying.isEmpty()
-                && nextPacketResetFallFlying.stream().anyMatch(s -> s > Tasks.getTick());
+        return queueResetHandler.hasResetFallFlyingQueue();
     }
 
-    private boolean handlePendingFallFlyingReset() {
-        while (!nextPacketResetFallFlying.isEmpty()) {
-            var resetTick = nextPacketResetFallFlying.poll();
-            if (resetTick > Tasks.getTick()) {
-                if (canContinueGliding()) {
-                    if (hasGlidingEquipments()) {
-                        if (tryStartFallFlying(false, -1, this::flushRockets)) {
-                            return true;
-                        }
-                    } else {
-                        int slot = findElytra();
-                        if (slot != -1 && tryStartFallFlying(false, slot, this::flushRockets)) {
-                            return true;
-                        }
-                    }
-                } else {
-                    nextPacketResetFallFlying.clear();
-                }
-                EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                clearRockets();
+    /** Whether any handler allows delaying inbound packets through a fall-flying reset. */
+    public boolean shouldDelayOnFallFlyingReset() {
+        for (ElytraHandler handler : handlers) {
+            if (handler.shouldDelayOnFallFlyingReset()) {
                 return true;
             }
         }
@@ -858,7 +748,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return -1;
     }
 
-    private boolean canStopFallFlying(ItemStack item) {
+    public boolean canStopFallFlying(ItemStack item) {
         return item.isEmpty() || (!isValidElytra(item) && mc.player.isEquippableInSlot(item, EquipmentSlot.CHEST));
     }
 
@@ -899,7 +789,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public Deque<ItemStack> delayQueue = new ConcurrentLinkedDeque<>();
 
     public void submitDelay(ItemStack stack) {
-        timerVanilla.fire();
+        FireworkExtra.INSTANCE.timerVanilla.fire();
         if (stack.isEmpty() || stack.is(Items.FIREWORK_ROCKET)) {
             delayQueue.removeIf(s -> s.isEmpty() || s.is(Items.FIREWORK_ROCKET));
             delayQueue.add(stack);
@@ -968,25 +858,30 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     private void sendUsePacket(float pitch, float yaw, Predicate<ItemStack> predicate) {
         ItemStack stack = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
         if (predicate.test(stack)) {
-            timerVanilla.fire();
+            FireworkExtra.INSTANCE.timerVanilla.fire();
             sendFirework(InteractionHand.MAIN_HAND, yaw, pitch);
             onHasFirework();
         } else {
             stack = mc.player.getItemInHand(InteractionHand.OFF_HAND);
             if (predicate.test(stack)) {
-                timerVanilla.fire();
+                FireworkExtra.INSTANCE.timerVanilla.fire();
                 sendFirework(InteractionHand.OFF_HAND, yaw, pitch);
                 onHasFirework();
             } else {
                 // check hotbars
                 var findResult = InventoryUtils.findPlayerBackpackItem(predicate, false, true);
                 if (findResult != null) {
-                    Runnable callback = offHand.get()
+                    Runnable callback = FireworkExtra.INSTANCE.offHand.get()
                             ? InvExtra.INSTANCE.swapInventorySlotToOffhand(findResult.index())
                             : InvExtra.INSTANCE.swapInventorySlotToHand(findResult.index());
                     if (callback != null) {
-                        timerVanilla.fire();
-                        sendFirework(offHand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, yaw, pitch);
+                        FireworkExtra.INSTANCE.timerVanilla.fire();
+                        sendFirework(
+                                FireworkExtra.INSTANCE.offHand.get()
+                                        ? InteractionHand.OFF_HAND
+                                        : InteractionHand.MAIN_HAND,
+                                yaw,
+                                pitch);
                         callback.run();
                     }
                     onHasFirework();
@@ -1069,54 +964,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if ((Boolean) booleanEvent.getArgs(0) || booleanEvent.isCancelled()) {
             return;
         }
-        this.armorGlideTransactionSlot = -1;
 
-        // reset armor fly status
-        boolean checkQueue = false;
-        if (elytraBlinkEnable.get() && canContinueArmorGliding()) {
-            checkQueue = true;
-            startOutboundQueue();
-        }
-        if (!booleanEvent.context()) {
-
-            if (armorFly.get()) {
-                if (canContinueGliding()) {
-                    // check equipments
-                    if (onSwitchItemArmorFallFlying()) {
-                        booleanEvent.context(Boolean.TRUE);
-                        rocketFlush.state(true);
-                    }
-                }
-            } else if (autoSwitch.get()) {
-                // auto switch if not armorFly;
-                if (canContinueGliding()) {
-                    if (onAutoSwitchItemFallFlying(true)) {
-                        booleanEvent.context(Boolean.TRUE);
-                    }
-                }
-            }
-            if (!booleanEvent.context() && checkQueue) {
-                int slot = findElytra();
-                if (slot != -1) {
-                    switchSlotToArmor(slot);
-                    booleanEvent.context(Boolean.TRUE);
-                }
-            }
-        }
-        if (checkQueue) {
-            if (booleanEvent.context()) {
-                if (blinkAutoSneakResync.get()) {
-                    shutdownTemp();
-                    PlayerInputUtils.of(mc.player)
-                            .sneak(!PlayerStateManager.INSTANCE.lastInput.sneak())
-                            .sendPlayerSneakUpdatePacket();
-                }
-                startOutboundQueue();
-                duringElytraGlideBlinkTransaction = true;
-                elytraGlideWaitUntilStateResync = false;
-            } else {
-                flushImmediately();
-            }
+        // lowest priority first: the blink pre handler, armor glide, auto switch, then the blink post handler
+        for (ElytraHandler handler : handlers) {
+            handler.onTakeOff(booleanEvent);
         }
     }
 
@@ -1151,176 +1002,53 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    public boolean onSwitchItemArmorFallFlying() {
-        if (!canContinueArmorGliding()) return false;
-        ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
-        if (!isValidElytra(stack)) {
-            // switch one
-            int elytraIndex = findElytra();
-            if (elytraIndex != -1) {
-                // ARMOR FLIGHT
-                switchSlotToArmor(elytraIndex);
-                postTickSwapWithChestSlot = elytraIndex;
-                armorGlideTransactionSlot = postTickSwapWithChestSlot;
-                // mc.player.input.playerInput =
-                // PlayerInputUtils.of(mc.player.input.playerInput).sprint(false).sneak(false).jump(true).forward(false).backward(false).right(false).left(false).toPlayerInput();
-                return true;
-            }
-            return false;
-        } else {
-            postTickSwapWithChestSlot = -1;
-            return true;
-        }
-    }
-
     public void endArmorFlyTransaction(boolean continueFly) {
-        if (armorGlideTransactionSlot != -1) {
-            boolean willContinueFly = continueFly && canContinueGliding();
-            // current ArmoFly
-            // switch Elytra on
-            // 注意到我们的傻逼延迟任务没有处理干净
-            // 我们需要在这里处理干净我们的傻逼延迟业务】
-            // 不管是结束飞行还是继续飞行都要
-            boolean hasDelayedTakeOffShit = false;
-            if (this.postTickSwapWithChestSlot == -1
-                    && pendingStartFallFlyingTransaction
-                    && !hasResetFallFlyingQueue()
-                    && !hasPendingUnbreakableStartFallFlying()
-                    && hasPendingArmorStartFallFlying()) {
-                pendingStartFallFlyingTransaction = false;
-                hasDelayedTakeOffShit = true;
-            }
-            if (willContinueFly) {
-                switchSlotToArmor(armorGlideTransactionSlot);
-                if (hasDelayedTakeOffShit) {
-                    tryStartFallFlying(false, -1, this::flushRockets);
-                } else {
-                    // wait next delay takeoff shit
-                    nextPacketResetFallFlying.add(
-                            Tasks.getTick() + closeContinueFly.get().getValue());
-                    autoTakeOffFlag = true;
-                }
-                //                nextPacketResetFallFlying.add(Tasks.getTick() + closeContinueFly.get().getValue());
-                //                mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player,
-                // ClientCommandC2SPacket.Mode.START_FALL_FLYING));
-
-            } else {
-                if (hasDelayedTakeOffShit) {
-                    clearRockets();
-                    EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                }
-            }
-            onEndArmorFlyTransaction(willContinueFly);
-        }
+        armorGlideHandler.endArmorFlyTransaction(continueFly);
     }
 
     public void onEndArmorFlyTransaction(boolean willContinueGliding) {
-        if (armorGlideTransactionSlot != -1) {
-            if (mc.player.onGround() && !mc.player.isFallFlying() && armorFly.get() && landAutoClose.get()) {
-                HotKeyUtils.wrapFlagAsToggle(armorFlyPath.add("enable").toPath(), armorFly)
-                        .run();
-            }
-            if (landAutoSneak.get() && !mc.player.isShiftKeyDown()) {
-                nextLandingSneak = 2;
-            }
-            // use autoSwitch for
-            if (willContinueGliding) {
-                broadcastSwapBackSlot(armorGlideTransactionSlot);
-            }
-        }
-        armorGlideTransactionSlot = -1;
-        armorGlideTransactionAbort = false;
-        pendingDelay3C3UCancel = false;
-    }
-
-    private void broadcastSwapBackSlot(int swapBack) {
-        if (autoSwitch.get() && mc.player.isFallFlying()) {
-            autoSwitchTransaction = true;
-        }
-        if (this.armorGlideTransactionSlot != -1) {
-            this.armorGlideTransactionSlot = swapBack;
-        }
-    }
-
-    private void clearPreviousResyncTransaction() {
-        this.autoSwitchTransaction = false;
-        this.pendingWaitResyncElytraUnbreakableTransaction = false;
-        this.nextPacketResetFallFlying.clear();
+        armorGlideHandler.onEndArmorFlyTransaction(willContinueGliding);
     }
 
     public void startArmorFlyTransaction(int value) {
-        if (checkNull()) return;
-        if (armorGlideTransactionSlot == -1) {
-            if (value != -1
-                    && value < mc.player.inventoryMenu.slots.size()
-                    && canStopFallFlying(
-                            mc.player.inventoryMenu.slots.get(value).getItem())) {
-                armorGlideTransactionSlot = value;
-                clearPreviousResyncTransaction();
-                switchSlotToArmor(value);
-
-            } else {
-                if (!isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
-                    int swapBackSlot = findElytra();
-                    if (swapBackSlot != -1) {
-                        this.armorGlideTransactionSlot = swapBackSlot;
-                        clearPreviousResyncTransaction();
-                    }
-                } else if (hasGlidingEquipments()) {
-                    ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
-                    if (isValidElytra(stack)) {
-                        int slot = findEmptySlotForElytra();
-                        if (slot != -1) {
-                            armorGlideTransactionSlot = slot;
-                            clearPreviousResyncTransaction();
-                            switchSlotToArmor(slot);
-                        }
-                    }
-                }
-            }
-        }
+        armorGlideHandler.startArmorFlyTransaction(value);
     }
 
     public void onToggleArmorFly(boolean armorFly) {
-        if (mc.player != null && mc.player.isFallFlying()) {
-            if (!armorFly) {
-                endArmorFlyTransaction(closeContinueFly.get().isPresent());
-            } else {
-                startArmorFlyTransaction(-1);
-            }
-        }
-    }
-
-    public boolean onAutoSwitchItemFallFlying(boolean stopSprint) {
-        ItemStack stack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
-        if (!isValidElytra(stack)) {
-            // switch one
-            int elytraIndex = findElytra();
-            if (elytraIndex != -1) {
-                // ARMOR FLIGHT
-                autoSwitchTransaction = true;
-                switchSlotToArmor(elytraIndex);
-                return true;
-            }
-            return false;
-        } else {
-            autoSwitchTransaction = false;
-            return true;
+        // in-game toggle only: the config listener also runs once on build, before the handlers and the player exist
+        if (armorGlideHandler != null && mc.player != null) {
+            armorGlideHandler.onToggleArmorFly(armorFly);
         }
     }
 
     public int postTickSwapWithChestSlot = -1;
-    public int armorGlideTransactionSlot = -1;
-    public boolean armorGlideTransactionAbort = false;
     public boolean autoSwitchTransaction = false;
-    public boolean pendingDelay3C3UCancel = false;
     boolean currentTickStartGlideTransaction = false;
+
+    public void setAutoSwitchTransaction(boolean autoSwitchTransaction) {
+        this.autoSwitchTransaction = autoSwitchTransaction;
+    }
+
+    /** Whether a {@code START_FALL_FLYING} packet was sent this tick. */
+    public boolean isCurrentTickStartGlideTransaction() {
+        return currentTickStartGlideTransaction;
+    }
+
+    /** Takes off again on the next movement tick, see {@link #autoTakeoff()}. */
+    public void requestAutoTakeoff() {
+        autoTakeOffFlag = true;
+    }
 
     public boolean isThisTickGlideMovementServerSideGlide() {
         return pendingStartFallFlyingTransaction || currentTickStartGlideTransaction;
     }
 
     StateExecutor rocketFlush = new StateExecutor();
+
+    /** Flushes the delayed rockets in this tick's post modify stage. */
+    public void requestRocketFlush() {
+        rocketFlush.state(true);
+    }
 
     boolean setback = false;
 
@@ -1380,7 +1108,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     public void onElytraFlightStart(Event<Boolean> takeOff) {
         if (takeOff.isCancelled()) return;
         if (takeOff.context
-                && (flyRocketOnFirstOff.get()
+                && (FireworkExtra.INSTANCE.flyRocketOnFirstOff.get()
                         ||
                         // faster takeoff
                         (MovTasks.getElytraFlight().shouldFlyRocketOnFirstOff())
@@ -1409,7 +1137,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public boolean shouldApplyOnGroundFly() {
-        return mc.player.isFallFlying() && armorFly.get() && armorGlideTransactionSlot != -1 && enableOnGroundFly.get();
+        return armorGlideHandler.shouldApplyOnGroundFly();
     }
 
     @Override
@@ -1439,9 +1167,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     lastOnGroundOrInWaterAutoTakeOff = true;
                     PlayerInputManager.INSTANCE.addJumpModifier(0, true, 0);
                 } else {
-                    if (hasGliding && player.tryToStartFallFlying()) {
+                    if (hasGliding && checkStartFallFlying()) {
                         // do not update lastOnGround..., so they will use the last tick status
-                        tryStartFallFlying();
                         // optimize water fly
                     } else if (!mc.player.isInWater()) {
                         autoTakeOffFlag = false;
@@ -1460,99 +1187,18 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             this.elytraGlideWaitUntilStateResync = false;
             flushLazy();
         }
-        boolean skipArmorFlyProcessing = false;
         if (pendingStartFallFlyingTransaction) {
             pendingStartFallFlyingTransaction = false;
-            boolean enableBlink = hasPendingBlinkStartFallFlying();
-            if (enableBlink) {
-                flushImmediately();
-                startOutboundQueue();
+            // lowest priority first; every handler is called, a handler cancels the event when it handled the reset
+            // and checks isCancelled() itself before handling it. The blink pre and post handlers wrap the others.
+            Event<Void> delayReset = new Event<>(null, true, false);
+            for (ElytraHandler handler : handlers) {
+                handler.onHandleDelayReset(delayReset);
             }
-            if (handlePendingFallFlyingReset()) {
-            } else if (hasPendingUnbreakableStartFallFlying()) {
-                pendingWaitResyncElytraUnbreakableTransaction = false;
-                int slot = findElytra();
-                if (slot != -1) {
-                    switchSlotToArmor(slot);
-                }
-                if (canContinueGliding()) {
-                    tryStartFallFlying(false, -1, () -> {
-                        if (slot != -1) {
-                            flushRockets();
-                        }
-                    });
-                    if (!mc.player.isFallFlying()) {
-                        EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, true);
-                    }
-                } else {
-                    clearRockets();
-                    EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                }
-            } else if (hasPendingArmorStartFallFlying()) {
-                if (armorMode.get() == ArmorFlyMode.TICK_3C3U) {
-                    if (!canContinueGliding()) {
-                        clearRockets();
-                        EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                        onEndArmorFlyTransaction(false);
-                        skipArmorFlyProcessing = true;
-                    } else {
-                        pendingDelay3C3UCancel = true;
-                    }
-                } else if (armorFly.get() && onSwitchItemArmorFallFlying()) {
-                    tryStartFallFlying(false, -1, () -> {
-                        flushRockets();
-                        if (this.postTickSwapWithChestSlot != -1 && armorMode.get() != ArmorFlyMode.TICK_LEGACY) {
-                            final int idx = this.postTickSwapWithChestSlot;
-                            switchSlotToArmor(idx);
-                            this.postTickSwapWithChestSlot = -1;
-                        }
-                    });
-                } else {
-                    clearRockets();
-                    EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                    onEndArmorFlyTransaction(false);
-                    skipArmorFlyProcessing = true;
-                }
-            } else if (hasPendingBlinkStartFallFlying()) {
-                boolean canContinue = canContinueArmorGliding();
-                this.elytraGlideWaitUntilStateResync = false;
-                if (canContinue) {
-                    int slot = findElytra();
-                    if (hasGlidingEquipments() || slot != -1) {
-                        if (!hasGlidingEquipments()) {
-                            switchSlotToArmor(slot);
-                        }
-                        tryStartFallFlying(false, -1, this::flushRockets);
-                    } else {
-                        clearRockets();
-                        EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                        duringElytraGlideBlinkTransaction = false;
-                        flushImmediately();
-                    }
-                } else {
-                    clearRockets();
-                    EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                    duringElytraGlideBlinkTransaction = false;
-                    flushImmediately();
-                }
-            } else {
+            if (!delayReset.isCancelled()) {
+                // no handler kept the glide through the reset: end it
                 clearRockets();
                 EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-            }
-            if (enableBlink) {
-                if (mc.player.isFallFlying() && currentTickStartGlideTransaction) {
-                    if (blinkAutoSneakResync.get()) {
-                        shutdownTemp();
-                        PlayerInputUtils.of(mc.player)
-                                .sneak(!PlayerStateManager.INSTANCE.lastInput.sneak())
-                                .sendPlayerSneakUpdatePacket();
-                        ClientPlayerEntityAccess.of(mc.player).resyncSneak();
-                    }
-                    startOutboundQueue();
-                    elytraGlideWaitUntilStateResync = false;
-                } else {
-                    flushImmediately();
-                }
             }
         }
         if (mc.player.isFallFlying() && duringElytraGlideBlinkTransaction) {
@@ -1565,108 +1211,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         } else {
             flushLazy();
         }
-        armor_fly:
-        if (player.isFallFlying()) {
-            if (skipArmorFlyProcessing) {
-                break armor_fly;
-            }
-            if (armorFly.get()) {
-                if (isCurrentArmorGlidingAbortState()) {
-                    // postTickSwapWithChestSlot = -1;
-                    // trigger flush rockets
-                    rocketFlush.state(true);
-                }
-
-                if (armorMode.get() == ArmorFlyMode.TICK_LEGACY && this.postTickSwapWithChestSlot == -1) {
-                    // Without a pending reset transaction, keep the legacy one-swap-per-movement-tick behavior.
-                    boolean canGlide = canContinueGliding();
-                    if (canGlide) {
-                        if (!isValidElytra(player.getItemBySlot(EquipmentSlot.CHEST))) {
-                            int idx = findElytra();
-                            if (idx != -1) {
-                                switchSlotToArmor(idx);
-                                this.postTickSwapWithChestSlot = idx;
-                                this.armorGlideTransactionSlot = this.postTickSwapWithChestSlot;
-                            }
-                        } else {
-                            // switch to origin armor
-                            switchSlotToArmor(armorGlideTransactionSlot);
-                            this.postTickSwapWithChestSlot = armorGlideTransactionSlot;
-                        }
-                    } else {
-                        onEndArmorFlyTransaction(false);
-                        break armor_fly;
-                    }
-                }
-                if (pendingDelay3C3UCancel
-                        && PlayerStateManager.INSTANCE.lastStartGlidingTick + armorGlideTakeoffIntervalTicks.get()
-                                <= Tasks.getTick()) {
-                    pendingDelay3C3UCancel = false;
-                    boolean enable = hasPendingBlinkStartFallFlying();
-                    if (enable) {
-                        startOutboundQueue();
-                    }
-                    if (onSwitchItemArmorFallFlying()) {
-                        tryStartFallFlying(false, -1, this::flushRockets);
-                        if (enable) {
-                            if (blinkAutoSneakResync.get()) {
-                                shutdownTemp();
-                                PlayerInputUtils.of(mc.player)
-                                        .sneak(!PlayerStateManager.INSTANCE.lastInput.sneak())
-                                        .sendPlayerSneakUpdatePacket();
-                                ClientPlayerEntityAccess.of(mc.player).resyncSneak();
-                            }
-                            startOutboundQueue();
-                            elytraGlideWaitUntilStateResync = false;
-                        }
-                    } else {
-                        if (enable) {
-                            flushImmediately();
-                        }
-                        clearRockets();
-                        EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
-                        onEndArmorFlyTransaction(false);
-                        break armor_fly;
-                    }
-                }
-            } else {
-                onEndArmorFlyTransaction(false);
-            }
-        } else {
-            onEndArmorFlyTransaction(false);
-        }
-        if (!mc.player.isFallFlying() && pendingWaitResyncElytraUnbreakableTransaction) {
-            pendingWaitResyncElytraUnbreakableTransaction = false;
-            // unexpected behaviour:
-            if (shouldElytraUnbreakable()) {
-                int slot = findElytra();
-                if (slot != -1) {
-                    switchSlotToArmor(slot);
-                }
-                // cancel stop fallflying only when can continue
-                if (canContinueGliding()) {
-                    logI18N("message.module.elytra-extra.unexpected-unbreakable-state");
-                    mc.player.startFallFlying();
-                    tryStartFallFlying(false, -1, () -> {
-                        if (slot != -1) {
-                            flushRockets();
-                        }
-                    });
-                } else {
-                    clearRockets();
-                }
-            }
-        }
-        if (autoSwitchTransaction) {
-            if (!player.isFallFlying()) {
-                if (isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
-                    int slot = findEmptySlotForElytra();
-                    if (slot != -1) {
-                        switchSlotToArmor(slot);
-                    }
-                }
-                autoSwitchTransaction = false;
-            }
+        // lowest priority first
+        for (ElytraHandler handler : handlers) {
+            handler.onPreMove(movementManagerEvent);
         }
         if (shouldApplyOnGroundFly()) {
             // on Ground Fly
@@ -1690,25 +1237,14 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
 
         rocket_boost:
-        if (player.isFallFlying() && canFireworkControlMotion()) {
-            boolean hasOverride = hasFireworkMotionOverride();
-            Vec3 currentTarget = EntityUtils.pitchYawToRotation(player.getXRot(), player.getYRot());
+        if (player.isFallFlying() && canFireworkControlMotion() && hasFireworkMotionOverride()) {
             Event<ElytraMotion> motionEvent;
-            if (hasOverride) {
+            if (overrideElytraMotion != null) {
                 motionEvent = new Event<>(overrideElytraMotion, true, false);
             } else {
-                var motionVal = rocketBoostUseRescale.get()
-                        ? new ElytraMotion(
-                                autoRescale.get() ? autoRescaleAl.get() : null,
-                                mc.player.getXRot(),
-                                mc.player.getYRot(),
-                                rocketBoostSpeed.get(),
-                                rocketBoostSpeed.get())
-                        : new ElytraMotion(null, currentTarget, rocketBoostSpeed.get(), rocketBoostSpeed.get());
-                motionEvent = new Event<>(motionVal, true, false);
-                if (!rocketBoost.get()) {
-                    motionEvent.cancel();
-                }
+                motionEvent = new Event<>(
+                        new ElytraMotion(Al.VANILLA, mc.player.getXRot(), mc.player.getYRot(), 1.7, 1.7), true, false);
+                motionEvent.cancel();
             }
             fireworkMotion.handleValue(motionEvent);
             if (motionEvent.isCancelled()) {
@@ -1846,7 +1382,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 && armorMode.get().isIn(ArmorFlyMode.TICK_3C3U)
                 && (PlayerStateManager.INSTANCE.lastStartGlidingTick + armorGlideStopFlyingDelayTicks.get()
                                 <= Tasks.getTick()
-                        || pendingDelay3C3UCancel)) {
+                        || armorGlideHandler.pendingDelay3C3UCancel)) {
             tempStopFlying = true;
             EntityInternalAccess.of(mc.player).setDataFlag(VDataFlag.FALL_FLYING_FLAG_INDEX, false);
             // restore firework boosts
@@ -1859,6 +1395,9 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     @Override
     public void applyAfterTravelTick(Event<LegalMovementManager> movementManagerEvent, Event<Vec3> moveEvent) {
         LocalPlayer player = movementManagerEvent.context.playerStatus.entity;
+        // the override belongs to this tick's travel only: drop it if travel did not consume it (cancelled travel,
+        // e.g. a frozen tick), so it can never be replayed with a later tick's rotation
+        nextRequestVelocity = null;
         if (pose != null) {
             player.dimensions = pose;
         }
@@ -1890,28 +1429,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    public void onFireworkRemovePacketPeek(Event<ClientboundRemoveEntitiesPacket> eventRemoval) {
-        if (checkNull()) return;
-        new HashSet<>(this.recordedWorldFireworkRockets)
-                .stream()
-                        .filter(s -> eventRemoval.context.entityIds().contains(s.getId()))
-                        .forEach(this::onRemoveFirework);
-    }
-
     public void onWorldSwitch() {
         autoTakeOffFlag = false;
-        pendingWaitResyncElytraUnbreakableTransaction = false;
         pendingStartFallFlyingTransaction = false;
-        nextPacketResetFallFlying.clear();
-        elytraUnbreakableDurabilityCounter.reset();
-        armorGlideAbortCounter.reset();
+        // armor glide, unbreakable elytra and queued resets start over
+        rebuildHandlers();
         manuallySwitchTick = 0;
         fallFlyingSyncStartTick = -1;
         postTickSwapWithChestSlot = -1;
-        armorGlideTransactionSlot = -1;
-        armorGlideTransactionAbort = false;
         autoSwitchTransaction = false;
-        pendingDelay3C3UCancel = false;
         currentTickStartGlideTransaction = false;
         rocketFlush.state(false);
         setback = false;
@@ -1926,8 +1452,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         lastLaunchFindNoFireworks = -1;
         delayQueue.clear();
         flushing = false;
-        timerVanilla.lastTimeFire = 0;
-        timerVanilla.lastTimeWasAuto = false;
+        FireworkExtra.INSTANCE.timerVanilla.lastTimeFire = 0;
+        FireworkExtra.INSTANCE.timerVanilla.lastTimeWasAuto = false;
         overrideElytraMotion = null;
         nextRequestVelocity = null;
 
@@ -1960,6 +1486,27 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return canFireworkControlMotion(1);
     }
 
+    /**
+     * Number of attached firework rockets that new Grim can already boost with this tick. Grim builds this tick's boost
+     * candidates when the previous movement finishes, from the rockets it knew then. Living ticks count from the
+     * LAST_TICK_POST stage, so a rocket that arrived after the last tick ({@code getLivingTicks() <= 1}) only boosts
+     * from the next tick.
+     */
+    public int getAttachedFireworkCount() {
+        return getAttachedFireworkCount(1);
+    }
+
+    /** Fireworks attached to the player that lived more than {@code minLivingTicks} ticks. */
+    public int getAttachedFireworkCount(int minLivingTicks) {
+        int count = 0;
+        for (FireworkRocketEntity rocket : recordedWorldFireworkRockets) {
+            if (EntityAccess.of(rocket).getLivingTicks() > minLivingTicks) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public boolean canFireworkControlMotion(int extraTicks) {
         extraTicks = Math.max(1, extraTicks);
         if (anyAliveRocket()) {
@@ -1989,7 +1536,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         // 10 s one mention
         if (lastLaunchFindNoFireworks < Tasks.getTick() - 10 * 20) {
             lastLaunchFindNoFireworks = Tasks.getTick();
-            if (noEnoughFireworksNotify.get()) {
+            if (FireworkExtra.INSTANCE.noEnoughFireworksNotify.get()) {
                 logI18NSub("Firework", "message.module.elytra-extra.firework-not-found");
             }
         }
@@ -2001,7 +1548,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public boolean isCurrentWaitingFireworkLaunch() {
         return SequencedActionManager.INSTANCE.isWaitingItemResponse(this::canBeUsedAsFireworks)
-                || !timerVanilla.canFire()
+                || !FireworkExtra.INSTANCE.timerVanilla.canFire()
                 || (!delayQueue.isEmpty());
     }
 
@@ -2010,10 +1557,11 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (rocket != null) {
             onHasFirework();
             int level = getRocketLevel(rocket);
-            FireworkTimer timer = timerVanilla;
+            FireworkExtra.FireworkTimer timer = FireworkExtra.INSTANCE.timerVanilla;
             boolean onFireworkDelay = currentDelayingLock != null;
             boolean onEndFireworkDelay = lastStartDelayOrReleaseMs > 0
-                    && (lastStartDelayOrReleaseMs + fireworksDelayMS.get() - 50L) < System.currentTimeMillis();
+                    && (lastStartDelayOrReleaseMs + FireworkExtra.INSTANCE.fireworksDelayMS.get() - 50L)
+                            < System.currentTimeMillis();
             boolean delayingRemovalPacketScheduleLaunchAhead = (onFireworkDelay && onEndFireworkDelay)
                     || (currentDelayingArmorGlide && acceptFireworkRemovalDuringDelay);
             if (!isCurrentWaitingFireworkLaunch()) {
@@ -2039,7 +1587,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
     public void launchFirework(float pitch, float yaw) {
         if (checkFireworkUseCondition(true)) {
-            timerVanilla.fire();
+            FireworkExtra.INSTANCE.timerVanilla.fire();
             Tasks.scheduleDelayedPre(
                     () -> {
                         if (checkNull()) return;
@@ -2054,7 +1602,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     volatile Integer currentDelayingLastTransaction = null;
     boolean acceptFireworkRemovalDuringDelay = false;
 
-    public void onArmorGlideDelay(Event<PacketStorage.Recv> event) {
+    public void onFallFlyingResetDelay(Event<PacketStorage.Recv> event) {
         if (PacketManager.isAsyncOrNotTransactionS2CPacket(event.context.packetType())) {
             return;
         }
@@ -2063,8 +1611,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
             lastTransactionRecv = pingPacket.getId();
         }
         boolean elytraBlink = blinkDelayInBound.get() && elytraBlinkEnable.get() && duringElytraGlideBlinkTransaction;
-        boolean notWorking = checkNull()
-                || !((isCurrentArmorGliding() && armorGlideMaxDelayTicks.get().isPresent()) || elytraBlink);
+        boolean notWorking =
+                checkNull() || !((shouldDelayOnFallFlyingReset() && fallFlyingResetDelayEnable.get()) || elytraBlink);
         if (currentDelayingArmorGlide) {
             event.cancel();
 
@@ -2073,10 +1621,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                     && containsFireworkRemoval(impl.packet())) {
                 acceptFireworkRemovalDuringDelay = true;
             }
-            boolean continue1 = isCurrentArmorGliding()
-                    && armorGlideMaxDelayTicks.get().isPresent()
+            boolean continue1 = shouldDelayOnFallFlyingReset()
+                    && fallFlyingResetDelayEnable.get()
                     && Tasks.getTick() - PlayerStateManager.INSTANCE.lastStartGlidingTick
-                            < armorGlideMaxDelayTicks.get().getValue();
+                            < fallFlyingResetMaxDelayTicks.get();
             boolean continue2 = elytraBlink && (!elytraGlideWaitUntilStateResync || delayQueuedStopGlidingCount <= 0);
             if (notWorking
                     || PacketManager.isDisconnectOrRespawn(event.context.packetType())
@@ -2126,10 +1674,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 }
             }
             if (finalGlidingOverrideState == Boolean.FALSE) {
-                boolean queue1 = isCurrentArmorGliding()
-                        && armorGlideMaxDelayTicks.get().isPresent()
+                boolean queue1 = shouldDelayOnFallFlyingReset()
+                        && fallFlyingResetDelayEnable.get()
                         && Tasks.getTick() - PlayerStateManager.INSTANCE.lastStartGlidingTick
-                                < armorGlideMaxDelayTicks.get().getValue();
+                                < fallFlyingResetMaxDelayTicks.get();
                 boolean queue2 = elytraBlink && (delayQueuedStopGlidingCount <= 0);
                 if (queue1 || queue2) {
                     currentDelayingArmorGlide = true;
@@ -2253,14 +1801,15 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (PacketManager.isAsyncOrNotTransactionS2CPacket(eventRemoval.context.packetType())) {
             return;
         }
-        boolean notWork = checkNull() || !fireworksLagDelay.get() || !mc.player.isFallFlying();
+        boolean notWork = checkNull() || !FireworkExtra.INSTANCE.fireworksLagDelay.get() || !mc.player.isFallFlying();
 
         if (currentDelayingLock != null) {
             eventRemoval.cancel();
             if (notWork
                     || PacketManager.isDisconnectOrRespawn(eventRemoval.context.packetType())
                     || eventRemoval.context.packetType() == GamePacketTypes.CLIENTBOUND_PLAYER_POSITION
-                    || eventRemoval.context.timestampMS() > lastStartDelayOrReleaseMs + fireworksDelayMS.get()) {
+                    || eventRemoval.context.timestampMS()
+                            > lastStartDelayOrReleaseMs + FireworkExtra.INSTANCE.fireworksDelayMS.get()) {
                 currentDelayingLock = null;
                 PacketManager.scheduleImmediateFlush();
             }
@@ -2271,7 +1820,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
 
         // restart a lock
-        if (eventRemoval.context.timestampMS() > lastStartDelayOrReleaseMs + fireworksDelayMS.get() + 50
+        if (eventRemoval.context.timestampMS()
+                        > lastStartDelayOrReleaseMs + FireworkExtra.INSTANCE.fireworksDelayMS.get() + 50
                 && eventRemoval.context instanceof PacketStorageRecvImpl impl
                 && recordedWorldFireworkRockets.stream()
                                 .filter(EntityUtils::isEntityValid)
@@ -2295,7 +1845,21 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     boolean elytraGlideWaitUntilStateResync = false;
     boolean duringElytraGlideBlinkTransaction = false;
 
-    private void flushImmediately() {
+    public void setElytraGlideWaitUntilStateResync(boolean elytraGlideWaitUntilStateResync) {
+        this.elytraGlideWaitUntilStateResync = elytraGlideWaitUntilStateResync;
+    }
+
+    public void setDuringElytraGlideBlinkTransaction(boolean duringElytraGlideBlinkTransaction) {
+        this.duringElytraGlideBlinkTransaction = duringElytraGlideBlinkTransaction;
+    }
+
+    // set by ElytraGlideBlinkPreHandler on each takeoff / reset, read by ElytraGlideBlinkPostHandler after the others:
+    // whether the current takeoff started the blink queue
+    public boolean blinkTakeOffQueued = false;
+    // whether the current reset runs inside a blink transaction, so the queue was restarted for it
+    public boolean blinkResetQueued = false;
+
+    public void flushImmediately() {
         if (checkNull()) return;
         PacketManager.schedule(() -> {
             if (elytraGlideBlinkQueueStartTick > 0) {
@@ -2313,13 +1877,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
     }
 
-    private void shutdownTemp() {
+    public void shutdownTemp() {
         PacketManager.schedule(() -> {
             elytraGlideBlinkQueueStartTick = -1;
         });
     }
 
-    private void startOutboundQueue() {
+    public void startOutboundQueue() {
         if (checkNull()) return;
         int tick = Tasks.getTick();
         PacketManager.schedule(() -> {
@@ -2377,7 +1941,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         if (this.manuallySwitchTick == Tasks.getTick()
                 && armorFly.get()
                 && !handControl.get()
-                && armorGlideTransactionSlot == -1) {
+                && armorGlideHandler.armorGlideTransactionSlot == -1) {
             startArmorFlyTransaction(-1);
         }
         if (isCurrentArmorGliding() && poseFix.get()) {
@@ -2394,8 +1958,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                             && Tasks.getTick() > this.elytraGlideBlinkQueueStartTick + this.maxBlinkTicks.get()) {
                         flushImmediately();
                         boolean hasOtherArmorSwitchModule = hasResetFallFlyingQueue()
-                                || hasPendingUnbreakableStartFallFlying()
-                                || hasPendingArmorStartFallFlying();
+                                || unbreakableElytraHandler.hasPendingUnbreakableStartFallFlying()
+                                || armorGlideHandler.hasPendingArmorStartFallFlying();
                         if (hasOtherArmorSwitchModule && !isValidElytra(mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
                             elytraGlideWaitUntilStateResync = true;
                             return;
@@ -2431,7 +1995,8 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return true;
     }
 
-    int nextLandingSneak;
+    // written by ArmorGlideHandler when an armor glide ends
+    public int nextLandingSneak;
     boolean lastOnGroundOrInWaterAutoTakeOff;
 
     @Override
@@ -2503,6 +2068,10 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         }
 
         NoFall noFallModule = MovTasks.getNoFall();
+        // the firework landing trick (lift 0.01 instead of landing while a rocket is alive) belongs to the firework
+        // box;
+        // without it the landing takes the plain no-fall path below
+        boolean fireworkNoFall = FireworkExtra.INSTANCE.fireworkBoxEnabled.get() && anyAliveRocket();
         // handle nofall
         noFall:
         if (player.isFallFlying()
@@ -2518,7 +2087,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 boolean shouldHandle = player.onGround() && !movementManagerEvent.context.playerStatus.onGround;
                 if (shouldHandle) {
                     // use direct judgement, do not use rocketBuffer
-                    if (anyAliveRocket()) {
+                    if (fireworkNoFall) {
                         mc.player.setPos(mc.player
                                 .position()
                                 .with(Direction.Axis.Y, movementManagerEvent.context.playerStatus.pos.y + 0.01));
@@ -2535,7 +2104,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                 }
             }
         }
-        if (anyAliveRocket() && (nextTickIsOnGroundTick != 0 || nextTickIsOnGroundWaitResyncTick)) {
+        if (fireworkNoFall && (nextTickIsOnGroundTick != 0 || nextTickIsOnGroundWaitResyncTick)) {
             nextTickIsOnGroundTick = 0;
             nextTickIsOnGroundWaitResyncTick = false;
             mc.player.setPos(mc.player
@@ -2634,7 +2203,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         overrideElytraMotion = motion;
     }
 
-    private boolean hasFireworkMotionOverride() {
+    public boolean hasFireworkMotionOverride() {
         return overrideElytraMotion != null;
     }
 
@@ -2657,13 +2226,13 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         return null;
     }
 
-    public Vec3 applyAxisLimit(@Nullable Al al, Vec3 currentMotion, float pitch, float yaw, boolean applyGravity) {
+    public Vec3 applyAxisLimit(Al al, Vec3 currentMotion, float pitch, float yaw, boolean applyGravity) {
         return ElytraOptimizeUtils.applyAxisLimit(al, currentMotion, pitch, yaw, applyGravity);
     }
 
     public void pushAxisLimitRequest(
             me.matl114.hacks.utils.move.Rotation requestedRotation,
-            @Nullable Al algorithm,
+            Al algorithm,
             @Nullable Vec3 motion,
             boolean applyGravity,
             int priority) {
@@ -2674,7 +2243,20 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         pushAxisLimitTask(algorithm, motion, applyGravity);
     }
 
-    public void pushAxisLimitTask(@Nullable Al algorithm, @Nullable Vec3 motion, boolean applyGravity) {
+    /**
+     * The 0.01 pitch offset an axis limit task gives at {@code tick} when the rotation would repeat the last sent one,
+     * so every tick sends a new look: away from the +-90 bound, else alternating by tick parity.
+     */
+    public static float jitterPitch(float pitch, int tick) {
+        if (pitch > 89.9) {
+            return pitch - 0.01F;
+        } else if (pitch < -89.9) {
+            return pitch + 0.01F;
+        }
+        return pitch + (tick % 2 == 0 ? 0.01F : -0.01F);
+    }
+
+    public void pushAxisLimitTask(Al algorithm, @Nullable Vec3 motion, boolean applyGravity) {
         RotationManager.INSTANCE.push(RotationManager.ofDirection(me.matl114.hacks.utils.move.Rotation.EMPTY)
                 .priority(Integer.MAX_VALUE)
                 .preTick((rotation, player, matchRaycast) -> {
@@ -2682,13 +2264,7 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
                             && motion.length() > 1E-4
                             && player.getXRot() == PlayerStateManager.INSTANCE.lastPitch
                             && player.getYRot() == PlayerStateManager.INSTANCE.lastYaw) {
-                        if (player.getXRot() > 89.9) {
-                            player.setXRot(player.getXRot() - 0.01F);
-                        } else if (player.getXRot() < -89.9) {
-                            player.setXRot(player.getXRot() + 0.01F);
-                        } else {
-                            player.setXRot(player.getXRot() + (Tasks.getTick() % 2 == 0 ? 0.01F : -0.01F));
-                        }
+                        player.setXRot(jitterPitch(player.getXRot(), Tasks.getTick()));
                     }
                     if (motion != null) {
                         player.setDeltaMovement(
@@ -2704,33 +2280,6 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
         @Override
         public String getConfigEnumType() {
             return "motionmode";
-        }
-    }
-
-    public static class FireworkTimer {
-        int lastTimeFire = 0;
-        DoubleRef fireTicks;
-        boolean lastTimeWasAuto = false;
-
-        public FireworkTimer(DoubleRef fireTicks) {
-            this.fireTicks = fireTicks;
-        }
-
-        public boolean canFire() {
-            // do not fire too close,
-            return Tasks.getTick() > lastTimeFire;
-        }
-
-        public boolean tryFire(int level) {
-            if (lastTimeFire + (fireTicks.get() * level) < Tasks.getTick()) {
-                return true;
-            } else {
-                return false;
-            }
-        }
-
-        public void fire() {
-            lastTimeFire = Tasks.getTick();
         }
     }
 
@@ -2775,13 +2324,17 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
     }
 
     public static enum Al implements ConfigEnum {
+        /** Leave the boost to the fireworks and RotationManager: no velocity change, no override. */
+        VANILLA,
+        MOTION,
         V1,
         V2,
         V3,
         V3_PULLUP_ONLY,
         V4,
         V5,
-        V5_PULLUP_ONLY;
+        V5_PULLUP_ONLY,
+        NEW_GRIM_V1;
 
         @Override
         public String getConfigEnumType() {
@@ -2790,6 +2343,14 @@ public class ElytraExtra extends BaseModule implements LegalMovementManager.Move
 
         public boolean isPullupOnly() {
             return this == V3_PULLUP_ONLY || this == V5_PULLUP_ONLY;
+        }
+
+        /**
+         * Whether calculateBestPullupSpeed / calculateBestDownForwardSpeed can optimise the rotation for this
+         * algorithm; false means keep the requested rotation.
+         */
+        public boolean hasBestPullupAngle() {
+            return this != VANILLA && this != MOTION && this != NEW_GRIM_V1;
         }
     }
 }
