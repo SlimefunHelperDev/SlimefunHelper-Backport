@@ -3,7 +3,7 @@ package me.matl114.hooks.mixin.sodium;
 import me.matl114.hacks.modules.render.Xray;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.DefaultMaterials;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.Material;
-import net.caffeinemc.mods.sodium.client.render.model.MutableQuadViewImpl;
+import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,11 +30,11 @@ public abstract class SodiumBlockRendererXrayMixin {
 
     @Inject(method = "bufferQuad", at = @At("HEAD"), require = 0, expect = 0)
     private void slimefunhelper$setQuadAlpha(
-            MutableQuadViewImpl quad, float[] brightnesses, Material material, CallbackInfo ci) {
+            @Coerce MutableQuadView quad, float[] brightnesses, Material material, CallbackInfo ci) {
         if (slimefunhelper$xrayAlpha != -1) {
             for (int vertex = 0; vertex < 4; vertex++) {
-                int color = quad.baseColor(vertex);
-                quad.setColor(vertex, (slimefunhelper$xrayAlpha << 24) | (color & 0x00FFFFFF));
+                int color = quad.color(vertex);
+                quad.color(vertex, (slimefunhelper$xrayAlpha << 24) | (color & 0x00FFFFFF));
             }
         }
     }
@@ -45,7 +45,7 @@ public abstract class SodiumBlockRendererXrayMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/model/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V",
+                                    "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/frapi/mesh/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V",
                             remap = false),
             index = 2,
             require = 0,

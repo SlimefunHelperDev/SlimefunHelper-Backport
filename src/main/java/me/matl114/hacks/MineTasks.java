@@ -7,12 +7,10 @@ import me.matl114.hacks.modules.HackModules;
 import me.matl114.hacks.modules.mine.*;
 import me.matl114.utils.*;
 
-@ApiMethod
 public class MineTasks {
     public static void init() {}
 
     @Getter
-    @ApiMethod
     public static final ModuleGroup moduleGroup = new ModuleGroup("Mine");
 
     @Getter

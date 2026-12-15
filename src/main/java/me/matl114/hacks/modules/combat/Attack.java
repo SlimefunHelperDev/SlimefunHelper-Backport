@@ -559,7 +559,6 @@ public class Attack extends BaseModule {
         return horizontalView.dot(directionToAttacker) >= 0.0D;
     }
 
-    @ApiMethod
     public static void attackWithCritic(Player player, Entity target, boolean swing) {
         //        if (criticSprint) {
         //            mc.getNetworkHandler()
@@ -778,7 +777,7 @@ public class Attack extends BaseModule {
             return RotationManager.INSTANCE.request(RotationManager.ofEntity(() -> target, attackBeforeMovement ? 0 : 1)
                     .raycastPosition(player -> attackBeforeMovement
                             ? player.position()
-                            : new EntityMovementStatus<>(player).clone().move0(PlayerInputUtils.of(mc.options)).pos)
+                            : new EntityMovementStatus<>(player).simulateTravel(PlayerInputUtils.of(mc.options)).pos)
                     .applyMoveFix(true)
                     .preTickTask(this::preTick)
                     .postTickTask(this::postTick));

@@ -8,7 +8,6 @@ import me.matl114.gui.basic.ColorProvider;
 import me.matl114.utils.ScreenUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractTextAreaWidget;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -21,7 +20,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
 @Mixin(MultiLineEditBox.class)
@@ -61,14 +59,6 @@ public abstract class EditBoxWidgetMixin extends AbstractTextAreaWidget implemen
     private void resetSelectOnRelease(boolean focused, CallbackInfo ci) {
         if (!focused) {
             resetSelect();
-        }
-    }
-
-    @Inject(method = "keyPressed", at = @At(value = "RETURN"), cancellable = true)
-    public void fixInventoryKeyPressedWhenFocused(
-            int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (this.isFocused() && Minecraft.getInstance().options.keyInventory.matches(keyCode, scanCode)) {
-            cir.setReturnValue(true);
         }
     }
 

@@ -2,7 +2,6 @@ package me.matl114.hacks.utils;
 
 import java.io.File;
 import java.util.List;
-import me.matl114.utils.ApiMethod;
 import me.matl114.utils.world.ChunkIterator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -11,7 +10,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.dimension.LevelStem;
 
-@ApiMethod
 public class CommonUtils {
     public static int parseIntOrDefault(String value, int defaultValue) {
         try {

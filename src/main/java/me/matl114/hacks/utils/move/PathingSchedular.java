@@ -573,7 +573,7 @@ public class PathingSchedular {
 
     /** Average centre of the known storage containers in the current world, or null when none is known. */
     @Nullable
-    public net.minecraft.world.phys.Vec3 storageCenter() {
+    public Vec3 storageCenter() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) {
             return null;
@@ -967,6 +967,11 @@ public class PathingSchedular {
         return null;
     }
 
+    /** Whether a player can stand with feet at {@code standPos}: a solid block below and two passable blocks. */
+    public static boolean isStandablePos(BlockPos standPos) {
+        return standPos != null && isValidLandingSpot(standPos.below(), standPos);
+    }
+
     private static boolean isValidLandingSpot(BlockPos supportPos, BlockPos standPos) {
         if (mc.level == null || mc.player == null) {
             return false;
@@ -1035,6 +1040,10 @@ public class PathingSchedular {
         return currentWaitingOpenContainer != null
                 || !optionalHasShulkerBoxOrChestSource.isEmpty()
                 || InventoryUtils.findPlayerItem(this::canUseToExpandStorage, false, false) != null;
+    }
+
+    public boolean isProcessing() {
+        return machine.getState() == State.PROCESS.ordinal();
     }
 
     public static boolean isCurrentPathing() {

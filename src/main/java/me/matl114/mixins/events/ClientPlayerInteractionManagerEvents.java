@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import java.util.ArrayDeque;
 import java.util.Optional;
 import me.matl114.accessors.access.PlayerInteractBlockC2SPacketAccess;
+import me.matl114.accessors.events.ClientPlayerInteractionManagerAccess;
 import me.matl114.accessors.events.PlayerEntityAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
@@ -24,6 +25,7 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.prediction.PredictiveAction;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -49,11 +51,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Environment(EnvType.CLIENT)
 @Mixin(MultiPlayerGameMode.class)
-public abstract class ClientPlayerInteractionManagerEvents {
+public abstract class ClientPlayerInteractionManagerEvents implements ClientPlayerInteractionManagerAccess {
 
     @Shadow
     @Final
     private Minecraft minecraft;
+
+    @Shadow
+    public abstract InteractionResult performUseItemOn(
+            LocalPlayer player, InteractionHand hand, BlockHitResult hitResult);
+
+    @Shadow
+    protected abstract Packet method_41929(InteractionHand par1, Player par2, MutableObject par3, int par4);
 
     @Inject(method = "handlePlaceRecipe", at = @At("HEAD"))
     public void onClickRecipe(int syncId, RecipeDisplayId recipeId, boolean craftAll, CallbackInfo ci) {
@@ -71,7 +80,7 @@ public abstract class ClientPlayerInteractionManagerEvents {
             cancellable = true)
     private void onCancelSend(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         Event<UseItem> handEvent =
-                new Event<>(new UseItem(InteractionResult.PASS, hand, player.getItemInHand(hand)), true, true);
+                new Event<>(new UseItem(InteractionResult.PASS, hand, player.getItemInHand(hand)), true, false);
         Listener.getPrePlayerUseItem().handleValue(handEvent);
         if (handEvent.isCancelled()) {
             cir.setReturnValue(handEvent.context.actionResult());
@@ -96,7 +105,7 @@ public abstract class ClientPlayerInteractionManagerEvents {
         original.call(instance, world, (PredictiveAction) (seq) -> {
             var packet = packetCreator.predict(seq);
             InteractionResult acc = mutableObject.getValue();
-            Event<UseItem> eventResult = new Event<>(new UseItem(acc, hand, stackCopy), false, true);
+            Event<UseItem> eventResult = new Event<>(new UseItem(acc, hand, stackCopy), false, false);
             Listener.getPostPlayerUseItem().handleValue(eventResult);
             mutableObject.setValue(eventResult.context.actionResult());
             return packet;
@@ -114,7 +123,7 @@ public abstract class ClientPlayerInteractionManagerEvents {
         Event<UseItemOnBlock> blockHitResultEvent = new Event<>(
                 new UseItemOnBlock(hitResult, InteractionResult.SUCCESS, Optional.empty(), hand, currentStack),
                 true,
-                true);
+                false);
         Listener.getPrePlayerUseItemAtBlock().handleValue(blockHitResultEvent);
         if (blockHitResultEvent.isCancelled()) {
             cir.setReturnValue(blockHitResultEvent.context.actionResult());
@@ -184,7 +193,7 @@ public abstract class ClientPlayerInteractionManagerEvents {
                         hand,
                         stackCopy),
                 false,
-                true);
+                false);
         Listener.getPostPlayerUseItemOnBlock().handleValue(eventResult);
         actionResult.setValue(eventResult.context.actionResult());
     }
@@ -251,5 +260,15 @@ public abstract class ClientPlayerInteractionManagerEvents {
             CallbackInfoReturnable<LocalPlayer> cir) {
         LocalPlayer player = cir.getReturnValue();
         Listener.getPlayerInitConfiguration().broadcast(player);
+    }
+
+    public InteractionResult simulateInteractBlock(InteractionHand hand, BlockHitResult hitResult) {
+        return this.performUseItemOn(minecraft.player, hand, hitResult);
+    }
+
+    public InteractionResult simulateInteractItem(InteractionHand hand) {
+        MutableObject<InteractionResult> resultMutableObject = new MutableObject<>(InteractionResult.PASS);
+        this.method_41929(hand, minecraft.player, resultMutableObject, 0);
+        return resultMutableObject.getValue();
     }
 }

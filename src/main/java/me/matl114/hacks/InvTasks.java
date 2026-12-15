@@ -53,7 +53,6 @@ public class InvTasks {
 
     private static final Minecraft mc = Minecraft.getInstance();
 
-    @ApiMethod
     public static Screen getCurrentServerScreen(LocalPlayer player) {
         return inventoryManager.getCurrentServerScreen(player);
     }
@@ -62,7 +61,6 @@ public class InvTasks {
         return getCurrentHandler(player);
     }
 
-    @ApiMethod
     public static AbstractContainerMenu getCurrentHandler() {
         return getCurrentHandler(mc.player);
     }
@@ -84,7 +82,6 @@ public class InvTasks {
         inventoryManager.executePredictInventoryAction(topInventory, callback);
     }
 
-    @ApiMethod
     public static boolean quickMoveSlotItem(AbstractContainerScreen screen, Slot slot, boolean speedLimit) {
         if (slot != null) {
             AbstractContainerMenu handler = screen.getMenu();
@@ -233,17 +230,14 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static int getScreenSlotByInventoryIndex(int v) {
         return INVENTORY_INDEX_TO_SCREEN_SLOT[v];
     }
 
-    @ApiMethod
     public static int getInventoryIndexByScreenSlot(int v) {
         return SCREEN_SLOT_TO_INVENTORY_INDEX[v];
     }
 
-    @ApiMethod
     public static void creativeGive(ItemStack itemStack, int count) {
         if (mc.player != null
                 && mc.gameMode != null
@@ -279,7 +273,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void creativeAddItem(ItemStack itemStack, int count) {
         if (mc.player != null
                 && mc.gameMode != null
@@ -311,19 +304,16 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void creativeDrop(ItemStack itemStack, int count) {
         if (itemStack.isEmpty()) return;
         mc.gameMode.handleCreativeModeItemDrop(itemStack.copyWithCount(count));
     }
 
-    @ApiMethod
     public static void copyGiveCommand(ItemStack itemStack) {
 
         mc.keyboardHandler.setClipboard(createGiveCommand(itemStack.copyWithCount(itemStack.getMaxStackSize())));
     }
 
-    @ApiMethod
     public static String createGiveCommand(ItemStack itemStack) {
         if (itemStack.isEmpty()) return "";
         StringBuilder builder = new StringBuilder("/minecraft:give @s ");
@@ -367,12 +357,10 @@ public class InvTasks {
         return builder.toString();
     }
 
-    @ApiMethod
     public static boolean isScreenHandlerValid(AbstractContainerMenu handler) {
         return mc.player != null && InvTasks.getCurrentHandler() == handler;
     }
 
-    @ApiMethod
     public static void quickMoveSlotOrDrop(AbstractContainerMenu handler, int slot) {
         if (!isScreenHandlerValid(handler)) return;
         if (!handler.getCarried().isEmpty()) {
@@ -410,7 +398,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static SlotMatchingResult allSlotMatch(AbstractContainerScreen handledScreen) {
         var result = new SlotMatchingResult();
         int[] array = IntStream.range(0, handledScreen.getMenu().slots.size()).toArray();
@@ -418,7 +405,6 @@ public class InvTasks {
         return result;
     }
 
-    @ApiMethod
     public static SlotMatchingResult getContainerSlots(AbstractContainerScreen handledScreen) {
         var result = new SlotMatchingResult();
         var allSlots = handledScreen.getMenu().slots;
@@ -433,7 +419,6 @@ public class InvTasks {
         return result;
     }
 
-    @ApiMethod
     public static SlotMatchingResult getPlayerInventorySlots(AbstractContainerMenu handledScreen) {
         var result = new SlotMatchingResult();
         var allSlots = handledScreen.slots;
@@ -448,7 +433,6 @@ public class InvTasks {
         return result;
     }
 
-    @ApiMethod
     public static SlotMatchingResult getEmptySlots(AbstractContainerMenu handledScreen, int... slots) {
         var result = new SlotMatchingResult();
         var allSlots = handledScreen.slots;
@@ -463,7 +447,6 @@ public class InvTasks {
         return result;
     }
 
-    @ApiMethod
     public static SlotMatchingResult getItemStackMatchingSlot(
             AbstractContainerMenu screen, ItemStack stack, int... list) {
         if (stack.isEmpty()) return getEmptySlots(screen, list);
@@ -492,7 +475,6 @@ public class InvTasks {
      * @param removeExist
      * @param trustedSlotIndexList
      */
-    @ApiMethod
     public static void moveStackToSlot(
             AbstractContainerMenu handledScreen,
             ItemStack itemStack,
@@ -643,7 +625,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void moveStackFromTo(AbstractContainerMenu handler, int fromIndex, int toSlot) {
         mc.gameMode.handleInventoryMouseClick(handler.containerId, fromIndex, 0, ClickType.PICKUP, mc.player);
         mc.gameMode.handleInventoryMouseClick(handler.containerId, toSlot, 0, ClickType.PICKUP, mc.player);
@@ -652,7 +633,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void moveStackFromToAmount(AbstractContainerMenu handler, int fromIndex, int toSlot, int amount) {
         Slot currentFrom = handler.getSlot(fromIndex);
         Slot currentTo = handler.getSlot(toSlot);
@@ -732,7 +712,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void openInventoryCacheScreen() {
         getChestHistory().openInventoryCacheScreen();
     }
@@ -772,7 +751,6 @@ public class InvTasks {
         }
     }
 
-    @ApiMethod
     public static void openEditScreen(ItemStack item, Consumer<ItemStack> callback) {
         getItemEditor().openEditScreen(item, callback);
     }
@@ -810,7 +788,6 @@ public class InvTasks {
     }
 
     @Getter
-    @ApiMethod
     public static final ModuleGroup moduleManager = new ModuleGroup("Inv");
 
     @Getter

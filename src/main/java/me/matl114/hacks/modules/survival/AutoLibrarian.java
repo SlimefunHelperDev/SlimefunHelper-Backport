@@ -539,12 +539,16 @@ public class AutoLibrarian extends BaseModule {
                         mc.gameMode.handleInventoryMouseClick(handler.containerId, 2, 1, ClickType.PICKUP, mc.player);
                     } else {
                         if (log.get()) {
-                            logI18N("message.module.auto-librarian.auto-lock.no-item", Items.EMERALD.getName());
+                            logI18N(
+                                    "message.module.auto-librarian.auto-lock.no-item",
+                                    ChatUtils.getDisplayedItem(Items.EMERALD));
                         }
                     }
                 } else {
                     if (log.get()) {
-                        logI18N("message.module.auto-librarian.auto-lock.no-item", Items.BOOK.getName());
+                        logI18N(
+                                "message.module.auto-librarian.auto-lock.no-item",
+                                ChatUtils.getDisplayedItem(Items.BOOK));
                     }
                 }
             }

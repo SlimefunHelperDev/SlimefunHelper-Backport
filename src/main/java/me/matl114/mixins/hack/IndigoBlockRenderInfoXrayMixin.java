@@ -2,6 +2,7 @@ package me.matl114.mixins.hack;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import me.matl114.hacks.modules.render.Xray;
+import net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Pseudo
-@Mixin(targets = "net.fabricmc.fabric.impl.client.indigo.renderer.render.BlockRenderInfo", remap = false)
+@Mixin(BlockRenderInfo.class)
 public abstract class IndigoBlockRenderInfoXrayMixin {
     @Shadow
     public BlockAndTintGetter blockView;

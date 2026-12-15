@@ -36,7 +36,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-@ApiMethod
 public class ScreenUtils {
     public static Point getMouseCoord(Minecraft client) {
         return getMouseCoord(client, client.mouseHandler);

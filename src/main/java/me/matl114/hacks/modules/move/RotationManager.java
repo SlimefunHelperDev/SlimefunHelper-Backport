@@ -18,7 +18,6 @@ import me.matl114.hacks.utils.RayCastCalculator;
 import me.matl114.hacks.utils.entity.LegalMovementManager;
 import me.matl114.hacks.utils.move.Rotation;
 import me.matl114.managers.Tasks;
-import me.matl114.utils.ApiMethod;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -43,12 +42,12 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
     public RotationManager() {
         super("RotationManager");
         INSTANCE = this;
-        MovementManager.registerMovementPipeline(this);
     }
 
     @Override
     public void registerAll() {
         super.registerAll();
+        MovementManager.registerMovementPipeline(this);
         registerListener(Listener.getServerLeavePoint(), this::clearRequests);
         registerListener(PacketManager.getPacketQueueOutEvent(), this::onQueuePacket);
     }
@@ -64,7 +63,6 @@ public class RotationManager extends BaseModule implements LegalMovementManager.
      * INT_MIN 优先级的请求建议通过此方法提交：后续请求会检查与已接纳请求的角度冲突，
      * 因而提交时通过的请求不会彼此冲突。
      */
-    @ApiMethod
     public boolean request(RotationRequest request) {
         Objects.requireNonNull(request, "request");
         if (!canRequest(request)) {

@@ -121,4 +121,5 @@ accessible field net/minecraft/network/protocol/game/ClientboundMoveEntityPacket
 accessible class net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState
 accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState blockState Lnet/minecraft/world/level/block/state/BlockState;
 accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState sequence I
+accessible method net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState <init> (ILnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V
 accessible method net/minecraft/network/Connection doSendPacket (Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V

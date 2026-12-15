@@ -140,7 +140,6 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
 
     public Criticals() {
         super("Criticals");
-        MovementManager.registerMovementPipeline(this);
         bindFlag(enable);
     }
 
@@ -149,6 +148,7 @@ public class Criticals extends BaseModule implements LegalMovementManager.Moveme
     @Override
     public void registerAll() {
         super.registerAll();
+        MovementManager.registerMovementPipeline(this);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundInteractPacket.class), this::onPlayerAttack);
         registerListener(Listener.getPacketPoint().getChannel(ServerboundSwingPacket.class), this::onSwing);
         //        registerListener(
