@@ -9,7 +9,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.DefaultMa
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.material.Material;
 import net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.TranslucentGeometryCollector;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
@@ -58,7 +58,7 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
             ChunkModelBuilder meshBuilder,
             Material material,
             ColorProvider<FluidState> colorProvider,
-            TextureAtlasSprite[] sprites,
+            @Coerce Object fluidModel,
             CallbackInfo ci) {
         slimefunhelper$xrayAlpha = Xray.getFluidAlpha(fluidState, blockPos);
         slimefunhelper$forceXrayFluidSides = slimefunhelper$xray != null && slimefunhelper$xray.isActive();
@@ -83,14 +83,20 @@ public abstract class SodiumDefaultFluidRendererXrayMixin {
 
     @ModifyReturnValue(
             method =
-                    "isFluidSideExposed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;F)Z",
+                    "isFluidSideExposed(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;F)Z",
             at = @At("RETURN"),
             require = 0,
             expect = 0,
-            remap = true)
+            remap = false)
     private boolean slimefunhelper$showFluidSide(
-            boolean original, BlockState ownBlockState, BlockState neighborBlockState, Direction facing, float height) {
+            boolean original,
+            BlockAndTintGetter world,
+            BlockState ownBlockState,
+            BlockPos neighborPos,
+            Direction facing,
+            float height) {
         if (original || !slimefunhelper$forceXrayFluidSides || facing.getAxis().isVertical()) return original;
+        BlockState neighborBlockState = world.getBlockState(neighborPos);
         if (slimefunhelper$xray == null || !slimefunhelper$xray.isBlocked(neighborBlockState.getBlock(), null))
             return false;
         return !neighborBlockState

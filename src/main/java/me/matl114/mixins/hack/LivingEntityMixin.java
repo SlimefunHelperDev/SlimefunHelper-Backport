@@ -8,6 +8,7 @@ import me.matl114.accessors.events.LivingEntityAccess;
 import me.matl114.hacks.MovTasks;
 import me.matl114.hacks.modules.interact.InteractExtra;
 import me.matl114.hacks.modules.move.ElytraExtra;
+import me.matl114.hacks.modules.move.FireworkExtra;
 import me.matl114.hacks.modules.move.Sprint;
 import me.matl114.hacks.modules.move.Velocity;
 import me.matl114.hacks.modules.render.HandView;
@@ -29,8 +30,6 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -39,12 +38,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Environment(EnvType.CLIENT)
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements LivingEntityAccess {
-
-    @Shadow
-    protected int fallFlyTicks;
-
-    @Accessor("noJumpDelay")
-    public abstract void setJumpingCooldown(int cooldown);
 
     @Shadow
     public abstract float getViewYRot(float tickDelta);
@@ -67,9 +60,6 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
     }
 
     @Shadow
-    protected abstract float getJumpPower(float st);
-
-    @Shadow
     public abstract boolean isFallFlying();
 
     @Shadow
@@ -89,12 +79,6 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
 
     @Shadow
     public abstract boolean isUsingItem();
-
-    @Unique
-    @Override
-    public float getJumpUpwardSpeed(float strength) {
-        return getJumpPower(1.0f);
-    }
 
     //    @Inject(method = "tick", at = @At(value = "INVOKE", target =
     // "Lnet/minecraft/entity/LivingEntity;isFallFlying()Z", shift = At.Shift.BEFORE))
@@ -181,7 +165,7 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
             if (velocity == null) {
                 velocity = original.call(instance, oldVelocity);
             }
-            velocity = ElytraExtra.INSTANCE.clampFireworkSpeedInWeb(velocity);
+            velocity = FireworkExtra.INSTANCE.clampFireworkSpeedInWeb(velocity);
             return velocity;
         }
         return original.call(instance, oldVelocity);

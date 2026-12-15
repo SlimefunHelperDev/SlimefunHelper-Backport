@@ -1364,6 +1364,7 @@ public class CrystalAura extends BaseModule {
                     return interactionQueue.success();
                 }
                 BlockHitResult hitResult = getScaffoldPlaceResult(plan);
+                if (hitResult == null) return interactionQueue.success();
                 return InteractionTasks.canHandleInteract(placeMode, hitResult)
                         ? interactionQueue.success(hitResult)
                         : interactionQueue.abort();

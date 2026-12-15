@@ -13,6 +13,7 @@ import me.matl114.gui.basic.DrawableWidget;
 import me.matl114.gui.basic.ExecutableWidget;
 import me.matl114.gui.basic.TextAlign;
 import me.matl114.gui.interfaces.InputElement;
+import me.matl114.managers.input.KeyCode;
 import me.matl114.renderer.TextRenderers;
 import me.matl114.renderer.text.TextDrawer;
 import me.matl114.utils.ScreenUtils;
@@ -22,7 +23,6 @@ import me.matl114.versioned.api.VDrawContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -434,7 +434,7 @@ public class TextFieldElement extends AbstractElement implements InputElement, T
         if (!this.focused) {
             return false;
         }
-        if (mc.options.keyInventory.matches(new KeyEvent(keyCode, scanCode, modifiers))) {
+        if (keyCode == KeyCode.getKeyCodeFromBinding(mc.options.keyInventory)) {
             return true;
         }
         boolean ctrlOrCmd = hasCtrlOrCmd(modifiers);

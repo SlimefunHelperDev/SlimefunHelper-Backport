@@ -105,3 +105,13 @@ accessible	field	net/minecraft/client/multiplayer/prediction/BlockStatePredictio
 accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textures	Ljava/util/Map;
 accessible	method	net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding	location	()Lnet/minecraft/resources/Identifier;
 accessible	method	net/minecraft/network/Connection	doSendPacket	(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V
+accessible	method	net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState	<init>	(ILnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V
+accessible	method	net/minecraft/client/gui/GuiGraphicsExtractor	innerBlit	(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	guiRenderState	Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	deferredTooltip	Ljava/lang/Runnable;
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	guiSprites	Lnet/minecraft/client/renderer/texture/TextureAtlas;
+accessible	class	net/minecraft/client/renderer/state/gui/GuiRenderState$Node
+accessible	field	net/minecraft/client/renderer/state/gui/GuiRenderState	current	Lnet/minecraft/client/renderer/state/gui/GuiRenderState$Node;
+accessible	field	net/minecraft/client/renderer/state/gui/GuiRenderState	lastElementBounds	Lnet/minecraft/client/gui/navigation/ScreenRectangle;
+accessible	field	net/minecraft/world/level/block/AbstractCauldronBlock	interactions	Lnet/minecraft/core/cauldron/CauldronInteraction$Dispatcher;
+accessible	field	net/minecraft/world/item/component/ItemContainerContents	items	Ljava/util/List;

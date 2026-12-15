@@ -1,12 +1,15 @@
 package me.matl114.managers.input;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.Map;
 import javax.annotation.Nullable;
+import me.matl114.accessors.access.KeyBindAccess;
 import me.matl114.utils.Debug;
+import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 public class KeyCode {
@@ -144,7 +147,7 @@ public class KeyCode {
     public static final int MOUSE_BUTTON_6 = GLFW.GLFW_MOUSE_BUTTON_6 - 100;
     public static final int MOUSE_BUTTON_7 = GLFW.GLFW_MOUSE_BUTTON_7 - 100;
     public static final int MOUSE_BUTTON_8 = GLFW.GLFW_MOUSE_BUTTON_8 - 100;
-
+    // return GLFW Keys only
     @Nullable
     public static String getNameForKey(int keyCode) {
         return MAP_KEY_TO_NAME.get(keyCode);
@@ -156,6 +159,11 @@ public class KeyCode {
 
     public static int getKeyCodeFromMouseAction(int button) {
         return button - 100;
+    }
+
+    public static int getKeyCodeFromBinding(KeyMapping keyBind) {
+        InputConstants.Key key = KeyBindAccess.of(keyBind).getBoundKey();
+        return key.getType() == InputConstants.Type.MOUSE ? getKeyCodeFromMouseAction(key.getValue()) : key.getValue();
     }
 
     public static void init() {}

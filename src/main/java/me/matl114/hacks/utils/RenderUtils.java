@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.*;
 import java.util.List;
 import java.util.function.Function;
-import me.matl114.utils.ApiMethod;
 import me.matl114.utils.render.ColorQuad;
 import me.matl114.utils.render.Quad;
 import me.matl114.utils.world.RegionPos;
@@ -39,14 +38,12 @@ public class RenderUtils {
     // projMatrix从RenderSystem.getProjectionMatrix();获取, shader从RenderSystem.getShader();获取,
     // viewMatrix是正常传参中的玩家位置matrixStack.position
     /** Returns the active camera position, or {@link Vec3#ZERO} when no camera is available. */
-    @ApiMethod
     public static Vec3 getCameraPos() {
         var d = mc.gameRenderer.getMainCamera();
         return d == null ? Vec3.ZERO : d.position();
     }
 
     /** Returns the focused camera entity's position, falling back to camera position or zero. */
-    @ApiMethod
     public static Vec3 getCameraEntityPos() {
         var d = mc.gameRenderer.getMainCamera();
         if (d == null) return Vec3.ZERO;
@@ -59,7 +56,6 @@ public class RenderUtils {
     }
 
     /** Returns the active camera's block position, or {@link BlockPos#ZERO} when no camera is available. */
-    @ApiMethod
     public static BlockPos getCameraBlockPos() {
         Camera camera = mc.gameRenderer.getMainCamera();
         if (camera == null) return BlockPos.ZERO;
@@ -68,7 +64,6 @@ public class RenderUtils {
     }
 
     /** Returns the camera's horizontal-plane direction vector; {@code partialTicks} is currently unused. */
-    @ApiMethod
     public static Vec3 getCameraLookVec(float partialTicks) {
         Camera camera = mc.gameRenderer.getMainCamera();
         Vector3fc vector3f = camera.forwardVector();
@@ -76,20 +71,17 @@ public class RenderUtils {
     }
 
     /** Returns the horizontal-plane camera vector multiplied by ten; {@code partialTicks} is unused. */
-    @ApiMethod
     public static Vec3 getTracerOrigin(float partialTicks) {
         // if (mc.options.getPerspective() == Perspective.THIRD_PERSON_FRONT) start = start.negate();
         return getCameraLookVec(partialTicks).scale(10);
     }
 
     /** Returns the region containing the active camera block position. */
-    @ApiMethod
     public static RegionPos getCameraRegion() {
         return RegionPos.of(getCameraBlockPos());
     }
 
     /** Translates the matrix stack by the region origin minus the camera position. */
-    @ApiMethod
     public static void applyRegionalRenderOffset(PoseStack matrixStack, RegionPos region) {
         Vec3 offset = region.toVec3d().subtract(getCameraPos());
         matrixStack.translate(offset.x, offset.y, offset.z);
@@ -206,7 +198,6 @@ public class RenderUtils {
     public static void resetCurrentShaderColor() {}
 
     /** Returns the entity's bounding box translated to its interpolated render position. Removed entities use their current box. */
-    @ApiMethod
     public static AABB getLerpedBox(Entity e, float partialTicks) {
         // When an entity is removed, it stops moving and its lastRenderX/Y/Z
         // values are no longer updated.
@@ -217,7 +208,6 @@ public class RenderUtils {
     }
 
     /** Returns the position linearly interpolated from the entity's last render position to its current position. */
-    @ApiMethod
     public static Vec3 getLerpedPos(Entity e, float partialTicks) {
         // When an entity is removed, it stops moving and its lastRenderX/Y/Z
         // values are no longer updated.
@@ -230,13 +220,11 @@ public class RenderUtils {
     }
 
     /** Returns the offset from the entity's current position to its interpolated render position. */
-    @ApiMethod
     public static Vec3 getLerpedDelta(Entity e, float partialTicks) {
         return getLerpedPos(e, partialTicks).subtract(e.position());
     }
 
     /** Calculates a display-entity billboard quaternion for the requested billboard mode. */
-    @ApiMethod
     public static Quaternionf getBillboardRotation(Display.BillboardConstraints renderState, float pitch, float yaw) {
         Quaternionf rotation = new Quaternionf();
         Camera camera = mc.gameRenderer.getMainCamera();
@@ -260,12 +248,10 @@ public class RenderUtils {
         return var10000;
     }
 
-    @ApiMethod
     private static float getBackwardsYaw(float yaw) {
         return yaw - 180.0F;
     }
 
-    @ApiMethod
     private static float getNegatedPitch(float pitch) {
         return -pitch;
     }
