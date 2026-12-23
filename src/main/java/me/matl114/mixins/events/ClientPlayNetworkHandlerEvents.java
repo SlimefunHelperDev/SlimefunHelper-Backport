@@ -10,6 +10,7 @@ import me.matl114.accessors.access.PlayerMoveC2SPacketAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.ChatRecv;
+import me.matl114.events.impl.LeaveWorld;
 import me.matl114.events.impl.SlotUpdate;
 import me.matl114.events.impl.Teleportation;
 import net.fabricmc.api.EnvType;
@@ -237,6 +238,8 @@ public abstract class ClientPlayNetworkHandlerEvents {
                                     "Lnet/minecraft/client/multiplayer/ClientLevel;<init>(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/LevelRenderer;ZJI)V",
                             shift = At.Shift.AFTER))
     private void onPlayerSwitchDimension0(ClientboundRespawnPacket packet, CallbackInfo ci) {
+        // the new world is created but not assigned yet: this.world is still the old one
+        Listener.getWorldLeavePoint().broadcast(LeaveWorld.dimensionChange(this.level));
         worldChangeOnRespawn = true;
     }
 

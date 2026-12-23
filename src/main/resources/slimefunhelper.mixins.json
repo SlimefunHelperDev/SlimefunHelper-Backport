@@ -151,7 +151,8 @@
 		"interfaces.ShulkerScreenMixin",
 		"versioned.DrawContextMixin",
 		"versioned.GuiRenderStateLayerMixin",
-		"versioned.GuiRenderStateMixin"
+		"versioned.GuiRenderStateMixin",
+		"versioned.GuiRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
