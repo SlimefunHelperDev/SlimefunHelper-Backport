@@ -323,7 +323,7 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             InteractionHand hand,
             net.minecraft.world.item.component.SwingAnimation animation,
             boolean force) {
-        if (MineExtra.INSTANCE.noSwing.get()) {
+        if (MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
             return false;
         }
         return true;
@@ -362,7 +362,7 @@ public abstract class MinecraftClientMixin implements Cloneable, ClientAccess {
             boolean force) {
         if (blockAttack) {
             blockAttack = false;
-            if (MineExtra.INSTANCE.noSwing.get()) {
+            if (MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
                 return false;
             }
         }

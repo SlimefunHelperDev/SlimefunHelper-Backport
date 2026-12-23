@@ -55,7 +55,7 @@ public abstract class BaritoneMiningHelperMixin {
             InteractionHand hand,
             net.minecraft.world.item.component.SwingAnimation animation,
             boolean force) {
-        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
+        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
             return false;
         }
         return true;
@@ -79,7 +79,7 @@ public abstract class BaritoneMiningHelperMixin {
             InteractionHand hand,
             net.minecraft.world.item.component.SwingAnimation animation,
             boolean force) {
-        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
+        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
             return false;
         }
         return true;

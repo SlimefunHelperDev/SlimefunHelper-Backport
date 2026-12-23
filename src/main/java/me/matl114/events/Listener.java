@@ -19,7 +19,6 @@ import me.matl114.events.channels.EventChannelDispatcher;
 import me.matl114.events.channels.PacketEventChannel;
 import me.matl114.events.impl.*;
 import me.matl114.hacks.utils.world.BlockScanner;
-import me.matl114.managers.Tasks;
 import me.matl114.managers.input.IHotKey;
 import me.matl114.managers.input.IInputManager;
 import me.matl114.utils.collections.FPoint;
@@ -56,7 +55,6 @@ import net.minecraft.network.protocol.common.CommonPacketTypes;
 import net.minecraft.network.protocol.configuration.ClientboundResetChatPacket;
 import net.minecraft.network.protocol.configuration.ClientboundUpdateEnabledFeaturesPacket;
 import net.minecraft.network.protocol.configuration.ConfigurationPacketTypes;
-import net.minecraft.network.protocol.cookie.ClientCookiePacketListener;
 import net.minecraft.network.protocol.cookie.CookiePacketTypes;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
@@ -158,8 +156,9 @@ public class Listener {
         return (Class<W>) clazz1;
     }
 
+    // 最近建立的客户端连接；连接关闭后清空。netty 线程也会读取，所以是 volatile
     @Getter
-    public static Connection clientConnection;
+    public static volatile Connection clientConnection;
 
     public static ClientConnectionAccess getConnectionAccess() {
         return ClientConnectionAccess.of(clientConnection);
@@ -237,6 +236,10 @@ public class Listener {
     @Getter
     @Broadcast
     private static final EventChannel<Level> worldSwitchPoint = new EventChannel<>();
+    // 离开当前世界（断线、进入 reconfiguration、切换维度），在主线程上派发，先于 worldSwitchPoint、serverLeavePoint 和玩家重置
+    @Getter
+    @Broadcast
+    private static final EventChannel<LeaveWorld> worldLeavePoint = new EventChannel<>();
     // disconnect or enter reconfiguration
     @Getter
     @Broadcast
@@ -723,10 +726,10 @@ public class Listener {
     @ExtraArgs({PacketFlow.class, Boolean.class})
     private static final EventChannel<ChannelPipeline> connectionChannelInitialize = new EventChannel<>();
 
+    // 客户端发起连接（发出握手）时广播，包括服务器列表 ping，用 ConnectionEstablish#intent 区分
     @Getter
     @Broadcast
-    @ExtraArgs({PacketFlow.class, PacketListener.class})
-    private static final EventChannel<Connection> connectionEstablish = new EventChannel<>();
+    private static final EventChannel<ConnectionEstablish> connectionEstablish = new EventChannel<>();
 
     // misc
 
@@ -875,23 +878,16 @@ public class Listener {
         });
     }
 
-    public static void onClientConnectionEstablish(Event<Connection> event) {
-        if (event.getArgs(0) == PacketFlow.CLIENTBOUND && event.getArgs(1) instanceof ClientCookiePacketListener) {
-            clientConnection = event.context;
-            Tasks.scheduleRepeated(
-                    () -> {
-                        // after the connection
-                        if (clientConnection != null
-                                && clientConnection.isConnecting()
-                                && !clientConnection.isConnected()) {
-                            clientConnection = null;
-                            return true;
-                        }
-                        return false;
-                    },
-                    20,
-                    20);
-        }
+    public static void onClientConnectionEstablish(Event<ConnectionEstablish> event) {
+        // 服务器列表 ping 不记录
+        if (!event.context.isJoiningGame()) return;
+        Connection established = event.context.connection();
+        clientConnection = established;
+        // 握手 lambda 只在 channel 已赋值（channelActive 之后）且打开时执行，所以这里 channel 一定存在。channel 已经关闭时监听
+        // 会立刻回调。只有字段仍是这个连接时才清空，已被新连接替换则不动
+        established.channel.closeFuture().addListener(future -> {
+            if (clientConnection == established) clientConnection = null;
+        });
     }
 
     static {
@@ -905,7 +901,7 @@ public class Listener {
         Listener.getPacketPostScheduleSendPoint()
                 .registerHandler((Consumer<Event<Packet<?>>>) ev -> onPacketEventCatch(postCatchers, ev));
         Listener.getConnectionEstablish()
-                .registerHandler((Consumer<Event<Connection>>) Listener::onClientConnectionEstablish);
+                .registerHandler((Consumer<Event<ConnectionEstablish>>) Listener::onClientConnectionEstablish);
     }
 
     public static boolean handleException(Throwable e, ExceptionType type, Object... objects) {

@@ -6,11 +6,9 @@ import me.matl114.accessors.hacks.PlayerInteractionAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
 import me.matl114.events.impl.BlockBreak;
-import me.matl114.events.impl.EventContainer;
 import me.matl114.hacks.*;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
-import me.matl114.hacks.api.ModulePreset;
 import me.matl114.hacks.modules.combat.CombatManager;
 import me.matl114.hacks.modules.combat.TargetSelector;
 import me.matl114.hacks.modules.inv.InvExtra;
@@ -24,12 +22,17 @@ import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.InteractUtils;
 import me.matl114.hacks.utils.PlayerInputUtils;
 import me.matl114.hacks.utils.config.*;
+import me.matl114.hacks.utils.config.AnimationOption;
+import me.matl114.hacks.utils.config.PlaceOption;
 import me.matl114.hacks.utils.enums.GhostHandMode;
 import me.matl114.hacks.utils.enums.LegalInteractMode;
+import me.matl114.hacks.utils.enums.MultiTaskMode;
 import me.matl114.hacks.utils.tasks.StateExecutor;
 import me.matl114.hooks.ViaFabricPlusHooks;
 import me.matl114.managers.Configs;
 import me.matl114.managers.config.*;
+import me.matl114.managers.config.EnumRef;
+import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.*;
 import me.matl114.utils.collections.IndexEntry;
@@ -82,7 +85,9 @@ public class AutoSurround extends BaseModule {
             .defaultValue(LegalInteractMode.DELAY_MOVEMENT)
             .build();
 
-    public final FlagRef airplace = flagBuilder(autoSurround.add("air-place")).build();
+    public final NBTRef<PlaceOption> placeOption = builder(autoSurround.add("air-place"), PlaceOption.class)
+            .defaultValue(new PlaceOption(false, false))
+            .build();
 
     public final NBTRef<OptionalPrimitive<Double>> onlyPlayerNear = builder(
                     autoSurround.add("only-player-near"), OptionalPrimitive.DOUBLE_TYPE)
@@ -126,23 +131,22 @@ public class AutoSurround extends BaseModule {
             .defaultValue(true)
             .build();
 
-    public final FlagRef eatingAbort = builder(autoSurround.add("using-item-abort"), Boolean.class)
-            .defaultValue(false)
+    public final EnumRef<MultiTaskMode> eatingAbort = builder(autoSurround.add("using-item-abort"), MultiTaskMode.class)
+            .defaultValue(MultiTaskMode.REJECT_MULTITASK)
             .build();
 
     public final EnumRef<GhostHandMode> ghostHand = builder(autoSurround.add("ghost-hand-mode"), GhostHandMode.class)
             .defaultValue(GhostHandMode.INV_SWAP)
             .build();
 
-    public final FlagRef swingHand = builder(autoSurround.add("swing-hand"), Boolean.class)
-            .defaultValue(true)
+    public final NBTRef<AnimationOption> swingHand = builder(autoSurround.add("swing-hand"), AnimationOption.class)
+            .defaultValue(AnimationOption.place(true))
             .build();
 
     @Override
     public void registerAll() {
         super.registerAll();
         registerListener(Listener.getPreHandleInputEvents(), this::onInput);
-        registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
         registerListener(PacketMine.getPacketMineAction().getChannel(BlockBreak.Stage.PRE), this::onPrePacketMine);
     }
 
@@ -162,11 +166,16 @@ public class AutoSurround extends BaseModule {
     BlockPos lastCenter;
 
     public void onInput() {
+        if (!checkInteract()) {
+            needPlaceState.state(false);
+            lastCenter = null;
+            return;
+        }
         boolean triggerCenterFix = lastCenter != null;
         if (enable.get()) {
             boolean bl = mc.player.isShiftKeyDown();
             if (++delayTicks >= delay.get()) {
-                if (!eatingAbort.get() || !mc.player.isUsingItem()) {
+                if (!eatingAbort.get().isMultiTask(mc.player)) {
                     if (checkSurround()) {
                         if (autoCenter.get() && mc.player.getPose() != Pose.SWIMMING) {
                             triggerCenterFix = true;
@@ -359,8 +368,6 @@ public class AutoSurround extends BaseModule {
         }
         lastSurround = PlayerStateManager.INSTANCE.lastVelocityAffectingPos;
 
-        boolean legal = mode.get().isLegal();
-
         int mul = ((DisablerManager.INSTANCE.isMultiRotPlaceCheckDisabled(
                         mode.get().canMultiRotPlace())))
                 ? multiply.get()
@@ -404,7 +411,7 @@ public class AutoSurround extends BaseModule {
         for (var test : orderedResultPoses) {
             BlockState state = mc.level.getBlockState(test);
             if ((state.isAir() || state.canBeReplaced())) {
-                var hitResult = InteractionTasks.getPlaceSupportingResult(test, airplace.get(), !legal);
+                var hitResult = InteractionTasks.getPlaceSupportingResult(test, placeOption.get());
                 if (hitResult != null && hitResult.flag()) {
                     if (!needSneak
                             && autoSneak.get()
@@ -449,7 +456,7 @@ public class AutoSurround extends BaseModule {
                                         mode.get(),
                                         hitResult.val(),
                                         offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                                        swingHand.get())
+                                        swingHand.get().swingHand())
                                 .isFinished();
                         placeCnt += 1;
                         if (!completed || placeCnt >= mul) {
@@ -487,7 +494,7 @@ public class AutoSurround extends BaseModule {
                                 mode.get(),
                                 selfHitResult,
                                 offhandOk ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
-                                swingHand.get())
+                                swingHand.get().swingHand())
                         .isFinished();
                 placeCnt += 1;
                 if (!completed || placeCnt >= mul) {
@@ -522,17 +529,5 @@ public class AutoSurround extends BaseModule {
                 ghostHand.get().getSearchSize(offhand.get()),
                 false,
                 false);
-    }
-
-    public void onModulePreset(Event<EventContainer<ModulePreset>> event) {
-        ModulePreset preset = event.context.getValue();
-        ghostHand.set(preset.getGhostHandMode(ghostHand.get()));
-        if (preset.isAirplacePreset()) airplace.set(preset.getAirplace(airplace.get()));
-        if (preset.isSwingPlacePreset()) swingHand.set(preset.getSwingPlace(swingHand.get()));
-        if (preset.isMultitaskPreset()) eatingAbort.set(preset.getEatingAbort(eatingAbort.get()));
-        if (!preset.isOptionPreset()) {
-            mode.set(LegalInteractMode.getFromPreset(preset));
-            airplace.set(!preset.hasAC());
-        }
     }
 }

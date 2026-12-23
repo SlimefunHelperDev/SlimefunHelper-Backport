@@ -8,12 +8,10 @@ import me.matl114.accessors.access.ClientAccess;
 import me.matl114.accessors.access.KeyBindAccess;
 import me.matl114.events.Event;
 import me.matl114.events.Listener;
-import me.matl114.events.impl.EventContainer;
 import me.matl114.events.impl.UseItem;
 import me.matl114.hacks.InteractionTasks;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
-import me.matl114.hacks.api.ModulePreset;
 import me.matl114.hacks.modules.combat.TargetSelector;
 import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.modules.move.ElytraExtra;
@@ -214,12 +212,6 @@ public class AutoEat extends BaseModule {
                 this::onInteractPacket,
                 114514,
                 true);
-        registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
-    }
-
-    public void onModulePreset(Event<EventContainer<ModulePreset>> event) {
-        ModulePreset preset = event.context.getValue();
-        ghostHand.set(preset.getGhostHandMode(ghostHand.get()));
     }
 
     @Override
@@ -364,7 +356,7 @@ public class AutoEat extends BaseModule {
 
     public void onTickPre() {
         LocalPlayer player = mc.player;
-        if (checkNull()) {
+        if (!checkUse()) {
             if (eating) {
                 stopEating();
             }
@@ -406,7 +398,7 @@ public class AutoEat extends BaseModule {
             return;
         }
         LocalPlayer player = mc.player;
-        if (enable.get()) {
+        if (enable.get() && checkUse()) {
             if (!eating) {
                 boolean canStartEat = false;
                 boolean useInv = inv.get();
@@ -497,6 +489,7 @@ public class AutoEat extends BaseModule {
     public void onRightClick(Event<UseItem> event) {
         InteractionHand hand = event.context.hand();
         if (enable.get()
+                && checkUse()
                 && forceEatLeftClick.get()
                 && mc.options.keyUse.isDown()
                 && !eating

@@ -110,11 +110,7 @@ public class NameTag extends INameTag {
                 }
 
                 Vec3 headPos = player.player.getPosition(tick).add(0, player.player.getBbHeight() + 0.5, 0);
-                Vec3 relativePos = headPos.subtract(cameraPos);
-                Vector4f clipPos = new Vector4f(
-                                (float) relativePos.x, (float) relativePos.y, (float) relativePos.z, 1.0F)
-                        .mul(viewMatrix)
-                        .mul(projectionMatrix);
+                Vector4f clipPos = RenderUtils.projectToClipSpace(viewMatrix, projectionMatrix, cameraPos, headPos);
                 if (clipPos.w <= 0 || projectionMatrix.m11() <= 0 || guiHeight <= 0) {
                     continue;
                 }

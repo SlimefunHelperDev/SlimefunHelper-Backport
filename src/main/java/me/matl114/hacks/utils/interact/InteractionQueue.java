@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import me.matl114.hacks.InteractionTasks;
 import me.matl114.hacks.modules.inv.InvExtra;
 import me.matl114.hacks.modules.task.ServerFeature;
+import me.matl114.hacks.utils.config.PlaceOption;
 import me.matl114.hacks.utils.enums.GhostHandMode;
 import me.matl114.hacks.utils.enums.LegalInteractMode;
 import me.matl114.hacks.utils.move.Rotation;
@@ -31,7 +32,7 @@ public final class InteractionQueue {
     private final InteractionHand hand;
     private final GhostHandMode ghostHandMode;
     private final LegalInteractMode interactMode;
-    private final boolean airPlace;
+    private final PlaceOption placeOption;
     private final boolean swingHand;
     private TaskAction.Action status = TaskAction.Action.SUCCESS;
     private boolean restorePending;
@@ -43,24 +44,30 @@ public final class InteractionQueue {
     public InteractionQueue(
             InteractionHand hand,
             GhostHandMode ghostHandMode,
-            boolean airPlace,
+            PlaceOption placeOption,
             LegalInteractMode interactMode,
             boolean swingHand) {
-        this(ServerFeature.INSTANCE.interactPacketLimit.get(), hand, ghostHandMode, airPlace, interactMode, swingHand);
+        this(
+                ServerFeature.INSTANCE.interactPacketLimit.get(),
+                hand,
+                ghostHandMode,
+                placeOption,
+                interactMode,
+                swingHand);
     }
 
     public InteractionQueue(
             int maxPerTick,
             InteractionHand hand,
             GhostHandMode ghostHandMode,
-            boolean airPlace,
+            PlaceOption placeOption,
             LegalInteractMode interactMode,
             boolean swingHand) {
         if (maxPerTick <= 0) throw new IllegalArgumentException("maxPerTick must be positive");
         this.maxPerTick = maxPerTick;
         this.hand = hand;
         this.ghostHandMode = ghostHandMode;
-        this.airPlace = airPlace;
+        this.placeOption = placeOption;
         this.interactMode = interactMode;
         this.swingHand = swingHand;
     }
@@ -100,12 +107,8 @@ public final class InteractionQueue {
         return status == TaskAction.Action.TERMINATE;
     }
 
-    public boolean enableAirPlace() {
-        return airPlace;
-    }
-
-    public boolean enablePositionPlace() {
-        return !interactMode.isLegal();
+    public PlaceOption placeOption() {
+        return placeOption;
     }
 
     /**
@@ -308,12 +311,16 @@ public final class InteractionQueue {
                 ? item.index() == InventoryUtils.getSelectedSlot()
                 : item.index() == 40;
         if (!alreadySelected) {
-            int previousSlot = hand == InteractionHand.OFF_HAND
-                    ? item.index()
-                    : ghostHandMode == GhostHandMode.HOT_BAR_ONLY ? InventoryUtils.getSelectedSlot() : item.index();
+            int selectedBefore = InventoryUtils.getSelectedSlot();
             Runnable restore =
                     InvExtra.INSTANCE.swapItemToHand(item.index(), hand == InteractionHand.OFF_HAND, ghostHandMode);
             if (restore == null) return false;
+            // 原手持物要么仍留在原选中槽位(切换快捷栏)，要么被换到 item.index()(物品栏切换)；
+            // 按实际位置判定，不依赖鬼手模式(HOT_BAR_CACHED/MIXED 的方式取决于槽位与物品)
+            int previousSlot =
+                    hand == InteractionHand.MAIN_HAND && player.getInventory().getItem(selectedBefore) == held
+                            ? selectedBefore
+                            : item.index();
             ItemStack selected = player.getItemInHand(hand);
             // Keep the previous stack instance and its inventory slot so later requests can reuse it.
             swaps.push(new SwapFrame(held, previousSlot, restore));

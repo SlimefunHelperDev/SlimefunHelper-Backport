@@ -1,6 +1,7 @@
 package me.matl114.hacks.modules.mine;
 
 import java.util.Objects;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import lombok.Getter;
 import me.matl114.accessors.hacks.PlayerInteractionAccess;
@@ -10,10 +11,8 @@ import me.matl114.events.annotations.Cancelable;
 import me.matl114.events.channels.EventChannelDispatcher;
 import me.matl114.events.impl.BlockBreak;
 import me.matl114.events.impl.BlockUpdate;
-import me.matl114.events.impl.EventContainer;
 import me.matl114.hacks.api.BaseModule;
 import me.matl114.hacks.api.ModulePath;
-import me.matl114.hacks.api.ModulePreset;
 import me.matl114.hacks.modules.interact.InteractExtra;
 import me.matl114.hacks.modules.interact.SequencedActionManager;
 import me.matl114.hacks.modules.inv.InvExtra;
@@ -23,18 +22,21 @@ import me.matl114.hacks.modules.move.PlayerStateManager;
 import me.matl114.hacks.modules.task.ServerFeature;
 import me.matl114.hacks.utils.PlayerInputUtils;
 import me.matl114.hacks.utils.WorldUtils;
+import me.matl114.hacks.utils.config.AnimationOption;
 import me.matl114.hacks.utils.config.EntrySet;
 import me.matl114.hacks.utils.config.Regex;
 import me.matl114.hacks.utils.enums.GhostHandMode;
 import me.matl114.hacks.utils.enums.LegalMiningMode;
+import me.matl114.hacks.utils.enums.MultiTaskMode;
 import me.matl114.managers.*;
 import me.matl114.managers.config.*;
+import me.matl114.managers.config.EnumRef;
+import me.matl114.managers.config.NBTRef;
 import me.matl114.managers.input.MultiKeyBind;
 import me.matl114.utils.InventoryUtils;
 import me.matl114.utils.collections.IndexEntry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -44,8 +46,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 public class PacketMine extends BaseModule {
-    private static final long TICK_MINE_EVENT_WINDOW_MS = 50L;
-
     public static PacketMine INSTANCE;
 
     public PacketMine() {
@@ -67,10 +67,7 @@ public class PacketMine extends BaseModule {
             .build();
 
     public final FlagRef realBreak =
-            flagBuilder(packetMine.add("simulate-real-break")).build();
-
-    public final FlagRef airBreak =
-            flagBuilder(packetMine.add("consider-air-break")).build();
+            flagBuilder(packetMine.add("real-break-block"), true).build();
 
     public final DoubleRef mineThreshold = builder(packetMine.add("mine-threshold"), DoubleRef.TYPE)
             .defaultValue(0.7)
@@ -80,47 +77,56 @@ public class PacketMine extends BaseModule {
     public final FlagRef dynamicThresholdQuickMine =
             flagBuilder(packetMine.add("dynamic-threshold-quick-mine")).build();
 
+    public final EnumRef<MultiTaskMode> eatingAbort = builder(packetMine.add("using-item-abort"), MultiTaskMode.class)
+            .defaultValue(MultiTaskMode.REJECT_MULTITASK)
+            .build();
+
     public final FlagRef autoTool = flagBuilder(packetMine.add("auto-pickaxe")).build();
 
     public final FlagRef autoToolDoubleBreak =
             flagBuilder(packetMine.add("auto-pickaxe-double-break")).build();
 
-    public final FlagRef eatingAbort = builder(packetMine.add("using-item-abort"), Boolean.class)
-            .defaultValue(false)
-            .build();
-
     public final EnumRef<GhostHandMode> ghostHand = builder(packetMine.add("ghost-hand-mode"), GhostHandMode.class)
             .defaultValue(GhostHandMode.INV_SWAP)
             .build();
 
-    public final FlagRef swingHand = flagBuilder(packetMine.add("swing-hand")).build();
+    public final NBTRef<AnimationOption> swingHand = builder(packetMine.add("swing-hand"), AnimationOption.class)
+            .defaultValue(AnimationOption.mine(false))
+            .build();
 
     public final EnumRef<LegalMiningMode> legalMiningMode = builder(
                     packetMine.add("legal-mining-mode"), LegalMiningMode.class)
             .defaultValue(LegalMiningMode.NONE)
             .build();
 
-    public final FlagRef groundDeceive =
-            flagBuilder(packetMine.add("ground-deceive")).build();
+    public final ModulePath mineLimit = packetMine.add("mining-limit");
 
-    public final FlagRef groundOnlyWhenNoControl =
-            flagBuilder(packetMine.add("ground-only-when-no-control")).build();
+    public final FlagRef airBreak =
+            flagBuilder(mineLimit.add("consider-air-break")).build();
 
     public final FlagRef mineOnce =
-            flagBuilder(packetMine.add("only-mine-once-per-click")).build();
+            flagBuilder(mineLimit.add("only-mine-once-per-click")).build();
 
     public final FlagRef whiteList =
-            flagBuilder(packetMine.add("enable-mine-white-list")).build();
+            flagBuilder(mineLimit.add("enable-mine-white-list")).build();
 
     public final NBTRef<EntrySet<Block>> whiteListRegex = builder(
-                    packetMine.add("mine-white-list"), EntrySet.<Block>parameter())
+                    mineLimit.add("mine-white-list"), EntrySet.<Block>parameter())
             .defaultValue(new EntrySet<>(new Regex("^()$"), BuiltInRegistries.BLOCK))
             .build();
+
+    public final ModulePath groundDeceiveGroup = packetMine.add("ground-deceive");
+    public final FlagRef groundDeceive =
+            flagBuilder(groundDeceiveGroup.addEnable()).build();
+
+    public final FlagRef groundOnlyWhenNoControl =
+            flagBuilder(groundDeceiveGroup.add("only-when-no-control")).build();
 
     BlockPos lastMinePos;
     private BlockPos requestedBlock;
     private boolean delayMine;
-    private long lastTickTime;
+    // game tick of the last tickMine call, Integer.MIN_VALUE before the first one
+    private int lastTickMineTick = Integer.MIN_VALUE;
 
     @Override
     public void registerAll() {
@@ -129,7 +135,6 @@ public class PacketMine extends BaseModule {
         registerListener(Listener.getPreGameTick(), this::onTick);
         registerListener(Listener.getMineBlockAction(), this::onMineBlockAction);
         registerListener(Listener.getBlockUpdateListener(), this::onBlockUpdate);
-        registerListener(Listener.getCustomListener().getChannel(ModulePreset.class), this::onModulePreset);
     }
 
     private void clearRequest() {
@@ -156,8 +161,9 @@ public class PacketMine extends BaseModule {
         return requestedBlock;
     }
 
-    private boolean wasRecentlyTicked() {
-        return lastTickTime > 0L && Util.getMillis() - lastTickTime <= TICK_MINE_EVENT_WINDOW_MS;
+    private boolean wasRecentlyMined() {
+        // tickMine ran this tick or the previous one
+        return lastTickMineTick != Integer.MIN_VALUE && Tasks.getTick() - lastTickMineTick <= 0;
     }
 
     private void onBlockUpdate(Event<BlockUpdate> event) {
@@ -167,11 +173,8 @@ public class PacketMine extends BaseModule {
         }
     }
 
-    public void onModulePreset(Event<EventContainer<ModulePreset>> event) {
-        ModulePreset preset = event.context.getValue();
-        if (preset.isMultitaskPreset()) eatingAbort.set(preset.getEatingAbort(eatingAbort.get()));
-        if (preset.isGhostHandPreset()) ghostHand.set(preset.getGhostHandMode(ghostHand.get()));
-        if (preset.isSwingMinePreset()) swingHand.set(preset.getSwingMine(swingHand.get()));
+    public boolean isMineOnceBlocked(BlockPos pos) {
+        return mineOnce.get() && Objects.equals(pos, lastMinePos);
     }
 
     public boolean hasMiningTarget() {
@@ -207,23 +210,26 @@ public class PacketMine extends BaseModule {
         if (isActive()) {
             BlockPos request = getRequestedBlock();
             if (checkNull()) return;
+            // check multitask before the delayed START as well; delayMine stays pending until it passes
+            if (eatingAbort.get().isMultiTask(mc.player)) {
+                return;
+            }
             if (delayMine) {
                 if (MineExtra.INSTANCE.getOptimMiningPacketCooldown(1) == 0) {
                     if (request != null) {
-                        if (!MineExtra.INSTANCE.handleMineMode(request, legalMiningMode.get())) {
+                        // START：提前检查，发送之后再转头
+                        if (!MineExtra.INSTANCE.canHandleMineMode(request, legalMiningMode.get())) {
                             return;
                         }
                         PlayerInteractionAccess.of(mc.gameMode).sendStartBreakPacket(request);
+                        MineExtra.INSTANCE.handleMineMode(request, legalMiningMode.get());
                     }
                     delayMine = false;
                 }
                 return;
             }
-            if (eatingAbort.get() && mc.player.isUsingItem()) {
-                return;
-            }
             BlockPos pos = PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
-            if (mineOnce.get() && Objects.equals(pos, lastMinePos)) {
+            if (isMineOnceBlocked(pos)) {
                 return;
             }
             tickMine();
@@ -231,7 +237,16 @@ public class PacketMine extends BaseModule {
     }
 
     public void tickMine() {
-        lastTickTime = Util.getMillis();
+        tickMine(Optional.of(legalMiningMode.get()), ghostHand.get());
+    }
+
+    /**
+     * 推进当前主挖掘位一刻，由调用方指定转头模式与鬼手模式。
+     *
+     * @param legalMode 发 STOP 前的合法转头模式；为空时不转头
+     * @param ghostHandMode 自动工具搜索范围与切换工具使用的鬼手模式
+     */
+    public void tickMine(Optional<LegalMiningMode> legalMode, GhostHandMode ghostHandMode) {
         if (mc.gameMode != null && mc.player != null) {
             BlockPos pos = PlayerInteractionAccess.of(mc.gameMode).getCurrentMiningPos();
             if (pos == null) return;
@@ -243,7 +258,7 @@ public class PacketMine extends BaseModule {
                 boolean waitingACK = realBreak.get() && SequencedActionManager.INSTANCE.isWaitingStopBreakResponse(pos);
                 if (!waitingACK) {
                     BlockState blockState = mc.level.getBlockState(pos);
-                    IndexEntry<ItemStack> currentItemSlot = getCurrentUsableTool(blockState);
+                    IndexEntry<ItemStack> currentItemSlot = getCurrentUsableTool(blockState, ghostHandMode);
 
                     ItemStack currentTool = currentItemSlot.val();
                     if (tickMine(blockState, currentTool)) {
@@ -253,7 +268,8 @@ public class PacketMine extends BaseModule {
                                 new BlockBreak(pos, BlockBreak.Stage.PRE, currentTool, progress), true, false);
                         packetMineAction.handleValue(eventPre);
                         if (!eventPre.isCancelled()) {
-                            if (!MineExtra.INSTANCE.handleMineMode(pos, legalMiningMode.get())) {
+                            // STOP：提前检查，发送之后再转头
+                            if (legalMode.isPresent() && !MineExtra.INSTANCE.canHandleMineMode(pos, legalMode.get())) {
                                 return;
                             }
                             if (groundDeceive.get() && !mc.player.onGround()) {
@@ -270,18 +286,18 @@ public class PacketMine extends BaseModule {
                                                     PlayerStateManager.INSTANCE.lastYaw,
                                                     true));
                                     FloatingUtils.INSTANCE.setGrimFloatingTick(true);
-                                    FloatingUtils.INSTANCE.setForceOnGroundOverride(true);
+                                    FloatingUtils.INSTANCE.setForceSilent(true);
                                 }
                             }
                             Runnable callback =
-                                    InvExtra.INSTANCE.swapItemToHand(currentItemSlot.index(), false, ghostHand.get());
-
+                                    InvExtra.INSTANCE.swapItemToHand(currentItemSlot.index(), false, ghostHandMode);
+                            lastTickMineTick = Tasks.getTick();
                             for (int i = 0; i < multiplePackets.get(); ++i) {
-                                if (swingHand.get())
+                                if (swingHand.get().swingHand())
                                     me.matl114.utils.SwingUtils.swing(mc.player, InteractionHand.MAIN_HAND);
-                                PlayerInteractionAccess.of(mc.gameMode)
-                                        .sendBreakPacket(pos, !(realBreak.get() && progress > 0.7F));
+                                PlayerInteractionAccess.of(mc.gameMode).sendBreakPacket(pos, !realBreak.get());
                             }
+                            legalMode.ifPresent(mode -> MineExtra.INSTANCE.handleMineMode(pos, mode));
                             currentTickCallback = callback;
                             postMineCallback = eventPre.context();
                         }
@@ -291,21 +307,22 @@ public class PacketMine extends BaseModule {
                             && isMineable(blockState)) {
                         // swap ahead
                         var access = PlayerInteractionAccess.of(mc.gameMode);
-                        float speed = access.predictCurrentMiningProgressWithTool(currentTool, 1, false);
+                        int ticks = access.getCurrentMiningTicks();
+                        float speed = access.predictCurrentMiningProgressWithTool(currentTool, ticks + 1, false);
                         if (groundDeceive.get() && !mc.player.onGround()) {
                             speed *= 5;
                         }
                         MineExtra.INSTANCE.submitProgress(speed);
                         if (speed >= getMiningProgressThres()) {
                             currentTickCallback =
-                                    InvExtra.INSTANCE.swapItemToHand(currentItemSlot.index(), false, ghostHand.get());
+                                    InvExtra.INSTANCE.swapItemToHand(currentItemSlot.index(), false, ghostHandMode);
                         }
                     }
                 }
             }
             if (autoToolDoubleBreak.get()
                     && PlayerInteractionAccess.of(mc.gameMode).getCurrentFailBreakPos() != null) {
-                MineExtra.INSTANCE.tickGhostHandDoubleBreak(currentTickCallback, ghostHand.get(), groundDeceive.get());
+                MineExtra.INSTANCE.tickGhostHandDoubleBreak(currentTickCallback, ghostHandMode, groundDeceive.get());
             } else {
                 if (currentTickCallback != null) {
                     MineExtra.INSTANCE.finishMineGhostHand(currentTickCallback);
@@ -339,13 +356,13 @@ public class PacketMine extends BaseModule {
                 return;
             } else {
                 requestedBlock = pos;
-                getRequestedBlock();
             }
         }
-        if (!isActive() || !wasRecentlyTicked()) return;
+        if (!wasRecentlyMined()) return;
         if (event.context instanceof BlockHitResult hitResult) {
             BlockPos pos = hitResult.getBlockPos().immutable();
-            if (!MineExtra.INSTANCE.handleMineMode(pos, legalMiningMode.get())) {
+            // START：提前检查，放行（之后由原版发送）时再转头
+            if (!MineExtra.INSTANCE.canHandleMineMode(pos, legalMiningMode.get())) {
                 event.cancel();
                 delayMine = true;
                 return;
@@ -359,11 +376,17 @@ public class PacketMine extends BaseModule {
                 && MineExtra.INSTANCE.getOptimMiningPacketCooldown(1) > 0) {
             event.cancel();
             delayMine = true;
+            return;
         }
     }
 
     @Nonnull
     public IndexEntry<ItemStack> getCurrentUsableTool(BlockState currentState) {
+        return getCurrentUsableTool(currentState, ghostHand.get());
+    }
+
+    @Nonnull
+    public IndexEntry<ItemStack> getCurrentUsableTool(BlockState currentState, GhostHandMode ghostHandMode) {
         if (autoTool.get()) {
             BlockState calS;
             if (currentState.isAir() || currentState.liquid()) {
@@ -375,10 +398,7 @@ public class PacketMine extends BaseModule {
                 return InventoryUtils.getSelectedItem();
             }
             var re = InventoryUtils.findBestPlayerItem(
-                    item -> MineExtra.scoreTool(calS, item, false),
-                    ghostHand.get().getSearchSize(false),
-                    false,
-                    true);
+                    item -> MineExtra.scoreTool(calS, item, false), ghostHandMode.getSearchSize(false), false, true);
             if (re != null) {
                 return re;
             }

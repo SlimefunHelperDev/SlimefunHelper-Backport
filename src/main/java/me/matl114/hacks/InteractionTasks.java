@@ -21,6 +21,7 @@ import me.matl114.hacks.utils.AttributeUtils;
 import me.matl114.hacks.utils.EntityUtils;
 import me.matl114.hacks.utils.InteractUtils;
 import me.matl114.hacks.utils.RaycastUtils;
+import me.matl114.hacks.utils.config.PlaceOption;
 import me.matl114.hacks.utils.enums.LegalInteractMode;
 import me.matl114.hacks.utils.interact.InteractHandler;
 import me.matl114.hacks.utils.interact.TaskAction;
@@ -222,13 +223,8 @@ public class InteractionTasks {
     }
 
     public static boolean canHandleInteract(LegalInteractMode mode, BlockHitResult result) {
-        if (canDirectHit(result)) {
-            return true;
-        }
-        return switch (mode) {
-            case LEGACY_SLIENT_ROT, NONE -> true;
-            case DELAY_MOVEMENT, MOVEMENT_POST -> !RotationManager.INSTANCE.isOccupied();
-        };
+        return canHandleInteract(
+                mode, new TaskAction.UseOnBlock(UseOnBlockHandler.DEFAULT, InteractionHand.MAIN_HAND, result));
     }
 
     public static boolean canDirectHit(BlockHitResult result) {
@@ -246,7 +242,8 @@ public class InteractionTasks {
         if (canDirectHit(action)) return true;
         return switch (mode) {
             case LEGACY_SLIENT_ROT, NONE -> true;
-            case DELAY_MOVEMENT, MOVEMENT_POST -> !RotationManager.INSTANCE.isOccupied();
+            // 模拟提交 handlePlaceMode 会发出的转头请求：与已有请求视角兼容（例如同视角）时也能成功
+            case DELAY_MOVEMENT, MOVEMENT_POST -> RotationManager.INSTANCE.canRequest(createRaycastRequest(action));
         };
     }
 
@@ -516,6 +513,10 @@ public class InteractionTasks {
         return new FlagEntry<>(mayInteract, result);
     }
 
+    public static FlagEntry<BlockHitResult> getPlaceSupportingResult(BlockPos blockPos, PlaceOption placeOption) {
+        return getPlaceSupportingResult(blockPos, placeOption.airPlace(), placeOption.positionPlace());
+    }
+
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
             BlockPos blockPos, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
@@ -527,15 +528,32 @@ public class InteractionTasks {
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
+            BlockPos blockPos, Direction preferredDirection, PlaceOption placeOption) {
+        return getPlaceSupportingResult(
+                blockPos, preferredDirection, placeOption.airPlace(), placeOption.positionPlace());
+    }
+
+    public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
             BlockPos blockPos, Direction preferredDirection, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
                 mc.player.position(), blockPos, preferredDirection, enableAirPlace, enablePositionPlace);
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
+            Vec3 playerPos, BlockPos blockPos, PlaceOption placeOption) {
+        return getPlaceSupportingResult(playerPos, blockPos, placeOption.airPlace(), placeOption.positionPlace());
+    }
+
+    public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
             Vec3 playerPos, BlockPos blockPos, boolean enableAirPlace, boolean enablePositionPlace) {
         return getPlaceSupportingResult(
                 playerPos, blockPos, mc.player.getNearestViewDirection(), enableAirPlace, enablePositionPlace);
+    }
+
+    public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
+            Vec3 playerPos, BlockPos blockPos, Direction preferredDirection, PlaceOption placeOption) {
+        return getPlaceSupportingResult(
+                playerPos, blockPos, preferredDirection, placeOption.airPlace(), placeOption.positionPlace());
     }
 
     public static FlagEntry<BlockHitResult> getPlaceSupportingResult(
@@ -627,6 +645,12 @@ public class InteractionTasks {
 
     @Nonnull
     public static List<FlagEntry<BlockHitResult>> getAllPlaceSupportingResult(
+            Vec3 playerPos, BlockPos blockPos, Direction preferredDirection, PlaceOption placeOption) {
+        return getAllPlaceSupportingResult(
+                playerPos, blockPos, preferredDirection, placeOption.airPlace(), placeOption.positionPlace());
+    }
+
+    public static List<FlagEntry<BlockHitResult>> getAllPlaceSupportingResult(
             Vec3 playerPos,
             BlockPos blockPos,
             Direction preferredDirection,
@@ -700,6 +724,12 @@ public class InteractionTasks {
     }
 
     public static FlagEntry<BlockHitResult> createSpecificStateHitResult(
+            BlockPos placeTargetBlock, BlockState targetState, PlaceOption placeOption) {
+        return createSpecificStateHitResult(
+                placeTargetBlock, targetState, placeOption.airPlace(), placeOption.positionPlace());
+    }
+
+    public static FlagEntry<BlockHitResult> createSpecificStateHitResult(
             BlockPos placeTargetBlock, BlockState targetState, boolean enableAirPlace, boolean enablePositionPlace) {
         return createSpecificStateHitResult(
                 mc.player.getNearestViewDirection(),
@@ -707,6 +737,12 @@ public class InteractionTasks {
                 targetState,
                 enableAirPlace,
                 enablePositionPlace);
+    }
+
+    public static FlagEntry<BlockHitResult> createSpecificStateHitResult(
+            Direction preferredDirection, BlockPos placeTargetBlock, BlockState targetState, PlaceOption placeOption) {
+        return createSpecificStateHitResult(
+                preferredDirection, placeTargetBlock, targetState, placeOption.airPlace(), placeOption.positionPlace());
     }
 
     public static FlagEntry<BlockHitResult> createSpecificStateHitResult(

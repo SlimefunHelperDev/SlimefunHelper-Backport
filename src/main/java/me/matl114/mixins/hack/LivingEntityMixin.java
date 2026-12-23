@@ -145,7 +145,7 @@ public abstract class LivingEntityMixin extends Entity implements LivingEntityAc
                     this.setDeltaMovement(overriding);
                 } else {
                     this.setDeltaMovement(EntityUtils.calculateGlidingVelocity(
-                            (LocalPlayer) (Entity) this, vec3d, this.getLookAngle(), !this.isNoGravity()));
+                            (LocalPlayer) (Entity) this, vec3d, this.getXRot(), this.getYRot(), !this.isNoGravity()));
                 }
                 ;
                 this.move(MoverType.SELF, this.getDeltaMovement());

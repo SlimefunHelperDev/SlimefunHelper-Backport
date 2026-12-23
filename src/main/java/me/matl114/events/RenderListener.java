@@ -18,7 +18,6 @@ import me.matl114.events.impl.RenderSlot;
 import me.matl114.events.impl.TooltipsRender;
 import me.matl114.events.model.GuiModel;
 import me.matl114.utils.Debug;
-import net.minecraft.ReportedException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.sounds.SoundManager;
@@ -111,7 +110,7 @@ public class RenderListener {
             Event<Render3D> renderEvent = new Event<>(new Render3D(stack, tickDelta), false, false);
 
             render3DEvent.handleValue(renderEvent);
-        } catch (ConcurrentModificationException | NullPointerException | ReportedException e) {
+        } catch (Exception e) {
             Debug.info("Error while handling Render Event:", e.getMessage());
         } finally {
             // GL11.glDisable(GL11.GL_LINE_SMOOTH);

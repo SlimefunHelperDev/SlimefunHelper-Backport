@@ -151,6 +151,7 @@
 		"versioned.GuiGraphicsExtractorAccessorMixin",
 		"versioned.GuiRenderStateLayerMixin",
 		"versioned.GuiRenderStateMixin",
+		"versioned.GuiRendererMixin",
 		"versioned.ItemVersionedSpearMixin",
 		"versioned.LancingVersionedSpearMixin"
 	],
