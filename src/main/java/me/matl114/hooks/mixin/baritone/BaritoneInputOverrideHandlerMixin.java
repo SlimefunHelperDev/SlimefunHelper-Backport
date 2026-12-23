@@ -47,7 +47,7 @@ public abstract class BaritoneInputOverrideHandlerMixin {
             expect = 0,
             remap = false)
     private boolean onStopSwingHand1(LocalPlayer instance, InteractionHand hand) {
-        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
+        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
             return false;
         }
         return true;
@@ -65,7 +65,7 @@ public abstract class BaritoneInputOverrideHandlerMixin {
             expect = 0,
             remap = false)
     private boolean onStopSwingHand2(LocalPlayer instance, InteractionHand hand) {
-        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.noSwing.get()) {
+        if (BaritoneFix.INSTANCE.applyMineSettingsToBaritone.get() && MineExtra.INSTANCE.isVanillaBreakNoSwing()) {
             return false;
         }
         return true;

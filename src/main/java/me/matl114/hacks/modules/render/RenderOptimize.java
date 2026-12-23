@@ -26,7 +26,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -107,11 +106,6 @@ public class RenderOptimize extends BaseModule {
             .defaultValue(new EntrySet<>(
                     new Regex("^((.*sign)|barrel|skull|(.*chest)|enchanting_table)$"),
                     BuiltInRegistries.BLOCK_ENTITY_TYPE))
-            .build();
-
-    public final NBTRef<EntrySet<ParticleType<?>>> cullingTypes3 = builder(
-                    renderOptimize.add("optimize-culling-block-entity-types"), EntrySet.<ParticleType<?>>parameter())
-            .defaultValue(new EntrySet<>(new Regex("^(.*)$"), BuiltInRegistries.PARTICLE_TYPE))
             .build();
 
     public final DoubleRef cullingRadius = builder(renderOptimize.add("optimize-culling-radius"), DoubleRef.TYPE)
