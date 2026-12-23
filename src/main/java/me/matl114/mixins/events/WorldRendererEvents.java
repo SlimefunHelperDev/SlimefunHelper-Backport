@@ -4,6 +4,7 @@ import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import me.matl114.events.RenderListener;
+import me.matl114.versioned.impl.DrawContext3d_v26_1;
 import me.matl114.versioned.impl.Render_v26_1;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -46,6 +47,7 @@ public abstract class WorldRendererEvents {
         RenderListener.setWorldModelViewMatrix(modelViewMatrix);
         RenderListener.setWorldBasicProjectionMatrix(projectionMatrix);
         RenderListener.setWorldProjectionMatrix(new Matrix4f(projectionMatrix));
+        DrawContext3d_v26_1.discardPending();
         Render_v26_1.setCollector(submitNodeStorage);
         try {
             RenderListener.renderWorldTasks(
@@ -53,6 +55,19 @@ public abstract class WorldRendererEvents {
         } finally {
             Render_v26_1.setCollector(null);
         }
+    }
+
+    // the feature dispatcher is free again and the level projection is still active here
+    @Inject(
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target =
+                                    "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;close()V",
+                            shift = At.Shift.AFTER),
+            method = "render")
+    public void renderPlanes(CallbackInfo ci) {
+        DrawContext3d_v26_1.flush();
     }
 
     // this mixin clash with sodium mixin

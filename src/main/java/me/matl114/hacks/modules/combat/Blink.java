@@ -156,11 +156,10 @@ public class Blink extends BaseModule {
         }
     }
 
-    // Blink 所在的兜底层被 flush（无论是谁触发）：扣下的包已经放行，旧的回溯起点和攻击后跳过挥手的标识都作废。在 event loop
+    // Blink 所在的兜底层被 flush（无论是谁触发）：扣下的包已经放行，旧的回溯起点作废。在 event loop
     // 上不读玩家状态，只清空起点，由 flush 的发起者或下一个 tick 的 onTick 重新记录
     public void onLayerFlush() {
         startPlayerPos = null;
-        escapeSwing = false;
     }
 
     public void flush() {
