@@ -76,7 +76,7 @@ public class AutoTrap extends BaseModule {
                     && (placeOption.get().positionPlace()
                             || InteractionTasks.checkPositionPlace(supportPos, Direction.UP, mc.player.position()))) {
                 BlockHitResult hitResult =
-                        new BlockHitResult(feetPos.getCenter().add(0, -0.5, 0), Direction.UP, supportPos, false);
+                        new BlockHitResult(Vec3.atCenterOf(feetPos).add(0, -0.5, 0), Direction.UP, supportPos, false);
                 if (InteractExtra.INSTANCE.isWithinInteractRange(mc.player.position(), supportPos)
                         && InteractionTasks.canHandleInteract(mode.get(), hitResult)) {
                     return placeCrawlCharge(torch, hitResult);

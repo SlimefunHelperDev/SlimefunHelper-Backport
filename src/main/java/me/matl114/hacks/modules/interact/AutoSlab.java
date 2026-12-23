@@ -39,6 +39,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,10 +60,10 @@ public class AutoSlab extends BaseModule {
     // other natural monster (skeleton, creeper, spider, husk, parched, bogged, enderman, ...) has the zombie's rule.
     // The judgement is the same everywhere: the client gets no biome spawn lists.
     private static final List<EntityType<?>> SPAWN_RULE_MONSTERS = List.of(
-            EntityType.ZOMBIE, // ordinary monsters
-            EntityType.ZOMBIFIED_PIGLIN, // fire immune: also blaze, ghast, magma cube
-            EntityType.WITHER_SKELETON, // fire immune, may stand in wither roses
-            EntityType.STRAY); // may stand in powder snow
+            EntityTypes.ZOMBIE, // ordinary monsters
+            EntityTypes.ZOMBIFIED_PIGLIN, // fire immune: also blaze, ghast, magma cube
+            EntityTypes.WITHER_SKELETON, // fire immune, may stand in wither roses
+            EntityTypes.STRAY); // may stand in powder snow
 
     public AutoSlab() {
         super("AutoSlab");

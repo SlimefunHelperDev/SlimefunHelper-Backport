@@ -911,7 +911,7 @@ public class AutoBreed extends BaseModule {
     }
 
     private boolean isAtAnchor() {
-        Vec3 center = anchor.getBottomCenter();
+        Vec3 center = Vec3.atBottomCenterOf(anchor);
         Vec3 playerPos = mc.player.position();
         double dx = center.x - playerPos.x;
         double dz = center.z - playerPos.z;
@@ -1146,7 +1146,7 @@ public class AutoBreed extends BaseModule {
                     : 1.0D - shape.max(toWall.getAxis());
             offset = Math.min(offset, 0.5D - halfWidth + gap - WALL_APPROACH_MARGIN);
         }
-        return stand.getBottomCenter().relative(toWall, Math.max(0.0D, offset));
+        return Vec3.atBottomCenterOf(stand).relative(toWall, Math.max(0.0D, offset));
     }
 
     private void tickPathing() {
@@ -1167,7 +1167,7 @@ public class AutoBreed extends BaseModule {
         if (mc.player == null || point == null || mc.player.position().distanceToSqr(point) > 4.0D) {
             return null;
         }
-        return BlockPos.containing(point).getBottomCenter();
+        return Vec3.atBottomCenterOf(BlockPos.containing(point));
     }
 
     private void updateRenderCollector() {
@@ -1215,9 +1215,9 @@ public class AutoBreed extends BaseModule {
             return List.of(0);
         }
         List<IndexedPoint> nodes = new ArrayList<>(points.size() + 1);
-        nodes.add(new IndexedPoint(-1, anchor.getCenter()));
+        nodes.add(new IndexedPoint(-1, Vec3.atCenterOf(anchor)));
         for (int index = 0; index < points.size(); index++) {
-            nodes.add(new IndexedPoint(index, points.get(index).getCenter()));
+            nodes.add(new IndexedPoint(index, Vec3.atCenterOf(points.get(index))));
         }
         List<IndexedPoint> tour = new TspApprox<>(IndexedPoint::pos).solveCycle(nodes, 0);
         List<Integer> ordered = new ArrayList<>(points.size());

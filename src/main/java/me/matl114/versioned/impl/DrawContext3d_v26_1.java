@@ -1,16 +1,16 @@
 package me.matl114.versioned.impl;
 
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -71,7 +71,7 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
         Minecraft client = Minecraft.getInstance();
         extractDeferredElements(0, 0, 0.0F);
         // Item preparation shares the queue and the buffers of the world, so submit pending world draws first
-        client.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures();
+        client.gameRenderer.featureRenderDispatcher().renderAllFeatures();
         Render_v26_1.getVCP().endBatch();
 
         GpuBufferSlice fog = RenderSystem.getShaderFog();
@@ -107,7 +107,7 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
 
     private static GuiRenderer getPlaneRenderer(Minecraft client) {
         if (planeRenderer == null) {
-            var dispatcher = client.gameRenderer.getFeatureRenderDispatcher();
+            var dispatcher = client.gameRenderer.featureRenderDispatcher();
             planeRenderer = new GuiRenderer(
                     new GuiRenderState(),
                     Render_v26_1.getVCP(),
@@ -125,7 +125,7 @@ public final class DrawContext3d_v26_1 extends GuiGraphicsExtractor implements V
                         new Vector4f(1.0F, 1.0F, 1.0F, 1.0F),
                         new Vector3f(),
                         new Matrix4f());
-        RenderTarget framebuffer = client.getMainRenderTarget();
+        RenderTarget framebuffer = client.gameRenderer.mainRenderTarget();
         this.guiRenderState.forEachElement(
                 element -> addToBatch(element, framebuffer, transforms), GuiRenderState.TraverseRange.ALL);
         drawBatch(framebuffer, transforms);

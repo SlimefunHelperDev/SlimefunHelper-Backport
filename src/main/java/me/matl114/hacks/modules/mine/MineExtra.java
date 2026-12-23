@@ -68,7 +68,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -2670,7 +2670,7 @@ public class MineExtra extends BaseModule {
 
             /** 原容器会在主线程收包时原地修改，必须复制后才能交给后台扫描。 */
             private static AttributeMap copyServerAttributes() {
-                AttributeMap copy = new AttributeMap(DefaultAttributes.getSupplier(EntityType.PLAYER));
+                AttributeMap copy = new AttributeMap(DefaultAttributes.getSupplier(EntityTypes.PLAYER));
                 copy.assignAllValues(PlayerStateManager.INSTANCE.lastServerAttributeContainer);
                 return copy;
             }

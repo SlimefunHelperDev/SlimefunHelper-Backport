@@ -522,7 +522,7 @@ public class ChestHistory extends BaseModule {
         try {
             matrices.translate(panelCenter.x, panelCenter.y, panelCenter.z);
             float yaw = directionToYaw(facing);
-            matrices.mulPose(RenderUtils.getBillboardRotation(Display.BillboardConstraints.FIXED, 0.0F, yaw));
+            matrices.rotate(RenderUtils.getBillboardRotation(Display.BillboardConstraints.FIXED, 0.0F, yaw));
             matrices.scale(POINT_REVIEW_WORLD_SCALE, -POINT_REVIEW_WORLD_SCALE, POINT_REVIEW_WORLD_SCALE);
 
             VDrawContext3d drawContext3d = VDrawContext3d.createDrawContext(matrices);
